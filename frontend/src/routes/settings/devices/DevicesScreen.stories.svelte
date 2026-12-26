@@ -95,6 +95,14 @@
 />
 
 <Story
+  name="Bluetooth off"
+  args={{
+    devices: [mixedDevices[1]],
+    bondedBluetoothDevices: { status: 'disabled' },
+  }}
+/>
+
+<Story
   name="Update pending"
   args={{
     devices: [mixedDevices[0]],

@@ -97,6 +97,12 @@ current bonded-device name when Android reports one.
 The row of an enabled device shows the connection status. While the device sends no usable
 data, a hint below its endpoint tells the pilot what to check.
 
+Without a connection to a Bluetooth device, the hint also tells the pilot that Bluetooth is
+turned off, or that Updraft is not allowed to use it. Updraft asks Android for this when the
+page opens, when the `ExternalDevices` topic changes, and when the pilot returns to the app.
+When the pilot turns Bluetooth on in the quick settings of Android, the hint can thus stay
+until the device connects.
+
 On Android, a notice above the list explains why the internal GPS does not run:
 location access is not allowed, location is off for the whole device, or the
 device has no usable GPS receiver. The notice updates when the pilot returns to

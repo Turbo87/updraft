@@ -285,6 +285,39 @@ describe('DevicesScreen.svelte', () => {
     },
   );
 
+  it.each([
+    ['disabled', 'Bluetooth is turned off'],
+    ['permissionDenied', 'Allow Nearby Devices access'],
+  ] as const)(
+    'explains that Bluetooth is %s only for Bluetooth devices without a connection',
+    async (status, reason) => {
+      let bluetooth = { enabled: true, type: 'bluetooth' as const, address: '00:11:22:33:44:55' };
+      render(DevicesScreen, {
+        ...deviceScreenProps(),
+        bondedBluetoothDevices: { status },
+        devices: [
+          { ...bluetooth, deviceId: 1, connectionStatus: 'notConnected' },
+          { ...bluetooth, deviceId: 2, connectionStatus: 'noData' },
+          {
+            deviceId: 3,
+            enabled: true,
+            connectionStatus: 'notConnected',
+            type: 'tcp',
+            host: '192.0.2.1',
+            port: 1,
+          },
+        ],
+      });
+
+      let rows = page.getByRole('listitem');
+      await expect.element(rows.nth(0).getByText('Not connected', { exact: true })).toBeVisible();
+      await expect.element(rows.nth(0).getByText(reason)).toBeVisible();
+      await expect.element(rows.nth(0).getByText('in range')).not.toBeInTheDocument();
+      await expect.element(rows.nth(1).getByText('the device sends nothing')).toBeVisible();
+      await expect.element(rows.nth(2).getByText('in range')).toBeVisible();
+    },
+  );
+
   it('removes the hint when the device sends data', async () => {
     let device = { deviceId: 4, enabled: true, type: 'tcp' as const, host: '192.0.2.1', port: 1 };
     let view = await render(DevicesScreen, {

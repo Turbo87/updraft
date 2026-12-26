@@ -27,7 +27,6 @@
   type StatusDescription = {
     label: () => string;
     tone: ComponentProps<typeof StatusPill>['tone'];
-    /** What the pilot can check. */
     hint?: () => string;
   };
 
@@ -67,6 +66,17 @@
         (bondedDevice) => bondedDevice.address.toLowerCase() === address,
       )?.name ?? undefined
     );
+  }
+
+  /** Returns what the pilot can check, or `undefined` if the device needs no check. */
+  function connectionHint(device: PublishedExternalDevice): string | undefined {
+    if (device.type === 'bluetooth' && device.connectionStatus === 'notConnected') {
+      if (bondedBluetoothDevices.status === 'disabled') return m.device_bluetooth_off_hint();
+      if (bondedBluetoothDevices.status === 'permissionDenied') {
+        return m.device_bluetooth_permission_hint();
+      }
+    }
+    return CONNECTION_STATUS[device.connectionStatus].hint?.();
   }
 
   function deviceEndpoint(device: PublishedExternalDevice): string {
@@ -142,6 +152,7 @@
       {#each devices as device (device.deviceId)}
         {let bondedName = $derived(bondedBluetoothName(device))}
         {let status = $derived(device.enabled ? CONNECTION_STATUS[device.connectionStatus] : null)}
+        {let hint = $derived(device.enabled ? connectionHint(device) : undefined)}
         <li>
           <ResponsiveCard>
             <div class="summary">
@@ -175,8 +186,8 @@
                   </p>
                 {/if}
               {/if}
-              {#if status?.hint}
-                <p class="hint">{status.hint()}</p>
+              {#if hint}
+                <p class="hint">{hint}</p>
               {/if}
             </div>
             <label class={['enabled-row', { pending: pendingDeviceIds.includes(device.deviceId) }]}>

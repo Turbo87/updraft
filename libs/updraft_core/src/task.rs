@@ -3,7 +3,7 @@ use updraft_geo::LatLon;
 mod cylinder;
 mod zone;
 use serde::{Deserialize, Serialize};
-pub use zone::{RuleSetZones, Zone};
+pub use zone::{RuleSetZones, Zone, ZoneStyle};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]

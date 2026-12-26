@@ -59,27 +59,23 @@ export function zoneFeatures(
 }
 
 function zoneOutline(
-  zone: Zone,
+  { r1Meters, a1Degrees, r2Meters, line }: Zone,
   center: Position,
   axis: number | null,
 ): LineString | Polygon | null {
-  if (zone.type === 'cylinder') return polygon(arc(center, zone.radiusMeters, 0, 360));
-  if (zone.type === 'line') {
+  if (r1Meters !== null && line) {
     if (axis === null) return null;
-    let half = zone.lengthMeters / 2;
-    let [left, right] = [axis - 90, axis + 90].map((bearing) => destination(center, half, bearing));
+    let ends = [axis - 90, axis + 90].map((bearing) => destination(center, r1Meters, bearing));
+    let [left, right] = ends;
     // On the map, a straight line between the ends would miss the point by some meters.
     return { type: 'LineString', coordinates: [left, center, right] };
   }
-  let { radiusMeters, innerRadiusMeters } = zone;
+  if (r1Meters !== null && a1Degrees === 180) return polygon(arc(center, r1Meters, 0, 360));
   // The map cannot show a sector without an outer limit yet.
-  if (axis === null || radiusMeters === null) {
-    return polygon(arc(center, innerRadiusMeters, 0, 360));
-  }
-  let half = zone.angleDegrees / 2;
+  if (axis === null || r1Meters === null) return polygon(arc(center, r2Meters, 0, 360));
   return polygon([
-    ...arc(center, innerRadiusMeters, axis + half, axis + 360 - half),
-    ...arc(center, radiusMeters, axis - half, axis + half),
+    ...arc(center, r2Meters, axis + a1Degrees, axis + 360 - a1Degrees),
+    ...arc(center, r1Meters, axis - a1Degrees, axis + a1Degrees),
   ]);
 }
 

@@ -8,7 +8,7 @@ use crate::flight_state::FlightStateDetection;
 use crate::ownship::{Selected, Timed};
 use crate::time::Timestamp;
 use crate::{
-    FlightStateStatus, InternalGps, PressureSample, Sample, SourceId, StoredSample, Task,
+    FlightStateStatus, InternalGps, Locale, PressureSample, Sample, SourceId, StoredSample, Task,
     UtcInstant,
 };
 use file::{LogFix, comment, declaration, time_of_day, unix_seconds};
@@ -80,6 +80,8 @@ pub struct IgcLogger {
     recorder: IgcRecorder,
     /// The names for the next new file.
     names: HeaderNames,
+    /// The language of the texts in the next new file.
+    locale: Locale,
     /// The task for the declaration of the next new file. It does not change while the glider is in the
     /// air.
     task: Task,
@@ -132,6 +134,7 @@ impl IgcLogger {
         Self {
             recorder,
             names: HeaderNames::default(),
+            locale: Locale::En,
             task: Task::default(),
             held: HeldFixes::default(),
             pressure_altitudes: VecDeque::new(),
@@ -257,9 +260,17 @@ impl IgcLogger {
     /// Applies the rules that depend on time, and returns the new writes for the shell.
     ///
     /// A file that starts now gets `names` in its header. It declares the last `task` from before the
-    /// takeoff. An open file does not change.
-    pub fn advance(&mut self, at: Timestamp, names: HeaderNames, task: &Task) -> Vec<IgcLogWrite> {
+    /// takeoff, with the names of its free points in the language of `locale`. An open file does not
+    /// change.
+    pub fn advance(
+        &mut self,
+        at: Timestamp,
+        names: HeaderNames,
+        task: &Task,
+        locale: Locale,
+    ) -> Vec<IgcLogWrite> {
         self.names = names;
+        self.locale = locale;
         // Each input calls this, so it does not copy the same route again.
         if self.task != *task && !self.is_airborne() {
             self.task = task.clone();
@@ -520,7 +531,7 @@ impl IgcLogger {
             takeoff: self.takeoff(),
             ..OpenFile::default()
         };
-        let mut records = declaration(&self.task, self.memory[first].utc);
+        let mut records = declaration(&self.task, self.memory[first].utc, self.locale);
         records.extend(self.memory.range(first..).map(|fix| file.lines(fix)));
         records.extend(file.takeoff.map(takeoff_line));
         let (recorder, names) = (self.recorder.clone(), self.names.clone());

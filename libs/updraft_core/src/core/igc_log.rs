@@ -1,7 +1,6 @@
 //! The IGC files of normal mode.
 
 use super::{Core, InternalGps};
-use crate::IgcRecorder;
 use crate::connection::ExternalDeviceId;
 use crate::effect::Effect;
 use crate::igc_log::{HeaderNames, IgcLogger, LastIgcLog};
@@ -9,6 +8,7 @@ use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::ownship::{GpsSnapshot, Selected};
 use crate::time::Timestamp;
+use crate::{IgcRecorder, Locale};
 use std::time::Duration;
 use updraft_nmea::Message;
 use updraft_units::Pressure;
@@ -50,8 +50,9 @@ impl Core {
             return Vec::new();
         };
         let names = HeaderNames::new(self.pilots.active(), self.aircraft.active_aircraft());
-        let writes = logger.advance(at, names, self.task.route()).into_iter();
-        writes.map(Effect::IgcLog).collect()
+        let locale = self.settings.locale.unwrap_or(Locale::En);
+        let writes = logger.advance(at, names, self.task.route(), locale);
+        writes.into_iter().map(Effect::IgcLog).collect()
     }
 }
 

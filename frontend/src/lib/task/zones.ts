@@ -20,6 +20,19 @@ export function zoneOf(point: TaskPoint, index: number, count: number, zones: Ru
 }
 
 /**
+ * Returns the points `after` a change of the points `before`. A point with another role than before
+ * loses its own zone, so that it gets the zone of the rule set for its new role.
+ */
+export function withRoleZones(before: TaskPoint[], after: TaskPoint[]): TaskPoint[] {
+  let roles = new Map(before.map(({ id }, index) => [id, zoneRole(index, before.length)]));
+  return after.map((point, index) =>
+    point.zone && roles.get(point.id) !== zoneRole(index, after.length)
+      ? { ...point, zone: undefined }
+      : point,
+  );
+}
+
+/**
  * Tells whether two points have the same zone of their own, or both have none. The tolerance covers the
  * rounding error that a value can get on its way through the core.
  */

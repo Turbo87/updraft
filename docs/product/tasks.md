@@ -83,6 +83,12 @@ finish cylinder apart.
 A point can have a zone of its own, which replaces the zone of the racing task for this point. The map, the
 list, and the details show it. The task file stores it. The pilot cannot set such a zone yet.
 
+A point keeps its zone after a drag, after **Replace**, and in a new order. The zone of the racing task comes
+back when the point becomes a start, a turnpoint, or a finish and was not one before. For example, a new
+finish makes a turnpoint of the old one. The map shows this already during a drag. An undo brings the own
+zone back. **Close task** gives the new finish the zone of the racing task, also when the start has a zone of
+its own.
+
 The zone has the values of an `ObsZone` line in a
 [SeeYou CUP file](https://github.com/naviter/seeyou_file_formats/blob/main/CUP_file_format.md). The zones of
 the racing task use the same values. They describe a center line through the point, an outer sector between R2
@@ -409,7 +415,7 @@ the page again while Updraft runs, for example after a change of the system font
 change, the steps are those from after the last change that the core accepted. A failed save keeps all
 steps.
 
-An undo brings back the points, and the core then applies the rules for the
+An undo brings back the points with their [zones](#zone-of-a-point), and the core then applies the rules for the
 [navigation target](#navigation-target). The result can differ from the target before the change:
 
 - When a new order or a removal makes a selected point the first unreached point, the selection ends. The

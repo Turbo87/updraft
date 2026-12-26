@@ -298,7 +298,9 @@ function setupWithZones(count: number) {
   let points = Array.from({ length: count }, (_, id) => ({ ...point(id), zone: zoneFixture() }));
   let fixture = setup();
   fixture.publishPoints(points);
-  return { ...fixture, points };
+  /** The IDs of the shown points that still have their zone. */
+  let withZone = () => fixture.editor.points.filter(({ zone }) => zone).map(({ id }) => id);
+  return { ...fixture, points, withZone };
 }
 
 it('keeps the zone of a point that gets another place', () => {
@@ -313,6 +315,60 @@ it('keeps the zone of a point that gets another place', () => {
   editor.undo();
   editor.replace(point(1), target);
   expect(editor.points).toEqual(moved);
+});
+
+it('removes the zone of a point that gets another role, until an undo', () => {
+  let { changeTask, editor, points, withZone } = setupWithZones(4);
+
+  editor.move(point(1), 0);
+  expect(withZone()).toEqual([2, 3]);
+  expect(changeTask.mock.lastCall).toEqual([{ type: 'setPoints', points: editor.points }]);
+  editor.undo();
+  expect(editor.points).toEqual(points);
+  editor.redo();
+  expect(withZone()).toEqual([2, 3]);
+  editor.undo();
+
+  editor.move(point(1), 2);
+  expect(withZone()).toEqual([0, 2, 1, 3]);
+  editor.undo();
+  editor.reverse();
+  expect(withZone()).toEqual([2, 1]);
+  editor.undo();
+  editor.add(point(4).target);
+  expect(withZone()).toEqual([0, 1, 2]);
+  editor.undo();
+  editor.remove(point(3));
+  expect(withZone()).toEqual([0, 1]);
+  editor.undo();
+  editor.insert(waypoint('Marburg'), 1);
+  expect(withZone()).toEqual([0, 1, 2, 3]);
+});
+
+it('gives the finish of a closed task the zone of the rule set', () => {
+  let { editor, points, withZone } = setupWithZones(2);
+
+  editor.close();
+  expect(editor.points[2]).toEqual({ id: 2, target: points[0].target });
+  expect(withZone()).toEqual([0]);
+  editor.open();
+  editor.undo();
+  editor.undo();
+  expect(editor.points).toEqual(points);
+});
+
+it('brings the zone back when a drag returns the point to its role', () => {
+  let { editor, points, withZone } = setupWithZones(4);
+
+  editor.previewMove(editor.points[1], 0);
+  expect(withZone()).toEqual([2, 3]);
+  // The list passes the point of the last preview.
+  editor.previewMove(editor.points[0], 2);
+  expect(editor.points).toEqual([points[0], points[2], points[1], points[3]]);
+  editor.previewInsert(waypoint('Marburg'), 4);
+  expect(withZone()).toEqual([0, 1, 2]);
+  editor.cancelPreview();
+  expect(editor.points).toEqual(points);
 });
 
 it('waits until the core publishes the zone of a point', async () => {

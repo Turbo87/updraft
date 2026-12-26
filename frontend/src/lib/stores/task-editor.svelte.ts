@@ -8,7 +8,7 @@ import type { NavigationStore } from './navigation.svelte';
 
 import { targetsMatch } from '#lib/navigation-target.js';
 import { isClosed } from '#lib/task/points.js';
-import { zonesMatch } from '#lib/task/zones.js';
+import { withRoleZones, zonesMatch } from '#lib/task/zones.js';
 
 export type TaskChange =
   | 'add'
@@ -46,8 +46,11 @@ type QueuedCommand = {
  * Each edit applies at once to a copy of the points. The commands wait in a queue, because each
  * one contains the complete points and the shell does not keep the order of parallel commands.
  *
+ * A point that gets another role with an edit or a preview loses its own zone. The core does not do
+ * this, because an undo must bring the zone back.
+ *
  * An undo and a redo are edits too. They send the points from before or after the change with their
- * old IDs. The steps last as long as the page.
+ * old IDs and zones. The steps last as long as the page.
  */
 export class TaskEditor {
   /** Whether the core rejected a command. The next edit clears this. */
@@ -137,7 +140,7 @@ export class TaskEditor {
    * `previewMove()`.
    */
   previewInsert(target: NavigationTarget, index: number): void {
-    this.#preview = this.#inserted(target, index);
+    this.#showPreview(this.#inserted(target, index));
   }
 
   /** Adds the place of the start as the finish. Call this only for an open task with a second point. */
@@ -166,7 +169,7 @@ export class TaskEditor {
    * `previewMove()`.
    */
   previewRelocate(point: TaskPoint, target: NavigationTarget): void {
-    this.#preview = this.#replaced(point, target);
+    this.#showPreview(this.#replaced(point, target));
   }
 
   /** Moves a point to `index`, which counts from 0 in the points after the move. */
@@ -179,7 +182,7 @@ export class TaskEditor {
    * `cancelPreview()`, `undo()`, a rejected command, or a new mode.
    */
   previewMove(point: TaskPoint, index: number): void {
-    this.#preview = this.#moved(point, index);
+    this.#showPreview(this.#moved(point, index));
   }
 
   /** Shows the points from before the preview again. */
@@ -269,12 +272,19 @@ export class TaskEditor {
   }
 
   #moved(point: TaskPoint, index: number): TaskPoint[] {
-    return this.#without(point).toSpliced(index, 0, point);
+    // A drag passes the point of its last preview, which can have lost its zone.
+    let original = this.#task.points.find(({ id }) => id === point.id) ?? point;
+    return this.#without(point).toSpliced(index, 0, original);
+  }
+
+  #showPreview(points: TaskPoint[]): void {
+    this.#preview = withRoleZones(this.#task.points, points);
   }
 
   #edit(change: TaskChange, points: TaskPoint[], nextId?: number): void {
-    let undo = [...this.#steps.undo, { change, points: this.#task.points }];
-    this.#setPoints(points, { undo, redo: [] }, nextId);
+    let before = this.#task.points;
+    let undo = [...this.#steps.undo, { change, points: before }];
+    this.#setPoints(withRoleZones(before, points), { undo, redo: [] }, nextId);
     this.lastChange = { change, by: 'edit' };
   }
 

@@ -6,7 +6,8 @@ import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { NavigationStore } from './navigation.svelte';
 
-import { areAtSamePlace, targetsMatch } from '#lib/navigation-target.js';
+import { targetsMatch } from '#lib/navigation-target.js';
+import { isClosed } from '#lib/task/points.js';
 
 export type TaskChange =
   'add' | 'replace' | 'relocate' | 'remove' | 'move' | 'reverse' | 'close' | 'open' | 'stop';
@@ -76,13 +77,9 @@ export class TaskEditor {
     return this.#preview !== null;
   }
 
-  /**
-   * Whether the task has at least three points, and its start and finish are at the same place. A
-   * preview does not count.
-   */
+  /** Whether the task `isClosed()`. A preview does not count. */
   get closed(): boolean {
-    let { points } = this.#task;
-    return points.length >= 3 && areAtSamePlace(points[0].target, points.at(-1)!.target);
+    return isClosed(this.#task.points);
   }
 
   /** The index that `add()` gives the new point. It counts from 0. */

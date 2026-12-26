@@ -2,13 +2,16 @@ import type { Position } from 'geojson';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { WaypointFeature } from '#lib/waypoints.js';
 
-import { HIT_RADIUS_PIXELS } from '#lib/map/hit-radius.js';
+import { HIT_RADIUS_PIXELS, hitRadiusMeters } from '#lib/map/hit-radius.js';
 import { POINT_CIRCLE_EDGE, POINT_CIRCLE_RADIUS, pointGroups } from '#lib/map/task-labels.js';
 import { routeCoordinates } from '#lib/map/task-route.js';
 import { pixelsPerMeter } from '#lib/map/trail.js';
 import { areAtSamePlace, waypointTarget } from '#lib/navigation-target.js';
 import { legBetween } from '#lib/task/legs.js';
 import { MIN_WAYPOINT_ZOOM } from '#lib/waypoints.js';
+
+/** A lower limit for the length of one degree of latitude. It is the shortest at the equator. */
+const MIN_METERS_PER_DEGREE = 110_000;
 
 /** What the pilot tapped on the map. */
 export type TapTarget =
@@ -30,24 +33,46 @@ export function findTapTarget(
   points: TaskPoint[],
   waypoints: WaypointFeature[],
 ): TapTarget | null {
-  let scale = pixelsPerMeter(position[1], zoom);
-  let pixels = (place: Position) => legBetween(position, place).distanceMeters * scale;
-
-  let route = routeCoordinates(points);
-  let circles = pointGroups(points, zoom);
   let circleRadius = POINT_CIRCLE_RADIUS + POINT_CIRCLE_EDGE;
-  let circle = nearest(circles, ([first]) => pixels(route[first]), circleRadius);
+  let circle = findCircle(position, zoom, points, circleRadius);
   if (circle) return { indexes: circle };
 
-  let shown = zoom >= MIN_WAYPOINT_ZOOM ? waypoints : [];
-  let waypoint = nearest(shown, ({ geometry }) => pixels(geometry.coordinates), HIT_RADIUS_PIXELS);
+  let waypoint = findWaypoint(position, zoom, waypoints);
   if (!waypoint) return null;
 
   let target = waypointTarget(waypoint);
-  let indexes = circles.find((circle) =>
+  let indexes = pointGroups(points, zoom).find((circle) =>
     circle.some((index) => areAtSamePlace(points[index].target, target)),
   );
   return indexes ? { indexes } : { waypoint };
+}
+
+function findCircle(position: Position, zoom: number, points: TaskPoint[], radius: number) {
+  let pixels = screenDistances(position, zoom);
+  let route = routeCoordinates(points);
+  return nearest(pointGroups(points, zoom), ([first]) => pixels(route[first]), radius);
+}
+
+/** Finds the nearest waypoint within `HIT_RADIUS_PIXELS` that the map shows at this zoom. */
+export function findWaypoint(
+  position: Position,
+  zoom: number,
+  waypoints: WaypointFeature[],
+): WaypointFeature | null {
+  if (zoom < MIN_WAYPOINT_ZOOM) return null;
+  let pixels = screenDistances(position, zoom);
+  // The exact distance to all waypoints would take too long for a call in each frame.
+  let maxDegrees = hitRadiusMeters(position[1], zoom) / MIN_METERS_PER_DEGREE;
+  let near = waypoints.filter(
+    ({ geometry }) => Math.abs(geometry.coordinates[1] - position[1]) <= maxDegrees,
+  );
+  return nearest(near, ({ geometry }) => pixels(geometry.coordinates), HIT_RADIUS_PIXELS);
+}
+
+/** Returns a function that measures from a position to a place, in CSS pixels on a map without tilt. */
+export function screenDistances(position: Position, zoom: number): (place: Position) => number {
+  let scale = pixelsPerMeter(position[1], zoom);
+  return (place) => legBetween(position, place).distanceMeters * scale;
 }
 
 /** Returns the item with the smallest distance up to `radius`, or `null` when all are farther away. */

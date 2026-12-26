@@ -156,7 +156,6 @@ it('subscribes only near the zoom levels that show the arrivals', async () => {
   await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(1), MAP_WAIT_TIMEOUT);
   let map = mapState.map!;
   let close = vi.spyOn(subscribe.mock.results[0].value, 'close');
-  map.setMinZoom(4);
 
   map.jumpTo({ zoom: 5.4 });
   await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1), MAP_WAIT_TIMEOUT);

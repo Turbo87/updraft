@@ -412,7 +412,6 @@ it('makes the airspace outlines thinner and paler when the map zooms out', async
     MAP_WAIT_TIMEOUT,
   );
   let map = mapState.map!;
-  map.setMinZoom(4);
   /** Returns the width and the opacity of the first outline. */
   let outline = () => {
     let [feature] = map.queryRenderedFeatures({ layers: ['airspace-outline'] });

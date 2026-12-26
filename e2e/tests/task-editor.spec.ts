@@ -151,7 +151,6 @@ function camera(page: Page) {
     return {
       center: [lng, lat],
       zoom,
-      minZoom: map!.getMinZoom(),
       maxPitch: map!.getMaxPitch(),
       pitch: map!.getPitch(),
       followMode,
@@ -537,7 +536,7 @@ test('restores a map that did not follow the glider', async ({ page, app }) => {
   await waitForCamera(page);
   await page.evaluate(() => window.__updraftApp!.mapState.map!.setPitch(50));
   let before = await camera(page);
-  expect(before).toMatchObject({ followMode: false, minZoom: 6, pitch: 50 });
+  expect(before).toMatchObject({ followMode: false, pitch: 50 });
 
   await page.getByRole('link', { name: 'The task change failed or was not saved.' }).click();
   await expectInFreeMapArea(page, LARGE_TASK);

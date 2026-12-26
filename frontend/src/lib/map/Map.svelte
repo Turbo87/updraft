@@ -51,8 +51,11 @@
     __updraftTestAirspaceData?: GeoJSONSourceSpecification['data'];
   };
 
-  /** The smallest zoom of the camera. The task editor lowers it while it is open. */
-  const MIN_ZOOM = 6;
+  /**
+   * The smallest zoom of the camera. An out-and-return task of 1000 km fits on a phone in portrait. The
+   * weather view has a higher limit while it is open.
+   */
+  const MIN_ZOOM = 4;
   /**
    * The smallest zoom with an arrival subscription. The map shows the arrivals from
    * `MIN_WAYPOINT_ZOOM` on, so the first ones have time to load when the pilot zooms in.

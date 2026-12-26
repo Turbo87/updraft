@@ -17,7 +17,7 @@ import { AIRSPACE_BROWSER_FIXTURE } from '../../frontend/src/lib/map/airspace.fi
 import { waypointsFixture } from '../../frontend/src/lib/map/waypoint.fixture';
 import { settingsFixture } from '../../frontend/src/lib/settings.fixture';
 import { enteredValues, trafficRecord } from '../../frontend/src/lib/traffic.fixture';
-import { weglideGlider } from '../../frontend/src/lib/weglide.fixture';
+import { weglideFlight, weglideGlider } from '../../frontend/src/lib/weglide.fixture';
 import { test } from './app';
 
 type MapState = {
@@ -2087,6 +2087,7 @@ test('changes between the whole flight of a target and both gliders', async ({ p
 
   // The track arrives when the details open again. It does not move the map.
   await app.setWeglideFlightTrack(FLIGHT_TRACK);
+  await app.setWeglideGlider(weglideGlider({ flight: weglideFlight({ airfield: 'Ohlstadt' }) }));
   await app.emitSettings({ ognTraffic: false });
   await app.emitSettings({});
   await expect(showFlight).toBeVisible();
@@ -2098,6 +2099,15 @@ test('changes between the whole flight of a target and both gliders', async ({ p
   await showFlight.click();
   await expectFlightFit(page, visible);
   let flightCamera = await readCamera(page);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        let map = window.__updraftApp!.mapState.map!;
+        let labels = map.queryRenderedFeatures({ layers: ['flight-route-takeoff-label'] });
+        return labels.map(({ properties }) => properties.text);
+      }),
+    )
+    .toEqual([expect.stringMatching(/^Ohlstadt\n\d+:42/)]);
 
   // The map does not follow the target, and a new sheet height fits the flight again.
   let moved = { ...TRAFFIC_FAR, altitudeMslMeters: 450, positionTimeMilliseconds: 2000 };

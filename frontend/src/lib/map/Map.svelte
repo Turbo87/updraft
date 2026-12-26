@@ -61,6 +61,8 @@
   const TASK_ANCHOR = 'task-anchor';
   /** The task stays below this empty layer, and the navigation target stays above it. */
   const NAVIGATION_ANCHOR = 'navigation-anchor';
+  /** The navigation target stays below this empty layer, and the marks of a flight stay above it. */
+  const FLIGHT_MARKS_ANCHOR = 'flight-marks-anchor';
   type Props = {
     taskPoints?: TaskPoint[];
     navigation?: NavigationState | null;
@@ -341,6 +343,11 @@
             beforeId="traffic-trail"
             layout={{ visibility: 'none' }}
           />
+          <BackgroundLayer
+            id={FLIGHT_MARKS_ANCHOR}
+            beforeId="traffic-trail"
+            layout={{ visibility: 'none' }}
+          />
           <TaskRoute points={taskPoints} beforeId={NAVIGATION_ANCHOR} />
           <Traffic
             {traffic}
@@ -357,21 +364,28 @@
             ownship={position}
             distanceUnit={units.distance}
           />
-          {#if mapState.flightTrack}
+          <!--
+          The track can go away together with the mode, before the new layers are complete. An `{#if}`
+          would then give `undefined` to them.
+          -->
+          {#each mapState.flightTrack ? [mapState.flightTrack] : [] as track (track)}
             <!-- The names of the places stay readable. The blank test style has no such layer. -->
             <FlightTrack
-              track={mapState.flightTrack}
+              {track}
               colored={!importantWarning &&
                 selectedTraffic !== undefined &&
                 climbsInThermals(selectedTraffic)}
+              muted={importantWarning}
+              flight={mapState.weglideFlight}
               beforeId={testMode ? TASK_ANCHOR : 'waterway_line_label'}
+              marksBeforeId="selected-traffic-line-halo"
             />
-          {/if}
+          {/each}
           {#if navigation?.position}
             <Navigation
               position={navigation.position}
               ownship={position}
-              beforeId="selected-traffic-line-halo"
+              beforeId={FLIGHT_MARKS_ANCHOR}
             />
           {/if}
           {#if displayed}

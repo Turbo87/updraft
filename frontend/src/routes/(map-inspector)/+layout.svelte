@@ -27,6 +27,7 @@ get the state from `getMapInspector()`.
   import { isSelectingPosition, recordNavigation } from '#lib/map-inspector-history.js';
   import { mapPadding, setPaddingInPlace } from '#lib/map-padding.js';
   import { fitBounds } from '#lib/map/fit-bounds.js';
+  import { FLIGHT_MARGIN } from '#lib/map/flight-route.js';
   import { hitRadiusMeters } from '#lib/map/hit-radius.js';
   import { setMapInspector } from './map-inspector';
   import MapViewButton from './MapViewButton.svelte';
@@ -42,11 +43,6 @@ get the state from `getMapInspector()`.
    * contains their symbols and labels, and the menu button at the top.
    */
   const TRAFFIC_MARGIN: MapPadding = { top: 124, right: 64, bottom: 64, left: 64 };
-  /**
-   * The space between a whole flight and the edges of the visible map area, in CSS pixels. The menu
-   * button is at the top. The flight needs all other space, and its ends have no labels.
-   */
-  const FLIGHT_MARGIN: MapPadding = { top: 84, right: 24, bottom: 24, left: 24 };
   /** The camera shows only a target farther away, because both gliders would need a low zoom. */
   const MAX_BOTH_GLIDERS_METERS = 60_000;
 

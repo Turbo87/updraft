@@ -6,7 +6,7 @@ import type { LatLon } from '#lib/protocol/generated/LatLon.js';
  * The largest zoom of a fit. It keeps the surroundings of a small area visible, and flying gliders
  * stay in view for some time.
  */
-const MAX_ZOOM = 12;
+export const MAX_FIT_ZOOM = 12;
 
 type Options = {
   /** The part of the map that a sheet covers, from `mapPadding()`. */
@@ -32,7 +32,7 @@ export function fitBounds(
 ) {
   let camera = map.cameraForBounds(bounds, {
     bearing: map.getBearing(),
-    maxZoom: MAX_ZOOM,
+    maxZoom: MAX_FIT_ZOOM,
     absolutePadding: true,
     padding: {
       top: padding.top + margin.top,

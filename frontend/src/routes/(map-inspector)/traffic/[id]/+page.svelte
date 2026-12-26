@@ -71,6 +71,10 @@
       mapState.wholeFlight = false;
     };
   });
+  $effect.pre(() => {
+    mapState.weglideFlight = weglide.glider?.flight ?? undefined;
+    return () => (mapState.weglideFlight = undefined);
+  });
 </script>
 
 <MapSheet label={m.traffic_heading()} bind:size={inspector.size} onCoveredArea={inspector.setInset}>

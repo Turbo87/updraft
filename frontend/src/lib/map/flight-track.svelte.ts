@@ -1,7 +1,11 @@
 import type * as GeoJSON from 'geojson';
 import type { WeglideFlightTrack } from '#lib/client/index.js';
+import type { RouteLines, RoutePoint } from './flight-route';
 import type { TrafficPositionSample } from './traffic-trail';
 
+import { untrack } from 'svelte';
+
+import { OPEN_POINTS, routeLines, routePoints } from './flight-route';
 import { positionCoordinates } from './ownship';
 import { MAX_LINE_MILLISECONDS } from './traffic-trail';
 
@@ -19,6 +23,8 @@ const OLD_GLIDE_STRENGTH = 0.55;
 const OLD_CLIMB_STRENGTH = 0.8;
 /** The last hour helps most for the next decision, so the track fades mostly there. */
 const FADE_MILLISECONDS = 45 * 60 * 1000;
+
+const MINUTE_MILLISECONDS = 60 * 1000;
 
 type TrackPoint = {
   /** The time on the monotonic clock of the core. */
@@ -46,8 +52,18 @@ export type FlightTrackLines = GeoJSON.FeatureCollection<GeoJSON.LineString, Fli
 export class FlightTrack {
   /** The fade counts from this time, so that the lines do not change later. */
   #loadedAt: number;
+  /** Add this to a time on the clock of WeGlide for the time on the clock of the core. */
+  #clockDifference: number;
   #recorded: TrackPoint[][];
   #live = $state.raw<TrafficPositionSample[][]>([]);
+  /** The part of the route that the live positions do not change. */
+  #recordedRoute: RoutePoint[];
+  /** The other points of the route, from the last recorded one on. */
+  #liveRoute = $derived.by(() => {
+    let parts = [...this.#recorded, ...this.#live];
+    return routePoints(parts, Math.max(0, this.#recordedRoute.length - 1));
+  });
+  #lastMinute = $derived(Math.floor(this.#liveRoute.at(-1)!.milliseconds / MINUTE_MILLISECONDS));
 
   /** The lines of the positions from WeGlide, which stay the same. */
   readonly recordedLines: FlightTrackLines;
@@ -56,11 +72,27 @@ export class FlightTrack {
     let end = this.#recorded.at(-1)?.at(-1);
     return this.#lines(this.#live, end);
   });
+  /** The lines of the route that stay the same. The route shows the track without its circles. */
+  readonly recordedRouteLines: RouteLines;
+  /** The lines that continue the route to the last position. */
+  readonly liveRouteLines = $derived(routeLines(this.#liveRoute, 1));
+  /**
+   * The points of the whole route with their Unix time. It changes at most once each minute, because
+   * not each report must move the labels on the route.
+   */
+  readonly route = $derived.by(() => {
+    void this.#lastMinute;
+    let points = [...this.#recordedRoute.slice(0, -1), ...untrack(() => this.#liveRoute)];
+    return points.map((point): RoutePoint => {
+      return { ...point, milliseconds: point.milliseconds - this.#clockDifference };
+    });
+  });
 
   /** `loadedAt` is the current time on the clock of the core. */
   constructor({ serverUnixMilliseconds, parts }: WeglideFlightTrack, loadedAt: number) {
     let clockDifference = loadedAt - serverUnixMilliseconds;
     this.#loadedAt = loadedAt;
+    this.#clockDifference = clockDifference;
     this.#recorded = parts.map((part) =>
       part.map(({ unixMilliseconds, position, altitudeMslMeters }) => ({
         milliseconds: unixMilliseconds + clockDifference,
@@ -69,6 +101,8 @@ export class FlightTrack {
       })),
     );
     this.recordedLines = this.#lines(this.#recorded);
+    this.#recordedRoute = routePoints(this.#recorded).slice(0, -OPEN_POINTS);
+    this.recordedRouteLines = routeLines(this.#recordedRoute, 0);
   }
 
   /** The coordinates of all positions, with the oldest first. */

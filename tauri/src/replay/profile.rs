@@ -14,6 +14,7 @@ use updraft_replay::{AltitudePoint, AltitudeProfile};
 /// The time range, the altitudes, and the engine runs of a complete file. All times are Unix
 /// milliseconds in UTC.
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(Default))]
 #[serde(rename_all = "camelCase")]
 pub struct ReplayProfile {
     start: i64,

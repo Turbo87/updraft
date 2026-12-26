@@ -10,6 +10,7 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::Manager as _;
 use tauri::ipc::{Channel, CommandArg, CommandItem, InvokeError};
+use tokio::sync::watch;
 use updraft_core::{Input, Topic, Trail, TrailSample};
 
 /// Identifies a mode while the app runs.
@@ -34,6 +35,8 @@ impl FromStr for ModeId {
 pub struct Modes {
     normal: DriverHandle,
     shown: Mutex<Shown>,
+    /// The driver of the mode that the pilot sees.
+    shown_driver: watch::Sender<DriverHandle>,
     pages: Pages,
     router: TopicRouter,
     /// Serializes the start of an overlay with the changes that apply to both modes. The overlay
@@ -59,6 +62,7 @@ impl Modes {
     /// Returns an error when the operating system cannot start the thread of the router.
     pub fn start(normal: DriverHandle) -> std::io::Result<Self> {
         Ok(Self {
+            shown_driver: watch::Sender::new(normal.clone()),
             normal,
             shown: Mutex::default(),
             pages: Pages::default(),
@@ -70,6 +74,11 @@ impl Modes {
     /// The driver of normal mode.
     pub fn normal(&self) -> &DriverHandle {
         &self.normal
+    }
+
+    /// Returns a receiver for the driver of the mode that the pilot sees.
+    pub fn shown_driver(&self) -> watch::Receiver<DriverHandle> {
+        self.shown_driver.subscribe()
     }
 
     /// Waits until no other change of the setup runs, and blocks new ones until the result is
@@ -112,6 +121,7 @@ impl Modes {
     /// Shows an overlay in place of the shown mode. A previous overlay ends.
     pub fn show(&self, overlay: Overlay) {
         let mut shown = self.lock_shown();
+        self.shown_driver.send_replace(overlay.driver.clone());
         shown.overlays += 1;
         let id = ModeId(shown.overlays);
         let previous = shown.overlay.replace((id, overlay));
@@ -126,6 +136,7 @@ impl Modes {
         let Some(previous) = shown.overlay.take_if(|(shown, _)| *shown == id) else {
             return;
         };
+        self.shown_driver.send_replace(self.normal.clone());
         self.send_shown_mode(&shown);
         drop(shown);
         drop(previous);

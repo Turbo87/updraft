@@ -27,6 +27,10 @@ stores a signed file.
 verify a file. It uses the rules of `updraft_igc_signature` and adds no rules of its own. A file
 next to the DLL can replace the built-in list of revoked keys.
 
+`updraft_audio_vario` calculates the samples of the [audio vario](product/audio-vario.md) and uses no
+audio device. A thread of the shell opens the audio output with `cpal`. The audio callback runs on a
+thread of the audio system. It reads the climb from an atomic value and must not wait for a lock.
+
 Updraft does not use an HTTP server in its current application path. Remote
 clients and multiple displays are deferred. They must not shape the current
 architecture without a concrete requirement.

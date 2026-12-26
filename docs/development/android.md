@@ -7,9 +7,11 @@ plugin for foreground execution, internal GNSS, the internal barometer,
 Bluetooth SPP, microphone capture, network reports, signing keys, permissions, and
 activity lifecycle events.
 
-The app needs Android 8 (API level 26) or later. The Gradle files of the app and
-of the plugin set this level. `minSdkVersion` in `tauri/tauri.conf.json` must
-have the same value, because Tauri uses it to select the linker of the NDK.
+The app needs Android 8 (API level 26) or later. `cpal` plays the
+[audio vario](../product/audio-vario.md) with AAudio, which older versions do not
+have. The Gradle files of the app and of the plugin set this level.
+`minSdkVersion` in `tauri/tauri.conf.json` must have the same value, because Tauri
+uses it to select the linker of the NDK.
 
 ## CI build
 

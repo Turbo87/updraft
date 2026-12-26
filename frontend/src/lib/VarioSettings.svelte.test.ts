@@ -4,9 +4,25 @@ import { page } from 'vitest/browser';
 
 import VarioSettings from './VarioSettings.svelte';
 
+it('turns the audio vario on', async () => {
+  let setAudioVario = vi.fn().mockResolvedValue(undefined);
+  await render(VarioSettings, {
+    audioVario: false,
+    setAudioVario,
+    method: 'smoothed20s',
+    setMethod: async () => {},
+    energyCompensation: true,
+    setEnergyCompensation: async () => {},
+  });
+  await page.getByRole('switch', { name: 'Audio vario' }).click();
+  expect(setAudioVario).toHaveBeenCalledExactlyOnceWith(true);
+});
+
 it('selects a method and restores the authoritative value after failure', async () => {
   let setMethod = vi.fn().mockRejectedValueOnce(new Error('driver stopped'));
   let screen = await render(VarioSettings, {
+    audioVario: false,
+    setAudioVario: async () => {},
     method: 'normalizedEma',
     setMethod,
     energyCompensation: true,
@@ -35,6 +51,8 @@ it('selects a method and restores the authoritative value after failure', async 
 it('restores compensation after failure and accepts both modes', async () => {
   let setEnergyCompensation = vi.fn().mockRejectedValueOnce(new Error('driver stopped'));
   let screen = await render(VarioSettings, {
+    audioVario: false,
+    setAudioVario: async () => {},
     method: 'smoothed20s',
     setMethod: async () => {},
     energyCompensation: true,
@@ -64,6 +82,8 @@ it('keeps method and compensation saves independent', async () => {
   let method = Promise.withResolvers<void>();
   let compensation = Promise.withResolvers<void>();
   let screen = await render(VarioSettings, {
+    audioVario: false,
+    setAudioVario: async () => {},
     method: 'smoothed20s',
     setMethod: () => method.promise,
     energyCompensation: true,

@@ -37,6 +37,7 @@ is delivered.
   lifecycle, ordering, and Settings behavior.
 - [Flight data](product/flight-data.md) defines source priority, freshness,
   selection, and frontend projection.
+- [Audio vario](product/audio-vario.md) defines the tone, its climb value, and its output.
 - [Flight recording](product/flight-recording.md) defines the recording rules
   and recovery after a restart.
 - [IGC log](product/igc-log.md) defines the IGC file that Updraft writes for each flight.

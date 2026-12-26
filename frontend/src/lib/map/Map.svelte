@@ -357,16 +357,21 @@
             ownship={position}
             distanceUnit={units.distance}
           />
-          {#if mapState.flightTrack}
+          <!--
+          The track can go away together with the mode, before the new layers are complete. An `{#if}`
+          would then give `undefined` to them.
+          -->
+          {#each mapState.flightTrack ? [mapState.flightTrack] : [] as track (track)}
             <!-- The names of the places stay readable. The blank test style has no such layer. -->
             <FlightTrack
-              track={mapState.flightTrack}
+              {track}
               colored={!importantWarning &&
                 selectedTraffic !== undefined &&
                 climbsInThermals(selectedTraffic)}
+              muted={importantWarning}
               beforeId={testMode ? TASK_ANCHOR : 'waterway_line_label'}
             />
-          {/if}
+          {/each}
           {#if navigation?.position}
             <Navigation
               position={navigation.position}

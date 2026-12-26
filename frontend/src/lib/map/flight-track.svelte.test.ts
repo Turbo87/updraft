@@ -5,6 +5,7 @@ import type { TrafficPositionSample } from './traffic-trail';
 import { expect, it } from 'vitest';
 
 import { weglideTrackPoint as point } from '#lib/weglide.fixture.js';
+import { routePoints } from './flight-route';
 import { FlightTrack } from './flight-track.svelte';
 
 /** The difference between the clock of WeGlide and the clock of the core in the tests. */
@@ -98,4 +99,39 @@ it('has a gap in the live positions after 20 seconds and for a new altitude sour
     [0, 42, 43],
     ['gap', 43, 44],
   ]);
+});
+
+it('extends the route without a change of its recorded lines', () => {
+  let recorded = Array.from({ length: 21 }, (_, index) => point(30 * index));
+  let track = trackOf(620, recorded.slice(0, 10), recorded.slice(10));
+  let { recordedRouteLines } = track;
+  let length = track.route.length;
+  let recordedEnd = recordedRouteLines.features.at(-1)!.geometry.coordinates.at(-1);
+  expect(track.liveRouteLines.features[0]!.geometry.coordinates[0]).toEqual(recordedEnd);
+
+  let live = [610, 700, 1100, 1110, 1115].map((seconds) => sample(seconds));
+  for (let position of live) track.extend([position]);
+
+  expect(track.recordedRouteLines).toBe(recordedRouteLines);
+  expect(track.route.length).toBeGreaterThan(length);
+  let positions = [
+    ...recorded.map(({ unixMilliseconds }) => sample(unixMilliseconds / 1000)),
+    ...live,
+  ].map(({ milliseconds, coordinates }) => {
+    return { milliseconds: milliseconds - CLOCK_DIFFERENCE, coordinates };
+  });
+  let parts = [positions.slice(0, 23), positions.slice(23)];
+  expect(track.route).toEqual(routePoints(parts));
+  let end = track.liveRouteLines.features.at(-1)!.geometry.coordinates.at(-1);
+  expect(end).toEqual(live.at(-1)!.coordinates);
+});
+
+it('keeps the route until the next full minute', () => {
+  let track = trackOf(600, [point(0), point(600)]);
+  let { route } = track;
+
+  track.extend([sample(610)]);
+  expect(track.route).toBe(route);
+  track.extend([sample(660)]);
+  expect(track.route.at(-1)?.milliseconds).toBe(660_000);
 });

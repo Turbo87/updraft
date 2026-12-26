@@ -28,6 +28,7 @@ import { weglideTrackPoint } from '#lib/weglide.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
 import {
   COLOR_EMERALD_300,
+  COLOR_FUCHSIA_900,
   COLOR_INDIGO_700,
   COLOR_ORANGE_500,
   COLOR_RED_400,
@@ -728,7 +729,7 @@ it('shows the flight track of the open target in the colors of its traffic trail
   let other = climbingTarget('000002', 0);
   let { map, mapState } = await renderLoadedMap(positionInstruments, traffic);
   mapState.followMode = false;
-  map.jumpTo({ center: [6, 50.05], zoom: 9 });
+  map.jumpTo({ center: [6, 50.05], zoom: 13 });
   let points = [weglideTrackPoint(0), weglideTrackPoint(100, 1500)];
   let track = { serverUnixMilliseconds: 100_000, parts: [points] };
   mapState.selectedTraffic = target;
@@ -751,21 +752,99 @@ it('shows the flight track of the open target in the colors of its traffic trail
   await vi.waitFor(() => expect(map.getLayer('flight-track')).toBeUndefined(), MAP_WAIT_TIMEOUT);
 });
 
+/** Returns the color and the opacity of the first rendered line of a layer. */
+function linePaint(map: MapLibreMap, id: string) {
+  let [line] = map.queryRenderedFeatures({ layers: [id] });
+  if (line?.layer.type !== 'line') throw new Error('The layer has no lines');
+  return {
+    color: String(line.layer.paint?.['line-color']),
+    opacity: line.layer.paint?.['line-opacity'],
+  };
+}
+
+it('shows the flight track as a magenta route when the map is zoomed out', async () => {
+  let traffic = new TrafficStore();
+  let other = climbingTarget('000002', 0);
+  let { map, mapState } = await renderLoadedMap(positionInstruments, traffic);
+  mapState.followMode = false;
+  let points = [weglideTrackPoint(0), weglideTrackPoint(1000, 1500), weglideTrackPoint(1400)];
+  let track = { serverUnixMilliseconds: 1_400_000, parts: [points.slice(0, 2), points.slice(2)] };
+  mapState.selectedTraffic = climbingTarget('000001', 5);
+  mapState.flightTrack = new FlightTrack(track, 1_400_000);
+  async function expectOpacities(track: number, route: number) {
+    await vi.waitFor(() => {
+      expect(linePaint(map, 'flight-track').opacity).toBe(track);
+      expect(linePaint(map, 'flight-track-gaps').opacity).toBe(track);
+      expect(linePaint(map, 'flight-route').opacity).toBe(route);
+      expect(linePaint(map, 'flight-route-gaps').opacity).toBe(route);
+    }, MAP_WAIT_TIMEOUT);
+  }
+  // The flight of 156 km does not fit into the map at zoom 9.
+  map.jumpTo({ center: [6, 51], zoom: 9 });
+  await expectOpacities(0, 1);
+  map.jumpTo({ zoom: 9.4 });
+  await expectOpacities(1, 0);
+
+  map.jumpTo({ zoom: 8 });
+  await expectOpacities(0, 1);
+  applyTrafficPositions(traffic, 0, [{ ...other, alarmLevel: 'important' }]);
+  await vi.waitFor(() => {
+    let { color } = linePaint(map, 'flight-route-live-gaps');
+    expect(color).toBe(rgba(COLOR_SLATE_600));
+  }, MAP_WAIT_TIMEOUT);
+  applyTrafficPositions(traffic, 1, [other]);
+  await vi.waitFor(() => {
+    let { color } = linePaint(map, 'flight-route-live-gaps');
+    expect(color).toBe(rgba(COLOR_FUCHSIA_900));
+  }, MAP_WAIT_TIMEOUT);
+});
+
+it('changes to the climb colors above the zoom that shows the whole flight', async () => {
+  let { map, mapState } = await renderLoadedMap(positionInstruments);
+  mapState.followMode = false;
+  let container = map.getContainer();
+  container.style.height = '600px';
+  map.resize();
+  let points = [weglideTrackPoint(0), weglideTrackPoint(100, 1500)];
+  let track = { serverUnixMilliseconds: 100_000, parts: [points] };
+  mapState.selectedTraffic = climbingTarget('000001', 5);
+  mapState.flightTrack = new FlightTrack(track, 100_000);
+  async function expectOpacities(track: number, route: number) {
+    await vi.waitFor(() => {
+      expect(linePaint(map, 'flight-track').opacity).toBe(track);
+      expect(linePaint(map, 'flight-route-live').opacity).toBe(route);
+    }, MAP_WAIT_TIMEOUT);
+  }
+
+  // The flight of 11 km fits into the map area at zoom 11.1, and beside a sheet at zoom 9.8.
+  map.jumpTo({ center: [6, 50.05], zoom: 11.5 });
+  await expectOpacities(0, 1);
+  map.jumpTo({ padding: { top: 0, right: 0, bottom: 300, left: 0 } });
+  await expectOpacities(1, 0);
+});
+
 it('updates only the live part of the flight track after a report', async () => {
   let { map, mapState } = await renderLoadedMap(positionInstruments);
   let points = [weglideTrackPoint(0), weglideTrackPoint(100, 1500)];
   let track = new FlightTrack({ serverUnixMilliseconds: 100_000, parts: [points] }, 100_000);
   mapState.flightTrack = track;
   let source = (id: string) => map.getSource<GeoJSONSource>(id);
-  await vi.waitFor(() => expect(source('flight-track-live')).toBeDefined(), MAP_WAIT_TIMEOUT);
-  let recorded = vi.spyOn(source('flight-track')!, 'setData');
-  let live = vi.spyOn(source('flight-track-live')!, 'setData');
+  await vi.waitFor(() => {
+    expect(source('flight-track-live')).toBeDefined();
+    expect(source('flight-route-live')).toBeDefined();
+  }, MAP_WAIT_TIMEOUT);
+  let recorded = ['flight-track', 'flight-route'].map((id) => vi.spyOn(source(id)!, 'setData'));
+  let live = ['flight-track-live', 'flight-route-live'].map((id) =>
+    vi.spyOn(source(id)!, 'setData'),
+  );
 
   track.extend([
     { milliseconds: 101_000, coordinates: [6, 51], altitudeMeters: 1500, sourceChanges: 0 },
   ]);
-  await vi.waitFor(() => expect(live).toHaveBeenCalledOnce());
-  expect(recorded).not.toHaveBeenCalled();
+  await vi.waitFor(() => {
+    for (let setData of live) expect(setData).toHaveBeenCalledOnce();
+  });
+  for (let setData of recorded) expect(setData).not.toHaveBeenCalled();
 });
 
 it('hides the traffic without a warning in the view of a whole flight', async () => {
@@ -1711,6 +1790,23 @@ it('removes the traffic of the previous mode and keeps the order of the layers',
   await vi.waitFor(() => expect(map.getLayersOrder()).toEqual(layers), MAP_WAIT_TIMEOUT);
   expect(source()).not.toBe(previous);
   expect(await features()).toEqual([]);
+});
+
+it('shows the layers of the next mode when the flight track goes away with the mode', async () => {
+  let { map, mapState, view } = await renderLoadedMap(positionInstruments);
+  mapState.flightTrack = new FlightTrack(
+    { serverUnixMilliseconds: 100_000, parts: [[weglideTrackPoint(0), weglideTrackPoint(100)]] },
+    0,
+  );
+  await vi.waitFor(() => expect(map.getLayer('flight-route')).toBeDefined(), MAP_WAIT_TIMEOUT);
+
+  let changed = view.rerender({ modeNumber: 2 });
+  mapState.flightTrack = undefined;
+  await changed;
+  await vi.waitFor(() => {
+    expect(map.getLayer('ownship-symbol')).toBeDefined();
+    expect(map.getLayer('flight-route')).toBeUndefined();
+  }, MAP_WAIT_TIMEOUT);
 });
 
 it('keeps the order of the target, task, and airspace layers that appear late', async () => {

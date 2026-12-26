@@ -632,18 +632,31 @@ If a glider flew more than once today, the track shows all its flights. The take
 then the one of the first flight. Updraft cannot find each landing, because it can be in a gap of the
 reception.
 
-The track has the climb colors of the trails, and level flight up to 0.3 m/s is grey. Each line has the
-average climb of a part in which the altitude stays within 15 m of a steady climb. Thus circles and
-gusts do not make stripes. Older parts are paler, mostly in the last hour before the details opened.
+The look of the track depends on the zoom. Close up, it has the climb colors. Zoomed out, it is a
+[route](#route-of-the-flight). The change is at 0.6 zoom levels above the zoom that shows the whole
+flight, but not below zoom 9, because circles are only dots there.
+
+Close up, the track has the climb colors of the trails, and level flight up to 0.3 m/s is grey. Each
+line has the average climb of a part in which the altitude stays within 15 m of a steady climb. Thus
+circles and gusts do not make stripes. Older parts are paler, mostly in the last hour before the details opened.
 Climbs keep more of their color than glides, because a pale climb would look like a weak climb.
 
 More than 20 seconds without a position are a gap, as is a change of the altitude source. The change
-from the record to the traffic reports also counts as a gap, because their altitudes can differ. A gap
-has a grey dotted line, because the flight path or the climb is not known.
+from the record to the traffic reports also counts as a gap, because their altitudes can differ. Close
+up, a gap has a grey dotted line, because the flight path or the climb is not known.
 
-The [setting](settings.md) for the trails does not change the track. Like the trails, the track is grey
-for traffic types without a climb in the label, and during an important or urgent warning. It is below
-the names of the places, the airspaces, and all trails.
+The [setting](settings.md) for the trails does not change the track. Close up, the track is grey like
+the trails for traffic types without a climb in the label. It is also grey during an important or
+urgent warning. It is below the names of the places, the airspaces, and all trails.
+
+### Route of the flight
+
+The route shows where the glider flew, without its circles. It is a magenta line that is darker toward
+the glider. Each point is an average over 4 minutes of the flight, so the route cuts a turn point by
+1 to 2 km.
+
+Gaps are common, so the route goes straight through a gap of up to 5 minutes. A longer gap has a dotted
+line. All traffic types have the same color. During an important or urgent warning, the route is grey.
 
 ## Whole flight
 

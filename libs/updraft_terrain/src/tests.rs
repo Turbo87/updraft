@@ -13,7 +13,11 @@ fn reuses_decoded_tiles() {
     let mut terrain = TerrainReader::default();
     let file = TerrainFile {
         connection,
-        coverage: Some((1, 0, 0)),
+        coverage: Some(TerrainCoverage {
+            tile_size: 1,
+            min_zoom: 0,
+            max_zoom: 0,
+        }),
         attributions: Vec::new(),
     };
     terrain.files.insert("a".into(), file);

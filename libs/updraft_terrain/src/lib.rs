@@ -40,7 +40,7 @@ pub struct TerrainMetadata {
 }
 
 /// The common square tile size and combined inclusive zoom range.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TerrainCoverage {
     pub tile_size: usize,
     pub min_zoom: u32,
@@ -50,7 +50,7 @@ pub struct TerrainCoverage {
 #[derive(Debug)]
 struct TerrainFile {
     connection: Connection,
-    coverage: Option<(usize, u32, u32)>,
+    coverage: Option<TerrainCoverage>,
     attributions: Vec<String>,
 }
 
@@ -79,7 +79,7 @@ impl TerrainReader {
             .files
             .iter()
             .filter(|(id, _)| **id != name)
-            .find_map(|(_, file)| file.coverage.map(|(size, _, _)| size));
+            .find_map(|(_, file)| file.coverage.map(|coverage| coverage.tile_size));
         let file = open_terrain(path, tile_size)?;
         self.files.insert(name, file);
         self.decoded.invalidate_all();
@@ -101,16 +101,12 @@ impl TerrainReader {
     /// Combines validated metadata without reading the files again.
     pub fn metadata(&self) -> TerrainMetadata {
         let mut attributions = Vec::new();
-        let mut coverage: Option<(usize, u32, u32)> = None;
+        let mut combined: Option<TerrainCoverage> = None;
         for file in self.files.values() {
-            if let Some((size, minzoom, maxzoom)) = file.coverage {
-                match &mut coverage {
-                    Some((_, min, max)) => {
-                        *min = (*min).min(minzoom);
-                        *max = (*max).max(maxzoom);
-                    }
-                    None => coverage = Some((size, minzoom, maxzoom)),
-                }
+            if let Some(coverage) = file.coverage {
+                let combined = combined.get_or_insert(coverage);
+                combined.min_zoom = combined.min_zoom.min(coverage.min_zoom);
+                combined.max_zoom = combined.max_zoom.max(coverage.max_zoom);
             }
             for value in &file.attributions {
                 if !attributions.contains(value) {
@@ -119,11 +115,7 @@ impl TerrainReader {
             }
         }
         TerrainMetadata {
-            coverage: coverage.map(|(tile_size, min_zoom, max_zoom)| TerrainCoverage {
-                tile_size,
-                min_zoom,
-                max_zoom,
-            }),
+            coverage: combined,
             attributions,
         }
     }
@@ -145,7 +137,7 @@ impl TerrainReader {
             self.files.values().any(|source| {
                 source
                     .coverage
-                    .is_some_and(|(_, min, max)| (min..=max).contains(z))
+                    .is_some_and(|coverage| (coverage.min_zoom..=coverage.max_zoom).contains(z))
             })
         }) {
             let count = 1_u32 << z;
@@ -264,17 +256,21 @@ fn open_terrain(path: &Path, tile_size: Option<usize>) -> Result<TerrainFile> {
         .prepare_cached(TILE_METADATA_QUERY)?
         .query_row([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
         .optional()?;
-    let coverage = if let Some((data, minzoom, maxzoom)) = tile_metadata {
+    let coverage = if let Some((data, min_zoom, max_zoom)) = tile_metadata {
         let image_type = imagesize::image_type(&data)?;
         ensure!(image_type == ImageType::Webp, "Terrain tiles must use WebP");
         let ImageSize { width, height } = imagesize::blob_size(&data)?;
         ensure!(width == height, "Terrain tiles must be square");
-        ensure!(maxzoom < 32, "Terrain zoom levels must be below 32");
+        ensure!(max_zoom < 32, "Terrain zoom levels must be below 32");
         ensure!(
             tile_size.is_none_or(|size| size == width),
             "Terrain files must use the same tile size"
         );
-        Some((width, minzoom, maxzoom))
+        Some(TerrainCoverage {
+            tile_size: width,
+            min_zoom,
+            max_zoom,
+        })
     } else {
         None
     };

@@ -3,7 +3,7 @@ use super::tiles::tiles_around;
 use super::*;
 use crate::test_support::{invoke, modes, spawn_driver};
 use crate::viewport::viewport;
-use claims::{assert_err, assert_le, assert_ok, assert_some, assert_some_eq};
+use claims::{assert_err, assert_le, assert_ok, assert_ok_eq, assert_some, assert_some_eq};
 use serde_json::json;
 use tempfile::TempDir;
 use time::format_description::well_known::Rfc3339;
@@ -206,7 +206,6 @@ fn image(time: OffsetDateTime) -> Option<ShownImage> {
             zoom: 7,
             x: 67,
             y: 43,
-            bounds: NEAR.bounds(),
         }],
     })
 }
@@ -660,8 +659,8 @@ async fn the_viewport_command_opens_and_closes_the_view() {
     assert_eq!(selected(), None);
 }
 
-#[test]
-fn serves_loaded_tiles() {
+#[tokio::test]
+async fn serves_loaded_tiles() {
     let service = Arc::new(assert_ok!(LayerService::new(Layer::Satellite)));
     let tile = NEAR;
     let image = TileImage {
@@ -673,18 +672,20 @@ fn serves_loaded_tiles() {
     let app = tauri::test::mock_app();
     app.manage(layers(service));
 
-    let get = |path: &str| weather_resource_response(app.handle(), Layer::Satellite, path);
+    let get = |path: &str| {
+        weather_resource_response(app.handle().clone(), Layer::Satellite, path.to_owned())
+    };
     let milliseconds = NEWEST.unix_timestamp() * 1000;
-    let response = get(&format!("{milliseconds}/7/67/43"));
+    let response = get(&format!("{milliseconds}/7/67/43")).await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.headers()[header::CONTENT_TYPE], "image/jpeg");
     assert_eq!(response.body(), b"tile");
     assert_eq!(
-        get(&format!("{milliseconds}/7/67/44")).status(),
+        get(&format!("{milliseconds}/7/67/44")).await.status(),
         StatusCode::NOT_FOUND
     );
     for path in ["", "now/7/67/43", "0/7/67", "0/7/67/43/1", "0/7/-1/43"] {
-        assert_eq!(get(path).status(), StatusCode::BAD_REQUEST, "{path}");
+        assert_eq!(get(path).await.status(), StatusCode::BAD_REQUEST, "{path}");
     }
 }
 
@@ -739,15 +740,33 @@ async fn loads_rain_from_the_second_host_when_the_first_one_fails() {
         zoom: 0,
         x: 3,
         y: 7,
-        bounds: Opera::bounds(RAIN_TILE),
     };
     assert_eq!(image.tiles, [expected]);
     assert_eq!(image.unix_milliseconds % (5 * 60 * 1000), 0);
     let time = assert_ok!(image_time(image.unix_milliseconds));
     let tile = RAIN_TILE;
     let image = assert_some!(service.images().get(ImageTile { time, tile }).cloned());
-    assert_eq!(image.media_type, "image/png");
-    assert!(image.bytes.starts_with(b"\x89PNG"));
+    assert_ok_eq!(updraft_opera::reduce(OPERA_BLOCK), image.bytes);
+
+    // The map tile contains the block and other blocks that are not loaded.
+    let app = tauri::test::mock_app();
+    app.manage(WeatherLayers::new(
+        Arc::new(assert_ok!(LayerService::new(Layer::Satellite))),
+        service,
+    ));
+    let milliseconds = time.unix_timestamp() * 1000;
+    let get = |tile| {
+        let path = format!("{milliseconds}/{tile}");
+        weather_resource_response(app.handle().clone(), Layer::Rain, path)
+    };
+    let response = get("6/33/23").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CONTENT_TYPE], "image/png");
+    assert!(response.body().starts_with(b"\x89PNG"));
+    // The first tile has no loaded block, and the second one has an unsupported zoom level.
+    for tile in ["6/33/20", "5/16/11"] {
+        assert_eq!(get(tile).await.status(), StatusCode::NOT_FOUND, "{tile}");
+    }
 }
 
 #[tokio::test]

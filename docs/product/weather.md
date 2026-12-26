@@ -204,8 +204,12 @@ coverage. Areas without lines and without a colour have no rain.
 ### Blocks
 
 The files are GeoTIFF files with blocks of 512 × 512 cells. The shell loads the first 8 KiB of a file,
-which contain the positions of the blocks, and then only the necessary blocks. It renders each block
-as one image for the map. These are the tiles of the rain layer.
+which contain the positions of the blocks, and then only the necessary blocks. These are the tiles of
+the rain layer. The shell stores only the colours of their cells.
+
+For the map, the shell renders Web Mercator tiles from the loaded blocks. In Central Europe, a pixel
+of these tiles is about 390 m wide, and about 780 m below map zoom 5. Both are smaller than a cell, so
+the rain keeps its detail of 1 km at each zoom. While blocks are missing, the tiles have gaps.
 
 The shell loads the blocks that cover 300 km in each direction around the ownship, usually four of
 them, and the blocks of the visible map while the view is open. The blocks have a fixed grid, and the

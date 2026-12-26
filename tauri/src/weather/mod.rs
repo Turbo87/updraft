@@ -76,14 +76,13 @@ struct ShownImage {
     tiles: Vec<ShownTile>,
 }
 
-/// A loaded tile, which the frontend requests by its [`Tile`] coordinates.
+/// A loaded satellite tile, which the frontend requests by its [`Tile`] coordinates, or a loaded block
+/// of the rain radar file.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 struct ShownTile {
     zoom: u32,
     x: u32,
     y: u32,
-    /// The west, south, east, and north edge in degrees.
-    bounds: [f64; 4],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -180,6 +179,26 @@ impl LayerService {
 
     fn images(&self) -> MutexGuard<'_, LayerImages> {
         self.images.lock().expect("no code panics with this lock")
+    }
+
+    /// Returns a Web Mercator map tile, or `None` if it is not loaded.
+    async fn map_tile(self: Arc<Self>, ImageTile { time, tile }: ImageTile) -> Option<TileImage> {
+        if let Source::Eumetview(_) = self.source {
+            return self.images().get(ImageTile { time, tile }).cloned();
+        }
+        let render = move || {
+            Opera::render(tile, |tile| {
+                let images = self.images();
+                Some(images.get(ImageTile { time, tile })?.bytes.clone())
+            })
+        };
+        let rendered = tauri::async_runtime::spawn_blocking(render).await;
+        rendered
+            .expect("the rendering does not panic")
+            .unwrap_or_else(|error| {
+                tracing::warn!(?error, ?tile, "Could not render the rain");
+                None
+            })
     }
 
     /// Returns the visible map, or `None` while the weather view is closed.
@@ -453,7 +472,6 @@ impl Loader {
                     zoom: tile.zoom,
                     x: tile.x,
                     y: tile.y,
-                    bounds: self.service.source.bounds(tile),
                 })
                 .collect(),
         };
@@ -665,20 +683,22 @@ pub fn select_weather_image(
     Ok(())
 }
 
-/// Serves a loaded tile of `layer` for a path of the form `{unixMilliseconds}/{zoom}/{x}/{y}`.
+/// Serves a Web Mercator map tile of `layer` for a path of the form
+/// `{unixMilliseconds}/{zoom}/{x}/{y}`.
 ///
-/// The status is 400 for an invalid path and 404 for a tile that is not loaded.
-pub fn weather_resource_response<R: tauri::Runtime>(
-    app: &AppHandle<R>,
+/// The status is 400 for an invalid path and 404 for a tile that is not loaded. A tile with rain can
+/// have gaps until all of its blocks are loaded.
+pub async fn weather_resource_response<R: tauri::Runtime>(
+    app: AppHandle<R>,
     layer: Layer,
-    path: &str,
+    path: String,
 ) -> Response<Vec<u8>> {
-    let layers = app.state::<WeatherLayers>();
-    let response = match image_tile(path) {
-        Some(tile) => match layers.get(layer).service.images().get(tile) {
-            Some(image) => Response::builder()
-                .header(header::CONTENT_TYPE, &image.media_type)
-                .body(image.bytes.clone()),
+    let service = app.state::<WeatherLayers>().get(layer).service.clone();
+    let response = match image_tile(&path) {
+        Some(tile) => match service.map_tile(tile).await {
+            Some(TileImage { media_type, bytes }) => Response::builder()
+                .header(header::CONTENT_TYPE, media_type)
+                .body(bytes),
             None => Response::builder()
                 .status(StatusCode::NOT_FOUND)
                 .body(Vec::new()),

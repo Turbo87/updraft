@@ -17,10 +17,10 @@ const OWNSHIP: GpsInstruments = {
 };
 
 /** The satellite tile that contains the ownship. */
-const TILES: WeatherTile[] = [{ zoom: 7, x: 66, y: 42, bounds: [5.625, 50.736, 8.4375, 52.483] }];
+const TILES: WeatherTile[] = [{ zoom: 7, x: 66, y: 42 }];
 
-/** A tile of the rain, which has no zoom levels. */
-const RAIN_TILES: WeatherTile[] = [{ ...TILES[0], zoom: 0, x: 3, y: 5 }];
+/** The block of the radar file that contains the ownship. */
+const BLOCKS: WeatherTile[] = [{ zoom: 0, x: 3, y: 5 }];
 
 /** A white pixel. */
 const IMAGE = Buffer.from(
@@ -111,7 +111,7 @@ test('shows rain above the satellite image and turns the layers off', async ({ p
   let newest = now - 20 * 60_000;
   let rainTime = newest + 5 * 60_000;
   function emit(layer: WeatherLayer, unixMilliseconds: number, past: number[]) {
-    let tiles = layer === 'rain' ? RAIN_TILES : TILES;
+    let tiles = layer === 'rain' ? BLOCKS : TILES;
     let pastImages = past.map((unixMilliseconds) => ({ unixMilliseconds, tiles, gaps: null }));
     let status = { image: { unixMilliseconds, tiles }, pastImages, problem: null };
     return page.evaluate(
@@ -131,7 +131,7 @@ test('shows rain above the satellite image and turns the layers off', async ({ p
   await expect(status).toContainText(/Satellite \d\d:\d\d UTC\s*Rain \d\d:\d\d UTC/);
   await expect
     .poll(weatherLayers)
-    .toEqual([`satellite-${newest}-7-66-42`, `rain-${rainTime}-0-3-5`]);
+    .toEqual([`satellite-${newest}-7-66-42`, `rain-${rainTime}-${BLOCKS.length}`]);
 
   // Both layers have this time.
   let slider = page.getByRole('slider');
@@ -139,7 +139,9 @@ test('shows rain above the satellite image and turns the layers off', async ({ p
   await expect(status).toHaveText(/^\s*\d\d:\d\d UTC\s*$/);
   await slider.fill('0');
   let past = newest - 600_000;
-  await expect.poll(weatherLayers).toEqual([`satellite-${past}-7-66-42`, `rain-${past}-0-3-5`]);
+  await expect
+    .poll(weatherLayers)
+    .toEqual([`satellite-${past}-7-66-42`, `rain-${past}-${BLOCKS.length}`]);
 
   let fake = () =>
     page.evaluate(() => {

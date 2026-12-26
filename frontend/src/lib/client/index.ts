@@ -97,16 +97,20 @@ export type WeatherLayer = 'satellite' | 'rain';
 export type WeatherImage = {
   /** The UTC of the image. */
   unixMilliseconds: number;
+  /** The loaded satellite tiles, or the loaded blocks of the radar file. */
   tiles: WeatherTile[];
 };
-/** A loaded tile of an image, which the map requests by its coordinates. */
+/**
+ * The Web Mercator coordinates of a satellite tile, or the position of a block in the radar file.
+ *
+ * The map requests satellite tiles by these coordinates. For rain, it requests Web Mercator tiles that
+ * the shell renders from the blocks.
+ */
 export type WeatherTile = {
-  /** The Web Mercator zoom level of a satellite tile, and 0 for a tile with rain. */
+  /** The zoom level of a satellite tile, and 0 for a block. */
   zoom: number;
   x: number;
   y: number;
-  /** The west, south, east, and north edge in degrees. */
-  bounds: [number, number, number, number];
 };
 /** The visible part of the map in the weather view. */
 export type WeatherViewport = { bounds: MapViewport; zoom: number };

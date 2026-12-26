@@ -48,18 +48,6 @@ impl Tile {
         let north = HALF_WORLD_METERS - f64::from(self.y) * size;
         [west, north - size, west + size, north]
     }
-
-    /// Returns the west, south, east, and north edge in degrees.
-    pub fn bounds(self) -> [f64; 4] {
-        let Self { zoom, x, y } = self;
-        let columns = f64::from(columns(zoom));
-        let longitude = |x| f64::from(x) / columns * 360. - 180.;
-        let latitude = |y| {
-            let projected = PI * (1. - 2. * f64::from(y) / columns);
-            projected.sinh().atan().to_degrees()
-        };
-        [longitude(x), latitude(y + 1), longitude(x + 1), latitude(y)]
-    }
 }
 
 /// Returns the tiles that cover about 300 km in each direction, from the ownship outward.
@@ -247,19 +235,6 @@ mod tests {
         assert!(coarse.overlaps(fine));
         assert!(!fine.overlaps(next));
         assert!(!coarse.overlaps(next));
-    }
-
-    #[test]
-    fn returns_the_bounds_of_a_tile() {
-        for (zoom, x, y, expected) in [
-            (7, 66, 43, [5.625, 48.922_499_264, 8.4375, 50.736_455_137]),
-            (5, 16, 10, [0., 48.922_499_264, 11.25, 55.776_573_019]),
-        ] {
-            let bounds = Tile { zoom, x, y }.bounds();
-            for (edge, expected) in bounds.into_iter().zip(expected) {
-                assert_relative_eq!(edge, expected, epsilon = 1e-6);
-            }
-        }
     }
 
     #[test]

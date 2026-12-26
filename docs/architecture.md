@@ -302,11 +302,13 @@ The shell owns the files that the app downloads, and their storage, requests, an
 - `weather` loads the [satellite images](product/weather.md#satellite-images) and the
   [rain](product/weather.md#rain). Each layer has its own loader, source, and tile grid, and stores
   its tiles in `satellite.sqlite` or `rain.sqlite` in the app data directory. A setting selects
-  whether both also load images while the weather view is closed. The shell serves the loaded tiles
-  from memory under `updraft://localhost/satellite/` and `updraft://localhost/rain/`. One status
-  channel for each layer tells the frontend which images it can show, and which tiles they have with
-  their position. The synchronous `updraft_opera` crate reads and renders the rain radar files on a
-  blocking worker.
+  whether both also load images while the weather view is closed. The shell serves the loaded
+  satellite tiles from memory under `updraft://localhost/satellite/`. Under
+  `updraft://localhost/rain/`, it serves map tiles that it renders from the loaded blocks of the rain
+  radar files. The synchronous `updraft_opera` crate reads the blocks and renders the map tiles on
+  blocking workers. One status channel for each layer tells the frontend which images it can show, and
+  which tiles or blocks they have. The frontend requests the map tiles of the rain again after each
+  change of the blocks.
 
 These rules apply to the basemaps and the terrain:
 

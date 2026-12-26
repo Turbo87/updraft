@@ -83,7 +83,7 @@ impl Layout {
     ///
     /// The range is empty for a block that the file omits, because it has no radar coverage.
     pub fn byte_range(&self, block: Block) -> Range<u64> {
-        self.blocks[(block.row() * COLUMNS + block.column()) as usize].clone()
+        self.blocks[block.index()].clone()
     }
 }
 

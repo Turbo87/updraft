@@ -61,14 +61,6 @@ impl Source {
             Self::Opera(_) => Opera::visible_tiles(map.bounds),
         }
     }
-
-    /// Returns the west, south, east, and north edge of a tile in degrees.
-    pub fn bounds(&self, tile: Tile) -> [f64; 4] {
-        match self {
-            Self::Eumetview(_) => tile.bounds(),
-            Self::Opera(_) => Opera::bounds(tile),
-        }
-    }
 }
 
 /// Returns whether a request failed without a response from the server.

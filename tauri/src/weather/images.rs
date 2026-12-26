@@ -31,7 +31,7 @@ pub struct ImageTile {
     pub tile: Tile,
 }
 
-/// The encoded image of a tile with its media type.
+/// The data of a tile with its media type: an encoded image, or the cells of a block with rain.
 #[derive(Clone, Debug)]
 pub struct TileImage {
     pub media_type: String,

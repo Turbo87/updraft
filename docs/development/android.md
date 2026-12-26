@@ -7,6 +7,10 @@ plugin for foreground execution, internal GNSS, the internal barometer,
 Bluetooth SPP, microphone capture, network reports, signing keys, permissions, and
 activity lifecycle events.
 
+The app needs Android 8 (API level 26) or later. The Gradle files of the app and
+of the plugin set this level. `minSdkVersion` in `tauri/tauri.conf.json` must
+have the same value, because Tauri uses it to select the linker of the NDK.
+
 ## CI build
 
 CI builds one debug APK for the `aarch64` target and runs the plugin unit tests.
@@ -230,8 +234,8 @@ flags through a Tauri channel. The reports do not depend on the foreground
 session or an activity. They continue for the life of the process. The manifest
 declares `ACCESS_NETWORK_STATE`, which does not show a prompt.
 
-Android 8 and older cannot report a suspended network. Android 9 and older
-cannot report a blocked network. The plugin then reports these flags as false.
+Android 8 cannot report a suspended network. Android 8 and 9 cannot report a
+blocked network. The plugin then reports these flags as false.
 
 ## Signing keys
 

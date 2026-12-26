@@ -25,7 +25,7 @@ android {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         manifestPlaceholders["updraftApplicationLabel"] = "Updraft"
         applicationId = "aero.updraft"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

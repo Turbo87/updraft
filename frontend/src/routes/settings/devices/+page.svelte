@@ -12,8 +12,8 @@
   async function updateBondedBluetoothDevices(): Promise<void> {
     try {
       bondedBluetoothDevices = await client.getBondedBluetoothDevices();
-    } catch (error) {
-      console.error('Failed to query bonded Bluetooth devices', error);
+    } catch {
+      // The command logs its failure.
     }
   }
 

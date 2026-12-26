@@ -380,6 +380,9 @@ async fn activation_rejects_unknown_sources_and_concurrent_mutations() {
             expected
         );
     }
+    let logs = tracing_test::internal::global_buf().lock().unwrap().clone();
+    let logs = String::from_utf8_lossy(&logs);
+    assert!(logs.contains("Rejected a waypoint import because another change is active"));
 }
 
 #[cfg(unix)]

@@ -34,11 +34,10 @@ type Inputs = {
   client: UpdraftClient;
   /** The selected position. `null` for invalid route coordinates. */
   position: () => LatLon | null;
-  /**
-   * The search radius for waypoints and traffic in meters. `undefined` until
-   * it is known.
-   */
-  hitRadiusMeters: () => number | undefined;
+  /** The search radius for waypoints in meters. `undefined` until it is known. */
+  waypointRadiusMeters: () => number | undefined;
+  /** The search radius for traffic in meters. `undefined` until it is known. */
+  trafficRadiusMeters: () => number | undefined;
   /**
    * The terrain elevation at the selected position in meters MSL, `null`
    * without terrain, or `undefined` until it is known.
@@ -104,7 +103,7 @@ export class MapInspection {
 
     $effect(() => {
       let position = inputs.position();
-      let radius = inputs.hitRadiusMeters();
+      let radius = inputs.waypointRadiusMeters();
       void this.#airspaceGeneration;
       void this.#waypointGeneration;
       this.#search = LOADING;
@@ -115,7 +114,7 @@ export class MapInspection {
 
     $effect(() => {
       let position = inputs.position();
-      let radius = inputs.hitRadiusMeters();
+      let radius = inputs.trafficRadiusMeters();
       void inputs.modeNumber();
       this.#traffic = LOADING;
       if (!position || radius === undefined || !inputs.traffic.initialized) return;
@@ -136,9 +135,9 @@ export class MapInspection {
   }
 
   /** Searches once. The returned function discards a result that arrives later. */
-  #findFeatures(position: LatLon, radiusMeters: number): () => void {
+  #findFeatures(position: LatLon, waypointRadiusMeters: number): () => void {
     let active = true;
-    this.#inputs.client.nearbyFeatures(position, radiusMeters).then(
+    this.#inputs.client.nearbyFeatures(position, waypointRadiusMeters).then(
       (features) => {
         if (active) this.#search = { type: 'ready', features };
       },

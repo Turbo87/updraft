@@ -28,7 +28,7 @@ get the state from `getMapInspector()`.
   import { mapPadding, setPaddingInPlace } from '#lib/map-padding.js';
   import { fitBounds } from '#lib/map/fit-bounds.js';
   import { FLIGHT_MARGIN } from '#lib/map/flight-route.js';
-  import { hitRadiusMeters } from '#lib/map/hit-radius.js';
+  import { hitRadiusMeters, waypointRadiusMeters } from '#lib/map/hit-radius.js';
   import { setMapInspector } from './map-inspector';
   import MapViewButton from './MapViewButton.svelte';
   import { InspectionArrivals } from './nearby/[latitude]/[longitude]/arrivals.svelte';
@@ -73,17 +73,22 @@ get the state from `getMapInspector()`.
     return parseNearbyRouteCoordinates(latitude, longitude);
   });
   /**
-   * The search radius around the selected position in meters, or `undefined`
-   * without a map. It uses the zoom at the time of the selection, so a later
+   * The search radii around the selected position in meters, or `undefined`
+   * without a map. They use the zoom at the time of the selection, so a later
    * zoom keeps the results. The end of open details restores an earlier zoom
    * before the new position arrives, so a map tap records its zoom.
    */
-  const selectedRadius = $derived.by(() => {
+  const selectedRadii = $derived.by(() => {
     let map = mapState.map;
     if (!map || !selectedPosition) return undefined;
     // The open details have another page state, but must not change the results.
     let zoom = untrack(() => page.state.tapZoom) ?? map.getZoom();
-    return hitRadiusMeters(selectedPosition.latitudeDegrees, zoom);
+    let { latitudeDegrees } = selectedPosition;
+    return {
+      waypoints: waypointRadiusMeters(latitudeDegrees, zoom),
+      // The map shows traffic at each zoom, so a tap finds what the finger covers.
+      traffic: hitRadiusMeters(latitudeDegrees, zoom),
+    };
   });
   const positionInspector = new PositionInspector({
     client,
@@ -93,7 +98,8 @@ get the state from `getMapInspector()`.
   const inspection = new MapInspection({
     client,
     position: () => selectedPosition,
-    hitRadiusMeters: () => selectedRadius,
+    waypointRadiusMeters: () => selectedRadii?.waypoints,
+    trafficRadiusMeters: () => selectedRadii?.traffic,
     groundElevation: () => positionInspector.current?.terrainElevationMeters,
     modeNumber: () => app.modeNumber,
     airspace,

@@ -126,6 +126,11 @@ Traffic results come from the current targets and match within the same radius. 
 zoom at the time of the selection converts the 24 pixels to a ground distance. A later
 pan or zoom keeps the results. The distance is for a map without tilt.
 
+Below zoom 6, the map shows no waypoints. The radius for waypoints then stays at the
+distance of zoom 6, which is about 19 km at a latitude of 50 degrees. At zoom 4, it would
+otherwise be about 75 km. The radius for traffic is always 24 pixels, because the map shows
+traffic at each zoom.
+
 The airspace and waypoint results load again when one of the two catalogs changes.
 After a failed search, the waypoint section shows an error and the airspace section
 does not show. Catalog changes invalidate old airspace detail links.

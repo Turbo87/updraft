@@ -17,7 +17,8 @@ import { MapInspection } from './inspection.svelte';
 
 const POSITION: LatLon = { latitudeDegrees: 50.823, longitudeDegrees: 6.186 };
 const OTHER_POSITION: LatLon = { latitudeDegrees: 50.84, longitudeDegrees: 6.19 };
-const RADIUS_METERS = 1000;
+const WAYPOINT_RADIUS_METERS = 800;
+const TRAFFIC_RADIUS_METERS = 1000;
 const METERS_PER_DEGREE = 111_195;
 const LOADING = { type: 'loading' };
 
@@ -40,17 +41,25 @@ function setup() {
     });
   let inputs = $state<{
     position: LatLon | null;
-    radius: number | undefined;
+    waypointRadius: number | undefined;
+    trafficRadius: number | undefined;
     /** The position inspection, like the route page passes it. */
     ground: { elevation: number | null } | undefined;
     modeNumber: number;
-  }>({ position: POSITION, radius: RADIUS_METERS, ground: { elevation: null }, modeNumber: 1 });
+  }>({
+    position: POSITION,
+    waypointRadius: WAYPOINT_RADIUS_METERS,
+    trafficRadius: TRAFFIC_RADIUS_METERS,
+    ground: { elevation: null },
+    modeNumber: 1,
+  });
   let inspection!: MapInspection;
   dispose = $effect.root(() => {
     inspection = new MapInspection({
       client,
       position: () => inputs.position,
-      hitRadiusMeters: () => inputs.radius,
+      waypointRadiusMeters: () => inputs.waypointRadius,
+      trafficRadiusMeters: () => inputs.trafficRadius,
       groundElevation: () => inputs.ground?.elevation,
       modeNumber: () => inputs.modeNumber,
       airspace,
@@ -122,16 +131,16 @@ function ids(result: MapInspection['airspaces'] | MapInspection['waypoints']) {
 describe('search', () => {
   it('waits for the stores and the radius', () => {
     let { airspace, waypoints, inputs, inspection, nearbyFeatures } = setup();
-    inputs.radius = undefined;
+    inputs.waypointRadius = undefined;
     setGeneration(airspace, 1);
     setGeneration(waypoints, 1);
     expect(nearbyFeatures).not.toHaveBeenCalled();
     expect(inspection.airspaces).toEqual(LOADING);
     expect(inspection.waypoints).toEqual(LOADING);
 
-    inputs.radius = RADIUS_METERS;
+    inputs.waypointRadius = WAYPOINT_RADIUS_METERS;
     flushSync();
-    expect(nearbyFeatures).toHaveBeenCalledExactlyOnceWith(POSITION, RADIUS_METERS);
+    expect(nearbyFeatures).toHaveBeenCalledExactlyOnceWith(POSITION, WAYPOINT_RADIUS_METERS);
   });
 
   it('does not search without a position', () => {
@@ -146,7 +155,7 @@ describe('search', () => {
     let { inputs, inspection, nearbyFeatures, searches } = setupSearch();
     inputs.position = OTHER_POSITION;
     flushSync();
-    expect(nearbyFeatures).toHaveBeenLastCalledWith(OTHER_POSITION, RADIUS_METERS);
+    expect(nearbyFeatures).toHaveBeenLastCalledWith(OTHER_POSITION, WAYPOINT_RADIUS_METERS);
 
     await answer(searches[0], { waypoints: [waypointFeature('old')] });
     expect(inspection.waypoints).toEqual(LOADING);
@@ -283,11 +292,11 @@ describe('traffic', () => {
     let { traffic, inputs, inspection } = setup();
     expect(inspection.traffic).toEqual(LOADING);
 
-    inputs.radius = undefined;
+    inputs.trafficRadius = undefined;
     sendSnapshot(traffic, [targetAt('000001')]);
     expect(inspection.traffic).toEqual(LOADING);
 
-    inputs.radius = RADIUS_METERS;
+    inputs.trafficRadius = TRAFFIC_RADIUS_METERS;
     flushSync();
     expect(trafficSummary(inspection)).toEqual([{ id: '000001', altitude: 200, available: true }]);
   });

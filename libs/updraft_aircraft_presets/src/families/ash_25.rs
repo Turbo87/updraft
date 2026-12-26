@@ -21,6 +21,10 @@ use crate::{
 //   issue 1, December 1997
 // - "M web page": technical data of the ASH 25 and the ASH 25 M, Alexander Schleicher,
 //   archived on 2001-02-14
+// - "ASW 22 BL manual": Flight Manual ASW 22 BL, December 1992, amended by technical
+//   note 14, March 2003
+// - "ASW 22 B web page": product page of the ASW 22 B, Alexander Schleicher,
+//   retrieved on 2026-12-14
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-12, which has no page numbers
 //
@@ -31,20 +35,46 @@ use crate::{
 //
 // All arms have the same datum: the leading edge of the wing at the root rib.
 //
-// The ASH 25, E, M, and Mi can also have winglets with a span of 25.6 m. They
-// have no configuration, because the DMSt list, the OLC list, and WeGlide do not
-// distinguish them. Their wing area is 16.46 m² (ASH 25 manual, page 1.4, TN 17).
+// The ASH 25, E, M, and Mi can have winglets with a span of 25.6 m or 26 m. The
+// winglets with 25.6 m are a configuration, although the DMSt list, the OLC list,
+// and WeGlide do not distinguish them, because they change the wing area and the
+// polar. The data plate also has a separate empty mass for each span (Mi
+// manual, page 2.12).
 
-/// The measured polar for 677 kg, with the best flap setting for each speed.
+/// The measured polar without winglets for 677 kg, with the best flap setting for each speed.
 ///
 /// M manual, page 5.10 (TN 16), and Mi manual, page 5.11, contain the same
 /// diagram of an ASH 25 with 25 m. The other variants with this span have the
-/// same wing. No available source gives a polar with winglets, so the
-/// configuration with 26 m has the same polar.
+/// same wing.
+///
+/// The first point is at 95 km/h, close to the best glide ratio of the diagram,
+/// which is about 54. With a point at 90 km/h, the calculated ratio is only 53.
 const POLAR: Polar = Polar::from_points(
     [
-        (kmh(90.), mps(0.47)),
+        (kmh(95.), mps(0.49)),
         (kmh(130.), mps(0.82)),
+        (kmh(170.), mps(1.48)),
+    ],
+    kg(677.),
+);
+
+/// The estimated polar with winglets for 677 kg.
+///
+/// No available source gives a polar with winglets. **The polar is only an
+/// approximation.** This is an exception to the rule that a preset does not
+/// estimate a polar, because [`POLAR`] is clearly too low with winglets. The M web
+/// page gives a best glide ratio of 57 without winglets and about 60 with them.
+///
+/// The estimate reduces the sink rates of [`POLAR`] by the effect of the tips with
+/// winglets of the ASW 22 BL. Without them, the BL has the wing of the ASW 22 B,
+/// which is the wing of the ASH 25 (ASW 22 B web page). The tips decrease the sink
+/// rate by about 4 cm/s at low speeds. The effect becomes smaller with speed and
+/// disappears at about 180 km/h (ASW 22 BL manual, page 5.6). The estimate assumes
+/// a linear change between 90 and 180 km/h. Its best glide ratio is 60.
+const POLAR_WINGLETS: Polar = Polar::from_points(
+    [
+        (kmh(95.), mps(0.45)),
+        (kmh(130.), mps(0.8)),
         (kmh(170.), mps(1.48)),
     ],
     kg(677.),
@@ -236,6 +266,42 @@ const fn span_25m(configuration: PresetConfiguration) -> PresetConfiguration {
     }
 }
 
+/// The values that both types of winglets change in the same way.
+///
+/// The limits are the same for both spans with winglets (EASA.A.213, pages 8, 15,
+/// 22, and 23).
+const fn with_winglets(configuration: PresetConfiguration) -> PresetConfiguration {
+    PresetConfiguration {
+        polar: POLAR_WINGLETS,
+        // Winglets decrease the stall speed by about 1 km/h (page 5.4 of the
+        // four flight manuals).
+        stall_speed: match configuration.stall_speed {
+            Some(StallSpeed { speed, mass }) => Some(StallSpeed {
+                speed: kmh(speed.as_kilometers_per_hour() - 1.),
+                mass,
+            }),
+            None => None,
+        },
+        ..configuration
+    }
+}
+
+/// The configuration with the winglets of 0.35 m.
+const fn span_25_6m(configuration: PresetConfiguration) -> PresetConfiguration {
+    PresetConfiguration {
+        id: "25-6m",
+        name: Some("25.6 m"),
+        // The same pages as for 25 m
+        wing_area: Some(m2(16.46)),
+        // DMSt, page 1. The list has a separate entry only for 26 m and more, so
+        // this is the index for 25 m.
+        dmst_index: Some(122.),
+        // OLC, which has no separate entry for this span either
+        olc_handicap: Some(122.),
+        ..with_winglets(configuration)
+    }
+}
+
 /// The configuration with the winglets of 0.53 m.
 const fn span_26m(configuration: PresetConfiguration) -> PresetConfiguration {
     PresetConfiguration {
@@ -247,16 +313,7 @@ const fn span_26m(configuration: PresetConfiguration) -> PresetConfiguration {
         dmst_index: Some(123.),
         // OLC
         olc_handicap: Some(123.),
-        // Winglets decrease the stall speed by about 1 km/h (page 5.4 of the
-        // four flight manuals).
-        stall_speed: match configuration.stall_speed {
-            Some(StallSpeed { speed, mass }) => Some(StallSpeed {
-                speed: kmh(speed.as_kilometers_per_hour() - 1.),
-                mass,
-            }),
-            None => None,
-        },
-        ..configuration
+        ..with_winglets(configuration)
     }
 }
 
@@ -384,6 +441,10 @@ pub(crate) const FAMILY: Family = Family {
                     ..span_25m(ASH_25_GLIDER)
                 },
                 PresetConfiguration {
+                    weglide_id: Some(395),
+                    ..span_25_6m(ASH_25_GLIDER)
+                },
+                PresetConfiguration {
                     weglide_id: Some(382),
                     ..span_26m(ASH_25_GLIDER)
                 },
@@ -409,6 +470,10 @@ pub(crate) const FAMILY: Family = Family {
                 PresetConfiguration {
                     weglide_id: Some(396),
                     ..span_25m(ASH_25_E)
+                },
+                PresetConfiguration {
+                    weglide_id: Some(396),
+                    ..span_25_6m(ASH_25_E)
                 },
                 PresetConfiguration {
                     weglide_id: Some(383),
@@ -447,6 +512,10 @@ pub(crate) const FAMILY: Family = Family {
                     ..span_25m(ASH_25_M)
                 },
                 PresetConfiguration {
+                    weglide_id: Some(397),
+                    ..span_25_6m(ASH_25_M)
+                },
+                PresetConfiguration {
                     weglide_id: Some(385),
                     ..span_26m(ASH_25_M)
                 },
@@ -471,6 +540,10 @@ pub(crate) const FAMILY: Family = Family {
                 PresetConfiguration {
                     weglide_id: Some(397),
                     ..span_25m(ASH_25_M)
+                },
+                PresetConfiguration {
+                    weglide_id: Some(397),
+                    ..span_25_6m(ASH_25_M)
                 },
                 PresetConfiguration {
                     weglide_id: Some(386),

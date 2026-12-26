@@ -165,17 +165,22 @@ arrival height of this waypoint thus also does not show in the editor.
 
 ### Drag on the map
 
-A drag of a [circle](#labels-on-the-map) on the map gives its point another waypoint. This also works in
+A drag of a [circle](#labels-on-the-map) on the map moves its point to another waypoint, or makes it a free
+point. A tap never makes a free point. The drag also works in
 the [add mode](#add-mode). A drag starts after a way of 8 px, so a short tap stays a tap. The finger can
 also be beside the circle, within 24 px of its middle. No drag starts while the search is open, or at
 full height in portrait.
 
 - **Place:** the point rises to 56 px above the finger, so that the finger does not hide it. It has a ring.
-  It snaps to the nearest waypoint within 24 px that the map shows at its zoom. It leaves this waypoint
-  after 32 px, or when another waypoint is nearer by 8 px. The route, the list, and all distances follow it.
-- **No waypoint:** without a waypoint near it, the point and its legs follow the finger. A drop there puts
-  the point back. Below zoom 6, the map shows no waypoints, so the point finds only the other end of the
-  task.
+  It snaps to the nearest waypoint within 24 px that the map shows at its zoom, or to the place of another
+  task point, which can be a free point. The old place of the point also attracts it when this is a
+  waypoint, so that the pilot can bring it back. It leaves such a place after 32 px, or when another one is
+  nearer by 8 px. The route, the list, and all distances follow it.
+- **Free point:** beside all waypoints, the point follows the finger, and a drop there makes a free point.
+  This also applies while the map shows no waypoints: below zoom 6, while they load, and after a failed load.
+- **Short way:** a drop beside all waypoints puts the point back when the finger never was 40 px from its
+  start. The way of the map at an edge also counts. A tap that slips thus makes no free point. For a small correction of a free point, the pilot moves
+  the finger away and back.
 - **Shared circle:** when points share a circle, the drag moves the point with open details. Otherwise, it
   moves the last point of the circle. Only one point moves. A drag of the circle "S/F" of a closed task
   thus moves the finish and opens the task.
@@ -186,16 +191,16 @@ full height in portrait.
 
 A bar shows the role and the name of the point, the legs beside it, and the total distance. It does not
 follow the point, so that the pilot can read it. It is at the top of the map area that the sheet does not
-cover, and at the bottom only while the point is near the top. When the point has no new place, the bar
-tells why instead of the name, for example "No waypoint here". The buttons, the hint, and the messages on
+cover, and at the bottom only while the point is near the top. At the place of the point before or after it,
+the bar tells this instead of the name. The buttons, the hint, and the messages on
 the map are hidden during the drag, because they could cover the point.
 
 The map moves while the finger is near an edge of its free area. At the top, the point counts and not the
 finger.
 
 The drop changes the task. During the drag, Updraft sends nothing to the core, because each change derives
-the [progress](#progress) again. A drop without a waypoint shows the reason as a message. A drop at the old
-place has no effect. When the drop changes another point than the one with open details, the details close.
+the [progress](#progress) again. When a drop puts the point back, a message shows the reason. A drop at the
+old place has no effect. When the drop changes another point than the one with open details, the details close.
 
 A second finger, a rotation of the screen, a system gesture, the system Back, or a change to another app
 cancels the drag. After a second finger, both fingers move and zoom the map at once.
@@ -236,10 +241,10 @@ The order of this list is fixed, so its rows have no handles. The sheet has thes
 - **Cancel**, the ✕ in the header, returns to the list without a change. **Undo** and the system Back do the
   same.
 
-A drag of the new point moves it to another waypoint. It works as the
+A drag of the new point moves it to another waypoint or makes it a free point. It works as the
 [drag of a circle](#drag-on-the-map), but the drop changes only the preview. The point stays in its leg,
-also when another leg has a smaller detour for the new place. After a drop without a waypoint and after a
-canceled drag, the point has its place from before the drag. The drag of another circle ends the preview
+also when another leg has a smaller detour for the new place. After a canceled drag, the point has its
+place from before the drag. The drag of another circle ends the preview
 and moves that task point.
 
 A hint on the map tells that the pilot can drag the point. It is hidden while it would cover the point.

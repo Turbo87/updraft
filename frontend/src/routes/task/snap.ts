@@ -8,15 +8,17 @@ import { findWaypoint } from './map-tap';
 
 /** The start and the finish attract each other within this distance, in CSS pixels. */
 const CLOSE_RADIUS = 16;
-/** A point keeps its place until another one is nearer by this distance, in CSS pixels. */
+/** A point stays at its waypoint until another one is nearer by this distance, in CSS pixels. */
 const HOLD_DISTANCE = 8;
 
-/** Why a dragged point has no new place. */
+/** Why a point has no place at a position. With `noWaypoint`, a drag can still make a free point. */
 export type SnapProblem = 'noWaypoint' | 'previousPoint' | 'nextPoint';
 
 type Options = {
   waypoints: WaypointFeature[];
-  /** The place that the point has now, or `null` when it is beside all waypoints. */
+  /** Places of the task that attract the point as waypoints do. */
+  others: NavigationTarget[];
+  /** The place that attracted the point last, or `null` when it is beside all of them. */
   held: NavigationTarget | null;
   /** The points before and after the dragged one. */
   previous?: NavigationTarget;
@@ -29,13 +31,13 @@ type Options = {
  * Finds the place for a dragged point at a position on a map without tilt.
  *
  * The other end of the task wins over all waypoints, so that a drag can close the task. Otherwise, the
- * nearest waypoint within `HIT_RADIUS_PIXELS` counts. The point does not change its place for a
- * small move of the finger. Two points that follow each other must not be at the same place.
+ * nearest waypoint or task point within `HIT_RADIUS_PIXELS` counts. The point does not leave its place
+ * for a small move of the finger. Two points that follow each other must not be at the same place.
  */
 export function snapPoint(
   position: Position,
   zoom: number,
-  { waypoints, held, previous, next, otherEnd }: Options,
+  { waypoints, others, held, previous, next, otherEnd }: Options,
 ): { target: NavigationTarget } | { problem: SnapProblem } {
   let pixels = screenDistances(position, zoom);
   let distance = (target: NavigationTarget) =>
@@ -46,12 +48,17 @@ export function snapPoint(
   let target = otherEnd ?? null;
   if (!target || distance(target) > CLOSE_RADIUS) {
     let waypoint = findWaypoint(position, zoom, waypoints);
-    target = waypoint && waypointTarget(waypoint);
-    let nearest = target ? distance(target) : HIT_RADIUS_PIXELS;
+    let places = waypoint ? [waypointTarget(waypoint), ...others] : others;
+    let nearest = HIT_RADIUS_PIXELS;
+    target = null;
+    for (let place of places) {
+      if (distance(place) < nearest) [target, nearest] = [place, distance(place)];
+    }
     if (held && distance(held) < nearest + HOLD_DISTANCE) return { target: held };
   }
-  if (!target) return { problem: 'noWaypoint' };
-  if (previous && areAtSamePlace(previous, target)) return { problem: 'previousPoint' };
-  if (next && areAtSamePlace(next, target)) return { problem: 'nextPoint' };
-  return { target };
+  let [longitudeDegrees, latitudeDegrees] = position;
+  let place = target ?? { type: 'mapPosition', latitudeDegrees, longitudeDegrees };
+  if (previous && areAtSamePlace(previous, place)) return { problem: 'previousPoint' };
+  if (next && areAtSamePlace(next, place)) return { problem: 'nextPoint' };
+  return target ? { target } : { problem: 'noWaypoint' };
 }

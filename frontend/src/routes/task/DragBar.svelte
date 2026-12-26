@@ -25,7 +25,7 @@ The bar is at the bottom only while the point is near the top, so that it never 
     id: number;
     /** The distance from the top of the screen to the dragged point, in CSS pixels. */
     y: number;
-    /** Tells why the point has no place now. It shows instead of the name. */
+    /** Tells which neighbor is at the place of the point. It shows instead of the name. */
     problem: string | null;
     /** The waypoints that tell where a free point is. */
     waypoints: WaypointFeature[];

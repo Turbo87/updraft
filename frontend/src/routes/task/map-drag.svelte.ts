@@ -39,7 +39,10 @@ type Press = {
   /** The position of the finger at the start and now, in CSS pixels on the map. */
   start: Place;
   finger: Place;
-  /** The largest distance of the finger from its start, in CSS pixels. */
+  /**
+   * The largest distance of the finger from its start, and the way of the map while the finger was near
+   * an edge, in CSS pixels.
+   */
   way: number;
   /** Whether a drag started. It can be canceled already while the finger is still on the screen. */
   dragged: boolean;
@@ -59,6 +62,8 @@ type Change = {
   previous?: NavigationTarget;
   next?: NavigationTarget;
   otherEnd?: NavigationTarget;
+  /** The places of the task that attract the point. */
+  others: NavigationTarget[];
 };
 
 type Drag = Change & {
@@ -66,8 +71,12 @@ type Drag = Change & {
   id: number;
   /** The way from the finger to the point at the start, in CSS pixels. */
   grab: Place;
-  /** The place of the point, or `null` when no waypoint is near. */
+  /** The place that attracted the point last, or `null` when it is beside all of them. */
   held: NavigationTarget | null;
+  /** The place for a drop now, or `null` when a drop puts the point back. */
+  place: NavigationTarget | null;
+  /** Whether the point reached `LIFT`. A shorter way can be a tap that slips. */
+  lifted: boolean;
   /** The time of the last frame, in milliseconds. */
   time: number;
   /** Whether the finger or the map moved after the last preview. */
@@ -108,15 +117,16 @@ type Options = {
  * leg. A drag of the new point of `InsertionPreview` moves only this preview, and a drag of another circle
  * ends it.
  *
- * The point is above the finger and snaps to a waypoint. `TaskEditor` shows each new place as a
- * preview, and the drop changes the task. A drop without a new place has no effect. A second finger, a
- * change of the screen size, the loss of the window focus, a system gesture, an undo, a rejected
- * command, and a new mode cancel the drag. All other touches go to the map.
+ * The point is above the finger. It snaps to a waypoint, or becomes a free point beside all of them.
+ * `TaskEditor` shows each new place as a preview, and the drop changes the task. A drop at the place of
+ * a neighbor has no effect. After a short way, a drop beside all waypoints also has none. A second
+ * finger, a change of the screen size, the loss of the window focus, a system gesture, an undo, a
+ * rejected command, and a new mode cancel the drag. All other touches go to the map.
  */
 export class MapDrag {
   /**
    * The dragged point, or `null` without a drag. `y` is its distance from the top of the map, in CSS
-   * pixels. `problem` tells why it has no place now.
+   * pixels. `problem` tells which neighbor is at its place.
    */
   readonly current = $derived.by(() => {
     // A rejected command and a new mode drop the preview. `points` then no longer has an inserted point.
@@ -266,6 +276,8 @@ export class MapDrag {
       id: taskEditor.points[index].id,
       grab: { x: x - start.x, y: y - start.y },
       held: change.origin,
+      place: null,
+      lifted: false,
       time: performance.now(),
       moved: true,
     };
@@ -294,6 +306,10 @@ export class MapDrag {
     if (!point) return null;
     let last = points.length - 1;
     let otherEnd = index === 0 ? last : index === last ? 0 : null;
+    // The map does not show each waypoint of the task, for example below zoom 6. The pilot must also find
+    // the old place again. A free point has no old place, so that a small move is possible.
+    let isFree = point.target.type === 'mapPosition';
+    let others = isFree ? points.toSpliced(index, 1) : points;
     let movePreview = (target: NavigationTarget) => insertion.moveTo(target);
     return {
       origin: point.target,
@@ -306,6 +322,7 @@ export class MapDrag {
           }),
       previous: points[index - 1]?.target,
       next: points[index + 1]?.target,
+      others: others.map(({ target }) => target),
       // The ends of a task with two points are neighbors.
       ...(points.length >= 3 && otherEnd !== null && { otherEnd: points[otherEnd].target }),
     };
@@ -314,7 +331,8 @@ export class MapDrag {
   /** Returns the insertion of a point that gets this index. */
   #insertion(index: number): Change | null {
     let { taskEditor } = this.#options;
-    let [previous, next] = taskEditor.points.slice(index - 1, index + 1);
+    let { points } = taskEditor;
+    let [previous, next] = points.slice(index - 1, index + 1);
     if (!next) return null;
     return {
       origin: null,
@@ -323,6 +341,7 @@ export class MapDrag {
       restore: () => taskEditor.cancelPreview(),
       previous: previous.target,
       next: next.target,
+      others: points.map(({ target }) => target),
     };
   }
 
@@ -350,16 +369,17 @@ export class MapDrag {
     let { taskEditor, onDrop } = this.#options;
     if (!taskEditor.previewing) return;
     let problem = this.#update(map, press, drag);
-    let { id, origin, held, commit, restore } = drag;
+    let { id, origin, place, commit, restore } = drag;
     this.#endDrag();
-    let changed = held !== null && !(origin && areAtSamePlace(held, origin));
-    if (changed) commit(held!);
+    let changed = place !== null && !(origin && areAtSamePlace(place, origin));
+    if (changed) commit(place!);
     else restore();
     onDrop({ id, changed, problem });
   }
 
   /** Moves the map while the finger is near an edge of the visible area, and faster at the edge. */
-  #pan(map: Map, { start, finger }: Press, seconds: number): void {
+  #pan(map: Map, press: Press, seconds: number): void {
+    let { start, finger } = press;
     let covered = this.#options.covered();
     if (!covered) return;
     let { clientWidth, clientHeight } = map.getCanvas();
@@ -377,24 +397,36 @@ export class MapDrag {
     let offset: [number, number] = [pixels(right) - pixels(left), pixels(down) - pixels(up)];
     if (offset[0] === 0 && offset[1] === 0) return;
     map.panBy(offset, { animate: false });
+    press.way += Math.hypot(...offset);
     this.#options.onPan();
   }
 
-  /** Shows the point above the finger or at its place. Returns why it has no place, or `null`. */
+  /**
+   * Shows the point above the finger or at its place. Returns why a drop puts the point back, or `null`.
+   */
   #update(map: Map, press: Press, drag: Drag): SnapProblem | null {
     drag.moved = false;
+    if (!drag.lifted && press.way >= DRAG_THRESHOLD + LIFT_WAY) {
+      drag.lifted = true;
+      // The old place of a free point attracts it only until then, so that a small move is possible.
+      if (drag.held === drag.origin && drag.origin?.type === 'mapPosition') drag.held = null;
+    }
     let { x, y } = pointAbove(press, drag.grab);
     let { lng, lat } = map.unproject([x, y]);
     let options = { ...drag, waypoints: this.#options.waypoints() };
     let snap = snapPoint([lng, lat], map.getZoom(), options);
     let problem = 'problem' in snap ? snap.problem : null;
-    let target: NavigationTarget =
-      'target' in snap
-        ? snap.target
-        : { type: 'mapPosition', latitudeDegrees: lat, longitudeDegrees: lng };
+    let held = 'target' in snap ? snap.target : null;
+    // The map can show another copy of the world, but the core accepts only longitudes within ±180°.
+    let longitudeDegrees = closestLongitude(lng, 0);
+    let target = held ?? { type: 'mapPosition', latitudeDegrees: lat, longitudeDegrees };
     if (target !== drag.held || !this.#shown) drag.preview(target);
-    drag.held = problem ? null : target;
-    this.#shown = { id: drag.id, y, problem };
+    drag.held = held;
+
+    let isFree = problem === 'noWaypoint';
+    this.#shown = { id: drag.id, y, problem: isFree ? null : problem };
+    if (isFree && drag.lifted) problem = null;
+    drag.place = problem ? null : target;
     return problem;
   }
 

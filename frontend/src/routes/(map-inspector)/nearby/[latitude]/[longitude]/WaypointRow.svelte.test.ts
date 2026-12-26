@@ -54,6 +54,13 @@ describe('WaypointRow.svelte', () => {
       .toHaveAttribute('href', '/waypoints/1:0:0');
   });
 
+  it('shows the terrain elevation when it replaces the one from the file', async () => {
+    let properties = { ...waypoint.properties, elevationMeters: 0, terrainElevationMeters: 1649.2 };
+    await renderRow({ waypoint: { ...waypoint, properties } });
+
+    await expect.element(page.getByText('1649 m · 123.500 MHz · Grass airfield')).toBeVisible();
+  });
+
   it('shows the elevation and the frequency', async () => {
     await renderRow();
 

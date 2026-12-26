@@ -33,6 +33,15 @@
 <Story name="Complete" />
 <Story name="Feet" args={{ altitudeUnit: 'ft' }} />
 <Story
+  name="Elevation from the terrain"
+  args={{
+    waypoint: {
+      ...waypoint,
+      properties: { ...waypoint.properties, elevationMeters: 0, terrainElevationMeters: 1649 },
+    },
+  }}
+/>
+<Story
   name="Sparse"
   args={{
     waypoint: {

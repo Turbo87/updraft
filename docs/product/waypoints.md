@@ -105,6 +105,8 @@ values stay current when the user pans the map. The value has the color of
 its arrival status. A stale value is grey. The symbol of the landable has the
 same color, and it is violet without an arrival.
 Details omit runway length and width when they are absent or zero.
+When the terrain [replaces an unknown elevation](#unknown-elevations), the details show the
+terrain elevation and a note with the 0 m from the file. The row and the map have no mark.
 Details use the selected altitude unit for elevation. Runway dimensions remain
 in metres. Frequency and notes appear as source text.
 

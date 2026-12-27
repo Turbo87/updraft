@@ -56,6 +56,8 @@ point, reverse the order, and stop the task.
     onCoveredArea: ComponentProps<typeof MapSheet>['onCoveredArea'];
     /** Opens the search for a new point. */
     onAdd: () => void;
+    /** Opens the list of all tasks. A replay and an empty task have no button for it. */
+    onTasks: () => void;
     /** Opens the page for the rules. */
     onRules: () => void;
     /** Opens the details of the point with this ID. */
@@ -80,6 +82,7 @@ point, reverse the order, and stop the task.
     expandedHeaderHeight = $bindable(0),
     onCoveredArea,
     onAdd,
+    onTasks,
     onRules,
     onSelect,
     onStop,
@@ -92,6 +95,7 @@ point, reverse the order, and stop the task.
   const points = $derived(taskEditor.points);
   const ruleSet = $derived(taskEditor.rules.ruleSet);
   const legs = $derived(taskLegs(points));
+  const historyInHeader = $derived(showsHistory && taskEditor.hasSteps);
   /** The shape of the task. In a replay, it does not replace the title, which tells that this is a copy. */
   const heading = $derived.by(() => {
     if (points.length < 2) return title;
@@ -111,13 +115,25 @@ point, reverse the order, and stop the task.
 >
   {#snippet header({ compact }: { compact: boolean })}
     <SheetHeader {compact} {onClose}>
+      {#if !replaying && points.length > 0}
+        <button
+          class={['tasks', { small: historyInHeader }]}
+          type="button"
+          aria-label={m.task_list()}
+          onclick={onTasks}
+        >
+          <span class="i-mdi-folder-outline" aria-hidden="true"></span>
+          <!-- A range such as "331–411 km" needs the space of the text next to undo and redo. -->
+          {#if !historyInHeader}{m.task_list()}{/if}
+        </button>
+      {/if}
       <div class="heading">
         {#if legs.length > 0}
           <p class="total">{distanceText(points, ruleSet, task.zones, distanceUnit)}</p>
         {/if}
         <h1 class={{ 'below-total': legs.length > 0 }}>{heading}</h1>
       </div>
-      {#if showsHistory && taskEditor.hasSteps}
+      {#if historyInHeader}
         <HistoryButtons {taskEditor} variant="plain" />
       {/if}
     </SheetHeader>
@@ -189,6 +205,40 @@ point, reverse the order, and stop the task.
   .below-total {
     color: var(--color-text-muted);
     font: var(--text-row-detail);
+  }
+
+  .tasks {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    min-width: var(--target-flight);
+    height: var(--target-min);
+    margin-inline-end: var(--space-2);
+    padding: var(--space-1);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--color-control-surface-raised);
+    color: var(--color-text);
+    font: 600 0.9375rem / 1 var(--font-ui);
+    cursor: pointer;
+  }
+
+  .tasks.small {
+    min-width: var(--target-min);
+    margin-inline-end: 0;
+  }
+
+  .tasks:active {
+    background: var(--color-control-surface-raised-pressed);
+  }
+
+  .tasks:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .tasks span {
+    font-size: 1.5rem;
   }
 
   .replay {

@@ -50,7 +50,7 @@ export class AddMode {
     this.#setActive(this.#options.taskEditor.points.length < 2);
   }
 
-  /** Closes the task and ends the mode. Call this only for an open task with a second point. */
+  /** Closes the task and ends the mode. Call this only as `TaskEditor.close()`. */
   close(): void {
     let { taskEditor } = this.#options;
     taskEditor.close();

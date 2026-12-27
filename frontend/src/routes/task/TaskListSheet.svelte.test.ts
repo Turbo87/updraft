@@ -1,0 +1,103 @@
+import type { ComponentProps } from 'svelte';
+import type { OtherTask } from '#lib/protocol/generated/OtherTask.js';
+
+import { expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import { page } from 'vitest/browser';
+
+import '../../app.css';
+
+import { TASK_ID } from '#lib/task/task.fixture.js';
+import { AACHEN, MARBURG, otherTaskFixture, PADERBORN, taskFixture } from './task.fixture';
+import TaskListSheet from './TaskListSheet.svelte';
+
+const NOW = new Date(2026, 11, 27, 12, 0).getTime();
+const DAY = 24 * 60 * 60 * 1000;
+
+const sheet = page.getByRole('region', { name: 'Tasks', exact: true });
+const rows = sheet.getByRole('listitem');
+
+const OTHERS: OtherTask[] = [
+  otherTaskFixture([AACHEN, PADERBORN], { id: 'old', editedAt: NOW - 21 * DAY }),
+  otherTaskFixture([AACHEN, PADERBORN, AACHEN], { id: 'new', editedAt: NOW - DAY }),
+];
+
+async function renderSheet(props: Partial<ComponentProps<typeof TaskListSheet>> = {}) {
+  await render(TaskListSheet, {
+    ...taskFixture([AACHEN, MARBURG, PADERBORN, AACHEN]),
+    otherTasks: OTHERS,
+    distanceUnit: 'km',
+    now: NOW,
+    size: 'full',
+    onCoveredArea: () => {},
+    onOpen: () => {},
+    onBack: () => {},
+    onClose: () => {},
+    ...props,
+  });
+}
+
+it('shows the open task first and then the last edited one', async () => {
+  await renderSheet();
+
+  await expect.element(rows).toHaveLength(3);
+  await expect
+    .element(rows.nth(0))
+    .toHaveTextContent(
+      '480 km · Triangle Active · Racing · DAeC SWO Marburg Schönstadt, Paderborn Haxterberg',
+    );
+  await expect
+    .element(rows.nth(1))
+    .toHaveTextContent(
+      '409 km · Out and return Racing · DAeC SWO · Yesterday Paderborn Haxterberg',
+    );
+  await expect
+    .element(rows.nth(2))
+    .toHaveTextContent(
+      '205 km · Goal flight Racing · DAeC SWO · Dec 6 Aachen Merzbrück, Paderborn Haxterberg',
+    );
+  let active = sheet.getByRole('button', { name: '480 km' });
+  await expect.element(active).toHaveAttribute('aria-current', 'true');
+});
+
+it('gives the ID of the tapped task', async () => {
+  let onOpen = vi.fn<(id: string) => void>();
+  await renderSheet({ onOpen });
+
+  await rows.nth(2).getByRole('button').click();
+  await rows.nth(0).getByRole('button').click();
+  expect(onOpen.mock.calls).toEqual([['old'], [TASK_ID]]);
+});
+
+it('does not show an empty task', async () => {
+  await renderSheet(taskFixture([]));
+
+  await expect.element(rows).toHaveLength(2);
+  await expect.element(sheet.getByText('Active')).not.toBeInTheDocument();
+});
+
+it('shows the open task with the changes that the core has not published', async () => {
+  let { task, taskEditor } = taskFixture([AACHEN, MARBURG]);
+  await renderSheet({ task, taskEditor });
+  taskEditor.add(AACHEN);
+  await expect.element(rows.nth(0)).toHaveTextContent('Out and return');
+});
+
+it('cuts the turnpoints after one line', async () => {
+  let turnpoints = Array.from({ length: 8 }, (_, index) => (index % 2 ? MARBURG : PADERBORN));
+  let long = otherTaskFixture([AACHEN, ...turnpoints, AACHEN], { id: 'long' });
+  await renderSheet({ otherTasks: [long, OTHERS[0]] });
+
+  await expect.element(rows).toHaveLength(3);
+  let heights = rows.elements().map((row) => row.clientHeight);
+  expect(new Set(heights).size).toBe(1);
+});
+
+it('shows a rejected change', async () => {
+  let { task, taskEditor } = taskFixture([AACHEN]);
+  taskEditor.failed = true;
+  await renderSheet({ task, taskEditor });
+  await expect
+    .element(sheet.getByRole('alert'))
+    .toHaveTextContent('The task change failed or was not saved.');
+});

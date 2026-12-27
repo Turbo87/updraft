@@ -154,6 +154,42 @@ The editor hides the infoboxes, the target bar, the pinned targets, the map cont
 traffic, airspaces, and warnings. A tap on the map does not open the map
 inspector.
 
+### List of tasks
+
+**Tasks** at the left of the header opens a page of the sheet with all tasks. An empty task has this button in the
+action bar instead, and only when there is another task. A [replay](replay.md) does not have it, because it has only
+a copy of the open task. At full height in portrait, the button has only its icon while undo and redo are next
+to it, because the distance range of an AAT would not fit in one line otherwise.
+
+The page opens at full height. The open task is the first row, and the others follow with the last edited one
+first. An empty task has no row. A row has these parts:
+
+- a small drawing of the route with north at the top and a larger dot for the start
+- the [distance](#distances) and the [shape](#shape), for example "480 km · Triangle". A task with one point has
+  the name of this point instead.
+- the mark "Active" for the open task
+- the [rules](#rules), and the local day of the last edit for the other tasks, for example "Racing · DMSt ·
+  Yesterday". The day does not change when the pilot only opens or flies a task.
+- the names of the turnpoints in one line, or of the start and the finish without a turnpoint. The start and the
+  finish are not enough to tell two tasks apart, because most tasks start and finish at the same airfield.
+
+A tap on a row opens the task at once and without a question, also in flight:
+
+- The open task changes only after the core has all earlier changes of the pilot. Until then, the list stays,
+  and taps have no effect.
+- The page closes. The map shows the complete task. The sheet has its earlier height again.
+- The [add mode](#add-mode) starts for a task with fewer than two points and ends for all others.
+- The [undo steps](#undo-and-redo) end.
+- The [progress](#progress) comes from the complete flight recording. The points that this flight already
+  reached thus count. The next point is the first unreached one, also when the pilot selected another point
+  before.
+- Without another navigation target, Updraft navigates to the task. A goto stays, so that the pilot can look at
+  another task without losing it. [**Fly here**](#points) then starts the task navigation.
+- An empty task is lost when another task opens, together with its rules.
+
+A tap on the open task only closes the page. The back button and the system Back do the same. The list has no
+limit for the number of tasks.
+
 ### Add mode
 
 In the add mode, each tap on a waypoint on the map adds it to the task without a question. A task with
@@ -519,10 +555,10 @@ A short message on the map names each change, each undo, and each redo for 3 sec
 at the same place. At full height in portrait, there is no message. The message of a point from the
 [search](#search) shows when the page closes and the map is visible again.
 
-The steps stay when the editor closes. They are lost when Updraft restarts, and also when Android loads
-the page again while Updraft runs, for example after a change of the system font size. After a rejected
-change, the steps are those from after the last change that the core accepted. A failed save keeps all
-steps.
+The steps stay when the editor closes. They are lost when another task opens and when Updraft restarts, and
+also when Android loads the page again while Updraft runs, for example after a change of the system font size.
+After a rejected change, the steps are those from after the last change that the core accepted. A failed save
+keeps all steps.
 
 An undo brings back the rules and the points with their [zones](#zone-of-a-point), and the core then applies the rules for the
 [navigation target](#navigation-target). The result can differ from the target before the change:
@@ -570,7 +606,7 @@ so that the pilot sees each change of it.
 | Out and return | Closed, with one turnpoint |
 | Triangle, DMSt triangle, or FAI triangle | Closed, with two turnpoints. Some tasks with three turnpoints are also triangles. |
 | Quadrilateral | Closed, with three turnpoints. The route turns to the same side at the start and at each turnpoint. |
-| Number of turnpoints, for example "4 turnpoints" | All other tasks, such as an open task with turnpoints or several laps |
+| Number of turnpoints, for example "4 turnpoints" | All other tasks, such as a task with turnpoints that is not closed, or several laps |
 
 An AAT shows the number of its areas instead, for example "2 areas", because its rules know no shapes. Points at
 the same place that follow each other count as one corner.

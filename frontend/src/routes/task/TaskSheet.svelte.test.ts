@@ -35,6 +35,7 @@ async function renderSheet(props: Partial<ComponentProps<typeof TaskSheet>> = {}
     size: 'full',
     onCoveredArea: () => {},
     onAdd: () => {},
+    onTasks: () => {},
     onRules: () => {},
     onSelect: () => {},
     onStop: () => {},
@@ -472,6 +473,29 @@ it('stops the task with a button below the points', async () => {
 
   await sheet.getByRole('button', { name: 'Stop task' }).click();
   expect(onStop).toHaveBeenCalledOnce();
+});
+
+it('opens the list of tasks with a button in the header', async () => {
+  let onTasks = vi.fn<() => void>();
+  await renderSheet({ onTasks });
+
+  await sheet.getByRole('button', { name: 'Tasks' }).click();
+  expect(onTasks).toHaveBeenCalledOnce();
+});
+
+it('shows the distance range of an AAT in one line next to undo and redo', async () => {
+  await withViewport(async () => {
+    await page.viewport(360, 740);
+    let fixture = taskFixture([AACHEN, MARBURG, AACHEN], { rules: AAT_RULES, zones: AAT_ZONES });
+    fixture.taskEditor.reverse();
+    await renderSheet({ ...fixture, showsHistory: true });
+
+    await expect.element(sheet.getByRole('button', { name: 'Undo' })).toBeVisible();
+    let text = sheet.getByText('331–411 km', { exact: true }).element();
+    expect(text.clientHeight).toBeLessThan(
+      1.5 * Number.parseFloat(getComputedStyle(text).lineHeight),
+    );
+  });
 });
 
 it('has no button below an empty task', async () => {

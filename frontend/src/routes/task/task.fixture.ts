@@ -1,4 +1,5 @@
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
+import type { OtherTask } from '#lib/protocol/generated/OtherTask.js';
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { WaypointFeature } from '#lib/waypoints.js';
@@ -6,6 +7,7 @@ import type { WaypointFeature } from '#lib/waypoints.js';
 import { NavigationStore } from '#lib/stores/navigation.svelte.js';
 import { TaskEditor } from '#lib/stores/task-editor.svelte.js';
 import { publishedTaskFixture } from '#lib/task/task.fixture.js';
+import { RACING_RULES, RACING_ZONES } from '#lib/task/zones.fixture.js';
 import { WAYPOINT_KIND } from '#lib/waypoints.js';
 
 export const AACHEN = taskPoint('Aachen Merzbrück', 50.823, 6.186);
@@ -68,4 +70,14 @@ export function taskFixture(
   let client = { changeTask: accept, openTask: accept, openNewTask: accept };
   let taskEditor = new TaskEditor(client, navigation);
   return { task: navigation.task, taskEditor };
+}
+
+/** Returns a racing task with these points that is not open, with some other values. */
+export function otherTaskFixture(
+  targets: TaskPoint['target'][],
+  values: Partial<OtherTask> & { id: string },
+): OtherTask {
+  let points = targets.map((target, id) => ({ id, target }));
+  let nextId = points.length;
+  return { points, nextId, rules: RACING_RULES, zones: RACING_ZONES, ...values };
 }

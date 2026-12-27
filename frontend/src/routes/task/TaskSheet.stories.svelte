@@ -27,6 +27,7 @@
       size: 'full',
       onCoveredArea: () => {},
       onAdd: () => {},
+      onTasks: () => {},
       onRules: () => {},
       onSelect: () => {},
       onStop: () => {},

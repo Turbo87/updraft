@@ -1,5 +1,6 @@
 //! Loads the flight of today and the pilot of a glider from the WeGlide Live API.
 
+mod storage;
 mod track;
 
 use super::REQUEST_TIMEOUT;
@@ -12,13 +13,16 @@ use anyhow::{Context, Result};
 use base64::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
-use std::sync::Mutex;
+use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
+use storage::TrackStorage;
 use tauri::State;
+use time::OffsetDateTime;
 use tokio::sync::watch;
 use tokio::time::Instant;
 use track::{TrackPoint, parse_flight_track};
-use updraft_core::{LatLon, RadioId};
+use updraft_core::{LatLon, RadioId, UtcInstant};
 
 const RANKING_URL: &str = "https://live.weglide.org/api/simple_ranking";
 const RECORDS_URL: &str = "https://live.weglide.org/api/records";
@@ -33,8 +37,6 @@ const MAX_PICTURE_BYTES: usize = 128 * 1024;
 const MAX_RECORD_BYTES: usize = 8 * 1024 * 1024;
 /// A record has up to 0.4 MB with compression, and WeGlide needs up to 5 seconds for it.
 const RECORD_TIMEOUT: Duration = Duration::from_secs(30);
-/// The frontend shows a track of up to this age while a new one loads.
-const MAX_STORED_AGE: Duration = Duration::from_secs(6 * 60 * 60);
 
 /// What WeGlide knows about a glider today.
 #[derive(Debug, Serialize)]
@@ -78,27 +80,30 @@ pub struct WeglideFlightTrack {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StoredFlightTrack {
-    /// The time since the response of WeGlide.
+    /// The time since the response of WeGlide. It can be negative if the clock of the device went back
+    /// since then.
     age_milliseconds: i64,
     track: WeglideFlightTrack,
 }
 
-/// The track of the last request.
+/// The track from a response.
+#[derive(Debug)]
 struct LoadedTrack {
-    radio_id: RadioId,
     /// The time of the response on the clock of WeGlide.
     server_unix_milliseconds: i64,
     /// The time of the response on the clock of this device.
-    loaded: Instant,
+    loaded: UtcInstant,
     parts: Vec<Vec<TrackPoint>>,
 }
 
 impl LoadedTrack {
-    fn current(&self) -> StoredFlightTrack {
-        let age_milliseconds = self.loaded.elapsed().as_millis() as i64;
+    fn at(self, now: UtcInstant) -> StoredFlightTrack {
+        let age_milliseconds = now.unix_milliseconds() - self.loaded.unix_milliseconds();
+        // With a negative age, the real one is not known.
+        let elapsed = age_milliseconds.max(0);
         let track = WeglideFlightTrack {
-            server_unix_milliseconds: self.server_unix_milliseconds + age_milliseconds,
-            parts: self.parts.clone(),
+            server_unix_milliseconds: self.server_unix_milliseconds + elapsed,
+            parts: self.parts,
         };
         StoredFlightTrack {
             age_milliseconds,
@@ -113,25 +118,24 @@ pub struct WeglideClient {
     ranking_url: String,
     pictures_url: String,
     records_url: String,
-    /// The pilot can open the details of the same glider again after a short time.
-    last_track: Mutex<Option<LoadedTrack>>,
+    tracks: Arc<TrackStorage>,
     network: watch::Receiver<NetworkState>,
 }
 
 impl WeglideClient {
-    /// Creates a client that sends no request for a glider while `network` is
-    /// [`NetworkState::Unavailable`].
+    /// Creates a client that stores the flight tracks in the database at `tracks`. It sends no request
+    /// for a glider while `network` is [`NetworkState::Unavailable`].
     ///
     /// # Errors
     ///
     /// Returns an error when the HTTP client cannot start.
-    pub fn new(network: watch::Receiver<NetworkState>) -> Result<Self> {
+    pub fn new(network: watch::Receiver<NetworkState>, tracks: PathBuf) -> Result<Self> {
         Ok(Self {
             http: crate::http::client().timeout(REQUEST_TIMEOUT).build()?,
             ranking_url: RANKING_URL.into(),
             pictures_url: PICTURES_URL.into(),
             records_url: RECORDS_URL.into(),
-            last_track: Mutex::new(None),
+            tracks: Arc::new(TrackStorage::new(tracks)),
             network,
         })
     }
@@ -161,7 +165,7 @@ impl WeglideClient {
         let url = format!("{}/{:06X}", self.records_url, radio_id.address());
         let request = self.http.get(url).timeout(RECORD_TIMEOUT);
         let response = request.send().await?.error_for_status()?;
-        let loaded = Instant::now();
+        let received = Instant::now();
         let date = response.headers().get(reqwest::header::DATE);
         let date = date.context("WeGlide record has no `Date` header")?;
         let server_unix_milliseconds = server_utc(date.to_str()?)?.unix_milliseconds();
@@ -169,33 +173,53 @@ impl WeglideClient {
         let body = crate::http::read_bounded_body(response, MAX_RECORD_BYTES, message).await?;
         let parts = parse_flight_track(&body, radio_id)?;
         if parts.is_empty() {
-            let mut last_track = self.last_track.lock().unwrap();
-            last_track.take_if(|track| track.radio_id == radio_id);
+            self.with_tracks(move |tracks| tracks.remove(radio_id))
+                .await;
             return Ok(None);
         }
 
-        let track = LoadedTrack {
-            radio_id,
-            server_unix_milliseconds,
-            loaded,
-            parts,
-        };
-        let current = track.current().track;
-        *self.last_track.lock().unwrap() = Some(track);
-        Ok(Some(current))
+        let stored = self.with_tracks(move |tracks| {
+            let now = device_utc();
+            // The clock of the device can change during the download.
+            let elapsed = received.elapsed().as_millis() as i64;
+            let loaded = UtcInstant::from_unix_milliseconds(now.unix_milliseconds() - elapsed);
+            let track = LoadedTrack {
+                server_unix_milliseconds,
+                loaded,
+                parts,
+            };
+            tracks.insert(radio_id, &track, now);
+            track.at(now)
+        });
+        Ok(Some(stored.await.track))
     }
 
-    /// Returns the last track if it is of this glider and not too old.
-    fn stored_flight_track(&self, radio_id: RadioId) -> Option<StoredFlightTrack> {
-        let track = self.last_track.lock().unwrap();
-        let track = track.as_ref().filter(|track| track.radio_id == radio_id)?;
-        (track.loaded.elapsed() <= MAX_STORED_AGE).then(|| track.current())
+    async fn stored_flight_track(&self, radio_id: RadioId) -> Option<StoredFlightTrack> {
+        self.with_tracks(move |tracks| {
+            let now = device_utc();
+            Some(tracks.get(radio_id, now)?.at(now))
+        })
+        .await
+    }
+
+    /// Runs `action` on a blocking worker, because it reads or writes the database.
+    async fn with_tracks<T: Send + 'static>(
+        &self,
+        action: impl FnOnce(&TrackStorage) -> T + Send + 'static,
+    ) -> T {
+        let tracks = self.tracks.clone();
+        let result = tauri::async_runtime::spawn_blocking(move || action(&tracks)).await;
+        result.expect("the storage of the flight tracks does not panic")
     }
 
     async fn get(&self, url: &str, limit: usize, limit_message: &'static str) -> Result<Vec<u8>> {
         let response = self.http.get(url).send().await?.error_for_status()?;
         crate::http::read_bounded_body(response, limit, limit_message).await
     }
+}
+
+fn device_utc() -> UtcInstant {
+    UtcInstant::from_offset_date_time(OffsetDateTime::now_utc())
 }
 
 /// One glider in the ranking, which has all gliders of today in an area. A glider stays in it at
@@ -308,10 +332,10 @@ pub async fn load_weglide_flight_track(
     })
 }
 
-/// Returns the flight track of the last request without a new one.
+/// Returns the last loaded flight track of the glider with this address, without a request.
 ///
-/// The result is `null` if this request was for another glider or is more than 6 hours old. An answer
-/// without positions also removes the track.
+/// The result is `null` if there is no track from the last 6 hours. The shell keeps the tracks of up to
+/// 50 gliders. An answer without positions deletes the track.
 ///
 /// # Errors
 ///
@@ -322,7 +346,7 @@ pub async fn stored_weglide_flight_track(
     _mode: NormalMode,
     client: State<'_, WeglideClient>,
 ) -> Result<Option<StoredFlightTrack>, &'static str> {
-    Ok(client.stored_flight_track(radio_id))
+    Ok(client.stored_flight_track(radio_id).await)
 }
 
 /// Loads a profile picture as a data URL. `path` is the one from [`load_weglide_glider()`].

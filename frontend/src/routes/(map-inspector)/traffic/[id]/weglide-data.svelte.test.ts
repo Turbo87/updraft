@@ -446,6 +446,15 @@ it('loads no flight track while the stored one is younger than 5 minutes', async
   expect(loadTrack).toHaveBeenCalledExactlyOnceWith('DD1234');
 });
 
+it('loads a flight track again when the stored one is from the future', async () => {
+  let stored = { ageMilliseconds: -1, track: weglideFlightTrack() };
+  let { data, loadTrack } = setup(undefined, stored);
+  loadTrack.mockResolvedValue(LONGER_TRACK);
+  await settle();
+  expect(loadTrack).toHaveBeenCalledExactlyOnceWith('DD1234');
+  expect(trackLength(data)).toBe(3);
+});
+
 it('keeps an old stored flight track when the request fails', async () => {
   let stored = { ageMilliseconds: 60 * 60_000, track: weglideFlightTrack() };
   let { data, loadTrack, respond } = setup(undefined, stored);

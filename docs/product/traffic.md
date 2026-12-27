@@ -370,9 +370,21 @@ As for the WeGlide Live reports, the shell skips a glider or a position that it 
 request fails if it cannot read any of them. A target that the shell cannot read counts as a glider
 that WeGlide does not know. A skipped position is a missing position, so it can cause a gap.
 
-The shell keeps the last track for 6 hours, so that the frontend can show it at once when the pilot
-opens the same details again. An answer without positions deletes the track, but a failed request does
-not. A record needs up to 0.4 MB of mobile data, also for a reload, because the API has no request for
+The shell stores the last track of each glider in `flight-tracks.sqlite` in the app data directory, so
+that the frontend can show it at once when the pilot opens the same details again, also after a restart:
+
+- The shell keeps up to 50 tracks. It first deletes the ones with a negative age, and then the ones with
+  the oldest responses.
+- It deletes a track that is older than 6 hours when it next reads or stores a track.
+- An answer without positions deletes the track of the glider, but a failed request does not.
+- The age of a track comes from the clock of the device. If this clock went back since the response, the
+  age can be negative. The track then still shows, but counts as old.
+- If the database is damaged or has a newer version than Updraft supports, the shell logs a warning and
+  deletes it. If the shell cannot open the database, it logs a warning and stores no tracks until
+  Updraft starts again.
+- The database contains only positions from WeGlide, and no positions that Updraft received.
+
+A record needs up to 0.4 MB of mobile data, also for a reload, because the API has no request for
 only the new positions.
 
 The shell sends no request during a [replay](replay.md), and no request for a glider while the
@@ -648,7 +660,8 @@ can thus briefly show the positions on the ground.
 
 Without a stored track, the shell loads the track when the details open. The traffic reports of the
 target continue each track while the details are open. The frontend uses the server time of the response to
-find the time of each position, so a wrong clock of the device does not matter.
+find the time of each position, so a wrong clock of the device does not matter. Only a change of this
+clock after the response gives a stored track wrong times, until a new one replaces it.
 
 WeGlide can get positions late, for example after a glider had no mobile network. The frontend thus
 loads an open track again when the last answer is 5 minutes old. This check runs each minute. The old

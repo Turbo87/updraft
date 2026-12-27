@@ -5,7 +5,9 @@ use claims::{
     assert_err, assert_err_eq, assert_ge, assert_none, assert_ok, assert_ok_eq, assert_some,
     assert_some_eq,
 };
+use rusqlite::Connection;
 use serde_json::{Value, json};
+use std::path::Path;
 use tauri::Manager as _;
 use tokio::task::JoinHandle;
 use updraft_core::{AirspaceState, SettingsSnapshot};
@@ -21,18 +23,32 @@ const RANKING: &str = r#"[
     {"id":"DD0002","distance":0.0,"speed":0.0,"takeoff":1798200000,"aircraft":{"name":"ASK 21","registration":"D-0002","competition_id":"2"}}
 ]"#;
 
-/// Starts an app that loads the gliders and the pictures from this server.
+/// Starts an app that loads the gliders and the pictures from this server. It stores no flight tracks
+/// after its end.
 fn app(url: &str, network: NetworkState) -> tauri::App<tauri::test::MockRuntime> {
+    let directory = assert_ok!(tempfile::tempdir());
+    let app = app_with_tracks(url, network, directory.path());
+    app.manage(directory);
+    app
+}
+
+/// Starts an app that stores the flight tracks in this directory.
+fn app_with_tracks(
+    url: &str,
+    network: NetworkState,
+    directory: &Path,
+) -> tauri::App<tauri::test::MockRuntime> {
     let driver = spawn_driver(
         SettingsSnapshot::default(),
         AirspaceState::none_at_startup(),
     );
     let network = watch::Sender::new(network).subscribe();
+    let tracks = directory.join("flight-tracks.sqlite");
     let client = WeglideClient {
         ranking_url: url.into(),
         pictures_url: url.into(),
         records_url: url.into(),
-        ..assert_ok!(WeglideClient::new(network))
+        ..assert_ok!(WeglideClient::new(network, tracks))
     };
     let app = tauri::test::mock_builder()
         .manage(modes(driver))
@@ -189,14 +205,6 @@ fn stored_track(app: &tauri::App<tauri::test::MockRuntime>, radio_id: &str) -> V
     assert_ok!(invoke(app, "stored_weglide_flight_track", body))
 }
 
-/// Moves the time of the last answer into the past.
-fn make_older(app: &tauri::App<tauri::test::MockRuntime>, age: Duration) {
-    let client = app.state::<WeglideClient>();
-    let mut track = client.last_track.lock().unwrap();
-    let track = assert_some!(track.as_mut());
-    track.loaded = assert_some!(track.loaded.checked_sub(age));
-}
-
 #[tokio::test(flavor = "multi_thread")]
 async fn returns_the_flight_track() {
     let (app, requests) = app_with_server(vec![response(200, DATE, RECORD)]).await;
@@ -212,12 +220,20 @@ async fn returns_the_flight_track() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn returns_the_stored_flight_track_with_its_age() {
-    let (app, requests) = app_with_server(vec![response(200, DATE, RECORD)]).await;
+async fn returns_the_stored_flight_track_with_its_age_after_a_restart() {
+    let (url, requests) = server(vec![response(200, DATE, RECORD)]).await;
+    let directory = assert_ok!(tempfile::tempdir());
+    let start = || app_with_tracks(&url, NetworkState::Unknown, directory.path());
+    let app = start();
     assert_eq!(stored_track(&app, "DD1234"), Value::Null);
     let track = assert_ok!(load_track(&app, "DD1234"));
+    drop(app);
 
-    make_older(&app, Duration::from_secs(3600));
+    let hour_older = "UPDATE tracks SET loaded_unix_ms = loaded_unix_ms - 3600000";
+    let database = Connection::open(directory.path().join("flight-tracks.sqlite"));
+    assert_ok_eq!(assert_ok!(database).execute(hour_older, []), 1);
+
+    let app = start();
     let stored = stored_track(&app, "DD1234");
     assert_eq!(stored["track"]["parts"], track["parts"]);
     // The time of the test is not constant.
@@ -227,9 +243,20 @@ async fn returns_the_stored_flight_track_with_its_age() {
     assert_some_eq!(server_time, DATE_UNIX_MILLISECONDS + age);
 
     assert_eq!(stored_track(&app, "DD5678"), Value::Null);
-    make_older(&app, Duration::from_secs(5 * 3600));
-    assert_eq!(stored_track(&app, "DD1234"), Value::Null);
     assert_eq!(assert_ok!(requests.await).len(), 1);
+}
+
+#[test]
+fn a_flight_track_from_the_future_has_the_time_of_its_response() {
+    let track = LoadedTrack {
+        server_unix_milliseconds: DATE_UNIX_MILLISECONDS,
+        loaded: UtcInstant::from_unix_milliseconds(3000),
+        parts: vec![],
+    };
+    let stored = track.at(UtcInstant::from_unix_milliseconds(1000));
+    assert_eq!(stored.age_milliseconds, -2000);
+    let server_time = stored.track.server_unix_milliseconds;
+    assert_eq!(server_time, DATE_UNIX_MILLISECONDS);
 }
 
 #[tokio::test(flavor = "multi_thread")]

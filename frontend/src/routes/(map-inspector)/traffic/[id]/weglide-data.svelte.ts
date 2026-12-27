@@ -116,7 +116,9 @@ export class WeglideData {
           .catch(() => null);
         if (!active) return;
         if (stored) {
-          trackLoadedAt = performance.now() - stored.ageMilliseconds;
+          let { ageMilliseconds } = stored;
+          // The real age is not known after the clock of the device went back.
+          if (ageMilliseconds >= 0) trackLoadedAt = performance.now() - ageMilliseconds;
           this.#storedTrackShown = true;
           showTrack(stored.track);
         }

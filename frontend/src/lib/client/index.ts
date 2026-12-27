@@ -199,7 +199,10 @@ export type WeglideFlightTrack = {
 };
 /** A flight track from an earlier request. */
 export type StoredFlightTrack = {
-  /** The time since the answer of WeGlide. */
+  /**
+   * The time since the answer of WeGlide. It can be negative if the clock of the device went back since
+   * then.
+   */
   ageMilliseconds: number;
   track: WeglideFlightTrack;
 };
@@ -496,8 +499,9 @@ export interface UpdraftClient {
    */
   loadWeglideFlightTrack(radioId: RadioId): Promise<WeglideFlightTrack | null>;
   /**
-   * Returns the last flight track that `loadWeglideFlightTrack()` loaded, without a request. Returns
-   * `null` if it is of another glider or more than 6 hours old. Rejects during a replay.
+   * Returns the last flight track of a glider that `loadWeglideFlightTrack()` loaded, without a
+   * request and also after a restart. Returns `null` if there is none from the last 6 hours. Rejects
+   * during a replay.
    */
   storedWeglideFlightTrack(radioId: RadioId): Promise<StoredFlightTrack | null>;
   /**

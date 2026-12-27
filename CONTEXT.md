@@ -298,6 +298,9 @@ one place of a task: the start, a turnpoint, or the finish. It is a waypoint or 
 **Task progress**:
 the reached task points and the start and finish times, derived from the flight recording and the route, independent of the navigation target.
 
+**Task shape**:
+the form of the route of a racing task, such as an out and return or a triangle. Updraft finds it from the places of the task points. An AAT has none.
+
 **Trail**:
 the map rendering of the current flight recording. Also called snail trail.
 

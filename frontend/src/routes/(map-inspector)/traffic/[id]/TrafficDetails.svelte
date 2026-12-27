@@ -22,6 +22,7 @@
   import EditTraffic from './EditTraffic.svelte';
   import FlightFacts from './FlightFacts.svelte';
   import { PositionAge } from './position-age.svelte';
+  import { recordedAltitudes } from './recorded-altitudes';
   import { TargetAltitudes } from './target-altitudes.svelte';
   import { TerrainElevation } from './terrain-elevation.svelte';
   import TrafficValues from './TrafficValues.svelte';
@@ -57,7 +58,7 @@
     /** The "This is me" switch. `undefined` hides it. */
     ownAircraft?: OwnAircraft;
     /** The data from WeGlide. `undefined` hides it and its placeholders. */
-    weglide?: Pick<WeglideData, 'glider' | 'picture' | 'loading'>;
+    weglide?: Pick<WeglideData, 'glider' | 'picture' | 'loading' | 'flightTrack'>;
   };
 
   let {
@@ -92,6 +93,13 @@
     return { pilot: { text: name, source: 'weglide' }, ...target?.received };
   });
 
+  /** The altitudes from WeGlide before the first received one. */
+  const earlierAltitudes = $derived.by(() => {
+    let track = weglide?.flightTrack;
+    let { first } = targetAltitudes;
+    return track && first ? recordedAltitudes(track.recordedAltitudes, first) : [];
+  });
+
   /** The values of the altitude graph, or `undefined` with fewer than two altitudes in its time. */
   const graph = $derived.by(() => {
     let { old, seconds } = positionAge;
@@ -99,7 +107,9 @@
     // The graph ends now, or at the last contact of an old target.
     let end = target.positionTimeMilliseconds + (old ? 0 : seconds * 1000);
     let start = end - HISTORY_MILLISECONDS;
-    let altitudes = targetAltitudes.current.filter(({ milliseconds }) => milliseconds >= start);
+    let altitudes = [...earlierAltitudes, ...targetAltitudes.current].filter(
+      ({ milliseconds }) => milliseconds >= start,
+    );
     return altitudes.length < 2
       ? undefined
       : { altitudes, end, lostSeconds: old ? seconds : null, colored: climbsInThermals(target) };
@@ -221,7 +231,7 @@
 
 <style>
   .details {
-    /* The data from WeGlide has the same space while it loads, so it does not move the other parts. */
+    /* The flight and the link have the same space while they load, so they do not move the other parts. */
     --graph-height-with-flight: min(7.625rem, 15.6vh);
     --flight-facts-height: 3.375rem;
     --weglide-link-height: 3.75rem;

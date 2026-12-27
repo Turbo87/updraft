@@ -2,6 +2,7 @@
   import type { ComponentProps } from 'svelte';
   import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 
+  import { AAT_RULES, AAT_ZONES } from '#lib/task/zones.fixture.js';
   import preview from '../../../.storybook/preview';
   import { InsertionPreview } from './insertion-preview.svelte';
   import PreviewSheet from './PreviewSheet.svelte';
@@ -37,8 +38,9 @@
   function previewProps(
     targets: Parameters<typeof taskFixture>[0],
     target: NavigationTarget = KORBACH,
+    change: Parameters<typeof taskFixture>[1] = {},
   ): Pick<ComponentProps<typeof PreviewSheet>, 'point' | 'task' | 'taskEditor'> {
-    let { task, taskEditor } = taskFixture(targets);
+    let { task, taskEditor } = taskFixture(targets, change);
     let insertion = new InsertionPreview(taskEditor);
     insertion.show(target);
     return { point: insertion.current!, task, taskEditor };
@@ -57,6 +59,10 @@
     ...KORBACH,
     name: 'Donaueschingen-Villingen Segelfluggelände',
   })}
+/>
+<Story
+  name="AAT"
+  args={previewProps([AACHEN, MARBURG, PADERBORN], KORBACH, { rules: AAT_RULES, zones: AAT_ZONES })}
 />
 <Story name="Free point" args={previewProps([AACHEN, MARBURG, PADERBORN], FREE_POINT)} />
 

@@ -7,6 +7,7 @@ import { page } from 'vitest/browser';
 import '../../app.css';
 
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
+import { AAT_RULES, AAT_ZONES } from '#lib/task/zones.fixture.js';
 import { withViewport } from '#lib/viewport.fixture.js';
 import { InsertionPreview } from './insertion-preview.svelte';
 import PreviewSheet from './PreviewSheet.svelte';
@@ -24,10 +25,12 @@ const sheet = page.getByRole('region', { name: 'New point', exact: true });
 
 afterEach(() => applyLocaleSetting('en'));
 
-async function renderPreview(targets = [AACHEN, MARBURG, PADERBORN], target = KORBACH) {
-  let { task, taskEditor } = taskFixture(targets);
+const AAT = { rules: AAT_RULES, zones: AAT_ZONES };
+
+async function renderPreview(targets = [AACHEN, MARBURG, PADERBORN], change = {}) {
+  let { task, taskEditor } = taskFixture(targets, change);
   let preview = new InsertionPreview(taskEditor);
-  preview.show(target);
+  preview.show(KORBACH);
   let props = {
     point: preview.current!,
     task,
@@ -53,6 +56,16 @@ it('shows the leg, the detour, and the total distance', async () => {
   preview.showOtherLeg();
   await rerender({ point: preview.current! });
   await expect.element(sheet.getByText('Between S and 2 · +59 km · 335 km')).toBeVisible();
+});
+
+it('shows the range of an AAT instead of the detour', async () => {
+  await renderPreview([AACHEN, MARBURG, PADERBORN], AAT);
+  let text = sheet.getByText('Between 1 and F · 249–314 km', { exact: true });
+  await expect.element(text).toBeVisible();
+  // The legs go through the centers of the areas.
+  await expect
+    .element(sheet.getByRole('listitem').nth(1))
+    .toHaveTextContent('185 km · 67 % · 087°');
 });
 
 it('shows where a free point is', async () => {

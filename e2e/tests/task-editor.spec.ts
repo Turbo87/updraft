@@ -1,7 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint';
-import type { TaskRules } from '#lib/protocol/generated/TaskRules';
 import type { Zone } from '#lib/protocol/generated/Zone';
 import type { TestApp } from './app';
 
@@ -9,6 +8,8 @@ import { expect } from '@playwright/test';
 
 import { waypointsFixture } from '../../frontend/src/lib/map/waypoint.fixture';
 import {
+  AAT_RULES,
+  AAT_ZONES,
   DAEC_KEYHOLE,
   RACING_RULES,
   RACING_ZONES,
@@ -190,9 +191,6 @@ async function removePoint(page: Page, row: number) {
   await openPoint(page, row);
   await pointSheet(page).getByRole('button', { name: 'Remove' }).click();
 }
-
-const AAT_RULES: TaskRules = { ruleSet: 'aat', minimumMinutes: 180 };
-const AAT_ZONES = { ...RACING_ZONES, turnpoint: zoneFixture({ r1Meters: 20_000 }) };
 
 async function emitTask(
   app: TestApp,

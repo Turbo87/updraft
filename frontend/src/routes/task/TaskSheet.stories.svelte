@@ -3,6 +3,7 @@
 
   import { createRawSnippet } from 'svelte';
 
+  import { AAT_RULES, AAT_ZONES } from '#lib/task/zones.fixture.js';
   import preview from '../../../.storybook/preview';
   import {
     AACHEN,
@@ -58,7 +59,8 @@
 <Story
   name="AAT"
   args={taskFixture([AACHEN, MARBURG, PADERBORN], {
-    rules: { ruleSet: 'aat', minimumMinutes: 180 },
+    rules: AAT_RULES,
+    zones: AAT_ZONES,
   })}
 />
 <Story name="Undo and redo" args={{ ...changedTask(), showsHistory: true }} />

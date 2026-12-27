@@ -380,10 +380,10 @@ full height in portrait.
   snap to the place of the point before or after it.
 
 A bar shows the role and the name of the point, the legs beside it, the [shape](#shape), and the total
-distance. It does not follow the point, so that the pilot can read it. It is at the top of the map area that
-the sheet does not cover, and at the bottom only while the point is near the top. At the place of the point
-before or after it, the bar tells this instead of the name. The buttons, the hint, and the messages on the map
-are hidden during the drag, because they could cover the point.
+distance or the [distance range of an AAT](#distances). It does not follow the point, so that the pilot can
+read it. It is at the top of the map area that the sheet does not cover, and at the bottom only while the point
+is near the top. At the place of the point before or after it, the bar tells this instead of the name. The
+buttons, the hint, and the messages on the map are hidden during the drag, because they could cover the point.
 
 The map moves while the finger is near an edge of its free area. At the top, the point counts and not the
 finger.
@@ -421,8 +421,10 @@ core before the pilot inserts the point.
 
 The new point has a ring on the map. Its two legs are dashed, and the leg that they replace is dotted. The
 sheet goes to its lowest height and shows the name, the points before and after the new one, the detour,
-and the new total distance. At a larger height and in landscape, it also shows the list with the new point.
-The order of this list is fixed, so its rows have no handles. The sheet has these buttons:
+and the new total distance. For an AAT, it shows the new [distance range](#distances) instead of the detour
+and the total distance, because both go through the centers of the areas. At a larger height and in landscape,
+it also shows the list with the new point. The order of this list is fixed, so its rows have no handles. The
+sheet has these buttons:
 
 - **Other leg** shows the point in the leg with the next larger detour. After the leg with the largest one,
   it starts again. It leaves out a leg that starts or ends at the place of the waypoint, because two points
@@ -534,6 +536,21 @@ An undo brings back the rules and the points with their [zones](#zone-of-a-point
 The header shows the total distance of a task with at least two points. Each leg shows its length, its
 part of the total distance, and the true direction at its start, for example "185 km · 39 % · 087°".
 The total is the sum of the legs between the centers of the points. It is not a scored distance.
+
+For an AAT, the header shows the distance range instead, for example "331–411 km". These are the lengths of the
+shortest and of the longest route. Each route starts at the center of the start, goes through one place of each
+area, and ends at the center of the finish.
+
+- The range is not a scored distance. A task sheet often subtracts the radius of the finish cylinder, so its
+  values can be smaller, for example by 5 km for the finish of the [rules](#rules).
+- A place inside of an area counts too. When the start and the finish are inside of the only area, the shortest
+  distance is thus the direct way between them.
+- An AAT shows only one distance when both ends of the range have the same text, for example without an area.
+- An area without an outer limit counts only with its center. The [zone page](#zone-page) prevents such an area,
+  but a stored task can have one.
+
+The legs of an AAT still go through the centers of the areas. Their parts refer to the total of these legs,
+which the header does not show.
 
 The editor calculates these values itself, so that each edit shows at once. It uses the WGS84
 ellipsoid, as the core does. The distances use the selected [unit](settings.md#display-units) and the

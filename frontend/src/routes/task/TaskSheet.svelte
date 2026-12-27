@@ -17,10 +17,10 @@ point, reverse the order, and stop the task.
   import { m } from '#lib/paraglide/messages.js';
   import ReplayTaskNotice from '#lib/replay/ReplayTaskNotice.svelte';
   import SheetHeader from '#lib/SheetHeader.svelte';
-  import { taskLegs, totalDistance } from '#lib/task/legs.js';
+  import { distanceText } from '#lib/task/distance-range.js';
+  import { taskLegs } from '#lib/task/legs.js';
   import { rulesText } from '#lib/task/rules.js';
   import { shapeText } from '#lib/task/shape.js';
-  import { formatDistance } from '#lib/units.js';
   import FailureNotice from './FailureNotice.svelte';
   import HistoryButtons from './HistoryButtons.svelte';
   import PointList from './PointList.svelte';
@@ -90,12 +90,12 @@ point, reverse the order, and stop the task.
 
   const title = $derived(replaying ? m.replay_task_heading() : m.task_heading());
   const points = $derived(taskEditor.points);
+  const ruleSet = $derived(taskEditor.rules.ruleSet);
   const legs = $derived(taskLegs(points));
-  const total = $derived(totalDistance(legs));
   /** The shape of the task. In a replay, it does not replace the title, which tells that this is a copy. */
   const heading = $derived.by(() => {
     if (points.length < 2) return title;
-    let shape = shapeText(points, taskEditor.rules.ruleSet);
+    let shape = shapeText(points, ruleSet);
     return replaying ? `${title} · ${shape}` : shape;
   });
 </script>
@@ -113,7 +113,7 @@ point, reverse the order, and stop the task.
     <SheetHeader {compact} {onClose}>
       <div class="heading">
         {#if legs.length > 0}
-          <p class="total">{formatDistance(total, distanceUnit)} {distanceUnit}</p>
+          <p class="total">{distanceText(points, ruleSet, task.zones, distanceUnit)}</p>
         {/if}
         <h1 class={{ 'below-total': legs.length > 0 }}>{heading}</h1>
       </div>
@@ -131,7 +131,7 @@ point, reverse the order, and stop the task.
     <span>{rulesText(taskEditor.rules)}</span>
     <span class="i-mdi-chevron-right chevron" aria-hidden="true"></span>
   </button>
-  {#if points.length > 0}<ZoneNotice isAat={taskEditor.rules.ruleSet === 'aat'} />{/if}
+  {#if points.length > 0}<ZoneNotice isAat={ruleSet === 'aat'} />{/if}
   <PointList
     {taskEditor}
     {legs}

@@ -106,7 +106,7 @@ export function zoneReach({ r1Meters, r2Meters }: Zone): number {
 }
 
 /** Returns the shape of a zone. A sector without an outer limit has one only without an axis. */
-function zoneOutline(
+export function zoneOutline(
   zone: Zone,
   center: Position,
   axis: number | null,

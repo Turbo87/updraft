@@ -6,6 +6,7 @@ import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { TaskRules } from '#lib/protocol/generated/TaskRules.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
+import type { Zone } from '#lib/protocol/generated/Zone.js';
 import type { NavigationStore } from './navigation.svelte';
 
 import { targetsMatch } from '#lib/navigation-target.js';
@@ -23,6 +24,7 @@ export type TaskChange =
   | 'close'
   | 'open'
   | 'stop'
+  | 'zone'
   | 'ruleSet'
   | 'minimumTime';
 /** The parts of the task that the pilot edits. */
@@ -216,6 +218,15 @@ export class TaskEditor {
   /** Makes a point the target of the task, and the task the primary navigation target. */
   select({ id }: TaskPoint): void {
     this.#send({ type: 'select', id });
+  }
+
+  /**
+   * Gives a point a zone of its own, or the zone of the rule set when `zone` is `undefined`. The core
+   * rejects a zone with a value outside of its limits.
+   */
+  setZone({ id }: TaskPoint, zone: Zone | undefined): void {
+    let points = this.#task.points.map((point) => (point.id === id ? { ...point, zone } : point));
+    this.#edit('zone', { points });
   }
 
   /** Changes the rule set. All points get the zones of the new one, so they lose their own zones. */

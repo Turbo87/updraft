@@ -1018,6 +1018,7 @@
   "task_order_changed": "Reihenfolge geändert",
   "task_reversed": "Richtung umgekehrt",
   "task_all_points_removed": "Alle Punkte entfernt",
+  "task_zone_changed": "Zone geändert",
   "task_rules_changed": "Regeln geändert",
   "task_minimum_time_changed": "Mindestzeit geändert",
   "task_undone": "Rückgängig: {change}",

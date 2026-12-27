@@ -65,6 +65,18 @@ The session starts whatever the pilot answers to the permission prompts. Android
 permissions. `CHANGE_NETWORK_STATE` is one of them, and it needs no prompt. The
 app does not change the network state.
 
+The session continues when the pilot removes the app from the recent apps. The
+process ends instead if a permission prompt of the first session start is still
+open. Android removes the prompt together with the app and reports no answer, so
+the session cannot start in this process. The next app start shows the prompt
+again. This process end also closes the Bluetooth connections and does not run
+the Rust shutdown steps.
+
+The service that keeps the process alive causes this process end. This is
+`SessionService` if a Bluetooth device already uses it, and `MicrophoneService`
+during a microphone recording. The audio file then keeps its `.part` suffix. If
+neither service runs, Android ends the process.
+
 The service holds one non-reference-counted partial wake lock for the active
 session. The lock keeps the CPU scheduled while the screen is off. The service
 releases it when the service stops.
@@ -91,9 +103,9 @@ query reports this state separately from the start.
 
 ## Quit
 
-A quit stops `SessionService`, removes the application task from Recents, and
-ends the process. Android owns the exit because Rust cannot wake its event loop
-after Android removes the window.
+A quit stops `SessionService` and `MicrophoneService`, removes the application
+task from Recents, and ends the process. Android owns the exit because Rust
+cannot wake its event loop after Android removes the window.
 
 The Rust `quit` command and the Quit action of the session notification run
 the same Rust quit sequence. This sequence runs the shutdown steps, for

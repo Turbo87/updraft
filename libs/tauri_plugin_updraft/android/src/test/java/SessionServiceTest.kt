@@ -80,6 +80,19 @@ class SessionServiceTest {
     }
 
     @Test
+    fun `ends with the app task only before the first session start`() {
+        val fixes = Channel(1, {}, ObjectMapper())
+
+        assertTrue(endsWithTask(isForeground = true, fixes = null))
+        assertFalse(endsWithTask(isForeground = true, fixes))
+    }
+
+    @Test
+    fun `a task removal from before a process death does not end the new process`() {
+        assertFalse(endsWithTask(isForeground = false, fixes = null))
+    }
+
+    @Test
     fun `uses connected device foreground type without location access`() {
         assertEquals(
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,

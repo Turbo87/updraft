@@ -327,6 +327,10 @@ Each tap on a button and each typed value is a step for [undo and redo](#undo-an
 brings back the zone of the [rule set](#rules). It shows only while the zone differs from it. Neither the list nor
 the details mark a zone that differs from the rules.
 
+**Map:** the map moves to the point and its zone when the page opens. It moves again only when the zone does not fit
+or is very small, so that the pilot sees each change of the size. After the page closes, the map shows the complete
+task. When the pilot moves the map while the page is open, it stays there.
+
 The legs have no dots while the page is open, and a drag on the map moves no point. The back button and the system
 Back return to the details. A tap on the map closes the page and also has its normal effect.
 
@@ -550,9 +554,11 @@ the outer points can go beyond this area:
   sees. It moves when the preview ends, and when the pilot raises the sheet.
 - During a [drag on the map](#drag-on-the-map), it does not move by itself. It moves after the drop. In
   the add mode and in a preview, it also stays after the drop.
+- While the [zone page](#zone-page) is open, it shows the zone of the point instead of the complete task.
 - After the pilot moves the map, the camera stays in place. A movement at an edge during a drag also
   counts. If the task has points, the button **Show the whole task** then shows on the map, at the left
-  above the sheet. It moves the camera to the task and turns the automatic movement on again.
+  above the sheet, except while the zone page is open. It moves the camera to the task and turns the
+  automatic movement on again.
 - The smallest zoom is 4, as in the [Flight View](flight-view.md#map-session). An out-and-return task of
   1000 km thus fits on a phone.
 - A task without points shows the ownship in the middle of the area, and a task with one point shows

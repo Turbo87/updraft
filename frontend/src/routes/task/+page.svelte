@@ -21,12 +21,14 @@
   import { positionCoordinates } from '#lib/map/ownship.js';
   import { pointGroups } from '#lib/map/task-labels.js';
   import { routeCoordinates } from '#lib/map/task-route.js';
+  import { zoneReach } from '#lib/map/task-zones.js';
   import { waypointTarget } from '#lib/navigation-target.js';
   import { m } from '#lib/paraglide/messages.js';
   import { pointSymbol } from '#lib/task/points.js';
+  import { zoneOf } from '#lib/task/zones.js';
   import { MIN_WAYPOINT_ZOOM } from '#lib/waypoints.js';
   import { AddMode } from './add-mode.svelte';
-  import { releaseCamera, showRoute } from './camera';
+  import { needsOtherZoom, releaseCamera, showRoute, showZone } from './camera';
   import DragBar from './DragBar.svelte';
   import { InsertionPreview } from './insertion-preview.svelte';
   import { MapDrag } from './map-drag.svelte';
@@ -61,6 +63,7 @@
   /** The ID of the point whose details are open. */
   let selectedId = $state<number | null>(null);
   const selected = $derived(points.find(({ id }) => id === selectedId));
+  const selectedIndex = $derived(points.findIndex(({ id }) => id === selectedId));
 
   /**
    * The page that replaces the list or the details, or `null` without one. The page for the zone belongs
@@ -97,6 +100,12 @@
    * would hit another place.
    */
   let tapped = $state(false);
+  /**
+   * The reach of the zone that the map shows instead of the complete task, in meters, or `null` while the
+   * page for the zone is closed. It does not follow each change of the zone, because a zone that always
+   * has the same size on the screen would hide the change.
+   */
+  let shownReach = $state<number | null>(null);
   /** The zoom from before the editor. */
   let previousZoom = 0;
   let mapButtons = $state<MapButtons>();
@@ -327,8 +336,16 @@
     if (map && !keeps) untrack(() => updateCamera(map));
   });
   $effect(() => {
+    let reach =
+      sheetPage === 'zone' && selected
+        ? zoneReach(zoneOf(selected, selectedIndex, points.length, task.zones))
+        : null;
+    let shown = untrack(() => shownReach);
+    if (reach === null || shown === null || needsOtherZoom(reach, shown)) shownReach = reach;
+  });
+  $effect(() => {
     let map = mapState.map;
-    void [routeKey, showsGlider];
+    void [routeKey, showsGlider, shownReach];
     if (map && !moved && !tapped && !mapDrag.active) untrack(() => updateCamera(map));
   });
 
@@ -346,9 +363,10 @@
   }
 
   /**
-   * Shows the complete task beside the sheet, except after the pilot moved the map. While the sheet
-   * covers the map, this does nothing, because `covered` can then be higher than the map above the
-   * on-screen keyboard. During a drag, the map must stay below the finger.
+   * Shows the complete task beside the sheet, or the zone while its page is open. After the pilot moved
+   * the map, only the padding changes. While the sheet covers the map, this does nothing, because
+   * `covered` can then be higher than the map above the on-screen keyboard. During a drag, the map must
+   * stay below the finger.
    */
   function updateCamera(map: MapLibreMap) {
     if (!covered || mapCovered || mapDrag.active) return;
@@ -356,6 +374,10 @@
     if (moved) {
       // The middle of the area stays in the middle, also after a rotation of the device.
       map.easeTo({ padding });
+      return;
+    }
+    if (shownReach !== null && selected) {
+      showZone(map, routeCoordinates(points)[selectedIndex], { reach: shownReach, padding });
       return;
     }
     let position = instruments.current.gps?.position;
@@ -536,6 +558,8 @@
     sheetPage = 'zone';
     // The map shows each change of the zone.
     pageSize = 'half';
+    // The map moves to the zone, and to the complete task after the page closes.
+    showAll();
     lockTapPlace();
   }
 
@@ -616,7 +640,7 @@
     {taskEditor}
     {previewing}
     {hint}
-    onShowAll={moved && points.length > 0 ? showAll : undefined}
+    onShowAll={moved && points.length > 0 && sheetPage !== 'zone' ? showAll : undefined}
   />
 {/if}
 

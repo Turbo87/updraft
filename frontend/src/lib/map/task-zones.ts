@@ -97,6 +97,14 @@ export function zoneFeatures(
   return { type: 'FeatureCollection', features };
 }
 
+/**
+ * Returns the distance from the point to the outer edge of its zone on the map, in meters. A sector
+ * without an outer limit ends where its fade ends.
+ */
+export function zoneReach({ r1Meters, r2Meters }: Zone): number {
+  return r1Meters ?? r2Meters + FADE_LENGTH;
+}
+
 /** Returns the shape of a zone. A sector without an outer limit has one only without an axis. */
 function zoneOutline(
   zone: Zone,

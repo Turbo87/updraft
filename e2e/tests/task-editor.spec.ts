@@ -268,9 +268,9 @@ function coordinates(points: TaskPoint[]): [number, number][] {
 }
 
 /** Returns the edges of the map area that the sheet does not cover, in CSS pixels. */
-async function freeMapArea(page: Page) {
+async function freeMapArea(page: Page, sheetLocator = taskSheet(page)) {
   let { width, height } = page.viewportSize()!;
-  let sheet = await taskSheet(page).boundingBox();
+  let sheet = await sheetLocator.boundingBox();
   if (!sheet) throw new Error('The sheet is not visible');
   let panel = width > height;
   return {
@@ -281,9 +281,9 @@ async function freeMapArea(page: Page) {
   };
 }
 
-async function expectInFreeMapArea(page: Page, points: TaskPoint[]) {
+async function expectInFreeMapArea(page: Page, points: TaskPoint[], sheet = taskSheet(page)) {
   await expect(async () => {
-    let { left, right, top, bottom } = await freeMapArea(page);
+    let { left, right, top, bottom } = await freeMapArea(page, sheet);
     for (let { x, y } of await screenPoints(page, coordinates(points))) {
       expect(x).toBeGreaterThan(left);
       expect(x).toBeLessThan(right);
@@ -293,9 +293,13 @@ async function expectInFreeMapArea(page: Page, points: TaskPoint[]) {
   }).toPass({ timeout: 5000 });
 }
 
-async function expectInMiddleOfFreeMapArea(page: Page, position: [number, number]) {
+async function expectInMiddleOfFreeMapArea(
+  page: Page,
+  position: [number, number],
+  sheet = taskSheet(page),
+) {
   await expect(async () => {
-    let { left, right, top, bottom } = await freeMapArea(page);
+    let { left, right, top, bottom } = await freeMapArea(page, sheet);
     let [{ x, y }] = await screenPoints(page, [position]);
     expect(Math.abs(x - (left + right) / 2)).toBeLessThan(1);
     expect(Math.abs(y - (top + bottom) / 2)).toBeLessThan(1);
@@ -1168,29 +1172,48 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       expect(await app.navigationCommands()).toEqual([edit(LARGE_TASK, rules)]);
     });
 
-    test('changes the zone of a point beside the map', async ({ page, app }) => {
+    test('changes the zone of a point and shows it on the map', async ({ page, app }) => {
       await openEditor(page, app, LARGE_TASK);
+      await waitForCamera(page);
+      let before = await camera(page);
       let [start, turnpoint, finish] = LARGE_TASK;
       let withZone = (zone: Zone) => edit([start, { ...turnpoint, zone }, finish]);
+      let [, position] = coordinates(LARGE_TASK);
+      let zoom = async () => (await camera(page)).zoom;
 
       await openZone(page, 1);
       let sheet = zoneSheet(page);
       expect((await sheet.boundingBox())!.height).toBeLessThan(viewport.height);
+      await expectInMiddleOfFreeMapArea(page, position, sheet);
+      await waitForCamera(page);
+      let zoneZoom = await zoom();
+      expect(zoneZoom).toBeGreaterThan(before.zoom + 2);
 
+      // The map keeps its zoom up to twice the radius, so that the pilot sees the change.
+      await sheet.getByRole('button', { name: 'Increase Radius' }).click();
       await sheet.getByRole('button', { name: 'Increase Radius' }).click();
       await expect(page.getByRole('status')).toHaveText('Zone changed');
+      await waitForCamera(page);
+      expect(await zoom()).toBeCloseTo(zoneZoom, 6);
       await sheet.getByText('Cylinder', { exact: true }).click();
-      let large = { ...DAEC_KEYHOLE, r1Meters: 15_000 };
-      await emitTask(app, [start, { ...turnpoint, zone: large }, finish]);
+      await waitForCamera(page);
+      expect(await zoom()).toBeGreaterThan(zoneZoom + 1);
+      await expectInMiddleOfFreeMapArea(page, position, sheet);
+      let [larger, largest] = [15_000, 20_000].map((r1Meters) => ({ ...DAEC_KEYHOLE, r1Meters }));
+      for (let zone of [larger, largest]) {
+        await emitTask(app, [start, { ...turnpoint, zone }, finish]);
+      }
       await expect
         .poll(() => app.navigationCommands())
-        .toEqual([withZone(large), withZone(zoneFixture())]);
+        .toEqual([larger, largest, zoneFixture()].map(withZone));
 
       await page.getByRole('button', { name: 'Undo' }).click();
       await expect(page.getByRole('status')).toHaveText('Undone: Zone changed');
       await expect(sheet.getByText('Custom Keyhole')).toBeVisible();
       await sheet.getByRole('button', { name: 'Back', exact: true }).click();
       await expect(pointSheet(page)).toContainText('Custom Keyhole');
+      await waitForCamera(page);
+      await expectSameView(page, before);
     });
 
     test('keeps the typed radius above the on-screen keyboard', async ({ page, app }) => {
@@ -1270,6 +1293,33 @@ test('ignores the second tap of a double tap on a field that raises the page', a
   await page.waitForTimeout(600);
   await expect(sheet).toContainText('Custom Keyhole');
   await expect(sheet.getByRole('radio', { name: 'Fixed' })).not.toBeChecked();
+});
+
+test('keeps the map that the pilot moved while the page for the zone is open', async ({
+  page,
+  app,
+}) => {
+  await openEditor(page, app, LARGE_TASK);
+  await openZone(page, 1);
+  await waitForCamera(page);
+  let { width } = page.viewportSize()!;
+  await page.mouse.move(width / 2, 60);
+  await page.mouse.down();
+  await page.mouse.move(width / 2 + 80, 120, { steps: 5 });
+  await page.mouse.up();
+  await waitForCamera(page);
+  let moved = await camera(page);
+  let showAll = page.getByRole('button', { name: 'Show the whole task' });
+  await expect(showAll).toBeHidden();
+
+  await zoneSheet(page).getByText('Cylinder', { exact: true }).click();
+  await waitForCamera(page);
+  await expectSameView(page, moved);
+  await zoneSheet(page).getByRole('button', { name: 'Back', exact: true }).click();
+  await waitForCamera(page);
+  await expectSameView(page, moved);
+  await showAll.click();
+  await expectInFreeMapArea(page, [LARGE_TASK[0]], pointSheet(page));
 });
 
 test('Back closes the page for the zone first, and a removed point closes it too', async ({

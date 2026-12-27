@@ -1,7 +1,8 @@
 <!--
 @component
-The sheet with the preview of a new point. The header tells where the point is and how much longer it
-makes the task. The buttons insert it, or show it in another leg.
+The sheet with the preview of a new point. The header tells where the point is, how much longer it makes
+the task, and the new total distance. For an AAT, it shows the new distance range instead of the last two.
+The buttons insert the point, or show it in another leg.
 
 It replaces `TaskSheet` while the preview shows. The list has the new point, but its order is fixed.
 -->
@@ -19,7 +20,8 @@ It replaces `TaskSheet` while the preview shows. The list has the new point, but
   import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
-  import { taskLegs, totalDistance } from '#lib/task/legs.js';
+  import { distanceText } from '#lib/task/distance-range.js';
+  import { taskLegs } from '#lib/task/legs.js';
   import { pointSymbol } from '#lib/task/points.js';
   import { formatDistance } from '#lib/units.js';
   import { freePointPlace, pointName } from './free-point';
@@ -69,9 +71,8 @@ It replaces `TaskSheet` while the preview shows. The list has the new point, but
     return m.task_between({ previous, next });
   });
 
-  function distance(meters: number): string {
-    return `${formatDistance(meters, distanceUnit)}\u00a0${distanceUnit}`;
-  }
+  const ruleSet = $derived(taskEditor.rules.ruleSet);
+  const distance = $derived(distanceText(points, ruleSet, task.zones, distanceUnit));
 </script>
 
 <MapSheet label={m.task_new_point()} bind:size {onCoveredArea}>
@@ -81,7 +82,12 @@ It replaces `TaskSheet` while the preview shows. The list has the new point, but
       <div class="identity">
         <h1>{pointName(points[point.index])}</h1>
         {#if place}<p class="free-place">{place}</p>{/if}
-        <p>{leg} · <b>+{distance(point.detourMeters)}</b> · {distance(totalDistance(legs))}</p>
+        {#if ruleSet === 'aat'}
+          <p>{leg} · <b>{distance}</b></p>
+        {:else}
+          {let detour = $derived(formatDistance(point.detourMeters, distanceUnit))}
+          <p>{leg} · <b>+{detour}&nbsp;{distanceUnit}</b> · {distance}</p>
+        {/if}
       </div>
     </SheetHeader>
   {/snippet}

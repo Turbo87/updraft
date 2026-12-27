@@ -421,8 +421,10 @@ core before the pilot inserts the point.
 
 The new point has a ring on the map. Its two legs are dashed, and the leg that they replace is dotted. The
 sheet goes to its lowest height and shows the name, the points before and after the new one, the detour,
-and the new total distance. At a larger height and in landscape, it also shows the list with the new point.
-The order of this list is fixed, so its rows have no handles. The sheet has these buttons:
+and the new total distance. For an AAT, it shows the new [distance range](#distances) instead of the detour
+and the total distance, because both go through the centers of the areas. At a larger height and in landscape,
+it also shows the list with the new point. The order of this list is fixed, so its rows have no handles. The
+sheet has these buttons:
 
 - **Other leg** shows the point in the leg with the next larger detour. After the leg with the largest one,
   it starts again. It leaves out a leg that starts or ends at the place of the waypoint, because two points

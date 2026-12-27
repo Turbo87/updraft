@@ -11,9 +11,9 @@ import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { Zone } from '#lib/protocol/generated/Zone.js';
 import type { NavigationStore } from './navigation.svelte';
 
-import { targetsMatch } from '#lib/navigation-target.js';
+import { contentMatches } from '#lib/task/content.js';
 import { isClosed } from '#lib/task/points.js';
-import { withRoleZones, zonesMatch } from '#lib/task/zones.js';
+import { withRoleZones } from '#lib/task/zones.js';
 
 export type TaskChange =
   | 'add'
@@ -511,19 +511,11 @@ export class TaskEditor {
 
   #isPublished(sent: QueuedCommand): boolean {
     let { command } = sent;
-    let { points, rules } = this.navigation.task;
+    let { task } = this.navigation;
     if (sent.switches) return this.#isSwitched(sent);
     if (command.type !== 'edit') return true;
-    let { ruleSet, minimumMinutes } = command.rules;
-    if (ruleSet !== rules.ruleSet || minimumMinutes !== rules.minimumMinutes) return false;
-    if (command.points.length !== points.length) return false;
-    // `targetsMatch()` has a tolerance. A coordinate can get a rounding error on its way through the
-    // core, and an exact comparison would then stop the queue.
-    return command.points.every(
-      ({ id, target, zone }, index) =>
-        id === points[index].id &&
-        targetsMatch(target, points[index].target) &&
-        zonesMatch(zone, points[index].zone),
-    );
+    // An exact comparison would stop the queue after a rounding error.
+    if (!contentMatches(command, task)) return false;
+    return command.points.every(({ id }, index) => id === task.points[index].id);
   }
 }

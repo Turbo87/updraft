@@ -35,15 +35,19 @@ type Step = { change: TaskChange } & Pick<Task, 'points' | 'rules'>;
 /** The steps that the pilot can undo and redo. The next one is the last of each list. */
 type Steps = { undo: Step[]; redo: Step[] };
 
+const NO_STEPS: Steps = { undo: [], redo: [] };
+
 /** The steps of one mode after the last command that its core accepted. */
 class AcceptedSteps {
-  current = $state.raw<Steps>({ undo: [], redo: [] });
+  current = $state.raw(NO_STEPS);
 }
 
+type SwitchCommand = { type: 'openTask'; id: TaskId } | { type: 'openNewTask' };
+
 type QueuedCommand = {
-  /** The task that the pilot saw. The core rejects the command when another one is open. */
+  /** The task that the pilot saw. The core rejects a change when another one is open. */
   taskId: TaskId;
-  command: TaskCommand;
+  command: TaskCommand | SwitchCommand;
   /** The steps after this command. */
   steps: Steps;
   /** Gets `steps` when the core accepts the command. */
@@ -52,7 +56,7 @@ type QueuedCommand = {
 };
 
 /**
- * Changes the task, also when the pilot is faster than the core, and can undo each change.
+ * Changes the open task, also when the pilot is faster than the core, and can undo each change.
  *
  * Each edit applies at once to a copy of the task. The commands wait in a queue, because each one
  * contains the complete task and the shell does not keep the order of parallel commands.
@@ -61,7 +65,8 @@ type QueuedCommand = {
  * this, because an undo must bring the zone back.
  *
  * An undo and a redo are edits too. They send the rules and the points from before or after the change,
- * and the points have their old IDs and zones. The steps last as long as the page.
+ * and the points have their old IDs and zones. The steps last until the pilot opens another task, but not
+ * longer than the page.
  */
 export class TaskEditor {
   /** Whether the core rejected a command. The next edit clears this. */
@@ -69,7 +74,7 @@ export class TaskEditor {
 
   /**
    * The last change of the task and how the pilot made it. It is `null` before the first one, after
-   * a rejected command, and in a new mode.
+   * a rejected command, after the pilot opens another task, and in a new mode.
    */
   lastChange = $state.raw<{ change: TaskChange; by: 'edit' | 'undo' | 'redo' } | null>(null);
 
@@ -80,6 +85,11 @@ export class TaskEditor {
    * insertion, or `null` without such a change.
    */
   #preview = $state.raw<TaskPoint[] | null>(null);
+  /**
+   * Whether the pilot opened another task and the core has not published it yet. The editor then ignores
+   * all edits and previews, because they would belong to the task that the pilot left.
+   */
+  #switching = $state(false);
   /** The commands that wait for `#sent`. */
   #queue: QueuedCommand[] = [];
   /** The last command, until the core has replied and published its result. */
@@ -90,7 +100,7 @@ export class TaskEditor {
   #acceptedSteps = $state.raw(this.#normalSteps);
 
   constructor(
-    private client: Pick<UpdraftClient, 'changeTask'>,
+    private client: Pick<UpdraftClient, 'changeTask' | 'openTask' | 'openNewTask'>,
     private navigation: NavigationStore,
   ) {}
 
@@ -102,6 +112,11 @@ export class TaskEditor {
   /** The rules of the task with all edits. */
   get rules(): TaskRules {
     return this.#task.rules;
+  }
+
+  /** Whether `openTask()` or `openNewTask()` waits for the core. All edits are then without effect. */
+  get switching(): boolean {
+    return this.#switching;
   }
 
   /** Whether `points` contains a preview. */
@@ -138,7 +153,21 @@ export class TaskEditor {
   }
 
   get #steps(): Steps {
+    if (this.#switching) return NO_STEPS;
     return this.#copy?.steps ?? this.#acceptedSteps.current;
+  }
+
+  /**
+   * Opens another task when the core has all earlier edits. The editor shows the old task until the core
+   * publishes the other one. This ends the preview and drops the steps.
+   */
+  openTask(id: TaskId): void {
+    this.#switchTask({ type: 'openTask', id });
+  }
+
+  /** Opens a new empty task in the same way as `openTask()`. */
+  openNewTask(): void {
+    this.#switchTask({ type: 'openNewTask' });
   }
 
   /** Adds a point at the end of the task, or before the finish of a closed task, which stays closed. */
@@ -161,7 +190,7 @@ export class TaskEditor {
     this.#showPreview(this.#inserted(target, index));
   }
 
-  /** Adds the place of the start as the finish. Call this only for an open task with a second point. */
+  /** Adds the place of the start as the finish. Call this only for a task with a second point that is not closed. */
   close(): void {
     let { points, nextId } = this.#task;
     let finish = { id: nextId, target: points[0].target };
@@ -220,6 +249,7 @@ export class TaskEditor {
 
   /** Makes a point the target of the task, and the task the primary navigation target. */
   select({ id }: TaskPoint): void {
+    if (this.#switching) return;
     this.#send({ type: 'select', id });
   }
 
@@ -285,12 +315,25 @@ export class TaskEditor {
 
   /** Continues with the next command. The navigation store must have the topic already. */
   apply(topic: Topic): void {
-    if (topic.topic === 'task') this.#continue();
+    if (topic.topic !== 'task') return;
+    if (this.#switching && this.#sent && this.#isSwitched(this.#sent)) {
+      this.#acceptedSteps.current = NO_STEPS;
+      this.#switching = false;
+    }
+    this.#continue();
+  }
+
+  #switchTask(command: SwitchCommand): void {
+    if (this.#switching) return;
+    this.#switching = true;
+    this.lastChange = null;
+    this.#send(command, NO_STEPS);
   }
 
   #dropEdits(): void {
     this.failed = false;
     this.lastChange = null;
+    this.#switching = false;
     this.#preview = null;
     this.#copy = null;
     this.#queue = [];
@@ -319,6 +362,7 @@ export class TaskEditor {
   }
 
   #showPreview(points: TaskPoint[]): void {
+    if (this.#switching) return;
     this.#preview = withRoleZones(this.#task.points, points);
   }
 
@@ -329,6 +373,7 @@ export class TaskEditor {
   }
 
   #edit(change: TaskChange, edited: Partial<EditedTask>): void {
+    if (this.#switching) return;
     let undo = [...this.#steps.undo, this.#before(change)];
     let points = withRoleZones(this.#task.points, edited.points ?? this.#task.points);
     this.#setTask({ ...edited, points }, { undo, redo: [] });
@@ -341,12 +386,12 @@ export class TaskEditor {
     this.#send({ type: 'edit', points, rules });
   }
 
-  #send(command: TaskCommand): void {
+  #send(command: QueuedCommand['command'], steps = this.#steps): void {
     this.failed = false;
     this.#preview = null;
     let accepted = this.#acceptedSteps;
     let taskId = this.navigation.task.id;
-    this.#queue.push({ taskId, command, steps: this.#steps, accepted, replied: false });
+    this.#queue.push({ taskId, command, steps, accepted, replied: false });
     if (!this.#sent) void this.#sendNext();
   }
 
@@ -358,8 +403,10 @@ export class TaskEditor {
       return;
     }
     this.#sent = sent;
+    // The last command opens the other task, which the copy of this one must not hide.
+    if (this.#switching && this.#queue.length === 0) this.#copy = null;
     try {
-      await this.client.changeTask(sent.taskId, sent.command);
+      await this.#execute(sent);
     } catch (error) {
       if (this.#sent !== sent) return;
       console.warn('The task change was rejected', error);
@@ -373,15 +420,29 @@ export class TaskEditor {
     if (this.#sent === sent) this.#continue();
   }
 
+  #execute({ taskId, command }: QueuedCommand): Promise<boolean> {
+    if (command.type === 'openTask') return this.client.openTask(command.id);
+    if (command.type === 'openNewTask') return this.client.openNewTask();
+    return this.client.changeTask(taskId, command);
+  }
+
   /** Sends the next command if the core has replied to the last one and published its result. */
   #continue(): void {
     // The reply and the topic can arrive in either order.
-    if (this.#sent?.replied && this.#isPublished(this.#sent.command)) void this.#sendNext();
+    if (this.#sent?.replied && this.#isPublished(this.#sent)) void this.#sendNext();
   }
 
-  #isPublished(command: TaskCommand): boolean {
+  /** Tells whether the core has published the task that this command opens. */
+  #isSwitched({ taskId, command }: QueuedCommand): boolean {
+    let { id } = this.navigation.task;
+    return command.type === 'openTask' ? id === command.id : id !== taskId;
+  }
+
+  #isPublished(sent: QueuedCommand): boolean {
+    let { command } = sent;
     let { points, rules } = this.navigation.task;
-    if (command.type !== 'edit') return true;
+    if (command.type === 'select') return true;
+    if (command.type !== 'edit') return this.#isSwitched(sent);
     let { ruleSet, minimumMinutes } = command.rules;
     if (ruleSet !== rules.ruleSet || minimumMinutes !== rules.minimumMinutes) return false;
     if (command.points.length !== points.length) return false;

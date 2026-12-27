@@ -34,21 +34,25 @@ function point(id: number) {
 /** Creates an editor for a task that the core published with points of the given IDs. */
 function setup(...ids: number[]) {
   let replies: PromiseWithResolvers<boolean>[] = [];
-  let changeTask = vi.fn<(taskId: TaskId, command: TaskCommand) => Promise<boolean>>(() => {
+  function waitForReply(): Promise<boolean> {
     let reply = Promise.withResolvers<boolean>();
     replies.push(reply);
     return reply.promise;
-  });
+  }
+  let changeTask = vi.fn<(taskId: TaskId, command: TaskCommand) => Promise<boolean>>(waitForReply);
+  let openTask = vi.fn<(taskId: TaskId) => Promise<boolean>>(waitForReply);
+  let openNewTask = vi.fn<() => Promise<boolean>>(waitForReply);
   let navigation = new NavigationStore();
-  let editor = new TaskEditor({ changeTask }, navigation);
+  let editor = new TaskEditor({ changeTask, openTask, openNewTask }, navigation);
 
   function publish(...ids: number[]) {
     publishPoints(ids.map(point));
   }
-  function publishPoints(points: TaskPoint[], rules: TaskRules = RACING_RULES) {
+  function publishPoints(points: TaskPoint[], rules: TaskRules = RACING_RULES, id = TASK_ID) {
     let topic: Topic = {
       topic: 'task',
       value: publishedTaskFixture({
+        id,
         points,
         rules,
         nextId: Math.max(navigation.task.nextId, ...points.map(({ id }) => id + 1)),
@@ -56,6 +60,10 @@ function setup(...ids: number[]) {
     };
     navigation.apply(topic);
     editor.apply(topic);
+  }
+  /** Publishes another open task with points of the given IDs. */
+  function publishOther(...ids: number[]) {
+    publishPoints(ids.map(point), RACING_RULES, 'other');
   }
   /** Replies to the last command, and lets the editor handle the reply. */
   async function reply(error?: Error): Promise<void> {
@@ -73,7 +81,19 @@ function setup(...ids: number[]) {
   let shown = () => editor.points.map(({ id }) => id);
 
   publish(...ids);
-  return { changeTask, editor, navigation, publish, publishPoints, reply, sent, shown };
+  return {
+    changeTask,
+    editor,
+    navigation,
+    openNewTask,
+    openTask,
+    publish,
+    publishOther,
+    publishPoints,
+    reply,
+    sent,
+    shown,
+  };
 }
 
 it('shows fast edits at once and sends them in order', async () => {
@@ -720,4 +740,100 @@ it('names the last change until the core rejects a command or the mode changes',
   editor.remove(point(0));
   editor.changeMode({ replay: true });
   expect(editor.lastChange).toBeNull();
+});
+
+it('opens a task after the core has the earlier edits', async () => {
+  let { editor, openTask, publish, publishOther, reply, sent, shown } = setup(0, 1, 2);
+
+  editor.remove(point(0));
+  editor.remove(point(1));
+  editor.openTask('other');
+  expect(editor.switching).toBe(true);
+  await reply();
+  publish(1, 2);
+  await reply();
+  expect(openTask).not.toHaveBeenCalled();
+  publish(2);
+  expect(sent()).toEqual([[1, 2], [2]]);
+  expect(openTask).toHaveBeenCalledExactlyOnceWith('other');
+  expect(shown()).toEqual([2]);
+
+  publishOther(0, 1, 2);
+  expect(shown()).toEqual([0, 1, 2]);
+  expect(editor.switching).toBe(false);
+});
+
+it('ignores edits until the other task is open', () => {
+  let { changeTask, editor, publishOther, shown } = setup(0, 1);
+
+  editor.openTask('other');
+  editor.add(point(2).target);
+  editor.select(point(1));
+  editor.previewMove(point(0), 1);
+  expect(shown()).toEqual([0, 1]);
+  expect(editor.lastChange).toBeNull();
+  publishOther(0, 1);
+  expect(shown()).toEqual([0, 1]);
+  expect(changeTask).not.toHaveBeenCalled();
+});
+
+it('keeps the edits of the opened task before the reply to its opening', async () => {
+  let { changeTask, editor, openNewTask, publishOther, reply, shown } = setup(0, 1);
+
+  editor.openNewTask();
+  expect(openNewTask).toHaveBeenCalledOnce();
+  publishOther();
+  editor.add(point(2).target);
+  expect(shown()).toEqual([2]);
+  expect(changeTask).not.toHaveBeenCalled();
+
+  await reply();
+  expect(changeTask).toHaveBeenCalledExactlyOnceWith('other', {
+    type: 'edit',
+    points: [point(2)],
+    rules: RACING_RULES,
+  });
+  expect(shown()).toEqual([2]);
+});
+
+it('drops the steps when another task opens', async () => {
+  let { editor, publish, publishOther, reply, shown } = setup(0, 1, 2);
+
+  editor.remove(point(0));
+  await reply();
+  publish(1, 2);
+  editor.openTask('other');
+  expect(editor.hasSteps).toBe(false);
+  expect(editor.lastChange).toBeNull();
+  publishOther(0, 1);
+  editor.remove(point(1));
+  await reply();
+  editor.undo();
+  expect(shown()).toEqual([0, 1]);
+  expect(editor.canUndo).toBe(false);
+});
+
+it('keeps the task and its steps when the core does not open the other one', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  let { editor, publish, reply, shown } = setup(0, 1, 2);
+
+  editor.remove(point(0));
+  await reply();
+  publish(1, 2);
+  editor.openTask('other');
+  await reply(new Error('rejected'));
+  expect(editor.failed).toBe(true);
+  expect(editor.switching).toBe(false);
+  editor.undo();
+  expect(shown()).toEqual([0, 1, 2]);
+});
+
+it('does not wait for another task after a new mode', () => {
+  let { editor, publish, shown } = setup(0, 1);
+
+  editor.openTask('other');
+  editor.changeMode({ replay: true });
+  publish(0, 1);
+  editor.remove(point(0));
+  expect(shown()).toEqual([1]);
 });

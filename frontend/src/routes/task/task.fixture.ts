@@ -64,6 +64,8 @@ export function taskFixture(
     progress: { reached: 1, start: points.length ? start : null, finish: null },
     ...task,
   });
-  let taskEditor = new TaskEditor({ changeTask: async () => true }, navigation);
+  let accept = async () => true;
+  let client = { changeTask: accept, openTask: accept, openNewTask: accept };
+  let taskEditor = new TaskEditor(client, navigation);
   return { task: navigation.task, taskEditor };
 }

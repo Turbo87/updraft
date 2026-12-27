@@ -238,7 +238,9 @@ is a preview in `TaskEditor`, and only the drop sends a command.
 `TaskEditor` also has the undo steps, and the core does not know them. Each step has the complete
 points and rules, so an undo is a normal command with the earlier rules and the earlier points with their
 old IDs. Normal mode and each
-replay have their own steps. After a rejected command, the steps are those from after the last command
+replay have their own steps. The steps end when the pilot opens another task. This waits until the core has all
+earlier changes, and `TaskEditor` then shows the old task and ignores further changes until the core publishes
+the other one. After a rejected command, the steps are those from after the last command
 that the core accepted.
 
 Each command that uses the core names the mode that the pilot saw. The shell

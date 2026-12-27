@@ -19,6 +19,7 @@ point, reverse the order, and stop the task.
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { taskLegs, totalDistance } from '#lib/task/legs.js';
   import { rulesText } from '#lib/task/rules.js';
+  import { shapeText } from '#lib/task/shape.js';
   import { formatDistance } from '#lib/units.js';
   import FailureNotice from './FailureNotice.svelte';
   import HistoryButtons from './HistoryButtons.svelte';
@@ -91,6 +92,12 @@ point, reverse the order, and stop the task.
   const points = $derived(taskEditor.points);
   const legs = $derived(taskLegs(points));
   const total = $derived(totalDistance(legs));
+  /** The shape of the task. In a replay, it does not replace the title, which tells that this is a copy. */
+  const heading = $derived.by(() => {
+    if (points.length < 2) return title;
+    let shape = shapeText(points, taskEditor.rules.ruleSet);
+    return replaying ? `${title} · ${shape}` : shape;
+  });
 </script>
 
 <MapSheet
@@ -108,7 +115,7 @@ point, reverse the order, and stop the task.
         {#if legs.length > 0}
           <p class="total">{formatDistance(total, distanceUnit)} {distanceUnit}</p>
         {/if}
-        <h1 class={{ 'below-total': legs.length > 0 }}>{title}</h1>
+        <h1 class={{ 'below-total': legs.length > 0 }}>{heading}</h1>
       </div>
       {#if showsHistory && taskEditor.hasSteps}
         <HistoryButtons {taskEditor} variant="plain" />
@@ -157,7 +164,8 @@ point, reverse the order, and stop the task.
 <style>
   /*
    * The height does not change when the total distance appears. The lowest sheet and the buttons on
-   * the map thus stay in place while the pilot adds the second point.
+   * the map thus stay in place while the pilot adds the second point. Only the longer text of a replay
+   * can need a second line on a narrow screen.
    */
   .heading {
     display: grid;

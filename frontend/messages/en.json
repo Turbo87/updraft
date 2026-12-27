@@ -943,6 +943,8 @@
   "task_edit": "Edit task",
   "task_edit_named": "Edit {name}",
   "task_copy": "Copy",
+  "task_removed": "{name} removed",
+  "task_undo_removal": "Undo: {name} removed",
   "task_remove": "Remove",
   "task_start": "Start",
   "task_finish": "Finish",

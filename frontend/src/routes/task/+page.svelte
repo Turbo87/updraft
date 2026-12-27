@@ -8,6 +8,7 @@
   import type { WaypointFeature, WaypointProperties } from '#lib/waypoints.js';
   import type { Drop } from './map-drag.svelte';
   import type { SnapProblem } from './snap';
+  import type { ListedTask, RemovedTask } from './task-list';
 
   import { tick, untrack } from 'svelte';
   import { afterNavigate } from '$app/navigation';
@@ -84,6 +85,9 @@
     let tasks = listedTasks(task, taskEditor, navigation.otherTasks);
     return tasks.find(({ id }) => id === detailedTaskId);
   });
+
+  /** The tasks that the pilot removed since the list of tasks opened. The list has a button to undo this. */
+  let removedTasks = $state.raw<RemovedTask[]>([]);
 
   /** The preview of a new point. It starts with a waypoint that the pilot tapped. */
   const insertion = new InsertionPreview(taskEditor);
@@ -308,8 +312,9 @@
   let shownTaskId = untrack(() => taskId);
   $effect(() => {
     if (taskId === shownTaskId) return;
+    let previousId = shownTaskId;
     shownTaskId = taskId;
-    untrack(showOpenedTask);
+    untrack(() => showOpenedTask(previousId));
   });
 
   $effect(() => {
@@ -564,6 +569,7 @@
   function openTasks() {
     pageSize = 'full';
     tasksScrollTop = 0;
+    removedTasks = [];
     showTasks();
   }
 
@@ -575,6 +581,21 @@
   function openTaskDetails(id: TaskId) {
     detailedTaskId = id;
     sheetPage = 'taskDetails';
+    lockTapPlace();
+  }
+
+  /** Removes the task of the open page and returns to the list, which has the undo button. */
+  function removeTask(task: ListedTask) {
+    let { id } = task;
+    let earlier = removedTasks.filter((removed) => removed.task.id !== id);
+    removedTasks = [...earlier, { task, wasOpen: id === taskId }];
+    taskEditor.removeTask(id);
+    showTasks();
+  }
+
+  function undoTaskRemoval(id: TaskId) {
+    taskEditor.undoTaskRemoval(id);
+    // The second tap of a double tap would open a task.
     lockTapPlace();
   }
 
@@ -590,13 +611,17 @@
     else taskEditor.openNewTask();
   }
 
-  /** Shows the points of a task that just opened, and the complete task on the map. */
-  function showOpenedTask() {
+  /**
+   * Shows the points of a task that just opened, and the complete task on the map. After the removal of the
+   * open task, the list stays open for the undo.
+   */
+  function showOpenedTask(previousId: TaskId) {
     // Another task can have points with the same IDs.
     mapDrag.cancel();
     insertion.cancel();
     closeDetails();
-    if (sheetPage) closePage();
+    let wasRemoved = removedTasks.some((removed) => removed.task.id === previousId);
+    if (sheetPage && !wasRemoved) closePage();
     listScrollTop = 0;
     showAll();
     if (!addMode.active) return;
@@ -699,6 +724,7 @@
     {covered}
     hidden={mapCovered || mapDrag.active}
     {taskEditor}
+    showsHistory={sheetPage !== 'tasks' && sheetPage !== 'taskDetails'}
     {previewing}
     {hint}
     onShowAll={moved && points.length > 0 && sheetPage !== 'zone' ? showAll : undefined}
@@ -725,6 +751,7 @@
     {task}
     {taskEditor}
     otherTasks={navigation.otherTasks}
+    {removedTasks}
     distanceUnit={settings.current.units.distance}
     now={Date.now()}
     {onSave}
@@ -735,6 +762,7 @@
     onCoveredArea={setCoveredArea}
     onOpen={openTask}
     onEdit={openTaskDetails}
+    onUndoRemoval={undoTaskRemoval}
     onNew={openNewTask}
     onBack={closePage}
     onClose={closeEditor}
@@ -754,6 +782,7 @@
     onFocus={raisePage}
     onRename={(name) => taskEditor.rename(id, name)}
     onCopy={() => taskEditor.copyTask(id)}
+    onRemove={removeTask}
     onBack={showTasks}
     onClose={closeEditor}
   />

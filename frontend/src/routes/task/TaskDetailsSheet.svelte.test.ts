@@ -26,6 +26,7 @@ function renderSheet(props: Partial<ComponentProps<typeof TaskDetailsSheet>> = {
     onFocus: () => {},
     onRename: () => {},
     onCopy: () => {},
+    onRemove: () => {},
     onBack: () => {},
     onClose: () => {},
     ...props,
@@ -75,13 +76,16 @@ it('saves the name of a copy that the number made longer than the limit', async 
   expect(onRename.mock.calls[0][0]).toHaveLength(name.length - 1);
 });
 
-it('saves the name before a copy', async () => {
+it('saves the name before a copy and before a removal, which also gets it', async () => {
   let calls: string[] = [];
   await renderSheet({
     onRename: (name) => calls.push(`name ${name}`),
     onCopy: () => calls.push('copy'),
+    onRemove: ({ id, name }) => calls.push(`remove ${id} ${name}`),
   });
   await field.fill('Task C');
   await sheet.getByRole('button', { name: 'Copy' }).click();
-  expect(calls).toEqual(['name Task C', 'copy']);
+  await field.fill('Task D ');
+  await sheet.getByRole('button', { name: 'Remove' }).click();
+  expect(calls).toEqual(['name Task C', 'copy', 'name Task D', 'remove other Task D']);
 });

@@ -143,6 +143,49 @@ impl Input for RenameTask {
     }
 }
 
+/// Removes a task. The input fails when there is no task with a point and with this ID.
+///
+/// After the removal of the open task, an empty one with its rules is open. This stops task navigation, but
+/// another navigation target stays. The removal of another task does not change the navigation.
+/// [`UndoTaskRemoval`] brings the task back.
+#[derive(Clone, Copy, Debug)]
+pub struct RemoveTask {
+    pub id: crate::TaskId,
+    /// The new ID of the empty task that opens after the removal of the open one.
+    pub empty_id: crate::TaskId,
+}
+
+impl Sealed for RemoveTask {}
+
+impl Input for RemoveTask {
+    type Response = Result<(), &'static str>;
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        let was_open = self.id == core.task.route().id;
+        let result = core.task.remove(self.id, self.empty_id);
+        if was_open && result.is_ok() {
+            core.navigate_to_opened_task();
+        }
+        core.stored_tasks_update(result)
+    }
+}
+
+/// Brings a task back that [`RemoveTask`] removed. The input fails when there is no such task.
+///
+/// The task is not open, also when it was open before the removal, so this does not change the navigation.
+/// The core keeps the removed tasks only until the app stops.
+#[derive(Clone, Copy, Debug)]
+pub struct UndoTaskRemoval(pub crate::TaskId);
+
+impl Sealed for UndoTaskRemoval {}
+
+impl Input for UndoTaskRemoval {
+    type Response = Result<(), &'static str>;
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        let result = core.task.undo_removal(self.0);
+        core.stored_tasks_update(result)
+    }
+}
+
 /// Changes the open task. The input fails when `task_id` is the ID of another task.
 ///
 /// The task becomes the navigation target when the pilot selects one of its points. Without another

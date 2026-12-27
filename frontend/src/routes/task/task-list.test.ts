@@ -1,9 +1,9 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
 import { TASK_ID } from '#lib/task/task.fixture.js';
 import { AAT_RULES, AAT_ZONES, RACING_RULES, RACING_ZONES } from '#lib/task/zones.fixture.js';
-import { dayText, listedTasks, routeText, taskTitle, turnpointsText } from './task-list';
+import { dayText, listedTasks, listRows, routeText, taskTitle, turnpointsText } from './task-list';
 import {
   AACHEN,
   FREE_POINT,
@@ -44,22 +44,55 @@ it('names the turnpoints, or the start and the finish without a turnpoint', () =
   expect(text(AACHEN)).toBeNull();
 });
 
-it('puts the open task first, then the last edited one, and tasks without a time last', () => {
-  let other = (id: string, editedAt?: number) => otherTaskFixture([AACHEN], { id, editedAt });
-  let others = [other('unknown'), other('old', 1), other('new', 3), other('middle', 2)];
-  let order = ['new', 'middle', 'old', 'unknown'];
-  let ids = ({ task, taskEditor }: ReturnType<typeof taskFixture>) =>
-    listedTasks(task, taskEditor, others).map(({ id }) => id);
-  expect(ids(taskFixture([AACHEN]))).toEqual([TASK_ID, ...order]);
-  expect(ids(taskFixture([]))).toEqual(order);
-});
-
 it('has the open task only once while another task opens', () => {
   let others = ['first', TASK_ID].map((id) => otherTaskFixture([AACHEN], { id }));
   let { task, taskEditor } = taskFixture([MARBURG]);
   let tasks = listedTasks(task, taskEditor, others);
   expect(tasks.map(({ id }) => id)).toEqual([TASK_ID, 'first']);
   expect(tasks[0].points).toEqual(task.points);
+});
+
+it('does not have an empty open task', () => {
+  let { task, taskEditor } = taskFixture([]);
+  expect(listedTasks(task, taskEditor, [])).toEqual([]);
+});
+
+describe('listRows', () => {
+  let task = (id: string, editedAt?: number) => ({ ...listed(AACHEN), id, editedAt });
+  let rows = (...args: Parameters<typeof listRows>) =>
+    listRows(...args).map(({ task, removed }) => (removed ? `${task.id} removed` : task.id));
+
+  it('puts the open task first, then the last edited one, and tasks without a time last', () => {
+    let tasks = [task('unknown'), task('old', 1), task('new', 3), task('open'), task('middle', 2)];
+    expect(rows(tasks, 'open', [])).toEqual(['open', 'new', 'middle', 'old', 'unknown']);
+  });
+
+  it('keeps the place of each removed task', () => {
+    let tasks = [task('open'), task('new', 4), task('old', 1)];
+    let removed = [
+      { task: task('unknown'), wasOpen: false },
+      { task: task('middle', 2), wasOpen: false },
+      { task: task('later', 3), wasOpen: false },
+    ];
+    expect(rows(tasks, 'open', removed)).toEqual([
+      'open',
+      'new',
+      'later removed',
+      'middle removed',
+      'old',
+      'unknown removed',
+    ]);
+  });
+
+  it('keeps the row of the removed open task as the first one', () => {
+    let removed = [{ task: task('was open', 1), wasOpen: true }];
+    expect(rows([task('new', 4)], 'empty', removed)).toEqual(['was open removed', 'new']);
+  });
+
+  it('shows a task as removed only while the core does not have it', () => {
+    let removed = [{ task: task('other', 1), wasOpen: false }];
+    expect(rows([task('open'), task('other', 1)], 'open', removed)).toEqual(['open', 'other']);
+  });
 });
 
 it('gives the local day', () => {

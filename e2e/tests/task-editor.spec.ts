@@ -1173,6 +1173,43 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
     });
 
+    test('removes the only task and brings it back', async ({ page, app }) => {
+      await openEditor(page, app, REGIONAL_TASK);
+      await removePoint(page, 1);
+      let [first, , last] = REGIONAL_TASK;
+      await emitTask(app, [first, last]);
+      await page.waitForTimeout(600);
+      await taskSheet(page).getByRole('button', { name: 'Tasks' }).click();
+      let list = taskListSheet(page);
+      await page.waitForTimeout(600);
+      await list.getByRole('button', { name: /^Edit/ }).click();
+      let sheet = page.getByRole('region', { name: 'Edit task', exact: true });
+      await page.waitForTimeout(600);
+      await sheet.getByRole('button', { name: 'Remove' }).click();
+      await emitTask(app, [], { id: 'empty' });
+
+      // The list stays open, because it has the undo button.
+      let row = list.getByRole('listitem');
+      await expect(row).toContainText('removed');
+      // The undo for the points would be next to it in landscape.
+      await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+      await page.waitForTimeout(600);
+      await list.getByRole('button', { name: /^Undo/ }).click();
+      await emitOtherTasks(app, { [TASK_ID]: [first, last] });
+      await expect(row.getByRole('button', { name: /^Edit/ })).toBeVisible();
+      await expect(row).not.toContainText('Active');
+      let commands = (await app.navigationCommands()).slice(1);
+      expect(commands).toEqual([
+        ['removeTask', TASK_ID],
+        ['undoTaskRemoval', TASK_ID],
+      ]);
+
+      // The empty task is still open.
+      await list.getByRole('button', { name: 'Back', exact: true }).click();
+      await expect(taskSheet(page).getByRole('button', { name: 'Tasks' })).toBeVisible();
+      await expect(taskSheet(page).getByRole('listitem')).toHaveCount(0);
+    });
+
     test('starts a new task with the next taps on the map', async ({ page, app }) => {
       await openEditorForDrag(page, app, REGIONAL_TASK);
       await page.waitForTimeout(600);
@@ -1381,6 +1418,41 @@ test('keeps the end of the list of tasks after a return from the page of a task'
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.waitForTimeout(600);
   expect(await last.boundingBox()).toEqual(before);
+});
+
+test('keeps the undo of a removal until the pilot leaves the list', async ({ page, app }) => {
+  await openEditor(page, app, REGIONAL_TASK);
+  await emitOtherTasks(app, { first: LARGE_TASK, second: LARGE_TASK });
+  await page.waitForTimeout(600);
+  let list = taskListSheet(page);
+  let openList = () => taskSheet(page).getByRole('button', { name: 'Tasks' }).click();
+  await openList();
+  let rows = list.getByRole('listitem');
+  let sheet = page.getByRole('region', { name: 'Edit task', exact: true });
+  await rows.nth(1).getByRole('button', { name: /^Edit/ }).click();
+  let remove = sheet.getByRole('button', { name: 'Remove' });
+  let { x, y, width, height } = (await remove.boundingBox())!;
+  let place = [x + width / 2, y + height / 2] as const;
+  await page.waitForTimeout(600);
+  // The second tap would open the task below the button.
+  await page.mouse.click(...place);
+  await page.mouse.click(...place);
+  await emitOtherTasks(app, { second: LARGE_TASK });
+  await page.mouse.click(...place);
+  await expect(rows).toHaveCount(3);
+  expect(await app.navigationCommands()).toEqual([['removeTask', 'first']]);
+
+  let undo = list.getByRole('button', { name: /^Undo/ });
+  await page.waitForTimeout(600);
+  await rows.getByRole('button', { name: /^Edit/ }).first().click();
+  await sheet.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(undo).toHaveCount(1);
+  await page.waitForTimeout(600);
+  await list.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.waitForTimeout(600);
+  await openList();
+  await expect(rows).toHaveCount(2);
+  await expect(undo).toHaveCount(0);
 });
 
 test('ignores the second tap of a double tap that opens a task', async ({ page, app }) => {

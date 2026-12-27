@@ -1,10 +1,10 @@
 use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_core::{
     ChangeTask, CopyTask, Core, Effect, GetNavigationTarget, GetRecentTargets, NavigationTarget,
-    OpenNewTask, OpenTask, OtherTask, PublishedTask, RenameTask, RestoreTasks, RuleSet,
+    OpenNewTask, OpenTask, OtherTask, PublishedTask, RemoveTask, RenameTask, RestoreTasks, RuleSet,
     SetNavigationTarget, SettingsSnapshot, StartNewFlight, Task, TaskCommand, TaskId, TaskName,
     TaskPoint, TaskProgress, TaskRules, TaskTime, Tasks, Tick, Timestamp, Topic, TrafficTargetId,
-    TrafficTargetIdType, Update, UtcInstant, UtcTick,
+    TrafficTargetIdType, UndoTaskRemoval, Update, UtcInstant, UtcTick,
 };
 
 fn waypoint(name: &str) -> NavigationTarget {
@@ -1310,6 +1310,102 @@ fn an_unknown_and_an_empty_task_have_no_copy() {
     for id in [TaskId::default(), copy_id] {
         let copy = CopyTask { id, copy_id };
         assert_err!(core.apply(copy, Timestamp::default()).response);
+    }
+    assert_eq!((task(&mut core), others(&core)), before);
+}
+
+/// Removes a task. An empty task with `EMPTY_ID` opens when it was the open one.
+fn remove(core: &mut Core, id: TaskId) {
+    let empty_id = EMPTY_ID;
+    let update = core.apply(RemoveTask { id, empty_id }, Timestamp::default());
+    assert_ok!(update.response);
+    let topic = Effect::Emit(Topic::OtherTasks(others(core)));
+    assert!(update.effects.contains(&topic));
+}
+
+fn undo_removal(core: &mut Core, id: TaskId) {
+    let update = core.apply(UndoTaskRemoval(id), Timestamp::default());
+    assert_ok!(update.response);
+    let topic = Effect::Emit(Topic::OtherTasks(others(core)));
+    assert!(update.effects.contains(&topic));
+}
+
+const EMPTY_ID: TaskId = TaskId(uuid::Uuid::from_u128(9));
+
+#[test]
+fn the_removal_of_another_task_changes_nothing_else_and_the_undo_brings_it_back() {
+    let mut core = two_tasks();
+    change(&mut core, TaskCommand::Select { id: 2 });
+    let stop = SetNavigationTarget(None);
+    assert_ok!(core.apply(stop, Timestamp::default()).response);
+    let before = (task(&mut core), others(&core));
+    set_clock(&mut core, 1_000);
+
+    remove(&mut core, OTHER_ID);
+    assert_eq!(others(&core), []);
+    assert_eq!(task(&mut core), before.0);
+    assert_none!(navigation_target(&mut core));
+
+    undo_removal(&mut core, OTHER_ID);
+    assert_eq!((task(&mut core), others(&core)), before);
+    assert_none!(navigation_target(&mut core));
+    let again = core.apply(UndoTaskRemoval(OTHER_ID), Timestamp::default());
+    assert_err!(again.response);
+    assert_eq!(others(&core), before.1);
+}
+
+#[test]
+fn the_removal_of_the_open_task_opens_an_empty_one_and_the_undo_does_not_open_it_again() {
+    let task_target = Some(NavigationTarget::Task);
+    let goto = Some(waypoint("Elsewhere"));
+    for (target, removed) in [(task_target, None), (goto.clone(), goto)] {
+        let mut core = two_tasks();
+        open(&mut core, OTHER_ID);
+        let set_target = SetNavigationTarget(target);
+        assert_ok!(core.apply(set_target, Timestamp::default()).response);
+        let open = task(&mut core).route;
+
+        remove(&mut core, OTHER_ID);
+        let expected = Task {
+            id: EMPTY_ID,
+            rules: open.rules,
+            ..Default::default()
+        };
+        assert_eq!(task(&mut core).route, expected);
+        assert_eq!(other_ids(&core), [TaskId::default()]);
+        assert_eq!(navigation_target(&mut core), removed);
+
+        undo_removal(&mut core, OTHER_ID);
+        assert_eq!(task(&mut core).route, expected);
+        assert_eq!(other_ids(&core), [TaskId::default(), OTHER_ID]);
+        assert_eq!(others(&core)[1].task, open);
+        assert_eq!(navigation_target(&mut core), removed);
+    }
+}
+
+#[test]
+fn each_of_several_removed_tasks_can_come_back_in_any_order() {
+    let mut core = two_tasks();
+    let third = copy(&mut core, OTHER_ID, 2);
+    for id in [OTHER_ID, third, TaskId::default()] {
+        remove(&mut core, id);
+    }
+    assert_eq!(others(&core), []);
+    for id in [third, OTHER_ID] {
+        undo_removal(&mut core, id);
+    }
+    assert_eq!(other_ids(&core), [third, OTHER_ID]);
+}
+
+#[test]
+fn an_unknown_and_an_empty_task_cannot_be_removed() {
+    let mut core = two_tasks();
+    set_points(&mut core, &[]);
+    let before = (task(&mut core), others(&core));
+    for id in [TaskId::default(), TaskId(uuid::Uuid::from_u128(2))] {
+        let empty_id = EMPTY_ID;
+        let remove = RemoveTask { id, empty_id };
+        assert_err!(core.apply(remove, Timestamp::default()).response);
     }
     assert_eq!((task(&mut core), others(&core)), before);
 }

@@ -1,6 +1,6 @@
 <!--
 @component
-The page of one task in the list, on which the pilot gives it a name or copies it. It replaces
+The page of one task in the list, on which the pilot gives it a name, copies it, or removes it. It replaces
 `TaskListSheet` while it is open.
 -->
 
@@ -45,6 +45,8 @@ The page of one task in the list, on which the pilot gives it a name or copies i
     onRename: (name: TaskName | null) => void;
     /** Opens a copy of the task. A changed name comes before this. */
     onCopy: () => void;
+    /** Removes the task, which has the name from the text field. A changed name comes before this. */
+    onRemove: (task: ListedTask) => void;
     /** Returns to the list. */
     onBack: () => void;
     onClose: () => void;
@@ -63,6 +65,7 @@ The page of one task in the list, on which the pilot gives it a name or copies i
     onFocus,
     onRename,
     onCopy,
+    onRemove,
     onBack,
     onClose,
   }: Props = $props();
@@ -129,6 +132,10 @@ The page of one task in the list, on which the pilot gives it a name or copies i
         <span class="i-mdi-content-copy" aria-hidden="true"></span>
         {m.task_copy()}
       </Button>
+      <Button variant="secondary" onclick={() => onRemove({ ...task, name: name || undefined })}>
+        <span class="i-mdi-delete-outline" aria-hidden="true"></span>
+        {m.task_remove()}
+      </Button>
     </div>
   </div>
 </MapSheet>
@@ -149,7 +156,8 @@ The page of one task in the list, on which the pilot gives it a name or copies i
   }
 
   .buttons {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: var(--space-2);
   }
 

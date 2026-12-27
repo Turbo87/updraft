@@ -23,6 +23,7 @@
       onFocus: () => {},
       onRename: () => {},
       onCopy: () => {},
+      onRemove: () => {},
       onBack: () => {},
       onClose: () => {},
     },

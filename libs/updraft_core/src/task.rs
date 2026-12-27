@@ -219,6 +219,8 @@ pub struct TaskState {
     route: Task,
     /// The tasks that are not open. Each one has a point.
     others: Vec<Task>,
+    /// The tasks that the pilot removed and can bring back, until the core stops.
+    removed: Vec<Task>,
     /// The recorded fixes of the current recording.
     fixes: Vec<PositionReport>,
     progress: TaskProgress,
@@ -402,6 +404,35 @@ impl TaskState {
             self.others.push(earlier);
         }
         self.derive_progress();
+    }
+
+    /// Removes a task. When it is the open one, this opens an empty task with the ID `empty_id`.
+    ///
+    /// [`Self::undo_removal()`] brings the task back.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when no task with a point has this ID.
+    pub fn remove(&mut self, id: TaskId, empty_id: TaskId) -> Result<(), &'static str> {
+        if id == self.route.id && !self.route.points.is_empty() {
+            self.open_new(empty_id);
+        }
+        let index = self.others.iter().position(|task| task.id == id);
+        let task = self.others.remove(index.ok_or("Unknown or empty task")?);
+        self.removed.push(task);
+        Ok(())
+    }
+
+    /// Brings a removed task back as one of the tasks that are not open, also when it was open before.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the pilot did not remove a task with this ID, or already brought it back.
+    pub fn undo_removal(&mut self, id: TaskId) -> Result<(), &'static str> {
+        let index = self.removed.iter().position(|task| task.id == id);
+        let task = self.removed.remove(index.ok_or("Unknown removed task")?);
+        self.others.push(task);
+        Ok(())
     }
 
     /// Changes or removes the name of a task, which can be the open one.

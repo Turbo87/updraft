@@ -238,10 +238,12 @@ is a preview in `TaskEditor`, and only the drop sends a command.
 `TaskEditor` also has the undo steps, and the core does not know them. Each step has the complete points and
 rules, so an undo is a normal command with the earlier rules and the earlier points with their old IDs.
 Normal mode and each replay have their own steps. The steps end when the pilot opens another task, a new
-one, or a copy. This waits until the core has all earlier changes, and `TaskEditor` then shows the old task
-and ignores further changes until the core publishes the other one. After a rejected command, the steps are
-those from after the last command that the core accepted. A new name of a task waits in the same queue, but
-it is no step.
+one, or a copy, or removes the open task. This waits until the core has all earlier changes, and
+`TaskEditor` then shows the old task and ignores further changes until the core publishes the other one.
+After a rejected command, the steps are those from after the last command that the core accepted. A new name
+of a task, the removal of another task, and the undo of a removal wait in the same queue, but they are no
+steps. The core keeps the removed tasks for this undo until the app stops, but the task file does not have
+them.
 
 Each command that uses the core names the mode that the pilot saw. The shell
 rejects a command for a mode that has ended.

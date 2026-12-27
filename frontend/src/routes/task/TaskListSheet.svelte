@@ -1,7 +1,8 @@
 <!--
 @component
 The sheet with all tasks of the pilot. A tap on a task opens it, a button in its row opens
-`TaskDetailsSheet`, and another button opens a new task. It replaces `TaskSheet` while it is open.
+`TaskDetailsSheet`, and another button opens a new task. A removed task has a row with an undo button. The
+sheet replaces `TaskSheet` while it is open.
 -->
 
 <script lang="ts">
@@ -12,6 +13,7 @@ The sheet with all tasks of the pilot. A tap on a task opens it, a button in its
   import type { TaskId } from '#lib/protocol/generated/TaskId.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
   import type { TaskEditor } from '#lib/stores/task-editor.svelte.js';
+  import type { RemovedTask } from './task-list';
 
   import Button from '#lib/Button.svelte';
   import IconButton from '#lib/IconButton.svelte';
@@ -19,7 +21,7 @@ The sheet with all tasks of the pilot. A tap on a task opens it, a button in its
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import FailureNotice from './FailureNotice.svelte';
-  import { listedTasks, taskTitle } from './task-list';
+  import { listedTasks, listRows, taskTitle } from './task-list';
   import TaskSummary from './TaskSummary.svelte';
 
   type Props = {
@@ -29,6 +31,8 @@ The sheet with all tasks of the pilot. A tap on a task opens it, a button in its
     taskEditor: TaskEditor;
     /** The tasks that are not open, in any order. */
     otherTasks: OtherTask[];
+    /** The tasks that the pilot removed since the list opened. See `listRows()`. */
+    removedTasks: RemovedTask[];
     distanceUnit: DistanceUnit;
     /** The Unix milliseconds that tell which day is today. */
     now: number;
@@ -47,6 +51,8 @@ The sheet with all tasks of the pilot. A tap on a task opens it, a button in its
     onOpen: (id: TaskId) => void;
     /** Opens the page of the task with this ID. */
     onEdit: (id: TaskId) => void;
+    /** Brings back the removed task with this ID. */
+    onUndoRemoval: (id: TaskId) => void;
     /** Opens a new empty task. */
     onNew: () => void;
     /** Returns to the list of the points. */
@@ -58,6 +64,7 @@ The sheet with all tasks of the pilot. A tap on a task opens it, a button in its
     task,
     taskEditor,
     otherTasks,
+    removedTasks,
     distanceUnit,
     now,
     onSave,
@@ -68,12 +75,14 @@ The sheet with all tasks of the pilot. A tap on a task opens it, a button in its
     onCoveredArea,
     onOpen,
     onEdit,
+    onUndoRemoval,
     onNew,
     onBack,
     onClose,
   }: Props = $props();
 
   const tasks = $derived(listedTasks(task, taskEditor, otherTasks));
+  const rows = $derived(listRows(tasks, task.id, removedTasks));
 </script>
 
 <MapSheet label={m.task_list()} bind:size bind:scrollTop bind:expandedHeaderHeight {onCoveredArea}>
@@ -94,23 +103,38 @@ The sheet with all tasks of the pilot. A tap on a task opens it, a button in its
 
   <FailureNotice rejected={taskEditor.failed} {onSave} {saving} />
   <ul>
-    {#each tasks as listed (listed.id)}
+    {#each rows as { task: listed, removed } (listed.id)}
       {let active = $derived(listed.id === task.id)}
-      <li class={{ active }}>
-        <button
-          type="button"
-          aria-current={active ? 'true' : undefined}
-          onclick={() => onOpen(listed.id)}
-        >
-          <TaskSummary task={listed} named {active} {distanceUnit} {now} />
-        </button>
-        <IconButton
-          icon="i-mdi-dots-vertical"
-          label={m.task_edit_named({ name: taskTitle(listed, distanceUnit) })}
-          variant="plain"
-          onclick={() => onEdit(listed.id)}
-        />
-      </li>
+      {let name = $derived(taskTitle(listed, distanceUnit))}
+      {#if removed}
+        <li class="removed">
+          <span>{m.task_removed({ name })}</span>
+          <Button
+            variant="secondary"
+            aria-label={m.task_undo_removal({ name })}
+            onclick={() => onUndoRemoval(listed.id)}
+          >
+            <span class="i-mdi-undo" aria-hidden="true"></span>
+            {m.task_undo()}
+          </Button>
+        </li>
+      {:else}
+        <li class={{ active }}>
+          <button
+            type="button"
+            aria-current={active ? 'true' : undefined}
+            onclick={() => onOpen(listed.id)}
+          >
+            <TaskSummary task={listed} named {active} {distanceUnit} {now} />
+          </button>
+          <IconButton
+            icon="i-mdi-dots-vertical"
+            label={m.task_edit_named({ name })}
+            variant="plain"
+            onclick={() => onEdit(listed.id)}
+          />
+        </li>
+      {/if}
     {/each}
   </ul>
 </MapSheet>
@@ -136,11 +160,31 @@ The sheet with all tasks of the pilot. A tap on a task opens it, a button in its
     border-bottom: 1px solid var(--color-separator);
   }
 
+  .removed {
+    gap: var(--space-3);
+    justify-content: space-between;
+    padding: var(--space-2) var(--space-4);
+    font: var(--text-row-detail);
+  }
+
+  .removed > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .removed > :global(button) {
+    flex: none;
+  }
+
+  .removed .i-mdi-undo {
+    font-size: 1.5rem;
+  }
+
   .active {
     box-shadow: inset 0.25rem 0 0 var(--color-success-text);
   }
 
-  li > button {
+  li:not(.removed) > button {
     display: flex;
     flex: 1;
     align-items: center;
@@ -154,11 +198,11 @@ The sheet with all tasks of the pilot. A tap on a task opens it, a button in its
     cursor: pointer;
   }
 
-  li > button:active {
+  li:not(.removed) > button:active {
     background: var(--color-control-surface-pressed);
   }
 
-  li > button:focus-visible {
+  li:not(.removed) > button:focus-visible {
     outline: 2px solid var(--color-focus-ring);
     outline-offset: -2px;
   }

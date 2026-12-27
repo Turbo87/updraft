@@ -22,6 +22,8 @@ and a hint shows while there is no message.
     /** Whether the sheet covers the map. The message of a change from this time shows afterwards. */
     hidden?: boolean;
     taskEditor: TaskEditor;
+    /** Whether undo and redo show. Without them, the message of a change still shows. */
+    showsHistory?: boolean;
     /** Whether the task shows a new point that "Undo" takes away. */
     previewing?: boolean;
     /** Tells what the pilot can do on the map, or `undefined` for no hint. With it, an added point has no message. */
@@ -34,6 +36,7 @@ and a hint shows while there is no message.
     covered,
     hidden = false,
     taskEditor,
+    showsHistory = true,
     previewing = false,
     hint,
     onShowAll,
@@ -110,7 +113,7 @@ and a hint shows while there is no message.
   </p>
   <div class="side">
     <!-- A button without a step keeps its place, so that a fast tap cannot hit the other button. -->
-    {#if taskEditor.hasSteps || previewing}
+    {#if showsHistory && (taskEditor.hasSteps || previewing)}
       <MapOverlayControl
         icon="i-mdi-redo"
         label={m.task_redo()}

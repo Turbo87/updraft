@@ -357,7 +357,7 @@ writes or signs. On a file system without file locks, it refuses to delete all f
   the flight is over. Replay and Delete are available after Stop ends this file.
 - When Updraft cannot write the end of a stopped file before the app exits, the stop is lost. A restart can
   then continue the file.
-- A task stays open until the pilot opens another one. The file of the next flight or of another pilot thus
+- A task stays open until the pilot removes it or opens another one. The file of the next flight or of another pilot thus
   declares the same task.
 - When the detection starts in the air, the file can declare a task that the pilot entered in the air. This
   occurs at an app start in flight and after a pause of 3 hours. The file then has no `LXUPTAKEOFF` line for

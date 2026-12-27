@@ -1,6 +1,7 @@
 import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
 import type { OtherTask } from '#lib/protocol/generated/OtherTask.js';
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
+import type { TaskId } from '#lib/protocol/generated/TaskId.js';
 import type { TaskEditor } from '#lib/stores/task-editor.svelte.js';
 
 import { m } from '#lib/paraglide/messages.js';
@@ -13,8 +14,7 @@ import { pointName } from './free-point';
 export type ListedTask = Pick<OtherTask, 'id' | 'name' | 'points' | 'rules' | 'zones' | 'editedAt'>;
 
 /**
- * Returns the open task first, unless it is empty, and then the other ones with the last edited one first.
- * Tasks without a known time are the last ones.
+ * Returns the open task, unless it is empty, and the other ones in any order.
  *
  * `taskEditor` has the points and the rules of the open task with the changes that the core has not published.
  */
@@ -25,8 +25,43 @@ export function listedTasks(
 ): ListedTask[] {
   // The core publishes the open task and the other ones separately, so a task that opens can be in both.
   let rest = others.filter((other) => other.id !== id);
-  rest.sort((a, b) => (b.editedAt ?? 0) - (a.editedAt ?? 0));
   return points.length > 0 ? [{ id, name, points, rules, zones }, ...rest] : rest;
+}
+
+/** A task from the time before the pilot removed it. */
+export type RemovedTask = {
+  task: ListedTask;
+  /** Whether it was the open task. */
+  wasOpen: boolean;
+};
+
+/** A row of the list. The pilot can bring back a `removed` task. */
+type ListRow = { task: ListedTask; removed: boolean };
+
+/**
+ * Returns a row for each of the `tasks` and for each removed one, which keeps its place. The open task comes
+ * first, also when the pilot removed it. The last edited one of the others follows, and tasks without a known
+ * time are the last ones.
+ *
+ * `removedTasks` can also have tasks that the core has: before it handles the removal, and after the undo.
+ */
+export function listRows(
+  tasks: ListedTask[],
+  openId: TaskId,
+  removedTasks: RemovedTask[],
+): ListRow[] {
+  let missing = removedTasks.filter(({ task }) => !tasks.some(({ id }) => id === task.id));
+  let rows = [
+    ...tasks.map((task) => ({ task, removed: false, first: task.id === openId })),
+    ...missing.map(({ task, wasOpen }) => ({ task, removed: true, first: wasOpen })),
+  ];
+  return rows.sort(
+    (a, b) => Number(b.first) - Number(a.first) || lastEdit(b.task) - lastEdit(a.task),
+  );
+}
+
+function lastEdit({ editedAt }: Pick<OtherTask, 'editedAt'>): number {
+  return editedAt ?? 0;
 }
 
 /**

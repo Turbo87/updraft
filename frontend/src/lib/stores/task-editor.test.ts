@@ -44,9 +44,19 @@ function setup(...ids: number[]) {
   let openTask = vi.fn<(taskId: TaskId) => Promise<boolean>>(waitForReply);
   let openNewTask = vi.fn<() => Promise<boolean>>(waitForReply);
   let copyTask = vi.fn<(taskId: TaskId) => Promise<boolean>>(waitForReply);
+  let removeTask = vi.fn<(taskId: TaskId) => Promise<boolean>>(waitForReply);
+  let undoTaskRemoval = vi.fn<(taskId: TaskId) => Promise<boolean>>(waitForReply);
   let renameTask = vi.fn<(taskId: TaskId, name: TaskName | null) => Promise<boolean>>(waitForReply);
   let navigation = new NavigationStore();
-  let client = { changeTask, openTask, openNewTask, copyTask, renameTask };
+  let client = {
+    changeTask,
+    openTask,
+    openNewTask,
+    copyTask,
+    removeTask,
+    undoTaskRemoval,
+    renameTask,
+  };
   let editor = new TaskEditor(client, navigation);
 
   function publish(...ids: number[]) {
@@ -95,10 +105,12 @@ function setup(...ids: number[]) {
     publish,
     publishOther,
     publishPoints,
+    removeTask,
     renameTask,
     reply,
     sent,
     shown,
+    undoTaskRemoval,
   };
 }
 
@@ -899,5 +911,45 @@ it('copies a task with its new name after the earlier edits, and opens the copy'
   publishOther(1, 2);
   expect(editor.switching).toBe(false);
   expect(shown()).toEqual([1, 2]);
+  expect(editor.hasSteps).toBe(false);
+});
+
+it('removes another task and brings it back without an effect on the open one', async () => {
+  let { editor, publish, removeTask, reply, sent, shown, undoTaskRemoval } = setup(0, 1, 2);
+
+  editor.remove(point(0));
+  editor.removeTask('other');
+  editor.undoTaskRemoval('other');
+  editor.remove(point(1));
+  expect(editor.switching).toBe(false);
+  await reply();
+  publish(1, 2);
+  expect(removeTask).toHaveBeenCalledExactlyOnceWith('other');
+  // The core publishes no open task after these commands.
+  await reply();
+  expect(undoTaskRemoval).toHaveBeenCalledExactlyOnceWith('other');
+  await reply();
+  expect(sent()).toEqual([[1, 2], [2]]);
+  editor.undo();
+  editor.undo();
+  expect(shown()).toEqual([0, 1, 2]);
+});
+
+it('removes the open task after its edits and waits for the empty one', async () => {
+  let { editor, publish, publishOther, removeTask, reply, shown } = setup(0, 1, 2);
+
+  editor.remove(point(0));
+  editor.removeTask(TASK_ID);
+  expect(editor.switching).toBe(true);
+  expect(removeTask).not.toHaveBeenCalled();
+  await reply();
+  publish(1, 2);
+  expect(removeTask).toHaveBeenCalledExactlyOnceWith(TASK_ID);
+  await reply();
+  expect(editor.switching).toBe(true);
+
+  publishOther();
+  expect(editor.switching).toBe(false);
+  expect(shown()).toEqual([]);
   expect(editor.hasSteps).toBe(false);
 });

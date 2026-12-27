@@ -223,6 +223,26 @@ a goto stays.
 
 A [replay](replay.md) and an empty task have no copy.
 
+### Removal of a task
+
+**Remove** on the [page of a task](#name-of-a-task) removes the task without a question and returns to the
+[list](#list-of-tasks). In the list, a row with the name and the button **Undo** takes the place of the task. Without
+a name, it has the distance and the shape. Each removed task has its own row, so that the pilot can bring back the
+tasks in any order.
+
+- **Undo** brings the task back to the list with its name and its last edit. It does not open the task again, also
+  when it was the open one.
+- The rows with **Undo** stay while the pilot opens the page of another task. They end when the pilot leaves the
+  list, for example to the points or to another task. The task is then lost.
+- After the removal of the open task, an empty task with the same [rules](#rules) is open, as after
+  [**New task**](#new-task). Updraft then flies without a task. This stops the task navigation, but a goto stays.
+  The [undo steps](#undo-and-redo) end.
+- The removal of another task does not change the open one, its undo steps, or the navigation.
+
+While the list or the page of a task is open, the map does not show **Undo** and **Redo**, because the pilot could
+take them for the undo of a removal. A second tap at the place of **Remove** or **Undo** has no effect for 600 ms. It
+would open the task below the finger. A [replay](replay.md) has no removal.
+
 ### New task
 
 **New task** opens an empty task with the [rules](#rules) of the open one and without a name. It has no question, because the earlier
@@ -584,6 +604,8 @@ the other button or the map. During a [preview](#preview-of-a-waypoint), **Undo*
 not take back a change. The buttons thus also show in a preview before the first change. At full height in
 portrait, the preview has neither button. A preview is no step.
 
+The buttons do not show on the map while the [list of tasks](#removal-of-a-task) is open.
+
 The lowest height of the sheet does not depend on the number of points, so an undo or a redo moves the
 buttons only when it ends a preview, or when it starts or ends the [add mode](#add-mode).
 
@@ -597,10 +619,10 @@ A short message on the map names each change, each undo, and each redo for 3 sec
 at the same place. At full height in portrait, there is no message. The message of a point from the
 [search](#search) shows when the page closes and the map is visible again.
 
-The steps stay when the editor closes. They are lost when another task opens and when Updraft restarts, and
-also when Android loads the page again while Updraft runs, for example after a change of the system font size.
-After a rejected change, the steps are those from after the last change that the core accepted. A failed save
-keeps all steps.
+The steps stay when the editor closes. They are lost when another task opens, when the pilot removes the
+open task, and when Updraft restarts, and also when Android loads the page again while Updraft runs, for
+example after a change of the system font size. After a rejected change, the steps are those from after the
+last change that the core accepted. A failed save keeps all steps.
 
 An undo brings back the rules and the points with their [zones](#zone-of-a-point), and the core then applies the rules for the
 [navigation target](#navigation-target). The result can differ from the target before the change:

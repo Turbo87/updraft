@@ -32,6 +32,8 @@ async function renderSheet(props: Partial<ComponentProps<typeof TaskListSheet>> 
     onCoveredArea: () => {},
     onOpen: () => {},
     onEdit: () => {},
+    removedTasks: [],
+    onUndoRemoval: () => {},
     onNew: () => {},
     onBack: () => {},
     onClose: () => {},
@@ -132,4 +134,17 @@ it('shows a rejected change', async () => {
   await expect
     .element(sheet.getByRole('alert'))
     .toHaveTextContent('The task change failed or was not saved.');
+});
+
+it('has an undo button for each removed task', async () => {
+  let onUndoRemoval = vi.fn<(id: string) => void>();
+  let [old, recent] = OTHERS;
+  let removedTasks = [old, { ...recent, name: 'Task B' }].map((task) => ({ task, wasOpen: false }));
+  await renderSheet({ otherTasks: [], removedTasks, onUndoRemoval });
+
+  await expect.element(rows).toHaveLength(3);
+  await expect.element(rows.nth(1)).toHaveTextContent('Task B removed Undo');
+  await expect.element(rows.nth(2)).toHaveTextContent('205 km · Goal flight removed Undo');
+  await sheet.getByRole('button', { name: 'Undo: Task B removed' }).click();
+  expect(onUndoRemoval).toHaveBeenCalledExactlyOnceWith('new');
 });

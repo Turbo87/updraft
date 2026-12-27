@@ -72,6 +72,8 @@ export function taskFixture(
     openTask: accept,
     openNewTask: accept,
     copyTask: accept,
+    removeTask: accept,
+    undoTaskRemoval: accept,
     renameTask: accept,
   };
   let taskEditor = new TaskEditor(client, navigation);

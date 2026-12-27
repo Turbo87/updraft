@@ -351,6 +351,16 @@ export interface UpdraftClient {
    */
   copyTask(taskId: TaskId): Promise<boolean>;
   /**
+   * Removes a task, and opens an empty one when it was the open one. Returns false if the app could not save
+   * this. It rejects in a replay and without a task with a point and with this ID.
+   */
+  removeTask(taskId: TaskId): Promise<boolean>;
+  /**
+   * Brings a removed task back as a task that is not open. Returns false if the app could not save this. It
+   * rejects in a replay and without a removed task with this ID. A restart of the app loses the removed tasks.
+   */
+  undoTaskRemoval(taskId: TaskId): Promise<boolean>;
+  /**
    * Changes the name of a task, or removes it with `null`. Returns false if the app could not save this.
    * It rejects in a replay, without a task with this ID, and for a name that is empty or has spaces around
    * it.

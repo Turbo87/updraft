@@ -42,14 +42,21 @@ class AcceptedSteps {
   current = $state.raw(NO_STEPS);
 }
 
-type SwitchCommand =
-  { type: 'openTask'; id: TaskId } | { type: 'openNewTask' } | { type: 'copyTask'; id: TaskId };
-type RenameCommand = { type: 'rename'; id: TaskId; name: TaskName | null };
+/** A command for the list of tasks. It does not depend on which task is open. */
+type ListCommand =
+  | { type: 'openTask'; id: TaskId }
+  | { type: 'openNewTask' }
+  | { type: 'copyTask'; id: TaskId }
+  | { type: 'removeTask'; id: TaskId }
+  | { type: 'undoTaskRemoval'; id: TaskId }
+  | { type: 'rename'; id: TaskId; name: TaskName | null };
 
 type QueuedCommand = {
   /** The task that the pilot saw. The core rejects a change when another one is open. */
   taskId: TaskId;
-  command: TaskCommand | SwitchCommand | RenameCommand;
+  command: TaskCommand | ListCommand;
+  /** Whether another task is open after this command. */
+  switches: boolean;
   /** The steps after this command. */
   steps: Steps;
   /** Gets `steps` when the core accepts the command. */
@@ -67,7 +74,7 @@ type QueuedCommand = {
  * this, because an undo must bring the zone back.
  *
  * An undo and a redo are edits too. They send the rules and the points from before or after the change,
- * and the points have their old IDs and zones. The steps last until the pilot opens another task, but not
+ * and the points have their old IDs and zones. The steps last until another task opens, but not
  * longer than the page.
  */
 export class TaskEditor {
@@ -88,8 +95,9 @@ export class TaskEditor {
    */
   #preview = $state.raw<TaskPoint[] | null>(null);
   /**
-   * Whether the pilot opened another task and the core has not published it yet. The editor then ignores
-   * all edits and previews, because they would belong to the task that the pilot left.
+   * Whether the pilot opened another task or removed the open one, and the core has not published the result
+   * yet. The editor then ignores all edits and previews, because they would belong to the task that the
+   * pilot left.
    */
   #switching = $state(false);
   /** The commands that wait for `#sent`. */
@@ -104,7 +112,13 @@ export class TaskEditor {
   constructor(
     private client: Pick<
       UpdraftClient,
-      'changeTask' | 'openTask' | 'openNewTask' | 'copyTask' | 'renameTask'
+      | 'changeTask'
+      | 'openTask'
+      | 'openNewTask'
+      | 'copyTask'
+      | 'removeTask'
+      | 'undoTaskRemoval'
+      | 'renameTask'
     >,
     private navigation: NavigationStore,
   ) {}
@@ -119,7 +133,10 @@ export class TaskEditor {
     return this.#task.rules;
   }
 
-  /** Whether `openTask()`, `openNewTask()`, or `copyTask()` waits for the core. All edits are then without effect. */
+  /**
+   * Whether the core has not opened another task yet after `openTask()`, `openNewTask()`, `copyTask()`, or the
+   * removal of the open task. All other calls are then without effect.
+   */
   get switching(): boolean {
     return this.#switching;
   }
@@ -181,11 +198,28 @@ export class TaskEditor {
   }
 
   /**
+   * Removes a task, which can be the open one. An empty task then opens in the same way as with `openTask()`.
+   * The removal of another task does not end the steps.
+   */
+  removeTask(id: TaskId): void {
+    if (id === this.navigation.task.id) this.#switchTask({ type: 'removeTask', id });
+    else this.#changeList({ type: 'removeTask', id });
+  }
+
+  /**
+   * Brings a removed task back as a task that is not open. This is no step for `undo()`, and the core rejects
+   * it after a restart of the app.
+   */
+  undoTaskRemoval(id: TaskId): void {
+    this.#changeList({ type: 'undoTaskRemoval', id });
+  }
+
+  /**
    * Changes the name of a task, which can be the open one, or removes it with `null`. The core rejects a name
    * that is empty or has spaces around it. The name is no step for `undo()`.
    */
   rename(id: TaskId, name: TaskName | null): void {
-    if (!this.#switching) this.#send({ type: 'rename', id, name });
+    this.#changeList({ type: 'rename', id, name });
   }
 
   /** Adds a point at the end of the task, or before the finish of a closed task, which stays closed. */
@@ -336,11 +370,16 @@ export class TaskEditor {
     this.#continue();
   }
 
-  #switchTask(command: SwitchCommand): void {
+  /** Sends a command that does not change the points and the rules of the open task. */
+  #changeList(command: ListCommand): void {
+    if (!this.#switching) this.#send(command);
+  }
+
+  #switchTask(command: ListCommand): void {
     if (this.#switching) return;
     this.#switching = true;
     this.lastChange = null;
-    this.#send(command, NO_STEPS);
+    this.#send(command, { steps: NO_STEPS, switches: true });
   }
 
   #dropEdits(): void {
@@ -399,12 +438,18 @@ export class TaskEditor {
     this.#send({ type: 'edit', points, rules });
   }
 
-  #send(command: QueuedCommand['command'], steps = this.#steps): void {
+  #send(
+    command: QueuedCommand['command'],
+    {
+      steps = this.#steps,
+      switches = false,
+    }: Partial<Pick<QueuedCommand, 'steps' | 'switches'>> = {},
+  ): void {
     this.failed = false;
     this.#preview = null;
     let accepted = this.#acceptedSteps;
     let taskId = this.navigation.task.id;
-    this.#queue.push({ taskId, command, steps, accepted, replied: false });
+    this.#queue.push({ taskId, command, switches, steps, accepted, replied: false });
     if (!this.#sent) void this.#sendNext();
   }
 
@@ -441,6 +486,10 @@ export class TaskEditor {
         return this.client.openNewTask();
       case 'copyTask':
         return this.client.copyTask(command.id);
+      case 'removeTask':
+        return this.client.removeTask(command.id);
+      case 'undoTaskRemoval':
+        return this.client.undoTaskRemoval(command.id);
       case 'rename':
         return this.client.renameTask(command.id, command.name);
       default:
@@ -463,8 +512,8 @@ export class TaskEditor {
   #isPublished(sent: QueuedCommand): boolean {
     let { command } = sent;
     let { points, rules } = this.navigation.task;
-    if (command.type === 'select' || command.type === 'rename') return true;
-    if (command.type !== 'edit') return this.#isSwitched(sent);
+    if (sent.switches) return this.#isSwitched(sent);
+    if (command.type !== 'edit') return true;
     let { ruleSet, minimumMinutes } = command.rules;
     if (ruleSet !== rules.ruleSet || minimumMinutes !== rules.minimumMinutes) return false;
     if (command.points.length !== points.length) return false;

@@ -595,7 +595,7 @@ to one second behind its symbol.
 
 The frontend collects the positions. It keeps the positions and the altitudes of the last 10
 minutes for the [altitude graph](#altitude-graph). After a restart of the frontend and after a seek
-in a replay, the trails and the graph start again.
+in a replay, this collection starts again.
 
 ## Open target on the map
 
@@ -656,8 +656,8 @@ circles and gusts do not make stripes. Older parts are paler, mostly in the last
 Climbs keep more of their color than glides, because a pale climb would look like a weak climb.
 
 More than 20 seconds without a position are a gap, as is a change of the altitude source. The change
-from the record to the traffic reports also counts as a gap, because their altitudes can differ. Close
-up, a gap has a grey dotted line, because the flight path or the climb is not known.
+from the record to the traffic reports also counts as a gap, because the altitudes of direct reports can
+differ. Close up, a gap has a grey dotted line, because the flight path or the climb is not known.
 
 The [setting](settings.md) for the trails does not change the track. Close up, the track is grey like
 the trails for traffic types without a climb in the label. It is also grey during an important or
@@ -817,9 +817,21 @@ data stays while the details are open.
 
 ## Altitude graph
 
-The graph in the traffic details shows the received altitudes of the last 10 minutes. A shorter
-history uses a window of 2 or 5 minutes. A target with fewer than two altitudes in this time has no
-graph.
+The graph in the traffic details shows the altitudes of the last 10 minutes. A shorter history uses a
+window of 2 or 5 minutes. A target with fewer than two altitudes in this time has no graph.
+
+The graph shows the received altitudes. Before the first of them, it shows the altitudes of the
+[flight track](#flight-track), so that a target that just came into range also has a history. These
+altitudes have the same conditions as the other [data from WeGlide](#data-from-weglide). A target
+without a received altitude has no graph. With only one received altitude, the graph appears when the
+flight track arrives, and the parts below it move down once. Three rules apply:
+
+- The first received altitude is the oldest one that Updraft knows when the details open. The flight
+  track does not fill a later gap in the reception.
+- The altitudes that the shell omitted from the flight track are on a straight line between the others.
+  This changes the climb by less than 0.5 m/s most of the time.
+- WeGlide Live sends the same altitudes that WeGlide records, so the line continues without a gap. The
+  change to a direct altitude is a change of the altitude source.
 
 The line has the colors of the climbs in the map labels. The climb is the average from 13 seconds
 before to 13 seconds after each altitude, so that the color belongs to the slope of the line. If

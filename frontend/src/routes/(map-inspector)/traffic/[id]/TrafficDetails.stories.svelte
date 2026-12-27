@@ -51,7 +51,7 @@
   }
 
   function weglideArgs(glider: WeglideGlider | null, loading = false) {
-    let weglide = { glider, picture: glider?.pilot?.picture ?? null, loading };
+    let weglide = { glider, picture: glider?.pilot?.picture ?? null, loading, flightTrack: null };
     return { traffic: createFlightStore(), weglide };
   }
 

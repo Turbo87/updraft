@@ -1,7 +1,7 @@
 import type * as GeoJSON from 'geojson';
 import type { WeglideFlightTrack } from '#lib/client/index.js';
 import type { RouteLines, RoutePoint } from './flight-route';
-import type { TrafficPositionSample } from './traffic-trail';
+import type { AltitudeSample, TrafficPositionSample } from './traffic-trail';
 
 import { untrack } from 'svelte';
 
@@ -103,6 +103,14 @@ export class FlightTrack {
     this.recordedLines = this.#lines(this.#recorded);
     this.#recordedRoute = routePoints(this.#recorded).slice(0, -OPEN_POINTS);
     this.recordedRouteLines = routeLines(this.#recordedRoute, 0);
+  }
+
+  /**
+   * The altitudes from WeGlide in the parts between the gaps, with the oldest first. They omit the
+   * altitudes on an almost steady climb, so the time between two of them can be long.
+   */
+  get recordedAltitudes(): readonly (readonly AltitudeSample[])[] {
+    return this.#recorded;
   }
 
   /** The coordinates of all positions, with the oldest first. */

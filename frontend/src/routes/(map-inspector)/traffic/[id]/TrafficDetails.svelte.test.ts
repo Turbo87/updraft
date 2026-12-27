@@ -11,12 +11,19 @@ import '../../../../app.css';
 
 import { FakeClient } from '#lib/client/fake.js';
 import { gpsFixture, instrumentsFixture } from '#lib/instruments.fixture.js';
+import { FlightTrack } from '#lib/map/flight-track.svelte.js';
 import { trafficClimbColor } from '#lib/map/traffic.js';
 import { metricUnits } from '#lib/settings.fixture.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { enteredValues, trafficRecord, trafficTarget } from '#lib/traffic.fixture.js';
 import { withViewport } from '#lib/viewport.fixture.js';
-import { weglideFlight, weglideGlider, weglidePilot } from '#lib/weglide.fixture.js';
+import {
+  weglideFlight,
+  weglideFlightTrack,
+  weglideGlider,
+  weglidePilot,
+  weglideTrackPoint,
+} from '#lib/weglide.fixture.js';
 import TrafficDetails from './TrafficDetails.svelte';
 
 const target = trafficTarget('ABC123', {
@@ -306,6 +313,22 @@ describe('the altitude graph', () => {
     });
   });
 
+  it('starts with the altitudes from WeGlide before the first received one', async () => {
+    let traffic = createStore();
+    receive(traffic, 0, 1200, { source: 'ogn' });
+    let weglide = { glider: null, picture: null, loading: false, flightTrack: null };
+    let { rerender } = await renderDetails({ traffic, weglide });
+    expect(readGraph()).toBeUndefined();
+
+    let parts = [[weglideTrackPoint(0, 1400), weglideTrackPoint(200, 1200)]];
+    let track = weglideFlightTrack({ serverUnixMilliseconds: 200_000, parts });
+    let flightTrack = new FlightTrack(track, now);
+    await rerender({ weglide: { ...weglide, flightTrack } });
+    await expect.poll(readGraph).toBe('1300|1400|1200m|4 min ago|3|2|1|now');
+    expect(document.querySelectorAll('path.target:not(.light)')).toHaveLength(1);
+    expect(document.querySelector('path.gap')).toBeNull();
+  });
+
   it('is empty after a seek', async () => {
     let traffic = createStore();
     receive(traffic, 100, 1200);
@@ -327,7 +350,7 @@ describe('the data from WeGlide', () => {
   );
 
   function weglide(glider: WeglideGlider | null, loading = false) {
-    return { glider, picture: glider?.pilot?.picture ?? null, loading };
+    return { glider, picture: glider?.pilot?.picture ?? null, loading, flightTrack: null };
   }
 
   it('shows the flight in the selected units, and a link to it with the pilot', async () => {

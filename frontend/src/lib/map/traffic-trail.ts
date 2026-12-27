@@ -3,6 +3,7 @@ import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMet
 import type { ClimbEstimates } from '#lib/protocol/generated/ClimbEstimates.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
+import type { TrafficSource } from '#lib/protocol/generated/TrafficSource.js';
 import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
 
 import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
@@ -49,6 +50,7 @@ type TrailPoint = {
   climb: ClimbEstimates | null;
   altitudeMeters: number | null;
   sourceChanges: number;
+  source: TrafficSource;
 };
 
 /** The altitude of an aircraft above MSL at a time on the monotonic clock of the core. */
@@ -58,6 +60,12 @@ export type AltitudeSample = { milliseconds: number; altitudeMeters: number };
 export type TrafficAltitudeSample = AltitudeSample & {
   /** See `PublishedTrafficTarget.altitudeSourceChanges`. */
   sourceChanges: number;
+};
+
+/** An altitude from a traffic report. */
+export type ReceivedAltitude = TrafficAltitudeSample & {
+  /** The source of the report. */
+  source: TrafficSource;
 };
 
 /** A position of a traffic target with its altitude. */
@@ -166,10 +174,11 @@ export class TrafficTrails {
   }
 
   /** Returns the known altitudes of a target, with the oldest first. */
-  altitudes(id: string): TrafficAltitudeSample[] {
-    return this.positions(id).map(({ milliseconds, altitudeMeters, sourceChanges }) => {
-      return { milliseconds, altitudeMeters, sourceChanges };
-    });
+  altitudes(id: string): ReceivedAltitude[] {
+    let points = this.#points.get(id) ?? [];
+    return points.flatMap(({ milliseconds, altitudeMeters, sourceChanges, source }) =>
+      altitudeMeters === null ? [] : { milliseconds, altitudeMeters, sourceChanges, source },
+    );
   }
 
   /** Returns the positions of a target with a known altitude, with the oldest first. */
@@ -194,6 +203,7 @@ export class TrafficTrails {
       climb: thermalClimb(target),
       altitudeMeters: target.altitudeMslMeters,
       sourceChanges: target.altitudeSourceChanges,
+      source: target.source,
     });
     removeBefore(points, milliseconds - HISTORY_MILLISECONDS);
     this.#points.set(target.id, points);

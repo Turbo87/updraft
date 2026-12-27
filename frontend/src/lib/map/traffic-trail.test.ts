@@ -165,16 +165,16 @@ describe('the altitudes', () => {
     return trails.altitudes('ABC123').map(({ milliseconds }) => milliseconds / 1000);
   }
 
-  it('contain the changes of the altitude source and omit positions without an altitude', () => {
+  it('contain the altitude source and omit positions without an altitude', () => {
     let trails = trailOf(
       target(0, 2, { altitudeMslMeters: 1000 }),
       target(1, 2, { altitudeMslMeters: null }),
-      target(2, 2, { altitudeMslMeters: 1050, altitudeSourceChanges: 1 }),
+      target(2, 2, { altitudeMslMeters: 1050, altitudeSourceChanges: 1, source: 'ogn' }),
     );
 
     expect(trails.altitudes('ABC123')).toEqual([
-      { milliseconds: 0, altitudeMeters: 1000, sourceChanges: 0 },
-      { milliseconds: 2000, altitudeMeters: 1050, sourceChanges: 1 },
+      { milliseconds: 0, altitudeMeters: 1000, sourceChanges: 0, source: 'direct' },
+      { milliseconds: 2000, altitudeMeters: 1050, sourceChanges: 1, source: 'ogn' },
     ]);
     expect(trails.altitudes('DEF456')).toEqual([]);
   });

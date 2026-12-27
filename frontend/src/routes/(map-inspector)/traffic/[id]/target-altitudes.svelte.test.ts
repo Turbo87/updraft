@@ -40,15 +40,25 @@ describe('TargetAltitudes', () => {
     expect(seconds()).toEqual([1, 5, 6, 601]);
   });
 
+  it('keeps the first altitude after it leaves the history', () => {
+    expect(altitudes.first).toBeUndefined();
+
+    receive(0, 1, 601, 1300);
+    expect(seconds()).toEqual([1300]);
+    expect(altitudes.first?.milliseconds).toBe(0);
+  });
+
   it('is empty after the store clears the trails', () => {
     receive(100, 101);
 
     trails = new TrafficTrails();
     altitudes.update(trails, 'ABC123');
     expect(seconds()).toEqual([]);
+    expect(altitudes.first).toBeUndefined();
 
     receive(50);
     expect(seconds()).toEqual([50]);
+    expect(altitudes.first?.milliseconds).toBe(50_000);
   });
 
   it('does not change when only other traffic reports', () => {

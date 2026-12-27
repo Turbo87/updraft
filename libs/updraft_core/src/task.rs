@@ -62,8 +62,7 @@ impl TaskPoint {
     }
 }
 
-/// The points and the rules of a task, and the time of the last change of the points. The task file
-/// stores only the fields of this type.
+/// A task as the pilot planned it. The task file stores only the fields of this type.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -76,16 +75,37 @@ pub struct Task {
     /// A number that is higher than the ID of each point that the task has or had.
     #[serde(default)]
     pub next_id: u32,
-    /// The UTC of the device clock at the last change of the points, in Unix milliseconds. A change of
-    /// only the zones or the rules does not count, because the declaration of the task has neither.
+    /// The UTC of the device clock at the last edit of the points, the zones, or the rules, in Unix
+    /// milliseconds. `None` when it is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional, type = "number"))]
+    pub edited_at: Option<UtcInstant>,
+    /// The time of the declaration in the IGC file: the UTC of the device clock when the pilot last
+    /// changed the points or opened the task, in Unix milliseconds. An edit of only the zones or the
+    /// rules does not count, because the declaration has neither.
     ///
     /// `None` when it is not known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional, type = "number"))]
-    pub changed_at: Option<UtcInstant>,
+    pub declared_at: Option<UtcInstant>,
 }
 
 impl Task {
+    /// Returns the task without the points that [`Self::push()`] rejects.
+    fn without_invalid_points(self) -> Self {
+        let mut valid = Self {
+            points: Vec::with_capacity(self.points.len()),
+            ..self
+        };
+        for point in self.points {
+            let id = point.id;
+            if let Err(error) = valid.push(point) {
+                tracing::warn!(id, error, "Ignored an invalid task point");
+            }
+        }
+        valid
+    }
+
     /// Adds `point` as the last point. [`Self::next_id`] becomes higher than its ID.
     ///
     /// # Errors
@@ -101,6 +121,26 @@ impl Task {
         self.points.push(point);
         Ok(())
     }
+}
+
+/// All tasks of the pilot.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tasks {
+    /// The task that Updraft guides along. It can be empty.
+    pub open: Task,
+    /// The tasks that are not open, in any order.
+    pub others: Vec<Task>,
+}
+
+/// A task that is not open. It has no progress and no navigation target.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct OtherTask {
+    #[serde(flatten)]
+    pub task: Task,
+    /// See [`PublishedTask::zones`].
+    pub zones: RuleSetZones,
 }
 
 /// The reached task points and the start and finish times.
@@ -168,12 +208,19 @@ pub enum TaskCommand {
 
 #[derive(Debug, Default)]
 pub struct TaskState {
+    /// The open task.
     route: Task,
+    /// The tasks that are not open. Each one has a point.
+    others: Vec<Task>,
     /// The recorded fixes of the current recording.
     fixes: Vec<PositionReport>,
     progress: TaskProgress,
     target: Option<u32>,
     /// The terrain at the waypoints that need it, by the ID of the point.
+    ///
+    /// An entry can be from an earlier place of the point or from an earlier open task, so it has the
+    /// position. The shell looks up only new positions, so an entry must stay when the next task has
+    /// the same point.
     ///
     /// The values follow the terrain files, so they are not a part of the route, which the shell
     /// stores.
@@ -208,6 +255,21 @@ impl TaskState {
 
     pub fn route(&self) -> &Task {
         &self.route
+    }
+
+    pub fn tasks(&self) -> Tasks {
+        Tasks {
+            open: self.route.clone(),
+            others: self.others.clone(),
+        }
+    }
+
+    pub fn others(&self) -> Vec<OtherTask> {
+        let publish = |task: &Task| OtherTask {
+            task: task.clone(),
+            zones: task.rules.rule_set.zones(),
+        };
+        self.others.iter().map(publish).collect()
     }
 
     pub fn target(&self) -> Option<&TaskPoint> {
@@ -253,20 +315,56 @@ impl TaskState {
         }
     }
 
-    /// Replaces the route with a stored route. This leaves out the points that [`Task::push()`]
-    /// rejects.
-    pub fn restore(&mut self, route: Task) {
-        let mut restored = Task {
-            points: Vec::with_capacity(route.points.len()),
-            ..route
-        };
-        for point in route.points {
-            let id = point.id;
-            if let Err(error) = restored.push(point) {
-                tracing::warn!(id, error, "Ignored an invalid task point");
+    /// Replaces all tasks with stored ones. This leaves out invalid points, and each other task that
+    /// has no point or the ID of an earlier task.
+    pub fn restore(&mut self, Tasks { open, others }: Tasks) {
+        self.route = open.without_invalid_points();
+        self.others.clear();
+        for task in others.into_iter().map(Task::without_invalid_points) {
+            let mut ids = self.others.iter().map(|other| other.id);
+            let is_used = task.id == self.route.id || ids.any(|id| id == task.id);
+            if is_used || task.points.is_empty() {
+                tracing::warn!(id = ?task.id, "Ignored an invalid task");
+            } else {
+                self.others.push(task);
             }
         }
-        self.route = restored;
+        self.derive_progress();
+    }
+
+    /// Opens another task.
+    ///
+    /// The next point becomes the first unreached one of the new route. `utc` is the UTC of the device
+    /// clock, or `None` when it is not known.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when no other task has this ID.
+    pub fn open(&mut self, id: TaskId, utc: Option<UtcInstant>) -> Result<(), &'static str> {
+        let index = self.others.iter().position(|task| task.id == id);
+        let task = self.others.remove(index.ok_or("Unknown task")?);
+        self.replace_open_task(Task {
+            declared_at: utc,
+            ..task
+        });
+        Ok(())
+    }
+
+    /// Opens a task without points that has the rules of the open one.
+    pub fn open_new(&mut self, id: TaskId) {
+        self.replace_open_task(Task {
+            id,
+            rules: self.route.rules,
+            ..Default::default()
+        });
+    }
+
+    /// Replaces the open task and derives the progress. The earlier one is lost when it has no points.
+    fn replace_open_task(&mut self, task: Task) {
+        let earlier = std::mem::replace(&mut self.route, task);
+        if !earlier.points.is_empty() {
+            self.others.push(earlier);
+        }
         self.derive_progress();
     }
 
@@ -301,7 +399,8 @@ impl TaskState {
                     points: Vec::with_capacity(points.len()),
                     rules,
                     next_id: self.route.next_id,
-                    changed_at: utc,
+                    edited_at: utc,
+                    declared_at: utc,
                 };
                 for mut point in points {
                     if point.needs_elevation() {
@@ -311,9 +410,9 @@ impl TaskState {
                 }
                 let places = route.points.iter().map(TaskPoint::place);
                 if places.eq(self.route.points.iter().map(TaskPoint::place)) {
-                    let changed_at = self.route.changed_at;
+                    let declared_at = self.route.declared_at;
                     self.route = Task {
-                        changed_at,
+                        declared_at,
                         ..route
                     };
                 } else {

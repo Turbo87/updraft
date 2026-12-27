@@ -177,6 +177,8 @@ impl TestApp {
                 crate::ipc::set_navigation_target,
                 crate::task::change_task,
                 crate::task::save_task,
+                crate::task::open_task,
+                crate::task::open_new_task,
                 crate::pinned_targets::pin_target,
                 crate::pinned_targets::unpin_target,
                 crate::pilots::change_pilot,
@@ -911,7 +913,7 @@ async fn task_and_targets_of_a_replay_are_not_saved() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn replay_rejects_the_commands_for_devices_the_flight_and_live_traffic() {
+async fn replay_rejects_the_commands_for_devices_the_flight_live_traffic_and_other_tasks() {
     let app = TestApp::new(Terrain::default());
     let bounds = json!({ "bounds": [6, 50, 7, 51] });
     assert_ok!(app.in_mode(0, "set_traffic_viewport", bounds.clone()));
@@ -938,6 +940,8 @@ async fn replay_rejects_the_commands_for_devices_the_flight_and_live_traffic() {
             json!({ "deviceId": 0, "enabled": false }),
         ),
         ("set_traffic_viewport", bounds),
+        ("open_task", json!({ "taskId": TaskId::default() })),
+        ("open_new_task", json!({})),
     ] {
         let error = assert_err!(app.in_mode(1, command, arguments), "{command}");
         assert_eq!(error, json!("Not available in a replay"), "{command}");

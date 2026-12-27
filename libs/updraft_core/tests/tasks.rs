@@ -1,9 +1,10 @@
 use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_core::{
-    ChangeTask, Core, Effect, GetNavigationTarget, GetRecentTargets, GetTask, NavigationTarget,
-    PublishedTask, RestoreTask, RuleSet, SetNavigationTarget, SettingsSnapshot, StartNewFlight,
-    Task, TaskCommand, TaskId, TaskPoint, TaskProgress, TaskRules, TaskTime, Tick, Timestamp,
-    Topic, TrafficTargetId, TrafficTargetIdType, Update, UtcInstant, UtcTick,
+    ChangeTask, Core, Effect, GetNavigationTarget, GetRecentTargets, NavigationTarget, OpenNewTask,
+    OpenTask, OtherTask, PublishedTask, RestoreTasks, RuleSet, SetNavigationTarget,
+    SettingsSnapshot, StartNewFlight, Task, TaskCommand, TaskId, TaskPoint, TaskProgress,
+    TaskRules, TaskTime, Tasks, Tick, Timestamp, Topic, TrafficTargetId, TrafficTargetIdType,
+    Update, UtcInstant, UtcTick,
 };
 
 fn waypoint(name: &str) -> NavigationTarget {
@@ -29,7 +30,7 @@ fn a_task_can_be_edited_selected_and_pinned_independently_of_goto() {
     );
     add(&mut core, waypoint("Finish"));
     change(&mut core, TaskCommand::Select { id: 1 });
-    let task = core.apply(GetTask, at).response;
+    let task = task(&mut core);
     assert_some_eq!(task.target, 1);
     assert_ok!(
         core.apply(updraft_core::PinTarget(NavigationTarget::Task), at)
@@ -42,9 +43,9 @@ fn a_task_can_be_edited_selected_and_pinned_independently_of_goto() {
         )
         .response
     );
-    assert_eq!(core.apply(GetTask, at).response, task);
+    assert_eq!(self::task(&mut core), task);
     set_points(&mut core, &[]);
-    let empty = core.apply(GetTask, at).response;
+    let empty = self::task(&mut core);
     assert_eq!(empty.route.points, []);
     assert_none!(empty.target);
 }
@@ -101,7 +102,18 @@ fn route() -> Core {
 }
 
 fn task(core: &mut Core) -> PublishedTask {
-    core.apply(GetTask, Timestamp::default()).response
+    let mut topics = core.topics().into_iter();
+    let task = topics.find_map(|topic| match topic {
+        Topic::Task(task) => Some(task),
+        _ => None,
+    });
+    assert_some!(task)
+}
+
+/// Restores the open task without other tasks.
+fn restore(core: &mut Core, open: Task) {
+    let others = Vec::new();
+    core.apply(RestoreTasks(Tasks { open, others }), Timestamp::default());
 }
 
 fn change(core: &mut Core, command: TaskCommand) {
@@ -342,8 +354,7 @@ fn a_free_point_counts_and_is_restored_like_a_waypoint() {
     assert_eq!(reached.progress.reached, 2);
 
     let mut restarted = Core::new(SettingsSnapshot::default());
-    let restore = RestoreTask(reached.route.clone());
-    restarted.apply(restore, Timestamp::default());
+    restore(&mut restarted, reached.route.clone());
     assert_eq!(task(&mut restarted).route, reached.route);
 }
 
@@ -550,34 +561,49 @@ fn a_new_flight_keeps_a_point_that_the_pilot_selects_after_it() {
     assert_some_eq!(task.target, 2);
 }
 
-/// Returns the UTC of the last route change in Unix milliseconds.
-fn changed_at(core: &mut Core) -> Option<i64> {
-    let changed_at = task(core).route.changed_at;
-    changed_at.map(UtcInstant::unix_milliseconds)
+/// Returns the UTC of the declaration in Unix milliseconds.
+fn declared_at(core: &mut Core) -> Option<i64> {
+    let declared_at = task(core).route.declared_at;
+    declared_at.map(UtcInstant::unix_milliseconds)
+}
+
+/// Returns the UTC of the last edit in Unix milliseconds.
+fn edited_at(core: &mut Core) -> Option<i64> {
+    task(core)
+        .route
+        .edited_at
+        .map(UtcInstant::unix_milliseconds)
+}
+
+/// Sets the device clock to `utc` in Unix milliseconds at the start of the core.
+fn set_clock(core: &mut Core, utc: i64) {
+    let tick = UtcTick::new(UtcInstant::from_unix_milliseconds(utc));
+    core.apply(tick, Timestamp::default());
 }
 
 #[test]
-fn only_a_changed_route_gets_the_time_of_the_device_clock() {
+fn an_edit_sets_its_time_and_only_changed_points_set_that_of_the_declaration() {
     let mut core = Core::new(SettingsSnapshot::default());
-    let tick = UtcTick::new(UtcInstant::from_unix_milliseconds(1_000_000));
-    core.apply(tick, Timestamp::default());
+    set_clock(&mut core, 1_000_000);
     let point = |id, name| TaskPoint::new(id, waypoint(name));
     let [a, b, c] = [point(0, "A"), point(1, "B"), point(1, "C")];
     let set_points = |points: &[&TaskPoint]| edit(points.iter().copied().cloned().collect());
 
-    for (millis, command, expected) in [
-        (100, set_points(&[&a]), Some(1_000_100)),
-        (200, set_points(&[&a, &b]), Some(1_000_200)),
-        (300, TaskCommand::Select { id: 1 }, Some(1_000_200)),
-        (400, set_points(&[&a, &b]), Some(1_000_200)),
-        (500, set_points(&[&b, &a]), Some(1_000_500)),
-        (600, set_points(&[&b]), Some(1_000_600)),
-        (700, set_points(&[&c]), Some(1_000_700)),
-        (800, set_points(&[]), Some(1_000_800)),
+    for (millis, command, declared, edited) in [
+        (100, set_points(&[&a]), 100, 100),
+        (200, set_points(&[&a, &b]), 200, 200),
+        (300, TaskCommand::Select { id: 1 }, 200, 200),
+        (400, set_points(&[&a, &b]), 200, 400),
+        (500, set_points(&[&b, &a]), 500, 500),
+        (600, set_points(&[&b]), 600, 600),
+        (700, set_points(&[&c]), 700, 700),
+        (800, set_points(&[]), 800, 800),
     ] {
         let change = ChangeTask::new(TaskId::default(), command.clone());
         assert_ok!(core.apply(change, Timestamp::from_millis(millis)).response);
-        assert_eq!(changed_at(&mut core), expected, "{command:?}");
+        let times = [declared_at(&mut core), edited_at(&mut core)];
+        let expected = [declared, edited].map(|millis| Some(1_000_000 + millis));
+        assert_eq!(times, expected, "{command:?}");
     }
 }
 
@@ -585,18 +611,17 @@ fn only_a_changed_route_gets_the_time_of_the_device_clock() {
 fn rejected_change_keeps_the_time_of_the_route() {
     let mut core = Core::new(SettingsSnapshot::default());
     let route = Task {
-        changed_at: Some(UtcInstant::from_unix_milliseconds(1_000)),
+        declared_at: Some(UtcInstant::from_unix_milliseconds(1_000)),
         ..task(&mut route()).route
     };
-    core.apply(RestoreTask(route), Timestamp::default());
-    let tick = UtcTick::new(UtcInstant::from_unix_milliseconds(2_000));
-    core.apply(tick, Timestamp::default());
+    restore(&mut core, route);
+    set_clock(&mut core, 2_000);
 
     let points = vec![TaskPoint::new(0, NavigationTarget::Task)];
     for command in [TaskCommand::Select { id: 9 }, edit(points)] {
         let change = ChangeTask::new(TaskId::default(), command);
         assert_err!(core.apply(change, Timestamp::default()).response);
-        assert_some_eq!(changed_at(&mut core), 1_000);
+        assert_some_eq!(declared_at(&mut core), 1_000);
     }
 }
 
@@ -680,23 +705,23 @@ fn an_invalid_point_rejects_all_new_points_and_rules() {
 fn change_without_a_device_clock_removes_the_old_time() {
     let mut core = Core::new(SettingsSnapshot::default());
     let route = Task {
-        changed_at: Some(UtcInstant::from_unix_milliseconds(1_000)),
+        declared_at: Some(UtcInstant::from_unix_milliseconds(1_000)),
         ..task(&mut route()).route
     };
-    core.apply(RestoreTask(route), Timestamp::default());
+    restore(&mut core, route);
 
     set_points(&mut core, &[1, 2]);
-    assert_none!(changed_at(&mut core));
+    assert_none!(declared_at(&mut core));
 }
 
 #[test]
 fn a_change_of_only_the_zones_or_the_rules_keeps_the_time_the_progress_and_the_target() {
     let mut core = Core::new(SettingsSnapshot::default());
     let route = Task {
-        changed_at: Some(UtcInstant::from_unix_milliseconds(500)),
+        declared_at: Some(UtcInstant::from_unix_milliseconds(500)),
         ..task(&mut route()).route
     };
-    core.apply(RestoreTask(route), Timestamp::default());
+    restore(&mut core, route);
     fix(&mut core, 0., 1000);
     fix(&mut core, 0.006, 2000);
     // The pilot skips the turnpoint. The entry into the finish then removes the target.
@@ -750,8 +775,7 @@ fn a_new_order_keeps_the_zones_of_the_points() {
 fn restoring_a_route_targets_its_start() {
     let route = task(&mut route()).route;
     let mut core = Core::new(SettingsSnapshot::default());
-    let restore = updraft_core::RestoreTask(route.clone());
-    core.apply(restore, Timestamp::default());
+    restore(&mut core, route.clone());
     assert_eq!(
         task(&mut core),
         PublishedTask {
@@ -781,19 +805,21 @@ fn restoring_a_route_skips_invalid_points_and_corrects_the_next_id() {
         point(2, waypoint("Finish")),
     ];
     let mut core = Core::new(SettingsSnapshot::default());
-    let restore = RestoreTask(Task {
-        points,
-        changed_at: Some(UtcInstant::from_unix_milliseconds(1_000)),
-        ..Default::default()
-    });
-    core.apply(restore, Timestamp::default());
+    restore(
+        &mut core,
+        Task {
+            points,
+            declared_at: Some(UtcInstant::from_unix_milliseconds(1_000)),
+            ..Default::default()
+        },
+    );
     let route = task(&mut core).route;
     assert_eq!(
         route,
         Task {
             points: vec![point(4, waypoint("Start")), point(2, waypoint("Finish"))],
             next_id: 5,
-            changed_at: Some(UtcInstant::from_unix_milliseconds(1_000)),
+            declared_at: Some(UtcInstant::from_unix_milliseconds(1_000)),
             ..Default::default()
         }
     );
@@ -823,7 +849,7 @@ fn selecting_a_moved_point_navigates_to_the_task_without_a_recent_target() {
         add(&mut core, waypoint(name));
     }
     set_points(&mut core, &[0, 2, 1]);
-    let task = core.apply(GetTask, at).response;
+    let task = task(&mut core);
     let ids = task
         .route
         .points
@@ -832,7 +858,7 @@ fn selecting_a_moved_point_navigates_to_the_task_without_a_recent_target() {
         .collect::<Vec<_>>();
     assert_eq!(ids, [0, 2, 1]);
     change(&mut core, TaskCommand::Select { id: 2 });
-    assert_some_eq!(core.apply(GetTask, at).response.target, 2);
+    assert_some_eq!(self::task(&mut core).target, 2);
     let navigation = core.apply(GetNavigationTarget, at).response;
     assert_some_eq!(navigation, NavigationTarget::Task);
     assert_eq!(core.apply(GetRecentTargets, at).response, vec![]);
@@ -916,12 +942,10 @@ fn restoring_a_route_below_two_points_stops_task_navigation() {
     change(&mut core, TaskCommand::Select { id: 0 });
     let mut route = task(&mut core).route;
     route.points.truncate(2);
-    let restore = RestoreTask(route.clone());
-    core.apply(restore, Timestamp::default());
+    restore(&mut core, route.clone());
     assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
     route.points.truncate(1);
-    let restore = RestoreTask(route);
-    core.apply(restore, Timestamp::default());
+    restore(&mut core, route);
     assert_none!(navigation_target(&mut core));
 }
 
@@ -933,8 +957,7 @@ fn a_route_below_two_points_keeps_a_separate_goto() {
     set_points(&mut core, &[0, 1]);
     set_points(&mut core, &[0]);
     assert_some_eq!(navigation_target(&mut core), waypoint("Elsewhere"));
-    let restore = RestoreTask(Task::default());
-    core.apply(restore, Timestamp::default());
+    restore(&mut core, Task::default());
     assert_some_eq!(navigation_target(&mut core), waypoint("Elsewhere"));
 }
 
@@ -961,4 +984,198 @@ fn a_task_pin_stays_when_the_route_drops_below_two_points() {
     assert_eq!(task_pin(&core), (false, false));
     add(&mut core, waypoint("Finish"));
     assert_eq!(task_pin(&core), (true, true));
+}
+
+const OTHER_ID: TaskId = TaskId(uuid::Uuid::from_u128(1));
+
+/// Returns the tasks that are not open.
+fn others(core: &Core) -> Vec<OtherTask> {
+    let mut topics = core.topics().into_iter();
+    let others = topics.find_map(|topic| match topic {
+        Topic::OtherTasks(others) => Some(others),
+        _ => None,
+    });
+    assert_some!(others)
+}
+
+fn other_ids(core: &Core) -> Vec<TaskId> {
+    others(core).iter().map(|other| other.task.id).collect()
+}
+
+fn open(core: &mut Core, id: TaskId) -> Update<Result<(), &'static str>> {
+    let update = core.apply(OpenTask(id), Timestamp::default());
+    assert_ok!(update.response);
+    update
+}
+
+/// Returns the core of [`route()`] with another task through the points 0.02° and 0.04° east.
+fn two_tasks() -> Core {
+    let mut core = route();
+    let open = task(&mut core).route;
+    let points = points(&mut core, &[1, 2]);
+    let rules = TaskRules {
+        rule_set: RuleSet::Dmst,
+        ..Default::default()
+    };
+    let other = Task {
+        id: OTHER_ID,
+        points,
+        rules,
+        next_id: 3,
+        ..Default::default()
+    };
+    let others = vec![other];
+    core.apply(RestoreTasks(Tasks { open, others }), Timestamp::default());
+    core
+}
+
+#[test]
+fn opening_a_task_swaps_it_with_the_open_one() {
+    let mut core = two_tasks();
+    let first = task(&mut core).route;
+    let [second] = &others(&core)[..] else {
+        panic!("There should be one other task");
+    };
+    assert_eq!(second.zones, RuleSet::Dmst.zones());
+
+    let update = open(&mut core, OTHER_ID);
+
+    assert_eq!(task(&mut core).route, second.task);
+    assert_eq!(task(&mut core).zones, second.zones);
+    let zones = RuleSet::Racing.zones();
+    let first = vec![OtherTask { task: first, zones }];
+    assert_eq!(others(&core), first);
+    let topic = Effect::Emit(Topic::OtherTasks(first));
+    assert!(update.effects.contains(&topic));
+}
+
+#[test]
+fn a_change_with_the_id_of_the_earlier_task_does_not_change_the_open_one() {
+    let mut core = two_tasks();
+    let first = task(&mut core).route.id;
+    open(&mut core, OTHER_ID);
+    let before = (task(&mut core), others(&core));
+    let late = ChangeTask::new(first, edit(Vec::new()));
+    assert_err!(core.apply(late, Timestamp::default()).response);
+    assert_eq!((task(&mut core), others(&core)), before);
+}
+
+#[test]
+fn an_unknown_task_does_not_open_and_the_open_task_stays() {
+    let mut core = two_tasks();
+    change(&mut core, TaskCommand::Select { id: 2 });
+    let before = (task(&mut core), others(&core));
+    let unknown = OpenTask(TaskId(uuid::Uuid::from_u128(2)));
+    assert_err!(core.apply(unknown, Timestamp::default()).response);
+    assert_eq!((task(&mut core), others(&core)), before);
+
+    let already_open = before.0.route.id;
+    open(&mut core, already_open);
+    assert_eq!((task(&mut core), others(&core)), before);
+}
+
+#[test]
+fn a_new_task_is_empty_and_keeps_the_rules() {
+    let mut core = two_tasks();
+    open(&mut core, OTHER_ID);
+    let new_id = TaskId(uuid::Uuid::from_u128(2));
+    core.apply(OpenNewTask(new_id), Timestamp::default());
+
+    let new = task(&mut core);
+    let rules = TaskRules {
+        rule_set: RuleSet::Dmst,
+        ..Default::default()
+    };
+    let expected = Task {
+        id: new_id,
+        rules,
+        ..Default::default()
+    };
+    assert_eq!(new.route, expected);
+    assert_eq!(other_ids(&core), [TaskId::default(), OTHER_ID]);
+
+    // An empty task is not one of the other tasks.
+    open(&mut core, OTHER_ID);
+    assert_eq!(other_ids(&core), [TaskId::default()]);
+}
+
+#[test]
+fn an_opened_task_gets_its_progress_from_the_flight() {
+    let mut core = two_tasks();
+    for (index, longitude) in [0., 0.006, 0.02, 0.026].into_iter().enumerate() {
+        fix(&mut core, longitude, 1000 * (index as u64 + 1));
+    }
+    assert_eq!(task(&mut core).progress.reached, 2);
+    change(&mut core, TaskCommand::Select { id: 0 });
+
+    // The first point of the other task is the turnpoint of the open one.
+    open(&mut core, OTHER_ID);
+    let opened = task(&mut core);
+    assert_eq!(opened.progress.reached, 1);
+    assert_some_eq!(opened.target, 2);
+    fix(&mut core, 0.04, 5000);
+    assert_some!(task(&mut core).progress.finish);
+
+    // The selection of the pilot is lost.
+    open(&mut core, TaskId::default());
+    let first = task(&mut core);
+    assert_eq!(first.progress.reached, 3);
+    assert_none!(first.target);
+}
+
+#[test]
+fn an_opened_task_becomes_the_target_only_without_a_goto() {
+    let task_target = Some(NavigationTarget::Task);
+    let goto = Some(waypoint("Elsewhere"));
+    for (target, opened, new) in [
+        (task_target.clone(), task_target.clone(), None),
+        (None, task_target, None),
+        (goto.clone(), goto.clone(), goto),
+    ] {
+        let mut core = two_tasks();
+        let set_target = SetNavigationTarget(target);
+        assert_ok!(core.apply(set_target, Timestamp::default()).response);
+        open(&mut core, OTHER_ID);
+        assert_eq!(navigation_target(&mut core), opened);
+        let new_id = TaskId(uuid::Uuid::from_u128(2));
+        core.apply(OpenNewTask(new_id), Timestamp::default());
+        assert_eq!(navigation_target(&mut core), new);
+    }
+}
+
+#[test]
+fn opening_a_task_changes_the_declaration_and_not_the_last_edit() {
+    let mut core = two_tasks();
+    set_clock(&mut core, 1_000);
+    set_points(&mut core, &[1, 0]);
+    set_clock(&mut core, 2_000);
+    open(&mut core, OTHER_ID);
+    assert_some_eq!(declared_at(&mut core), 2_000);
+    assert_none!(edited_at(&mut core));
+
+    set_clock(&mut core, 3_000);
+    open(&mut core, TaskId::default());
+    assert_some_eq!(declared_at(&mut core), 3_000);
+    assert_some_eq!(edited_at(&mut core), 1_000);
+}
+
+#[test]
+fn restoring_leaves_out_other_tasks_without_points_or_with_a_used_id() {
+    let mut core = route();
+    let open = task(&mut core).route;
+    let other = |id, points| Task {
+        id,
+        points,
+        ..Default::default()
+    };
+    let valid = vec![TaskPoint::new(0, waypoint("Start"))];
+    let invalid = vec![TaskPoint::new(0, NavigationTarget::Task)];
+    let others = vec![
+        other(open.id, valid.clone()),
+        other(OTHER_ID, invalid),
+        other(OTHER_ID, valid.clone()),
+        other(OTHER_ID, valid),
+    ];
+    core.apply(RestoreTasks(Tasks { open, others }), Timestamp::default());
+    assert_eq!(other_ids(&core), [OTHER_ID]);
 }

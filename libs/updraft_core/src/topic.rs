@@ -648,7 +648,10 @@ pub struct ContestRoutePoint {
 pub enum Topic {
     Navigation(Option<crate::Navigation>),
     PinnedTargets(Vec<crate::PinnedTarget>),
+    /// The open task.
     Task(crate::PublishedTask),
+    /// The tasks that are not open, in any order. A replay has none.
+    OtherTasks(Vec<crate::OtherTask>),
     TaskSaveFailed(bool),
     /// `None` when no question is open.
     FlightBoundaryQuestion(Option<crate::FlightBoundaryQuestion>),

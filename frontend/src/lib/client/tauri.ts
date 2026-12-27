@@ -88,6 +88,12 @@ export class TauriClient implements UpdraftClient {
   async changeTask(taskId: TaskId, command: TaskCommand): Promise<boolean> {
     return this.#invoke('change_task', { taskId, command });
   }
+  openTask(taskId: TaskId): Promise<boolean> {
+    return this.#invoke('open_task', { taskId });
+  }
+  openNewTask(): Promise<boolean> {
+    return this.#invoke('open_new_task');
+  }
   pinTarget(target: NavigationTarget): Promise<boolean> {
     return this.#invoke('pin_target', { target });
   }

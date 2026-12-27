@@ -7,8 +7,9 @@ guidance while task progress remains independent. A pilot can select a waypoint,
 or a traffic aircraft. A new selection replaces the current target.
 Navigation continues until the pilot selects another target or uses **Stop
 navigation**. Passing a target does not stop navigation. [Task
-navigation](tasks.md#navigation-target) also stops at the finish, and when a
-route change leaves fewer than two points.
+navigation](tasks.md#navigation-target) also stops at the finish, when a
+route change leaves fewer than two points, and when the pilot opens a task without a next point, such as a
+new task.
 
 ## Selection and display
 

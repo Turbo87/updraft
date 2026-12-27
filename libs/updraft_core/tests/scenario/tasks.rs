@@ -140,10 +140,7 @@ fn check_batched_positions(gga: bool, start_seconds: usize) {
         Bytes::new(device_id, data.into_bytes()),
         Timestamp::from_millis(5000),
     );
-    claims::assert_some!(
-        core.apply(updraft_core::GetTask, Timestamp::from_millis(5000))
-            .response
-            .progress
-            .finish
-    );
+    let is_finished =
+        |topic: &Topic| matches!(topic, Topic::Task(task) if task.progress.finish.is_some());
+    assert!(core.topics().iter().any(is_finished));
 }

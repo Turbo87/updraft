@@ -1,4 +1,4 @@
-//! Inputs that read and change the ordered task.
+//! Inputs that read, open, and change the ordered tasks.
 
 use super::Core;
 use crate::effect::Effect;
@@ -16,17 +16,77 @@ impl Core {
             self.navigation_target = None;
         }
     }
+
+    /// Navigates to the task that the pilot opened, or stops task navigation when this task has no next
+    /// point. Another navigation target stays.
+    fn navigate_to_opened_task(&mut self) {
+        let task = crate::NavigationTarget::Task;
+        if self.navigation_target.as_ref().is_none_or(|it| *it == task) {
+            self.navigation_target = self.task.target().map(|_| task);
+        }
+    }
+
+    fn other_tasks_topic(&self) -> Effect {
+        Effect::Emit(Topic::OtherTasks(self.task.others()))
+    }
 }
 
 #[derive(Clone, Debug)]
-pub struct GetTask;
+pub struct GetTasks;
 
-impl Sealed for GetTask {}
+impl Sealed for GetTasks {}
 
-impl Input for GetTask {
-    type Response = crate::PublishedTask;
+impl Input for GetTasks {
+    type Response = crate::Tasks;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
-        Update::empty().with_response(core.task.snapshot())
+        Update::empty().with_response(core.task.tasks())
+    }
+}
+
+/// Opens a task, which closes the one that was open. The input fails when there is no task with this
+/// ID.
+///
+/// The opened task becomes the navigation target, unless the pilot flies to another one.
+#[derive(Clone, Copy, Debug)]
+pub struct OpenTask(pub crate::TaskId);
+
+impl Sealed for OpenTask {}
+
+impl Input for OpenTask {
+    type Response = Result<(), &'static str>;
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
+        if self.0 == core.task.route().id {
+            return Update::empty().with_response(Ok(()));
+        }
+        let utc = core.device_utc_at(at);
+        if let Err(error) = core.task.open(self.0, utc) {
+            return Update::empty().with_response(Err(error));
+        }
+        core.navigate_to_opened_task();
+        Update {
+            response: Ok(()),
+            effects: vec![core.other_tasks_topic()],
+        }
+    }
+}
+
+/// Opens an empty task with this new ID and with the rules of the open task.
+///
+/// This stops task navigation. Another navigation target stays.
+#[derive(Clone, Copy, Debug)]
+pub struct OpenNewTask(pub crate::TaskId);
+
+impl Sealed for OpenNewTask {}
+
+impl Input for OpenNewTask {
+    type Response = ();
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        core.task.open_new(self.0);
+        core.navigate_to_opened_task();
+        Update {
+            response: (),
+            effects: vec![core.other_tasks_topic()],
+        }
     }
 }
 
@@ -72,16 +132,19 @@ impl Input for ChangeTask {
 }
 
 #[derive(Clone, Debug)]
-pub struct RestoreTask(pub crate::Task);
+pub struct RestoreTasks(pub crate::Tasks);
 
-impl Sealed for RestoreTask {}
+impl Sealed for RestoreTasks {}
 
-impl Input for RestoreTask {
+impl Input for RestoreTasks {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         core.task.restore(self.0);
         core.stop_task_navigation_below_two_points();
-        Update::empty()
+        Update {
+            response: (),
+            effects: vec![core.other_tasks_topic()],
+        }
     }
 }
 

@@ -2,8 +2,9 @@ use super::super::*;
 use super::support::*;
 use crate::{
     AirspaceCatalog, BuddyColor, ChangeLoad, ConnectionSpec, CopySetup, LoadChange,
-    NavigationTarget, PinTarget, ReplaceWaypointCatalog, RestartWithSetup, RuleSet, SetBuddyColor,
-    SetNavigationTarget, TaskCommand, TaskRules, UnpinTarget, WaypointCatalog,
+    NavigationTarget, OpenNewTask, PinTarget, ReplaceWaypointCatalog, RestartWithSetup, RuleSet,
+    SetBuddyColor, SetNavigationTarget, TaskCommand, TaskId, TaskRules, UnpinTarget,
+    WaypointCatalog,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 
@@ -112,6 +113,19 @@ fn copy_has_the_setup_and_no_flight_data() {
     let flight_data =
         |core: &Core| -> Vec<_> { core.topics().into_iter().filter(is_flight_data).collect() };
     assert_eq!(flight_data(&copy), flight_data(&new));
+}
+
+#[test]
+fn copy_has_only_the_open_task() {
+    let mut core = core_in_flight();
+    let new_id = TaskId(uuid::Uuid::from_u128(1));
+    core.apply(OpenNewTask(new_id), at(0));
+    let tasks = core.task.tasks();
+    assert_eq!(tasks.others.len(), 1);
+
+    let copy = core.apply(CopySetup, at(0)).response.task.tasks();
+    assert_eq!(copy.open, tasks.open);
+    assert_eq!(copy.others, []);
 }
 
 #[test]

@@ -215,9 +215,10 @@ that the glider is in the air, a change of the task affects only the next file. 
 takeoff is provisional. When a provisional takeoff disappears, for example after a fast taxi, the newest
 task counts again. An open file never changes its declaration. Navigation always uses the newest task.
 
-- **Time:** the UTC of the last change of the route, from the device clock. An old task is thus visible as
-  old. The declaration has the time of the first fix in the file when Updraft does not know this time, or
-  when the year is not from 1993 to 2092.
+- **Time:** the UTC of the last change of the route, or of the moment when the pilot opened the task if this
+  is later. It comes from the device clock. An old task that stays open is thus visible as old. The
+  declaration has the time of the first fix in the file when Updraft does not know this time, or when the year
+  is not from 1993 to 2092.
 - **Points:** the names and the positions of the start, the turnpoints, and the finish. The IGC
   specification shows words such as `START` before the names. Updraft leaves them out, because other
   recorders do not write them, and programs would show them as a part of the name.
@@ -355,7 +356,7 @@ writes or signs. On a file system without file locks, it refuses to delete all f
   the flight is over. Replay and Delete are available after Stop ends this file.
 - When Updraft cannot write the end of a stopped file before the app exits, the stop is lost. A restart can
   then continue the file.
-- A task stays until the pilot changes or stops it. The file of the next flight or of another pilot thus
+- A task stays open until the pilot opens another one. The file of the next flight or of another pilot thus
   declares the same task.
 - When the detection starts in the air, the file can declare a task that the pilot entered in the air. This
   occurs at an app start in flight and after a pause of 3 hours. The file then has no `LXUPTAKEOFF` line for

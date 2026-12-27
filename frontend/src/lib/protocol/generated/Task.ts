@@ -4,8 +4,7 @@ import type { TaskPoint } from "./TaskPoint";
 import type { TaskRules } from "./TaskRules";
 
 /**
- * The points and the rules of a task, and the time of the last change of the points. The task file
- * stores only the fields of this type.
+ * A task as the pilot planned it. The task file stores only the fields of this type.
  */
 export type Task = { id: TaskId, points: Array<TaskPoint>, rules: TaskRules, 
 /**
@@ -13,9 +12,15 @@ export type Task = { id: TaskId, points: Array<TaskPoint>, rules: TaskRules,
  */
 nextId: number, 
 /**
- * The UTC of the device clock at the last change of the points, in Unix milliseconds. A change of
- * only the zones or the rules does not count, because the declaration of the task has neither.
+ * The UTC of the device clock at the last edit of the points, the zones, or the rules, in Unix
+ * milliseconds. `None` when it is not known.
+ */
+editedAt?: number, 
+/**
+ * The time of the declaration in the IGC file: the UTC of the device clock when the pilot last
+ * changed the points or opened the task, in Unix milliseconds. An edit of only the zones or the
+ * rules does not count, because the declaration has neither.
  *
  * `None` when it is not known.
  */
-changedAt?: number, };
+declaredAt?: number, };

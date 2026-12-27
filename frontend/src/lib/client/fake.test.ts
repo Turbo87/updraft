@@ -346,15 +346,19 @@ it('records navigation commands and replies with queued results without publishi
     await client.unpinTarget(0),
     await client.setNavigationTarget(target),
     await client.changeTask(TASK_ID, { type: 'edit', points: [], rules: RACING_RULES }),
+    await client.openTask(TASK_ID),
+    await client.openNewTask(),
     await client.saveTask(),
   ];
 
-  expect(replies).toEqual([false, true, true, true, true]);
+  expect(replies).toEqual([false, true, true, true, true, true, true]);
   expect(client.navigationCommands).toEqual([
     ['pinTarget', target],
     ['unpinTarget', 0],
     ['setNavigationTarget', target],
     ['changeTask', TASK_ID, { type: 'edit', points: [], rules: RACING_RULES }],
+    ['openTask', TASK_ID],
+    ['openNewTask'],
     ['saveTask'],
   ]);
   expect(onTopic).not.toHaveBeenCalled();

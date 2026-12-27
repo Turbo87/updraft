@@ -1,8 +1,8 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    ContinueFlight, FlightBoundaryQuestion, NavigationTarget, RestoreRecording, RestoreTask,
-    Sample, StartNewFlight, StoredSample, Task, TaskCommand, TaskPoint, TaskRules, TaskTime,
+    ContinueFlight, FlightBoundaryQuestion, NavigationTarget, RestoreRecording, RestoreTasks,
+    Sample, StartNewFlight, StoredSample, Task, TaskCommand, TaskPoint, TaskRules, TaskTime, Tasks,
     Velocity,
 };
 use claims::{assert_none, assert_some, assert_some_eq};
@@ -435,12 +435,13 @@ fn restore_route(core: &mut Core, route: &[(&str, f64)]) {
         .zip(0..)
         .map(|(&(name, latitude_degrees), id)| TaskPoint::new(id, waypoint(name, latitude_degrees)))
         .collect::<Vec<_>>();
-    let task = Task {
+    let open = Task {
         next_id: points.len() as u32,
         points,
         ..Default::default()
     };
-    core.apply(RestoreTask(task), at(0));
+    let others = Vec::new();
+    core.apply(RestoreTasks(Tasks { open, others }), at(0));
 }
 
 #[test]

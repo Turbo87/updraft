@@ -2,13 +2,13 @@
 
 Status: Current behavior
 
-Updraft retains one editable task across restarts. A task is an ordered list of
-points. Each point is the snapshot of a waypoint, or a free point, which has only
-coordinates. The first point is the start, the last is the finish, and
-intermediate points are turnpoints. A task is closed when it has at least three points
+Updraft stores several tasks across restarts. One of them is open, and this is the active task: Updraft guides
+along it, and the [IGC file](igc-log.md#task) declares it. A task is an ordered list of points. Each point is
+the snapshot of a waypoint, or a free point, which has only coordinates. The first point is the start, the
+last is the finish, and intermediate points are turnpoints. A task is closed when it has at least three points
 and its start and finish are at the same place. Each point has an [observation zone](#zones) that comes from
-the rules of the task, but Updraft does not detect the zones yet. It counts a point when the glider is within 500 m of its center.
-A task with fewer than two points has no progress and no navigation target.
+the rules of the task, but Updraft does not detect the zones yet. It counts a point when the glider is within
+500 m of its center. A task with fewer than two points has no progress and no navigation target.
 
 ## Planning and navigation
 
@@ -695,7 +695,7 @@ that the pilot selected.
 
 The task becomes the primary navigation target when a route change takes it from fewer than two
 points to two or more, for example when the pilot adds the second point. An undo or a redo can also
-do this. Another navigation target stays, so the pilot can plan a task during a goto. If the pilot
+do this. An opened task with a next point also becomes the target. Another navigation target stays, so the pilot can plan a task during a goto. If the pilot
 stopped the navigation, an edit of a task with at least two points does not start it again. A task
 whose points are all reached does not become the target.
 
@@ -710,30 +710,34 @@ progress. The [rules](#rules) stay for the next task. It clears primary navigati
 
 A free point has no elevation of its own. When the [offline terrain](terrain.md) covers its place,
 Updraft stores this elevation with the point. Otherwise, Updraft adds it as soon as such terrain data is
-there. After this, it stays the same until the pilot moves the point, also when the terrain data
+there and the task is open. After this, it stays the same until the pilot moves the point, also when the terrain data
 changes. The next point needs it for the [arrival margin](navigation.md#target-lifetime).
 A waypoint with an [unknown elevation](waypoints.md#unknown-elevations) follows the current
 terrain data instead.
 
-The core owns the route, the [rules](#rules), the progress, and the navigation target. The rules are the
-rule set and the minimum time of an assigned area task. The file `tasks.json` stores only the route, the rules,
-the ID of the task, and the UTC of the last route change. This is the time of the device
-clock when the pilot adds, replaces, moves, or removes a point. The selection of a navigation
-target, a change of only the rules or a [zone](#zone-of-a-point), a restart, and a retry after a failed
-save do not change it. Invalid points are left
-out, and the other points stay. A point with an invalid zone also stays, and it gets the zone of the
-rule set. An invalid rule set becomes Racing with the zones of DAeC SWO, and an invalid minimum time becomes 3
-hours. Updraft logs a warning for each invalid
-value, and the app shows no message. When Updraft cannot read the file at all, it renames the file to
-`tasks.json.broken` and starts with an empty task. The task file `task.json` of an earlier version is not
-used. After a restart, the core derives progress from the
-restored flight recording. A failed save retains live state and exposes a retry
-action that saves the current route without repeating an edit.
+The core owns all tasks, and the progress and the navigation target of the open one. The rules of a task are
+the rule set and the minimum time of an assigned area task. The file `tasks.json` stores all tasks and which one
+is open. A stored task has an ID, the route, the rules, and two times in UTC of the device clock:
 
-A [replay](replay.md) starts with a copy of the route and the rules and has its own progress. The task
-editor then has the title "Replay task" and a note. Changes do not reach the task of normal
-mode, and the task file does not change. Each replay has [undo steps](#undo-and-redo) of its own. After
-the replay, the steps of normal mode are there again.
+- **Last edit:** the time of the last change of the points, the zones, or the rules.
+- **Declaration:** the time when the pilot last changed the points or opened the task. The
+  [IGC file](igc-log.md#task) contains it. A change of only the rules or a [zone](#zone-of-a-point) does not
+  change it, because the IGC file does not contain them.
+
+A selected navigation target, a restart, and a retry after a failed save change neither of them. Invalid
+points are left out, and the other points stay. A point with an invalid zone also stays, and it gets the zone
+of the rule set. An invalid rule set becomes Racing with the zones of DAeC SWO, and an invalid minimum time
+becomes 3 hours. Another task that is not open is left out when it has no ID or no valid point. Updraft logs a
+warning for each invalid value, and the app shows no message. When Updraft cannot read the file at all, it
+renames the file to `tasks.json.broken` and starts with one empty task. The task file `task.json` of an
+earlier version is not used. After a restart, the core derives progress from the restored flight recording. A
+failed save retains live state and exposes a retry action that saves the current route without repeating an
+edit.
+
+A [replay](replay.md) starts with a copy of the open task and has its own progress. It has no other tasks. The
+task editor then has the title "Replay task" and a note. Changes do not reach the task of normal mode, and the
+task file does not change. Each replay has [undo steps](#undo-and-redo) of its own. After the replay, the
+steps of normal mode are there again.
 
 The detection of the observation zones, task import, a named task
 library, and record validation require later slices. Physical Android lifecycle

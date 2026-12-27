@@ -328,6 +328,13 @@ export interface UpdraftClient {
    * with this ID is not open, or when the core rejects the command.
    */
   changeTask(taskId: TaskId, command: TaskCommand): Promise<boolean>;
+  /**
+   * Opens another task. Returns false if the app could not save this. It rejects in a replay and
+   * without a task with this ID.
+   */
+  openTask(taskId: TaskId): Promise<boolean>;
+  /** Opens a new empty task. Returns false if the app could not save this. It rejects in a replay. */
+  openNewTask(): Promise<boolean>;
   /** Adds a pin. Returns false if the live change could not be saved. */
   pinTarget(target: NavigationTarget): Promise<boolean>;
   /** Removes a pin. Returns false if the live change could not be saved. */

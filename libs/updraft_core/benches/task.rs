@@ -4,8 +4,8 @@ use criterion::{Criterion, criterion_group, criterion_main};
 use igcfile::{Policy, Reader, Record};
 use std::hint::black_box;
 use updraft_core::{
-    ChangeTask, Core, Fix, GetTask, InternalGps, NavigationTarget, SettingsSnapshot, TaskCommand,
-    TaskId, TaskPoint, TaskRules, Timestamp, UtcInstant,
+    ChangeTask, Core, Fix, InternalGps, NavigationTarget, SettingsSnapshot, TaskCommand, TaskId,
+    TaskPoint, TaskRules, Timestamp, Topic, UtcInstant,
 };
 use updraft_geo::LatLon;
 
@@ -72,9 +72,10 @@ fn replay(fixes: &[(Timestamp, Fix)], task: bool) -> Core {
 
 fn bench_task(c: &mut Criterion) {
     let fixes = fixes();
-    let mut core = replay(&fixes, true);
-    let task = core.apply(GetTask, Timestamp::default()).response;
-    claims::assert_some!(task.progress.finish);
+    let core = replay(&fixes, true);
+    let is_finished =
+        |topic: &Topic| matches!(topic, Topic::Task(task) if task.progress.finish.is_some());
+    assert!(core.topics().iter().any(is_finished));
     let mut group = c.benchmark_group("weglide_1141558");
     group.sample_size(10);
     group.bench_function("without_task", |b| b.iter(|| replay(&fixes, false)));

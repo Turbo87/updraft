@@ -12,9 +12,9 @@ use tauri::http::header;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::time::timeout;
 use updraft_core::{
-    ChangeTask, Core, Fix, GetTask, Instruments, InternalGps, NavigationTarget, PinTarget,
-    SetNavigationTarget, SettingsSnapshot, TaskCommand, TaskId, TaskPoint, TaskRules, Timestamp,
-    Topic, WaypointCatalog, WaypointSource,
+    ChangeTask, Core, Fix, GetTasks, Instruments, InternalGps, NavigationTarget, OpenTask,
+    PinTarget, RestoreTasks, SetNavigationTarget, SettingsSnapshot, Task, TaskCommand, TaskId,
+    TaskPoint, TaskRules, Tasks, Timestamp, Topic, WaypointCatalog, WaypointSource,
 };
 use updraft_geo::LatLon;
 use updraft_units::{EllipsoidAltitude, Length};
@@ -1327,7 +1327,7 @@ async fn free_points_keep_the_first_terrain_elevation() {
     assert_ok!(terrain.set_enabled(name, false));
     let driver = spawn_driver(&terrain, Duration::from_millis(100));
     let elevations = async || {
-        let points = assert_ok!(driver.send(GetTask).await).route.points;
+        let points = assert_ok!(driver.send(GetTasks).await).open.points;
         let elevations = points.iter().map(|point| point.elevation_meters);
         elevations.collect::<Vec<_>>()
     };
@@ -1475,4 +1475,41 @@ async fn waypoint_targets_at_0_meters_use_the_terrain_while_it_is_active() {
         });
         assert_ok!(changed.await);
     }
+}
+
+#[tokio::test]
+async fn an_opened_task_keeps_the_terrain_elevation_of_a_shared_start() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let terrain = terrain_at_100_meters(directory.path());
+    let driver = spawn_driver(&terrain, Duration::from_millis(100));
+    let waypoint = |latitude_degrees, elevation_meters| NavigationTarget::Waypoint {
+        name: "Field".into(),
+        latitude_degrees,
+        longitude_degrees: 6.,
+        elevation_meters,
+    };
+    let start = waypoint(40., 0.);
+    let task = |id, finish| Task {
+        id: TaskId(uuid::Uuid::from_u128(id)),
+        points: vec![
+            TaskPoint::new(0, start.clone()),
+            TaskPoint::new(1, waypoint(finish, 300.)),
+        ],
+        ..Default::default()
+    };
+    let (open, other) = (task(1, 41.), task(2, 42.));
+    let other_id = other.id;
+    let others = vec![other];
+    assert_ok!(driver.send(RestoreTasks(Tasks { open, others })).await);
+    assert_ok!(driver.send(fix_at(40.0)).await);
+    for pin in [start.clone(), NavigationTarget::Task] {
+        assert_ok!(assert_ok!(driver.send(PinTarget(pin)).await));
+    }
+    let navigate = SetNavigationTarget(Some(start));
+    assert_ok!(assert_ok!(driver.send(navigate).await));
+    let margins = arrival_margins(&driver).await;
+    assert_eq!(margins, [margins[0]; 3]);
+
+    assert_ok!(assert_ok!(driver.send(OpenTask(other_id)).await));
+    assert_eq!(arrival_margins(&driver).await, margins);
 }

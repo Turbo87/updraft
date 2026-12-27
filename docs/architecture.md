@@ -119,12 +119,13 @@ It supplies offline
 terrain samples for map targets and for the free points of the task. Traffic targets retain their latest reports
 in memory after traffic-list expiry. Only traffic IDs are saved. Pins and the
 primary target use separate storage files.
-The core also owns the ordered task and its progress. Primary navigation
+The core also owns the ordered tasks. One of them is open, and only this one has progress. The `task`
+topic has the open task, and the `otherTasks` topic has all other ones. Primary navigation
 can refer to the task without copying its current point. The core publishes the observation zones of the
 rule set by the role of a point. A point can also have a zone of its own. The frontend selects the zone of
 each point and calculates its direction, because the zones follow a drag before the core knows the new
-place. The shell creates the ID of the task. It saves only this ID, the points and the rules of the task,
-and the time of the last change of the points. A shell worker saves them and the
+place. The shell creates the ID of each task. It saves all tasks in one file, without the progress and
+the navigation target. A shell worker saves them and the
 primary target when the task changes, because the core clears the primary target at the
 finish without a command.
 

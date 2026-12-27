@@ -91,7 +91,13 @@ type Call<Method extends keyof UpdraftClient> = {
  * The fake client does not change state or emit topics for these commands.
  */
 export type NavigationCommand = Call<
-  'saveTask' | 'changeTask' | 'pinTarget' | 'unpinTarget' | 'setNavigationTarget'
+  | 'saveTask'
+  | 'changeTask'
+  | 'openTask'
+  | 'openNewTask'
+  | 'pinTarget'
+  | 'unpinTarget'
+  | 'setNavigationTarget'
 >;
 
 /**
@@ -224,6 +230,12 @@ export class FakeClient implements UpdraftClient {
   async changeTask(taskId: TaskId, command: TaskCommand): Promise<boolean> {
     return this.#reply(['changeTask', taskId, command]);
   }
+  async openTask(taskId: TaskId): Promise<boolean> {
+    return this.#reply(['openTask', taskId]);
+  }
+  async openNewTask(): Promise<boolean> {
+    return this.#reply(['openNewTask']);
+  }
   async pinTarget(target: NavigationTarget): Promise<boolean> {
     return this.#reply(['pinTarget', target]);
   }
@@ -340,6 +352,7 @@ export class FakeClient implements UpdraftClient {
       navigation: null,
       recentTargets: [],
       task: publishedTaskFixture(),
+      otherTasks: [],
       taskSaveFailed: false,
       flightBoundaryQuestion: null,
       pinnedTargets: [],

@@ -38,7 +38,8 @@ PublishedTask {
             ),
         },
         next_id: 2,
-        changed_at: None,
+        edited_at: None,
+        declared_at: None,
     },
     target: Some(
         0,

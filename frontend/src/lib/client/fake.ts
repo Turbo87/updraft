@@ -98,6 +98,7 @@ export type NavigationCommand = Call<
   | 'openTask'
   | 'openNewTask'
   | 'copyTask'
+  | 'copyTaskAtTakeoff'
   | 'removeTask'
   | 'undoTaskRemoval'
   | 'renameTask'
@@ -244,6 +245,10 @@ export class FakeClient implements UpdraftClient {
   }
   async copyTask(taskId: TaskId): Promise<boolean> {
     return this.#reply(['copyTask', taskId]);
+  }
+
+  async copyTaskAtTakeoff(): Promise<boolean> {
+    return this.#reply(['copyTaskAtTakeoff']);
   }
   async removeTask(taskId: TaskId): Promise<boolean> {
     return this.#reply(['removeTask', taskId]);

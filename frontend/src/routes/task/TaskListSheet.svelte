@@ -1,8 +1,8 @@
 <!--
 @component
 The sheet with all tasks of the pilot. A tap on a task opens it, a button in its row opens
-`TaskDetailsSheet`, and another button opens a new task. A removed task has a row with an undo button. The
-sheet replaces `TaskSheet` while it is open.
+`TaskDetailsSheet`, and another button opens a new task. A removed task has a row with an undo button. After a
+change in flight, the first row is the task at takeoff. The sheet replaces `TaskSheet` while it is open.
 -->
 
 <script lang="ts">
@@ -53,6 +53,8 @@ sheet replaces `TaskSheet` while it is open.
     onEdit: (id: TaskId) => void;
     /** Brings back the removed task with this ID. */
     onUndoRemoval: (id: TaskId) => void;
+    /** Opens a copy of the task at takeoff. */
+    onTakeoff: () => void;
     /** Opens a new empty task. */
     onNew: () => void;
     /** Returns to the list of the points. */
@@ -76,12 +78,14 @@ sheet replaces `TaskSheet` while it is open.
     onOpen,
     onEdit,
     onUndoRemoval,
+    onTakeoff,
     onNew,
     onBack,
     onClose,
   }: Props = $props();
 
   const tasks = $derived(listedTasks(task, taskEditor, otherTasks));
+  const atTakeoff = $derived(taskEditor.taskAtTakeoff);
   const rows = $derived(listRows(tasks, task.id, removedTasks));
 </script>
 
@@ -103,6 +107,24 @@ sheet replaces `TaskSheet` while it is open.
 
   <FailureNotice rejected={taskEditor.failed} {onSave} {saving} />
   <ul>
+    {#if atTakeoff}
+      <li class="takeoff">
+        <button type="button" onclick={onTakeoff}>
+          <span class="heading">
+            <span class="i-mdi-airplane-takeoff" aria-hidden="true"></span>
+            {m.task_at_takeoff()}
+          </span>
+          <!-- The day of the last edit would look like the day of the takeoff. -->
+          <TaskSummary
+            task={{ ...atTakeoff, editedAt: undefined }}
+            named
+            active={false}
+            {distanceUnit}
+            {now}
+          />
+        </button>
+      </li>
+    {/if}
     {#each rows as { task: listed, removed } (listed.id)}
       {let active = $derived(listed.id === task.id)}
       {let name = $derived(taskTitle(listed, distanceUnit))}
@@ -180,6 +202,22 @@ sheet replaces `TaskSheet` while it is open.
     font-size: 1.5rem;
   }
 
+  .takeoff {
+    background: color-mix(in srgb, var(--color-action-primary-surface) 8%, transparent);
+  }
+
+  .heading {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    color: var(--color-action-primary-surface);
+    font: var(--text-row-label);
+  }
+
+  .heading span {
+    font-size: 1.5rem;
+  }
+
   .active {
     box-shadow: inset 0.25rem 0 0 var(--color-success-text);
   }
@@ -196,6 +234,12 @@ sheet replaces `TaskSheet` while it is open.
     color: var(--color-text);
     text-align: start;
     cursor: pointer;
+  }
+
+  li.takeoff > button {
+    flex-direction: column;
+    gap: var(--space-2);
+    align-items: stretch;
   }
 
   li:not(.removed) > button:active {

@@ -351,6 +351,11 @@ export interface UpdraftClient {
    */
   copyTask(taskId: TaskId): Promise<boolean>;
   /**
+   * Opens a copy of the task at takeoff. Returns false if the app could not save this. It rejects in a
+   * replay and without such a task.
+   */
+  copyTaskAtTakeoff(): Promise<boolean>;
+  /**
    * Removes a task, and opens an empty one when it was the open one. Returns false if the app could not save
    * this. It rejects in a replay and without a task with a point and with this ID.
    */

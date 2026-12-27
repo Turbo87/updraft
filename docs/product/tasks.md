@@ -157,12 +157,13 @@ inspector.
 ### List of tasks
 
 **Tasks** at the left of the header opens a page of the sheet with all tasks. An empty task has this button in the
-action bar instead, and only when there is another task. A [replay](replay.md) does not have it, because it has only
-a copy of the open task. At full height in portrait, the button has only its icon while undo and redo are next
-to it, because the distance range of an AAT would not fit in one line otherwise.
+action bar instead, and only when there is another task or the [task at takeoff](#task-at-takeoff). A
+[replay](replay.md) does not have it, because it has only a copy of the open task. At full height in portrait, the
+button has only its icon while undo and redo are next to it, because the distance range of an AAT would not fit in
+one line otherwise.
 
 The page opens at full height. The open task is the first row, and the others follow with the last edited one
-first. An empty task has no row. A row has these parts:
+first. After a change in flight, the [task at takeoff](#task-at-takeoff) is above them. An empty task has no row. A row has these parts:
 
 - a small drawing of the route with north at the top and a larger dot for the start
 - the [name](#name-of-a-task) of the task, if it has one
@@ -242,6 +243,23 @@ tasks in any order.
 While the list or the page of a task is open, the map does not show **Undo** and **Redo**, because the pilot could
 take them for the undo of a removal. A second tap at the place of **Remove** or **Undo** has no effect for 600 ms. It
 would open the task below the finger. A [replay](replay.md) has no removal.
+
+### Task at takeoff
+
+After a change in flight, the pilot can bring back the task that was open at the takeoff. The first row of the
+[list](#list-of-tasks) then has the heading "Task at takeoff" and shows this task. The row has a tinted background and
+no "⋮".
+
+The row shows while the glider is in the air and the open task has other points, [zones](#zones), or
+[rules](#rules) than at the takeoff. This also applies when another task or an empty one is open. A new name does
+not count.
+
+A tap on the row opens a [copy](#copy-of-a-task) of this task, for example "Task A (2)". A copy loses nothing: the
+task from before the tap stays in the list with its changes. The row then disappears, because the open task has the
+same content again. It shows again after the next change.
+
+Without a task at the takeoff, there is no such row. The [storage](#storage) section tells which moment counts and
+when Updraft removes the task. A [replay](replay.md) has no list and thus no such row.
 
 ### New task
 
@@ -833,9 +851,9 @@ and starts with one empty task. The task file `task.json` of an earlier version 
 core derives progress from the restored flight recording. A failed save retains live state and exposes a retry
 action that saves the current route without repeating an edit.
 
-The file also stores the task at the takeoff while the glider is in the air. This is a copy of the open task from
-the moment when the [flight state](flight-state.md) changes to airborne, also when this is provisional. An empty
-task gives no copy.
+The file also stores the [task at takeoff](#task-at-takeoff) while the glider is in the air. This is a copy of the
+open task from the moment when the [flight state](flight-state.md) changes to airborne, also when this is
+provisional. An empty task gives no copy.
 
 - A confirmed landing, a takeoff that disappears again, and **New flight** remove the copy. A provisional landing
   keeps it, because it can be a hover.

@@ -407,19 +407,39 @@ impl TaskState {
         copy_id: TaskId,
         utc: Option<UtcInstant>,
     ) -> Result<(), &'static str> {
-        let tasks = || std::iter::once(&self.route).chain(&self.others);
-        let original = tasks().find(|task| task.id == id && !task.points.is_empty());
-        let original = original.ok_or("Unknown or empty task")?;
-        let used: Vec<_> = tasks().filter_map(|task| task.name.as_ref()).collect();
+        let mut tasks = std::iter::once(&self.route).chain(&self.others);
+        let original = tasks.find(|task| task.id == id && !task.points.is_empty());
+        let original = original.ok_or("Unknown or empty task")?.clone();
+        self.open_copy(original, copy_id, utc);
+        Ok(())
+    }
+
+    /// Opens a copy of [`PublishedTask::at_takeoff`] in the same way as [`Self::copy()`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when there is no such task.
+    pub fn copy_at_takeoff(
+        &mut self,
+        copy_id: TaskId,
+        utc: Option<UtcInstant>,
+    ) -> Result<(), &'static str> {
+        let original = self.at_takeoff.clone().ok_or("No task at takeoff")?;
+        self.open_copy(original, copy_id, utc);
+        Ok(())
+    }
+
+    fn open_copy(&mut self, original: Task, copy_id: TaskId, utc: Option<UtcInstant>) {
+        let tasks = std::iter::once(&self.route).chain(&self.others);
+        let used: Vec<_> = tasks.filter_map(|task| task.name.as_ref()).collect();
         let name = original.name.as_ref().map(|name| name.of_copy(&used));
         self.replace_open_task(Task {
             id: copy_id,
             name,
             edited_at: utc,
             declared_at: utc,
-            ..original.clone()
+            ..original
         });
-        Ok(())
     }
 
     /// Replaces the open task and derives the progress. The earlier one is lost when it has no points.

@@ -1,5 +1,6 @@
 import type { UpdraftClient } from '#lib/client/index.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
+import type { OtherTask } from '#lib/protocol/generated/OtherTask.js';
 import type { RuleSet } from '#lib/protocol/generated/RuleSet.js';
 import type { Task } from '#lib/protocol/generated/Task.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
@@ -47,6 +48,7 @@ type ListCommand =
   | { type: 'openTask'; id: TaskId }
   | { type: 'openNewTask' }
   | { type: 'copyTask'; id: TaskId }
+  | { type: 'copyTaskAtTakeoff' }
   | { type: 'removeTask'; id: TaskId }
   | { type: 'undoTaskRemoval'; id: TaskId }
   | { type: 'rename'; id: TaskId; name: TaskName | null };
@@ -116,6 +118,7 @@ export class TaskEditor {
       | 'openTask'
       | 'openNewTask'
       | 'copyTask'
+      | 'copyTaskAtTakeoff'
       | 'removeTask'
       | 'undoTaskRemoval'
       | 'renameTask'
@@ -134,11 +137,20 @@ export class TaskEditor {
   }
 
   /**
-   * Whether the core has not opened another task yet after `openTask()`, `openNewTask()`, `copyTask()`, or the
-   * removal of the open task. All other calls are then without effect.
+   * Whether the core has not opened another task yet after `openTask()`, `openNewTask()`, `copyTask()`,
+   * `copyTaskAtTakeoff()`, or the removal of the open task. All other calls are then without effect.
    */
   get switching(): boolean {
     return this.#switching;
+  }
+
+  /**
+   * The task at takeoff, or `null` on the ground and while the open task has the same rules, points, and zones.
+   * A preview does not count.
+   */
+  get taskAtTakeoff(): OtherTask | null {
+    let { atTakeoff } = this.navigation.task;
+    return atTakeoff && !contentMatches(atTakeoff, this.#task) ? atTakeoff : null;
   }
 
   /** Whether `points` contains a preview. */
@@ -195,6 +207,11 @@ export class TaskEditor {
   /** Opens a copy of a task, which can be the open one, in the same way as `openTask()`. */
   copyTask(id: TaskId): void {
     this.#switchTask({ type: 'copyTask', id });
+  }
+
+  /** Opens a copy of the task at takeoff in the same way as `openTask()`. */
+  copyTaskAtTakeoff(): void {
+    this.#switchTask({ type: 'copyTaskAtTakeoff' });
   }
 
   /**
@@ -486,6 +503,8 @@ export class TaskEditor {
         return this.client.openNewTask();
       case 'copyTask':
         return this.client.copyTask(command.id);
+      case 'copyTaskAtTakeoff':
+        return this.client.copyTaskAtTakeoff();
       case 'removeTask':
         return this.client.removeTask(command.id);
       case 'undoTaskRemoval':

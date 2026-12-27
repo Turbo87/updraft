@@ -349,13 +349,14 @@ it('records navigation commands and replies with queued results without publishi
     await client.openTask(TASK_ID),
     await client.openNewTask(),
     await client.copyTask(TASK_ID),
+    await client.copyTaskAtTakeoff(),
     await client.removeTask(TASK_ID),
     await client.undoTaskRemoval(TASK_ID),
     await client.renameTask(TASK_ID, 'Task A'),
     await client.saveTask(),
   ];
 
-  expect(replies).toEqual([false, ...Array(10).fill(true)]);
+  expect(replies).toEqual([false, ...Array(11).fill(true)]);
   expect(client.navigationCommands).toEqual([
     ['pinTarget', target],
     ['unpinTarget', 0],
@@ -364,6 +365,7 @@ it('records navigation commands and replies with queued results without publishi
     ['openTask', TASK_ID],
     ['openNewTask'],
     ['copyTask', TASK_ID],
+    ['copyTaskAtTakeoff'],
     ['removeTask', TASK_ID],
     ['undoTaskRemoval', TASK_ID],
     ['renameTask', TASK_ID, 'Task A'],

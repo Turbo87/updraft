@@ -86,6 +86,11 @@
     return tasks.find(({ id }) => id === detailedTaskId);
   });
 
+  /** Whether the list of tasks has another row than the open task. A replay has no such list. */
+  const hasOtherRows = $derived(
+    navigation.otherTasks.length > 0 || (!replaying && taskEditor.taskAtTakeoff !== null),
+  );
+
   /** The tasks that the pilot removed since the list of tasks opened. The list has a button to undo this. */
   let removedTasks = $state.raw<RemovedTask[]>([]);
 
@@ -763,6 +768,7 @@
     onOpen={openTask}
     onEdit={openTaskDetails}
     onUndoRemoval={undoTaskRemoval}
+    onTakeoff={() => taskEditor.copyTaskAtTakeoff()}
     onNew={openNewTask}
     onBack={closePage}
     onClose={closeEditor}
@@ -881,11 +887,9 @@
     onClose={closeControlSheet}
   >
     {#snippet actions()}
-      <div
-        class={['actions', { single: points.length === 0 && navigation.otherTasks.length === 0 }]}
-      >
+      <div class={['actions', { single: points.length === 0 && !hasOtherRows }]}>
         {#if points.length === 0}
-          {#if navigation.otherTasks.length > 0}
+          {#if hasOtherRows}
             <Button variant="secondary" onclick={openTasks}>
               <span class="i-mdi-folder-outline" aria-hidden="true"></span>
               {m.task_list()}

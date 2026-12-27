@@ -47,6 +47,7 @@
       onEdit: () => {},
       removedTasks: [],
       onUndoRemoval: () => {},
+      onTakeoff: () => {},
       onNew: () => {},
       onBack: () => {},
       onClose: () => {},
@@ -59,6 +60,16 @@
 {/snippet}
 
 <Story name="Default" />
+<Story
+  name="Task at takeoff"
+  args={taskFixture([AACHEN, MARBURG, FREE_POINT, PADERBORN, AACHEN], {
+    name: 'Task A',
+    atTakeoff: otherTaskFixture([AACHEN, MARBURG, PADERBORN, AACHEN], {
+      id: 'takeoff',
+      name: 'Task A',
+    }),
+  })}
+/>
 <Story name="Empty open task" args={taskFixture([])} />
 <Story
   name="Removed tasks"

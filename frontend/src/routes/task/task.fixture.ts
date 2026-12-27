@@ -72,6 +72,7 @@ export function taskFixture(
     openTask: accept,
     openNewTask: accept,
     copyTask: accept,
+    copyTaskAtTakeoff: accept,
     removeTask: accept,
     undoTaskRemoval: accept,
     renameTask: accept,

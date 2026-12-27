@@ -2,10 +2,11 @@ use super::super::*;
 use super::flight_state::{UTC, record};
 use super::support::*;
 use crate::{
-    FlightStateStatus, NavigationTarget, OpenNewTask, RestoreRecording, RestoreTasks,
-    StartNewFlight, StoredSample, Task, TaskCommand, TaskId, TaskRules, Tasks,
+    CopyTaskAtTakeoff, FlightStateStatus, NavigationTarget, OpenNewTask, RenameTask,
+    RestoreRecording, RestoreTasks, StartNewFlight, StoredSample, Task, TaskCommand, TaskId,
+    TaskRules, Tasks,
 };
-use claims::{assert_none, assert_some, assert_some_eq};
+use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 
 /// Records one fix for each second of a flight.
 struct Flight {
@@ -236,4 +237,46 @@ fn restoring_leaves_out_invalid_points_of_the_task_at_takeoff() {
     assert_eq!(restored.points, copy.points[..1]);
     copy.points.remove(0);
     assert_none!(restore(&copy));
+}
+
+#[test]
+fn a_copy_of_the_task_at_takeoff_opens_and_the_changed_task_stays() {
+    let mut flight = Flight::new();
+    let copy_id = TaskId(uuid::Uuid::from_u128(1));
+    let rename = RenameTask {
+        id: flight.route().id,
+        name: Some(assert_ok!("Task A".to_owned().try_into())),
+    };
+    assert_ok!(flight.core.apply(rename, at(0)).response);
+    assert_err!(
+        flight
+            .core
+            .apply(CopyTaskAtTakeoff(copy_id), at(0))
+            .response
+    );
+
+    flight.take_off();
+    let at_takeoff = assert_some!(flight.at_takeoff());
+    flight.remove_all_points();
+    flight.add_point();
+    let changed = flight.route();
+    assert_none!(&flight.core.navigation_target);
+
+    let utc = UtcInstant::from_unix_milliseconds(UTC);
+    flight.core.apply(UtcTick::new(utc), at(0));
+    let update = flight.core.apply(CopyTaskAtTakeoff(copy_id), at(0));
+    assert_ok!(update.response);
+    let others = Topic::OtherTasks(flight.core.task.others());
+    assert!(update.effects.contains(&Effect::Emit(others)));
+    let copy = Task {
+        id: copy_id,
+        name: Some(assert_ok!("Task A (2)".to_owned().try_into())),
+        edited_at: Some(utc),
+        declared_at: Some(utc),
+        ..at_takeoff.clone()
+    };
+    assert_eq!(flight.route(), copy);
+    assert_eq!(flight.core.task.tasks().others, [changed]);
+    assert_some_eq!(flight.at_takeoff(), at_takeoff);
+    assert_some_eq!(&flight.core.navigation_target, &NavigationTarget::Task);
 }

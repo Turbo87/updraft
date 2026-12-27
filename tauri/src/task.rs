@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::Manager as _;
 use updraft_core::{
-    ChangeTask, CopyTask, GetTasks, OpenNewTask, OpenTask, RemoveTask, RenameTask, RestoreTasks,
-    Task, TaskCommand, TaskId, TaskName, Tasks, UndoTaskRemoval,
+    ChangeTask, CopyTask, CopyTaskAtTakeoff, GetTasks, OpenNewTask, OpenTask, RemoveTask,
+    RenameTask, RestoreTasks, Task, TaskCommand, TaskId, TaskName, Tasks, UndoTaskRemoval,
 };
 use uuid::Uuid;
 
@@ -200,6 +200,22 @@ pub async fn copy_task(
     persist(&file, &navigation, &mode.driver).await
 }
 
+/// Opens a copy of the task at takeoff. Returns `false` when the app could not save this.
+///
+/// # Errors
+///
+/// Returns an error in a replay, when there is no task at takeoff, or when the driver stopped.
+#[tauri::command]
+pub async fn copy_task_at_takeoff(
+    mode: NormalMode,
+    file: tauri::State<'_, Arc<TaskFile>>,
+    navigation: tauri::State<'_, crate::navigation::NavigationFile>,
+) -> Result<bool, String> {
+    let copied = mode.driver.send(CopyTaskAtTakeoff(new_id())).await;
+    copied.map_err(|error| error.to_string())??;
+    persist(&file, &navigation, &mode.driver).await
+}
+
 /// Removes a task. An empty task opens when it was the open one. Returns `false` when the app could not
 /// save this.
 ///
@@ -322,6 +338,7 @@ mod tests {
                 open_task,
                 open_new_task,
                 copy_task,
+                copy_task_at_takeoff,
                 remove_task,
                 undo_task_removal,
                 rename_task,
@@ -546,7 +563,7 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn a_change_in_flight_keeps_the_stored_task_at_the_takeoff() {
+    async fn a_change_in_flight_keeps_the_stored_task_at_takeoff_and_a_command_opens_a_copy() {
         let directory = assert_ok!(tempfile::tempdir());
         let file = TaskFile::new(directory.path().to_owned());
         let point = json!({"id":0,"target":{"type":"mapPosition","latitudeDegrees":50.,"longitudeDegrees":6.}});
@@ -573,7 +590,13 @@ mod tests {
         assert_ok_eq!(invoke(&app, "change_task", change), json!(true));
         let tasks = file.load();
         assert_eq!(tasks.open.points, []);
-        claims::assert_some_eq!(tasks.at_takeoff, at_takeoff);
+        claims::assert_some_eq!(tasks.at_takeoff, at_takeoff.clone());
+
+        let copied = invoke(&app, "copy_task_at_takeoff", json!({}));
+        assert_ok_eq!(copied, json!(true));
+        let tasks = file.load();
+        assert_ne!(tasks.open.id, at_takeoff.id);
+        assert_eq!(tasks.open.points, at_takeoff.points);
     }
 
     #[test]

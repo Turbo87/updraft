@@ -99,6 +99,10 @@ export class TauriClient implements UpdraftClient {
   copyTask(taskId: TaskId): Promise<boolean> {
     return this.#invoke('copy_task', { taskId });
   }
+
+  copyTaskAtTakeoff(): Promise<boolean> {
+    return this.#invoke('copy_task_at_takeoff');
+  }
   removeTask(taskId: TaskId): Promise<boolean> {
     return this.#invoke('remove_task', { taskId });
   }

@@ -44,6 +44,7 @@ function setup(...ids: number[]) {
   let openTask = vi.fn<(taskId: TaskId) => Promise<boolean>>(waitForReply);
   let openNewTask = vi.fn<() => Promise<boolean>>(waitForReply);
   let copyTask = vi.fn<(taskId: TaskId) => Promise<boolean>>(waitForReply);
+  let copyTaskAtTakeoff = vi.fn<() => Promise<boolean>>(waitForReply);
   let removeTask = vi.fn<(taskId: TaskId) => Promise<boolean>>(waitForReply);
   let undoTaskRemoval = vi.fn<(taskId: TaskId) => Promise<boolean>>(waitForReply);
   let renameTask = vi.fn<(taskId: TaskId, name: TaskName | null) => Promise<boolean>>(waitForReply);
@@ -53,6 +54,7 @@ function setup(...ids: number[]) {
     openTask,
     openNewTask,
     copyTask,
+    copyTaskAtTakeoff,
     removeTask,
     undoTaskRemoval,
     renameTask,
@@ -98,6 +100,7 @@ function setup(...ids: number[]) {
   return {
     changeTask,
     copyTask,
+    copyTaskAtTakeoff,
     editor,
     navigation,
     openNewTask,
@@ -951,5 +954,59 @@ it('removes the open task after its edits and waits for the empty one', async ()
   publishOther();
   expect(editor.switching).toBe(false);
   expect(shown()).toEqual([]);
+  expect(editor.hasSteps).toBe(false);
+});
+
+/** Creates an editor for a task with the points 0 and 1 that the glider took off with. */
+function setupInFlight() {
+  let context = setup(0, 1);
+  let { navigation } = context;
+  let { points, rules, zones } = navigation.task;
+  let atTakeoff = { id: TASK_ID, points, rules, zones, nextId: 2 };
+  navigation.task = { ...navigation.task, atTakeoff };
+  return { ...context, atTakeoff };
+}
+
+it('has the task at takeoff only while the points, the zones, or the rules differ', () => {
+  let { atTakeoff, editor } = setupInFlight();
+  let differs = () => editor.taskAtTakeoff === atTakeoff;
+  expect(editor.taskAtTakeoff).toBeNull();
+
+  let changes = [
+    () => editor.reverse(),
+    () => editor.add(point(2).target),
+    () => editor.replace(point(1), point(3).target),
+    () => editor.setZone(point(1), zoneFixture()),
+    () => editor.setRuleSet('dmst'),
+  ];
+  for (let change of changes) {
+    change();
+    expect(differs()).toBe(true);
+    editor.undo();
+    expect(editor.taskAtTakeoff).toBeNull();
+  }
+
+  // The new point has another ID at the same place.
+  editor.remove(point(1));
+  expect(differs()).toBe(true);
+  editor.add(point(1).target);
+  expect(editor.points.at(-1)!.id).not.toBe(1);
+  expect(editor.taskAtTakeoff).toBeNull();
+});
+
+it('opens a copy of the task at takeoff after the earlier edits', async () => {
+  let { copyTaskAtTakeoff, editor, publish, publishOther, reply, shown } = setupInFlight();
+
+  editor.remove(point(1));
+  editor.copyTaskAtTakeoff();
+  expect(editor.switching).toBe(true);
+  expect(copyTaskAtTakeoff).not.toHaveBeenCalled();
+  await reply();
+  publish(0);
+  expect(copyTaskAtTakeoff).toHaveBeenCalledOnce();
+  await reply();
+  publishOther(0, 1);
+  expect(editor.switching).toBe(false);
+  expect(shown()).toEqual([0, 1]);
   expect(editor.hasSteps).toBe(false);
 });

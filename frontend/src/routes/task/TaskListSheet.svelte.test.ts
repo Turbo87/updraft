@@ -34,6 +34,7 @@ async function renderSheet(props: Partial<ComponentProps<typeof TaskListSheet>> 
     onEdit: () => {},
     removedTasks: [],
     onUndoRemoval: () => {},
+    onTakeoff: () => {},
     onNew: () => {},
     onBack: () => {},
     onClose: () => {},
@@ -147,4 +148,27 @@ it('has an undo button for each removed task', async () => {
   await expect.element(rows.nth(2)).toHaveTextContent('205 km · Goal flight removed Undo');
   await sheet.getByRole('button', { name: 'Undo: Task B removed' }).click();
   expect(onUndoRemoval).toHaveBeenCalledExactlyOnceWith('new');
+});
+
+it('shows the task at takeoff first after a change in flight', async () => {
+  let onTakeoff = vi.fn<() => void>();
+  let atTakeoff = otherTaskFixture([AACHEN, MARBURG], {
+    id: TASK_ID,
+    name: 'Task A',
+    editedAt: NOW - DAY,
+  });
+  let { task, taskEditor } = taskFixture([AACHEN, MARBURG], { atTakeoff });
+  await renderSheet({ task, taskEditor, otherTasks: [], onTakeoff });
+  await expect.element(rows).toHaveLength(1);
+
+  taskEditor.add(AACHEN);
+  await expect.element(rows).toHaveLength(2);
+  await expect
+    .element(rows.nth(0))
+    .toHaveTextContent(
+      'Task at takeoff Task A 185 km · Goal flight Racing · DAeC SWO Aachen Merzbrück, Marburg Schönstadt',
+    );
+  await expect.element(rows.nth(1)).toHaveTextContent('Out and return Active');
+  await rows.nth(0).getByRole('button').click();
+  expect(onTakeoff).toHaveBeenCalledOnce();
 });

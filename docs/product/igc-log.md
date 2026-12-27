@@ -227,6 +227,7 @@ task counts again. An open file never changes its declaration. Navigation always
   same number. The name is in the language of the app at the start of the file.
 - **Fixed values:** the positions of the takeoff and the landing are zeros, because the task does not
   contain them. The flight date is also zeros, and the task number is `0001`.
+- **Name of the task:** the file does not contain the [name](tasks.md#storage) that the pilot gave to the task.
 
 ## Signature
 

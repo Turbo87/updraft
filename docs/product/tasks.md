@@ -758,22 +758,23 @@ terrain data instead.
 
 The core owns all tasks, and the progress and the navigation target of the open one. The rules of a task are
 the rule set and the minimum time of an assigned area task. The file `tasks.json` stores all tasks and which one
-is open. A stored task has an ID, the route, the rules, and two times in UTC of the device clock:
+is open. A stored task has an ID, the route, the rules, two times in UTC of the device clock, and a name if the
+pilot gave it one:
 
 - **Last edit:** the time of the last change of the points, the zones, or the rules.
 - **Declaration:** the time when the pilot last changed the points or opened the task. The
   [IGC file](igc-log.md#task) contains it. A change of only the rules or a [zone](#zone-of-a-point) does not
   change it, because the IGC file does not contain them.
 
-A selected navigation target, a restart, and a retry after a failed save change neither of them. Invalid
-points are left out, and the other points stay. A point with an invalid zone also stays, and it gets the zone
-of the rule set. An invalid rule set becomes Racing with the zones of DAeC SWO, and an invalid minimum time
-becomes 3 hours. Another task that is not open is left out when it has no ID or no valid point. Updraft logs a
-warning for each invalid value, and the app shows no message. When Updraft cannot read the file at all, it
-renames the file to `tasks.json.broken` and starts with one empty task. The task file `task.json` of an
-earlier version is not used. After a restart, the core derives progress from the restored flight recording. A
-failed save retains live state and exposes a retry action that saves the current route without repeating an
-edit.
+A new name, a selected navigation target, a restart, and a retry after a failed save change neither of them.
+Different tasks can have the same name. Invalid points are left out, and the other points stay. A point with an
+invalid zone also stays, and it gets the zone of the rule set. An invalid rule set becomes Racing with the zones
+of DAeC SWO, and an invalid minimum time becomes 3 hours. A task with an invalid name has no name. Another task
+that is not open is left out when it has no ID or no valid point. Updraft logs a warning for each invalid value,
+and the app shows no message. When Updraft cannot read the file at all, it renames the file to `tasks.json.broken`
+and starts with one empty task. The task file `task.json` of an earlier version is not used. After a restart, the
+core derives progress from the restored flight recording. A failed save retains live state and exposes a retry
+action that saves the current route without repeating an edit.
 
 A [replay](replay.md) starts with a copy of the open task and has its own progress. It has no other tasks. The
 task editor then has the title "Replay task" and a note. Changes do not reach the task of normal mode, and the

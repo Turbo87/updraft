@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::Manager as _;
 use updraft_core::{
-    ChangeTask, GetTasks, OpenNewTask, OpenTask, RestoreTasks, Task, TaskCommand, TaskId, Tasks,
+    ChangeTask, GetTasks, OpenNewTask, OpenTask, RenameTask, RestoreTasks, Task, TaskCommand,
+    TaskId, TaskName, Tasks,
 };
 use uuid::Uuid;
 
@@ -162,6 +163,25 @@ pub async fn open_new_task(
     persist(&file, &navigation, &mode.driver).await
 }
 
+/// Changes the name of a task, or removes it without a `name`. Returns `false` when the app could not save
+/// this.
+///
+/// # Errors
+///
+/// Returns an error in a replay, when there is no task with this ID, or when the driver stopped.
+#[tauri::command]
+pub async fn rename_task(
+    task_id: TaskId,
+    name: Option<TaskName>,
+    mode: NormalMode,
+    file: tauri::State<'_, Arc<TaskFile>>,
+    navigation: tauri::State<'_, crate::navigation::NavigationFile>,
+) -> Result<bool, String> {
+    let renamed = mode.driver.send(RenameTask { id: task_id, name }).await;
+    renamed.map_err(|error| error.to_string())??;
+    persist(&file, &navigation, &mode.driver).await
+}
+
 #[tauri::command]
 pub async fn save_task(
     mode: CommandMode,
@@ -218,6 +238,7 @@ mod tests {
                 change_task,
                 open_task,
                 open_new_task,
+                rename_task,
                 save_task
             ])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
@@ -339,6 +360,54 @@ mod tests {
         assert_eq!(tasks.open.id, first.id);
         assert_eq!(tasks.others, []);
         claims::assert_some_eq!(navigation.load(), updraft_core::NavigationTarget::Task);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_command_changes_and_saves_the_name_of_each_task() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let driver = spawn_driver(
+            Default::default(),
+            updraft_core::AirspaceState::none_at_startup(),
+        );
+        let file = TaskFile::new(directory.path().to_owned());
+        let point = json!({"id":0,"target":{"type":"mapPosition","latitudeDegrees":50.,"longitudeDegrees":6.}});
+        let ids = [1, 2].map(|id| TaskId(Uuid::from_u128(id)));
+        let [open, other] = ids.map(|id| json!({"id":id,"points":[point]}));
+        let stored = json!({"open":open,"others":[other]});
+        assert_ok!(std::fs::write(&file.path, stored.to_string()));
+        assert_ok!(driver.send(RestoreTasks(file.load())).await);
+        let app = task_app(directory.path(), &driver);
+        let rename = |id, name| invoke(&app, "rename_task", json!({"taskId":id,"name":name}));
+        let names = || {
+            let Tasks { open, others } = file.load();
+            json!([open.name, others[0].name])
+        };
+
+        assert_ok_eq!(rename(ids[1], json!("Task B")), json!(true));
+        assert_eq!(names(), json!([null, "Task B"]));
+        assert_ok_eq!(rename(ids[0], json!("Task A")), json!(true));
+        assert_eq!(names(), json!(["Task A", "Task B"]));
+        assert_ok_eq!(rename(ids[1], json!(null)), json!(true));
+        assert_eq!(names(), json!(["Task A", null]));
+
+        claims::assert_err!(rename(ids[0], json!(" ")));
+        claims::assert_err!(rename(new_id(), json!("Unknown")));
+        assert_eq!(names(), json!(["Task A", null]));
+    }
+
+    #[test]
+    #[tracing_test::traced_test]
+    fn an_invalid_name_is_left_out_and_the_task_stays() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let file = TaskFile::new(directory.path().to_owned());
+        let stored = json!({"open":{"id":TaskId::default(),"name":"","nextId":7}});
+        assert_ok!(std::fs::write(&file.path, stored.to_string()));
+        let task = file.load().open;
+        claims::assert_none!(task.name);
+        assert_eq!(task.next_id, 7);
+        assert!(logs_contain(
+            "Ignored an invalid value in tasks location=open.name "
+        ));
     }
 
     #[test]

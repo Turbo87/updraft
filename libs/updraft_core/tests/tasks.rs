@@ -1,8 +1,8 @@
 use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_core::{
     ChangeTask, Core, Effect, GetNavigationTarget, GetRecentTargets, NavigationTarget, OpenNewTask,
-    OpenTask, OtherTask, PublishedTask, RestoreTasks, RuleSet, SetNavigationTarget,
-    SettingsSnapshot, StartNewFlight, Task, TaskCommand, TaskId, TaskPoint, TaskProgress,
+    OpenTask, OtherTask, PublishedTask, RenameTask, RestoreTasks, RuleSet, SetNavigationTarget,
+    SettingsSnapshot, StartNewFlight, Task, TaskCommand, TaskId, TaskName, TaskPoint, TaskProgress,
     TaskRules, TaskTime, Tasks, Tick, Timestamp, Topic, TrafficTargetId, TrafficTargetIdType,
     Update, UtcInstant, UtcTick,
 };
@@ -1178,4 +1178,60 @@ fn restoring_leaves_out_other_tasks_without_points_or_with_a_used_id() {
     ];
     core.apply(RestoreTasks(Tasks { open, others }), Timestamp::default());
     assert_eq!(other_ids(&core), [OTHER_ID]);
+}
+
+fn name(name: &str) -> TaskName {
+    assert_ok!(TaskName::try_from(name.to_owned()))
+}
+
+fn rename(core: &mut Core, id: TaskId, name: Option<TaskName>) -> Update<Result<(), &'static str>> {
+    let update = core.apply(RenameTask { id, name }, Timestamp::default());
+    assert_ok!(update.response);
+    update
+}
+
+#[test]
+fn a_new_name_changes_only_the_name() {
+    let mut core = two_tasks();
+    set_clock(&mut core, 1_000);
+    set_points(&mut core, &[1, 0]);
+    change(&mut core, TaskCommand::Select { id: 0 });
+    let mut open = task(&mut core);
+    let mut others = others(&core);
+    set_clock(&mut core, 2_000);
+
+    open.route.name = Some(name("Task A"));
+    rename(&mut core, TaskId::default(), Some(name("Task A")));
+    assert_eq!(task(&mut core), open);
+    assert_eq!(self::others(&core), others);
+
+    others[0].task.name = Some(name("Task B"));
+    let update = rename(&mut core, OTHER_ID, Some(name("Task B")));
+    assert_eq!(task(&mut core), open);
+    assert_eq!(self::others(&core), others);
+    let topic = Effect::Emit(Topic::OtherTasks(others));
+    assert!(update.effects.contains(&topic));
+
+    rename(&mut core, OTHER_ID, None);
+    assert_none!(&self::others(&core)[0].task.name);
+
+    let unknown = RenameTask {
+        id: TaskId(uuid::Uuid::from_u128(2)),
+        name: None,
+    };
+    assert_err!(core.apply(unknown, Timestamp::default()).response);
+}
+
+#[test]
+fn a_name_stays_after_an_edit_and_a_new_task_has_none() {
+    let mut core = two_tasks();
+    rename(&mut core, TaskId::default(), Some(name("Task A")));
+    for ids in [&[1, 0][..], &[]] {
+        set_points(&mut core, ids);
+        assert_some_eq!(task(&mut core).route.name, name("Task A"));
+    }
+
+    let new_id = TaskId(uuid::Uuid::from_u128(2));
+    core.apply(OpenNewTask(new_id), Timestamp::default());
+    assert_none!(task(&mut core).route.name);
 }

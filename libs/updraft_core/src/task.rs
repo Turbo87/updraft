@@ -1,8 +1,10 @@
 use crate::{NavigationTarget, Sample, TaskPointElevation, UtcInstant};
 use updraft_geo::LatLon;
 mod cylinder;
+mod name;
 mod rules;
 mod zone;
+pub use name::TaskName;
 pub use rules::{MinimumMinutes, RuleSet, TaskRules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -68,6 +70,10 @@ impl TaskPoint {
 #[serde(rename_all = "camelCase")]
 pub struct Task {
     pub id: TaskId,
+    /// `None` when the pilot gave no name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub name: Option<TaskName>,
     #[serde(default)]
     pub points: Vec<TaskPoint>,
     #[serde(default)]
@@ -76,7 +82,7 @@ pub struct Task {
     #[serde(default)]
     pub next_id: u32,
     /// The UTC of the device clock at the last edit of the points, the zones, or the rules, in Unix
-    /// milliseconds. `None` when it is not known.
+    /// milliseconds. A new name does not count. `None` when it is not known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional, type = "number"))]
     pub edited_at: Option<UtcInstant>,
@@ -368,6 +374,18 @@ impl TaskState {
         self.derive_progress();
     }
 
+    /// Changes or removes the name of a task, which can be the open one.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when no task has this ID.
+    pub fn rename(&mut self, id: TaskId, name: Option<TaskName>) -> Result<(), &'static str> {
+        let mut tasks = std::iter::once(&mut self.route).chain(&mut self.others);
+        let task = tasks.find(|task| task.id == id);
+        task.ok_or("Unknown task")?.name = name;
+        Ok(())
+    }
+
     fn validate_target(target: &NavigationTarget) -> Result<(), &'static str> {
         match target {
             NavigationTarget::Waypoint { .. } | NavigationTarget::MapPosition { .. } => {
@@ -396,6 +414,7 @@ impl TaskState {
             TaskCommand::Edit { points, rules } => {
                 let mut route = Task {
                     id: self.route.id,
+                    name: self.route.name.clone(),
                     points: Vec::with_capacity(points.len()),
                     rules,
                     next_id: self.route.next_id,

@@ -19,6 +19,7 @@ import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { RadioId } from '#lib/protocol/generated/RadioId.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { TaskId } from '#lib/protocol/generated/TaskId.js';
+import type { TaskName } from '#lib/protocol/generated/TaskName.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
 import type { Vne } from '#lib/protocol/generated/Vne.js';
@@ -96,6 +97,7 @@ export type NavigationCommand = Call<
   | 'changeTask'
   | 'openTask'
   | 'openNewTask'
+  | 'renameTask'
   | 'pinTarget'
   | 'unpinTarget'
   | 'setNavigationTarget'
@@ -236,6 +238,9 @@ export class FakeClient implements UpdraftClient {
   }
   async openNewTask(): Promise<boolean> {
     return this.#reply(['openNewTask']);
+  }
+  async renameTask(taskId: TaskId, name: TaskName | null): Promise<boolean> {
+    return this.#reply(['renameTask', taskId, name]);
   }
   async pinTarget(target: NavigationTarget): Promise<boolean> {
     return this.#reply(['pinTarget', target]);

@@ -21,6 +21,7 @@ import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { RadioId } from '#lib/protocol/generated/RadioId.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { TaskId } from '#lib/protocol/generated/TaskId.js';
+import type { TaskName } from '#lib/protocol/generated/TaskName.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
 import type { Vne } from '#lib/protocol/generated/Vne.js';
@@ -94,6 +95,9 @@ export class TauriClient implements UpdraftClient {
   }
   openNewTask(): Promise<boolean> {
     return this.#invoke('open_new_task');
+  }
+  renameTask(taskId: TaskId, name: TaskName | null): Promise<boolean> {
+    return this.#invoke('rename_task', { taskId, name });
   }
   pinTarget(target: NavigationTarget): Promise<boolean> {
     return this.#invoke('pin_target', { target });

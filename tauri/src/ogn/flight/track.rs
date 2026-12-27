@@ -1,8 +1,9 @@
 //! Reads the positions of the flight of today from a WeGlide record, and reduces their number.
 
-use super::invalid_response;
+use crate::ogn::response::{parse_entries, parse_json};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 use std::collections::HashMap;
 use updraft_core::{LatLon, RadioId};
 use updraft_geo::CheapRuler;
@@ -37,18 +38,19 @@ struct RecordedPosition {
 /// Reads the flight track of a glider from its record.
 ///
 /// The track has a new part after each gap in the reception. A part contains only the positions
-/// that are necessary to keep each omitted one within 10 m. The result is empty if WeGlide has no
-/// positions of today.
+/// that are necessary to keep each omitted one within 10 m. An unreadable position is a missing one.
+/// The result is empty if WeGlide has no positions of today.
 ///
 /// # Errors
 ///
-/// Returns an error for an invalid record.
+/// Returns an error for an invalid record, and if none of its positions is readable.
 pub fn parse_flight_track(record: &[u8], radio_id: RadioId) -> Result<Vec<Vec<TrackPoint>>> {
-    let records: HashMap<String, Vec<RecordedPosition>> =
-        serde_json::from_slice(record).map_err(|error| invalid_response("record", &error))?;
+    let name = "WeGlide record";
+    let records: HashMap<String, Vec<&RawValue>> = parse_json(name, record)?;
     let mut records = records.into_iter();
     let record = records.find(|(id, _)| id.parse() == Ok(radio_id));
-    let mut positions = record.map(|(_, positions)| positions).unwrap_or_default();
+    let entries = record.map(|(_, entries)| entries).unwrap_or_default();
+    let mut positions: Vec<RecordedPosition> = parse_entries(name, &entries)?;
 
     let mut last_time = None;
     positions.retain(|position| {
@@ -226,7 +228,7 @@ mod tests {
     }
 
     #[test]
-    fn record_with_unreadable_positions() {
+    fn unreadable_positions_are_missing_positions() {
         let position = |seconds: i64, altitude: Option<f64>| {
             let time = TIME + seconds;
             json!({ "time": time, "longitude": 7, "latitude": 50, "altitude": altitude })
@@ -240,7 +242,8 @@ mod tests {
         ];
         let record = json!({ "DD1234": positions }).to_string();
         let radio_id = assert_ok!("DD1234".parse());
-        assert_err!(parse_flight_track(record.as_bytes(), radio_id));
+        let track = assert_ok!(parse_flight_track(record.as_bytes(), radio_id));
+        assert_eq!(seconds(&track), [vec![0, 20], vec![50]]);
     }
 
     #[test]

@@ -1,7 +1,9 @@
 use super::*;
 use crate::ogn::tests::{response, server};
 use crate::test_support::{invoke, modes, spawn_driver};
-use claims::{assert_err, assert_err_eq, assert_ge, assert_ok, assert_ok_eq, assert_some};
+use claims::{
+    assert_err, assert_err_eq, assert_ge, assert_none, assert_ok, assert_ok_eq, assert_some,
+};
 use serde_json::{Value, json};
 use tauri::Manager as _;
 use tokio::task::JoinHandle;
@@ -104,7 +106,7 @@ async fn failure_does_not_log_the_area_or_personal_data() {
     let logs = command_logs();
     let causes = [
         "HTTP status server error (503 Response)",
-        "Invalid WeGlide ranking at line 1 column 37",
+        "WeGlide ranking has no readable entry",
         "Invalid WeGlide ranking at line 2 column 198",
         "WeGlide ranking exceeds size limit",
     ];
@@ -233,6 +235,7 @@ async fn track_failure_does_not_log_the_glider() {
         response(200, "", RECORD),
         response(503, DATE, RECORD),
         response(200, DATE, r#"{"DD1234":[{"time":"Jane Doe"}]}"#),
+        response(200, DATE, r#"{"DD1234":"Jane Doe"}"#),
         response(200, DATE, &too_long),
     ];
     for response in responses {
@@ -245,7 +248,8 @@ async fn track_failure_does_not_log_the_glider() {
     let causes = [
         "WeGlide record has no `Date` header",
         "HTTP status server error (503 Response)",
-        "Invalid WeGlide record at line 1 column 29",
+        "WeGlide record has no readable entry",
+        "Invalid WeGlide record at line 1 column 20",
         "WeGlide record exceeds size limit",
     ];
     for cause in causes {
@@ -264,12 +268,14 @@ async fn requests_no_flight_track_without_a_network() {
 }
 
 #[test]
-fn ranking_with_an_unreadable_glider() {
+fn skips_an_unreadable_glider() {
     let ranking = RANKING.replace("386.412", "null");
-    for radio_id in ["DD1234", "DD0001"] {
+    let find = |radio_id: &str| {
         let radio_id = assert_ok!(radio_id.parse());
-        assert_err!(find_glider(ranking.as_bytes(), radio_id));
-    }
+        assert_ok!(find_glider(ranking.as_bytes(), radio_id))
+    };
+    assert_none!(find("DD1234"));
+    assert_some!(find("DD0001"));
 }
 
 #[test]

@@ -4,13 +4,14 @@ mod track;
 
 use super::REQUEST_TIMEOUT;
 use super::area::RequestArea;
-use super::response::server_utc;
+use super::response::{parse_entries, parse_json, server_utc};
 use super::status::error_text;
 use crate::connectivity::NetworkState;
 use crate::modes::NormalMode;
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result};
 use base64::prelude::*;
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::State;
@@ -124,7 +125,7 @@ impl WeglideClient {
     }
 
     /// Returns the glider with this address, or `None` if its last position on WeGlide is not in
-    /// the area.
+    /// the area or its entry is unreadable.
     async fn glider(&self, radio_id: RadioId, area: RequestArea) -> Result<Option<WeglideGlider>> {
         let area = area.to_string().replace('|', "%7C");
         let url = format!("{}?bbox={area}", self.ranking_url);
@@ -210,17 +211,12 @@ struct User {
 }
 
 fn find_glider(ranking: &[u8], radio_id: RadioId) -> Result<Option<WeglideGlider>> {
-    let gliders: Vec<RankedGlider> =
-        serde_json::from_slice(ranking).map_err(|error| invalid_response("ranking", &error))?;
+    let name = "WeGlide ranking";
+    let entries: Vec<&RawValue> = parse_json(name, ranking)?;
+    let gliders: Vec<RankedGlider> = parse_entries(name, &entries)?;
     let mut gliders = gliders.into_iter();
     let glider = gliders.find(|glider| glider.id.parse() == Ok(radio_id));
     Ok(glider.map(WeglideGlider::from))
-}
-
-/// Describes the error without its text, which can contain a value, such as the name of a pilot.
-fn invalid_response(name: &str, error: &serde_json::Error) -> anyhow::Error {
-    let (line, column) = (error.line(), error.column());
-    anyhow!("Invalid WeGlide {name} at line {line} column {column}")
 }
 
 impl From<RankedGlider> for WeglideGlider {

@@ -1,5 +1,7 @@
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow, ensure};
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::value::RawValue;
 use time::PrimitiveDateTime;
 use time::macros::format_description;
 use updraft_core::{OgnReport, UtcInstant};
@@ -31,9 +33,47 @@ pub fn server_utc(date: &str) -> Result<UtcInstant> {
     Ok(UtcInstant::from_offset_date_time(date.assume_utc()))
 }
 
-/// Parses the reports of a response. Skips reports without a valid address or position.
+/// Parses the JSON of a response.
+///
+/// # Errors
+///
+/// Returns an error for invalid JSON or another structure. It has only the location, because the text
+/// of the original error can contain a value, such as the name of a pilot.
+pub fn parse_json<'a, T: Deserialize<'a>>(name: &str, bytes: &'a [u8]) -> Result<T> {
+    serde_json::from_slice(bytes).map_err(|error| {
+        let (line, column) = (error.line(), error.column());
+        anyhow!("Invalid {name} at line {line} column {column}")
+    })
+}
+
+/// Parses each entry of a response separately and skips the unreadable ones, so that one wrong value
+/// does not affect the other entries.
+///
+/// # Errors
+///
+/// Returns an error if there are entries, but none is readable. The format has probably changed then.
+pub fn parse_entries<T: DeserializeOwned>(name: &str, entries: &[&RawValue]) -> Result<Vec<T>> {
+    let parse = |entry: &&RawValue| serde_json::from_str(entry.get()).ok();
+    let readable: Vec<T> = entries.iter().filter_map(parse).collect();
+    let skipped = entries.len() - readable.len();
+    if skipped > 0 {
+        ensure!(!readable.is_empty(), "{name} has no readable entry");
+        tracing::debug!(skipped, "Skipped unreadable entries of the {name}");
+    }
+    Ok(readable)
+}
+
+/// Parses the reports of a response. Skips unreadable reports, and reports without a valid address
+/// or position.
+///
+/// # Errors
+///
+/// Returns an error for an invalid response, and if none of its reports is readable. A report with
+/// an invalid address or position is readable.
 pub fn parse_reports(bytes: &[u8]) -> Result<Vec<OgnReport>> {
-    let locations: Vec<Location> = serde_json::from_slice(bytes)?;
+    let name = "OGN response";
+    let entries: Vec<&RawValue> = parse_json(name, bytes)?;
+    let locations: Vec<Location> = parse_entries(name, &entries)?;
     Ok(locations.into_iter().filter_map(Location::report).collect())
 }
 
@@ -86,6 +126,44 @@ mod tests {
         }
         let extreme = RESPONSE.replace("1797626737", "9223372036854775807");
         assert_ok!(parse_reports(extreme.as_bytes()));
+    }
+
+    #[test]
+    #[tracing_test::traced_test]
+    fn skips_unreadable_reports() {
+        let readable = r#"{"id":"DD1234","time":1797626737,"longitude":7.5,"latitude":50.5,"altitude":900,"bearing":42,"vario":0}"#;
+        let unreadable = [
+            "1".into(),
+            "{}".into(),
+            readable.replace("900", "null"),
+            readable.replace("900", r#""Jane Doe""#),
+            readable.replace("900", "1e999"),
+            readable.replace("}", r#","name":"\ud800"}"#),
+        ];
+        let expected = assert_ok!(parse_reports(format!("[{readable}]").as_bytes()));
+        assert_eq!(expected.len(), 1);
+        assert!(!logs_contain("Skipped"));
+
+        for report in &unreadable {
+            let response = format!("[{report},{readable}]");
+            assert_eq!(assert_ok!(parse_reports(response.as_bytes())), expected);
+        }
+        let unreadable = unreadable.join(",");
+        let response = format!("[{unreadable},{readable}]");
+        assert_eq!(assert_ok!(parse_reports(response.as_bytes())), expected);
+        let line = "Skipped unreadable entries of the OGN response skipped=6";
+        assert!(logs_contain(line));
+
+        let error = assert_err!(parse_reports(format!("[{unreadable}]").as_bytes()));
+        assert_eq!(error.to_string(), "OGN response has no readable entry");
+        assert!(!logs_contain("Jane Doe"));
+    }
+
+    #[test]
+    fn error_does_not_contain_a_value_of_the_response() {
+        let error = assert_err!(parse_reports(br#""Jane Doe""#));
+        let expected = "Invalid OGN response at line 1 column 10";
+        assert_eq!(error.to_string(), expected);
     }
 
     #[test]

@@ -325,10 +325,15 @@ the network returns. They continue in the unknown and unvalidated states.
 
 A request has a 10-second timeout and a 4 MiB limit for the decompressed response. The shell
 rejects a response without a valid `Date` header, because the position ages need the server
-time. It skips reports without a valid address or position. After a failed request, the known
-targets stay and become older. The shell logs the first failure as a warning and does not
-notify the pilot. The failure ends when the requests for all boxes succeed.
+time. After a failed request, the known targets stay and become older. The shell logs the first
+failure as a warning and does not notify the pilot. The failure ends when the requests for all boxes
+succeed.
 The [Developer page](settings.md#ogn-requests) shows whether the requests work.
+
+The shell skips a report that it cannot read, for example a report without an altitude, and uses the
+others. If it cannot read any of the reports, the request fails, because the format has probably
+changed. The shell also skips a report without a valid address or position, but such reports alone do
+not make the request fail.
 
 The About page credits the Open Glider Network and WeGlide.
 
@@ -356,6 +361,10 @@ altitudes, about one for each second. The shell makes a flight track from it:
 - The shell omits positions on an almost straight line with a constant speed and climb. The track
   stays within 10 m of each omitted position and of its altitude. Thus a long flight has about 6,000
   positions instead of 30,000, and its circles stay round.
+
+As for the OGN requests, the shell skips a glider or a position that it cannot read, and the request
+fails if it cannot read any of them. A target that the shell cannot read counts as a glider that
+WeGlide does not know. A skipped position is a missing position, so it can cause a gap.
 
 The shell keeps the last track for 5 minutes, so that the pilot can open the same details again
 without another request. A record needs up to 0.4 MB of mobile data.

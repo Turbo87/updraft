@@ -1,4 +1,4 @@
-import type { UpdraftClient, WeglideGlider } from '#lib/client/index.js';
+import type { UpdraftClient, WeglideFlightTrack, WeglideGlider } from '#lib/client/index.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { RadioId } from '#lib/protocol/generated/RadioId.js';
 import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
@@ -9,10 +9,7 @@ import { untrack } from 'svelte';
 import { FlightTrack } from '#lib/map/flight-track.svelte.js';
 
 const REFRESH_INTERVAL_MILLISECONDS = 60_000;
-/**
- * A record needs up to 0.4 MB of mobile data. With a shorter time, the shell could return the same
- * track again, because it keeps a track for 5 minutes.
- */
+/** A record needs up to 0.4 MB of mobile data. */
 const TRACK_RELOAD_MILLISECONDS = 5 * 60_000;
 
 type Inputs = {
@@ -29,7 +26,9 @@ type Inputs = {
  *
  * It loads the data when the position is known, and again each minute. The data stays when WeGlide
  * does not answer anymore, because the pilot does not need to know this. The traffic reports continue
- * the flight track. WeGlide can get positions late, so the track also loads again after 5 minutes.
+ * the flight track. WeGlide can get positions late, so the track also loads again after 5 minutes. It
+ * goes away when WeGlide has no positions of today anymore. A track from the shell shows at once, also
+ * while a new one loads.
  *
  * Create the instance during component initialization.
  */
@@ -37,19 +36,25 @@ export class WeglideData {
   #glider = $state.raw<WeglideGlider | null>(null);
   #picture = $state.raw<{ path: string; url: string } | null>(null);
   #loadedTrack = $state.raw<FlightTrack | null>(null);
+  #storedTrackShown = $state(false);
   #loading = $state(false);
 
-  /** `false` also while the first answer is missing. */
-  #tookOff = $derived(!this.#loading && this.#glider?.flight !== null);
+  /** Before the first answer about the takeoff, only a stored track and its replacement show. */
+  #trackVisible = $derived(
+    this.#glider?.flight !== null && (!this.#loading || this.#storedTrackShown),
+  );
   /**
    * The positions of today. `null` while they are not available, and for a glider without a takeoff,
    * which has only positions on the ground. A glider that WeGlide does not find in the area can have
    * a track.
    *
+   * A stored track does not wait for the answer about the takeoff, because this can need 10 seconds
+   * with a bad network. It can thus show positions on the ground until the answer arrives.
+   *
    * The track stays the same object when it loads again. A refresh of the other data does not notify
    * the readers.
    */
-  readonly flightTrack = $derived(this.#tookOff ? this.#loadedTrack : null);
+  readonly flightTrack = $derived(this.#trackVisible ? this.#loadedTrack : null);
 
   constructor({ client, traffic, radioId, position }: Inputs) {
     // The effect must not run again for each new position.
@@ -61,6 +66,7 @@ export class WeglideData {
       this.#glider = null;
       this.#picture = null;
       this.#loadedTrack = null;
+      this.#storedTrackShown = false;
       this.#loading = id !== null;
       if (!id || !positionKnown) return;
 
@@ -84,22 +90,43 @@ export class WeglideData {
       };
       let store = traffic();
       let continueTrack = () => this.#loadedTrack?.extend(store.trails.positions(id));
-      let trackLoadedAt = -Infinity;
-      let loadTrack = async () => {
-        if (performance.now() - trackLoadedAt < TRACK_RELOAD_MILLISECONDS) return;
-        let track = await client()
-          .loadWeglideFlightTrack(id)
-          .catch(() => null);
-        if (!active || !track) return;
-        trackLoadedAt = performance.now();
+      let showTrack = (track: WeglideFlightTrack) => {
         let coreTime = store.trails.coreTime(store.now());
         if (this.#loadedTrack) this.#loadedTrack.reload(track, coreTime);
         else this.#loadedTrack = new FlightTrack(track, coreTime);
         continueTrack();
       };
-      let loadAll = () => void Promise.all([load(), loadTrack()]);
-      untrack(loadAll);
-      let timer = setInterval(loadAll, REFRESH_INTERVAL_MILLISECONDS);
+      let trackLoadedAt = -Infinity;
+      let loadTrack = async () => {
+        if (performance.now() - trackLoadedAt < TRACK_RELOAD_MILLISECONDS) return;
+        let track = await client()
+          .loadWeglideFlightTrack(id)
+          .catch(() => undefined);
+        if (!active || track === undefined) return;
+        if (!track) {
+          this.#loadedTrack = null;
+          return;
+        }
+        trackLoadedAt = performance.now();
+        showTrack(track);
+      };
+      let openTrack = async () => {
+        let stored = await client()
+          .storedWeglideFlightTrack(id)
+          .catch(() => null);
+        if (!active) return;
+        if (stored) {
+          let { ageMilliseconds } = stored;
+          // The real age is not known after the clock of the device went back.
+          if (ageMilliseconds >= 0) trackLoadedAt = performance.now() - ageMilliseconds;
+          this.#storedTrackShown = true;
+          showTrack(stored.track);
+        }
+        await loadTrack();
+      };
+      untrack(() => void Promise.all([load(), openTrack()]));
+      let refresh = () => void Promise.all([load(), loadTrack()]);
+      let timer = setInterval(refresh, REFRESH_INTERVAL_MILLISECONDS);
       let unsubscribe = store.subscribe((update) => {
         if (contains(update, id)) continueTrack();
       });

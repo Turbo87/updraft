@@ -366,7 +366,7 @@ fn manage_state<R: tauri::Runtime>(
     waypoints::commands::set_up(app, data_directory, modes.clone())?;
     audio_vario::set_up(modes.shown_driver())?;
     flarmnet::set_up(app, data_directory, modes, network.subscribe())?;
-    ogn::set_up(app, handle.clone(), network.subscribe())?;
+    ogn::set_up(app, data_directory, handle.clone(), network.subscribe())?;
     weather::set_up(app, data_directory, &handle, &network.subscribe())?;
 
     app.manage(waypoints::arrival_stream::ArrivalStreams::default());
@@ -421,6 +421,7 @@ pub fn run() {
             ogn::flight::load_weglide_flight_track,
             ogn::flight::load_weglide_glider,
             ogn::flight::load_weglide_picture,
+            ogn::flight::stored_weglide_flight_track,
             ogn::status::subscribe_ogn_status,
             ogn::status::unsubscribe_ogn_status,
             weather::select_weather_image,

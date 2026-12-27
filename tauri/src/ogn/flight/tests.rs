@@ -3,8 +3,11 @@ use crate::ogn::tests::{response, server};
 use crate::test_support::{invoke, modes, spawn_driver};
 use claims::{
     assert_err, assert_err_eq, assert_ge, assert_none, assert_ok, assert_ok_eq, assert_some,
+    assert_some_eq,
 };
+use rusqlite::Connection;
 use serde_json::{Value, json};
+use std::path::Path;
 use tauri::Manager as _;
 use tokio::task::JoinHandle;
 use updraft_core::{AirspaceState, SettingsSnapshot};
@@ -20,18 +23,32 @@ const RANKING: &str = r#"[
     {"id":"DD0002","distance":0.0,"speed":0.0,"takeoff":1798200000,"aircraft":{"name":"ASK 21","registration":"D-0002","competition_id":"2"}}
 ]"#;
 
-/// Starts an app that loads the gliders and the pictures from this server.
+/// Starts an app that loads the gliders and the pictures from this server. It stores no flight tracks
+/// after its end.
 fn app(url: &str, network: NetworkState) -> tauri::App<tauri::test::MockRuntime> {
+    let directory = assert_ok!(tempfile::tempdir());
+    let app = app_with_tracks(url, network, directory.path());
+    app.manage(directory);
+    app
+}
+
+/// Starts an app that stores the flight tracks in this directory.
+fn app_with_tracks(
+    url: &str,
+    network: NetworkState,
+    directory: &Path,
+) -> tauri::App<tauri::test::MockRuntime> {
     let driver = spawn_driver(
         SettingsSnapshot::default(),
         AirspaceState::none_at_startup(),
     );
     let network = watch::Sender::new(network).subscribe();
+    let tracks = directory.join("flight-tracks.sqlite");
     let client = WeglideClient {
         ranking_url: url.into(),
         pictures_url: url.into(),
         records_url: url.into(),
-        ..assert_ok!(WeglideClient::new(network))
+        ..assert_ok!(WeglideClient::new(network, tracks))
     };
     let app = tauri::test::mock_builder()
         .manage(modes(driver))
@@ -39,7 +56,8 @@ fn app(url: &str, network: NetworkState) -> tauri::App<tauri::test::MockRuntime>
         .invoke_handler(tauri::generate_handler![
             load_weglide_flight_track,
             load_weglide_glider,
-            load_weglide_picture
+            load_weglide_picture,
+            stored_weglide_flight_track
         ])
         .build(tauri::test::mock_context(tauri::test::noop_assets()));
     assert_ok!(app)
@@ -182,6 +200,11 @@ fn load_track(app: &tauri::App<tauri::test::MockRuntime>, radio_id: &str) -> Res
     )
 }
 
+fn stored_track(app: &tauri::App<tauri::test::MockRuntime>, radio_id: &str) -> Value {
+    let body = json!({ "radioId": radio_id });
+    assert_ok!(invoke(app, "stored_weglide_flight_track", body))
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn returns_the_flight_track() {
     let (app, requests) = app_with_server(vec![response(200, DATE, RECORD)]).await;
@@ -197,35 +220,62 @@ async fn returns_the_flight_track() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn loads_a_flight_track_again_only_after_5_minutes() {
-    let responses = vec![response(200, DATE, RECORD); 2];
-    let (app, requests) = app_with_server(responses).await;
-    let load = || assert_ok!(load_track(&app, "DD1234"));
+async fn returns_the_stored_flight_track_with_its_age_after_a_restart() {
+    let (url, requests) = server(vec![response(200, DATE, RECORD)]).await;
+    let directory = assert_ok!(tempfile::tempdir());
+    let start = || app_with_tracks(&url, NetworkState::Unknown, directory.path());
+    let app = start();
+    assert_eq!(stored_track(&app, "DD1234"), Value::Null);
+    let track = assert_ok!(load_track(&app, "DD1234"));
+    drop(app);
 
-    let track = load();
-    assert_eq!(load()["parts"], track["parts"]);
+    let hour_older = "UPDATE tracks SET loaded_unix_ms = loaded_unix_ms - 3600000";
+    let database = Connection::open(directory.path().join("flight-tracks.sqlite"));
+    assert_ok_eq!(assert_ok!(database).execute(hour_older, []), 1);
 
-    let client = app.state::<WeglideClient>();
-    let earlier = |track: &mut LoadedTrack| {
-        track.loaded = assert_some!(track.loaded.checked_sub(MAX_TRACK_AGE));
+    let app = start();
+    let stored = stored_track(&app, "DD1234");
+    assert_eq!(stored["track"]["parts"], track["parts"]);
+    // The time of the test is not constant.
+    let age = assert_some!(stored["ageMilliseconds"].as_i64());
+    assert_ge!(age, 3_600_000);
+    let server_time = stored["track"]["serverUnixMilliseconds"].as_i64();
+    assert_some_eq!(server_time, DATE_UNIX_MILLISECONDS + age);
+
+    assert_eq!(stored_track(&app, "DD5678"), Value::Null);
+    assert_eq!(assert_ok!(requests.await).len(), 1);
+}
+
+#[test]
+fn a_flight_track_from_the_future_has_the_time_of_its_response() {
+    let track = LoadedTrack {
+        server_unix_milliseconds: DATE_UNIX_MILLISECONDS,
+        loaded: UtcInstant::from_unix_milliseconds(3000),
+        parts: vec![],
     };
-    client
-        .last_track
-        .lock()
-        .unwrap()
-        .iter_mut()
-        .for_each(earlier);
-    load();
-    assert_eq!(assert_ok!(requests.await).len(), 2);
+    let stored = track.at(UtcInstant::from_unix_milliseconds(1000));
+    assert_eq!(stored.age_milliseconds, -2000);
+    let server_time = stored.track.server_unix_milliseconds;
+    assert_eq!(server_time, DATE_UNIX_MILLISECONDS);
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn asks_again_for_a_flight_track_without_positions() {
-    let responses = vec![response(200, DATE, r#"{"DD0001":[]}"#); 2];
-    let (app, requests) = app_with_server(responses).await;
+async fn only_an_answer_without_positions_deletes_the_stored_flight_track() {
+    let responses = vec![
+        response(200, DATE, RECORD),
+        response(503, DATE, ""),
+        response(200, DATE, r#"{"DD0001":[]}"#),
+        response(200, DATE, r#"{"DD1234":[]}"#),
+    ];
+    let (app, _requests) = app_with_server(responses).await;
+    assert_ok!(load_track(&app, "DD1234"));
+
+    assert_err!(load_track(&app, "DD1234"));
     assert_ok_eq!(load_track(&app, "DD0001"), Value::Null);
-    assert_ok_eq!(load_track(&app, "DD0001"), Value::Null);
-    assert_eq!(assert_ok!(requests.await).len(), 2);
+    assert_ne!(stored_track(&app, "DD1234"), Value::Null);
+
+    assert_ok_eq!(load_track(&app, "DD1234"), Value::Null);
+    assert_eq!(stored_track(&app, "DD1234"), Value::Null);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -264,7 +314,7 @@ async fn track_failure_does_not_log_the_glider() {
 async fn requests_no_flight_track_without_a_network() {
     let (url, _requests) = server(vec![response(200, DATE, RECORD)]).await;
     let app = app(&url, NetworkState::Unavailable);
-    assert_ok_eq!(load_track(&app, "DD1234"), Value::Null);
+    assert_err_eq!(load_track(&app, "DD1234"), json!("No network"));
 }
 
 #[test]

@@ -307,7 +307,8 @@ The shell owns the files that the app downloads, and their storage, requests, an
   core merges the reports with direct traffic. A status channel tells the Developer page whether the
   requests work. Three commands load the [flight, the pilot, the profile
   picture, and the flight track](product/traffic.md#weglide-requests) of a single glider from
-  WeGlide for the frontend.
+  WeGlide for the frontend. The shell stores the flight tracks in `flight-tracks.sqlite` in the app data
+  directory. Another command returns the stored track of a glider with its age, without a request.
 - `weather` loads the [satellite images](product/weather.md#satellite-images) and the
   [rain](product/weather.md#rain). Each layer has its own loader, source, and tile grid, and stores
   its tiles in `satellite.sqlite` or `rain.sqlite` in the app data directory. A setting selects

@@ -16,6 +16,7 @@ use area::{RequestArea, request_areas};
 use flight::WeglideClient;
 use response::{parse_reports, server_utc};
 use status::{OgnStatus, OgnSubscriptions, PauseReason, RequestState, Success, error_text};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::Manager as _;
@@ -38,10 +39,12 @@ const BACKGROUND_INTERVAL: Duration = Duration::from_secs(10);
 /// Returns an error when the HTTP client cannot start.
 pub fn set_up<R: tauri::Runtime>(
     app: &tauri::App<R>,
+    data_directory: &Path,
     driver: DriverHandle,
     network: watch::Receiver<NetworkState>,
 ) -> Result<()> {
-    app.manage(WeglideClient::new(network.clone())?);
+    let tracks = data_directory.join("flight-tracks.sqlite");
+    app.manage(WeglideClient::new(network.clone(), tracks)?);
     let service = Arc::new(OgnService::default());
     app.manage(OgnSubscriptions::new(service.status.subscribe()));
     app.manage(service.clone());

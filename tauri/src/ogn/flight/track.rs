@@ -24,6 +24,40 @@ pub struct TrackPoint {
     altitude_msl_meters: f64,
 }
 
+/// The values of a [`TrackPoint`] in the order of its fields, with the latitude first. This form needs
+/// about a third of the space in JSON.
+pub type StoredPoint = (i64, f64, f64, f64);
+
+impl From<TrackPoint> for StoredPoint {
+    fn from(point: TrackPoint) -> Self {
+        let LatLon {
+            latitude_degrees,
+            longitude_degrees,
+        } = point.position;
+        let altitude = point.altitude_msl_meters;
+        (
+            point.unix_milliseconds,
+            latitude_degrees,
+            longitude_degrees,
+            altitude,
+        )
+    }
+}
+
+impl From<StoredPoint> for TrackPoint {
+    fn from(point: StoredPoint) -> Self {
+        let (unix_milliseconds, latitude_degrees, longitude_degrees, altitude_msl_meters) = point;
+        Self {
+            unix_milliseconds,
+            position: LatLon {
+                latitude_degrees,
+                longitude_degrees,
+            },
+            altitude_msl_meters,
+        }
+    }
+}
+
 /// A position in a record. WeGlide has about one position for each second.
 #[derive(Clone, Copy, Deserialize)]
 struct RecordedPosition {

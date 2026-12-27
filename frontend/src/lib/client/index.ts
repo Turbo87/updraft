@@ -197,6 +197,15 @@ export type WeglideFlightTrack = {
   /** The parts between the gaps in the reception, with the oldest first. Each part has a point. */
   parts: WeglideTrackPoint[][];
 };
+/** A flight track from an earlier request. */
+export type StoredFlightTrack = {
+  /**
+   * The time since the answer of WeGlide. It can be negative if the clock of the device went back since
+   * then.
+   */
+  ageMilliseconds: number;
+  track: WeglideFlightTrack;
+};
 export type WeglideTrackPoint = {
   unixMilliseconds: number;
   position: LatLon;
@@ -485,10 +494,16 @@ export interface UpdraftClient {
    */
   loadWeglideGlider(radioId: RadioId, position: LatLon): Promise<WeglideGlider | null>;
   /**
-   * Loads the positions of a glider today from WeGlide. Returns `null` if WeGlide has none, and
-   * without a network. Rejects after a failed request and during a replay.
+   * Loads the positions of a glider today from WeGlide. Returns `null` if WeGlide has none. Rejects
+   * after a failed request, without a network, and during a replay.
    */
   loadWeglideFlightTrack(radioId: RadioId): Promise<WeglideFlightTrack | null>;
+  /**
+   * Returns the last flight track of a glider that `loadWeglideFlightTrack()` loaded, without a
+   * request and also after a restart. Returns `null` if there is none from the last 6 hours. Rejects
+   * during a replay.
+   */
+  storedWeglideFlightTrack(radioId: RadioId): Promise<StoredFlightTrack | null>;
   /**
    * Loads the profile picture of a pilot from WeGlide as a data URL. Rejects after a failed request
    * and during a replay.

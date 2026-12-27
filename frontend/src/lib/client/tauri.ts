@@ -50,6 +50,7 @@ import type {
   PositionInspection,
   ReplayProfile,
   SelectedDataFile,
+  StoredFlightTrack,
   StoredIgcLog,
   TerrainStatus,
   TerrainSubscription,
@@ -498,6 +499,10 @@ export class TauriClient implements UpdraftClient {
 
   loadWeglideFlightTrack(radioId: RadioId): Promise<WeglideFlightTrack | null> {
     return this.#invoke('load_weglide_flight_track', { radioId });
+  }
+
+  storedWeglideFlightTrack(radioId: RadioId): Promise<StoredFlightTrack | null> {
+    return this.#invoke('stored_weglide_flight_track', { radioId });
   }
 
   loadWeglidePicture(path: string): Promise<string> {

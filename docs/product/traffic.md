@@ -370,9 +370,22 @@ As for the WeGlide Live reports, the shell skips a glider or a position that it 
 request fails if it cannot read any of them. A target that the shell cannot read counts as a glider
 that WeGlide does not know. A skipped position is a missing position, so it can cause a gap.
 
-The shell keeps the last track for 5 minutes, so that the pilot can open the same details again
-without another request. A record needs up to 0.4 MB of mobile data, also for a reload, because the API
-has no request for only the new positions.
+The shell stores the last track of each glider in `flight-tracks.sqlite` in the app data directory, so
+that the frontend can show it at once when the pilot opens the same details again, also after a restart:
+
+- The shell keeps up to 50 tracks. It first deletes the ones with a negative age, and then the ones with
+  the oldest responses.
+- It deletes a track that is older than 6 hours when it next reads or stores a track.
+- An answer without positions deletes the track of the glider, but a failed request does not.
+- The age of a track comes from the clock of the device. If this clock went back since the response, the
+  age can be negative. The track then still shows, but counts as old.
+- If the database is damaged or has a newer version than Updraft supports, the shell logs a warning and
+  deletes it. If the shell cannot open the database, it logs a warning and stores no tracks until
+  Updraft starts again.
+- The database contains only positions from WeGlide, and no positions that Updraft received.
+
+A record needs up to 0.4 MB of mobile data, also for a reload, because the API has no request for
+only the new positions.
 
 The shell sends no request during a [replay](replay.md), and no request for a glider while the
 [network state](../architecture.md#network-state) is unavailable. A request has a 10-second timeout,
@@ -636,18 +649,25 @@ of its last flight today. It has the same conditions as the other [data from WeG
 target with an address, only while WeGlide Live traffic is on, and never in a [replay](replay.md).
 Without a track, for example without a network, the map shows only the [trail](#trails), and there
 is no error message. The frontend then asks again each minute. A glider without a takeoff has no
-track, because it has only positions on the ground. The track thus waits for the first answer about
-the flight of today.
+track, because it has only positions on the ground. Without a stored track, the map thus waits for the
+first answer about the flight of today.
 
-The [shell](#weglide-requests) loads the track when the details open. Then the traffic reports of the
-target continue it while the details are open. The frontend uses the server time of the response to
-find the time of each position, so a wrong clock of the device does not matter.
+A track that the [shell](#weglide-requests) still has from an earlier request shows at once when the
+details open, also without a network. If it is less than 5 minutes old, there is no request. Otherwise,
+a new track replaces it when the response arrives. The stored track does not wait for the answer about
+the flight of today, because this can need 10 seconds with a bad network. For a glider on the ground, it
+can thus briefly show the positions on the ground.
+
+Without a stored track, the shell loads the track when the details open. The traffic reports of the
+target continue each track while the details are open. The frontend uses the server time of the response to
+find the time of each position, so a wrong clock of the device does not matter. Only a change of this
+clock after the response gives a stored track wrong times, until a new one replaces it.
 
 WeGlide can get positions late, for example after a glider had no mobile network. The frontend thus
-loads an open track again when the last answer is 5 minutes old. An answer from the memory of the shell
-also counts as new, so the track can then be up to 11 minutes old. This check runs each minute. The old
-track stays until the new one arrives, and also when the request fails or gives no data. A reload does
-not move the map and does not end the view of the [whole flight](#whole-flight).
+loads an open track again when the last answer is 5 minutes old. This check runs each minute. The old
+track stays until the new one arrives, and also when the request fails. It goes away when WeGlide has
+no positions of today anymore. A reload does not move the map and does not end the view of the
+[whole flight](#whole-flight).
 
 WeGlide does not always have the positions that Updraft received by FLARM. After a reload, these
 positions stay in the gaps of the new record and after its end.
@@ -822,7 +842,8 @@ nothing from WeGlide appears, and there is no error message. The graph then also
 flight, so the parts between the graph and the link do not move. Without a graph, this space stays
 empty. The parts below a missing link move up once, because an empty space there would look like an
 error, and they are not visible at half height. When a later request fails or gives no data, the last
-data stays while the details are open.
+data stays while the details are open. The [flight track](#flight-track) has its own rules for a failed
+request and for an answer without positions.
 
 ## Altitude graph
 

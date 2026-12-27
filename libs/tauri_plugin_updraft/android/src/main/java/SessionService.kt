@@ -37,6 +37,20 @@ internal const val ACTION_QUIT = "aero.updraft.mobile.QUIT"
 internal fun isQuitRequest(action: String?): Boolean = action == ACTION_QUIT
 
 /**
+ * Whether the process ends when the pilot removes the app from the recent apps.
+ *
+ * [fixes] is null until the pilot answers the permission prompts of the first
+ * session start. Android removes an open prompt together with the app and
+ * reports no answer, so only a new process can start the session.
+ *
+ * After a process death, Android can report an earlier removal to the service
+ * of the next process. This service is not in the foreground yet, and the new
+ * process must continue.
+ */
+internal fun endsWithTask(isForeground: Boolean, fixes: Channel?): Boolean =
+    isForeground && fixes == null
+
+/**
  * Requests a microphone stop before asking Rust to close the debug file.
  *
  * Without a channel, no Rust session exists that can quit. With a channel,
@@ -193,6 +207,10 @@ class SessionService : Service() {
             stopSelf()
         }
         return failure.startMode
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        onAppRemoved(applicationContext, foregroundServiceTypeState.isForeground)
     }
 
     override fun onDestroy() {
@@ -475,15 +493,29 @@ class SessionService : Service() {
          * Stops the session and ends the process that carries it.
          *
          * The platform performs the exit because Rust cannot wake its event loop
-         * after Android removes the window. The service must stop first so
+         * after Android removes the window. The services must stop first so
          * Android records the stop before the process exits and does not
-         * restart the sticky service.
+         * restart them.
          */
         fun quit(context: Context): Nothing {
             Logger.info(TAG, "Stopping the session and ending the process")
             stop(context)
+            context.stopService(Intent(context, MicrophoneService::class.java))
             finishAppTasks(context)
             exitProcess(0)
+        }
+
+        /**
+         * Ends the process if [endsWithTask] requires it.
+         *
+         * Each service that can keep the process alive before the first
+         * [start] calls this when the pilot removes the app.
+         */
+        internal fun onAppRemoved(context: Context, isForeground: Boolean) {
+            if (endsWithTask(isForeground, fixes)) {
+                Logger.info(TAG, "App removed before the first session start")
+                quit(context)
+            }
         }
 
         /** Removes the app through `ActivityManager` because the plugin activity can be stale. */

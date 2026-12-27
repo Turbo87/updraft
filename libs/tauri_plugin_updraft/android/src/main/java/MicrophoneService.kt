@@ -62,6 +62,10 @@ class MicrophoneService : Service() {
         ServiceCompat.startForeground(this, 2, notification, type)
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        SessionService.onAppRemoved(applicationContext, isForeground = running != null)
+    }
+
     override fun onDestroy() {
         running?.recording?.apply {
             interrupted = true

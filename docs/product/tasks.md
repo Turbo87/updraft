@@ -380,10 +380,10 @@ full height in portrait.
   snap to the place of the point before or after it.
 
 A bar shows the role and the name of the point, the legs beside it, the [shape](#shape), and the total
-distance. It does not follow the point, so that the pilot can read it. It is at the top of the map area that
-the sheet does not cover, and at the bottom only while the point is near the top. At the place of the point
-before or after it, the bar tells this instead of the name. The buttons, the hint, and the messages on the map
-are hidden during the drag, because they could cover the point.
+distance or the [distance range of an AAT](#distances). It does not follow the point, so that the pilot can
+read it. It is at the top of the map area that the sheet does not cover, and at the bottom only while the point
+is near the top. At the place of the point before or after it, the bar tells this instead of the name. The
+buttons, the hint, and the messages on the map are hidden during the drag, because they could cover the point.
 
 The map moves while the finger is near an edge of its free area. At the top, the point counts and not the
 finger.

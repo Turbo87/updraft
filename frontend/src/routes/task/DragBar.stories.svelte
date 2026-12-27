@@ -2,6 +2,7 @@
   import type { ComponentProps } from 'svelte';
   import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 
+  import { AAT_ZONES, RACING_ZONES } from '#lib/task/zones.fixture.js';
   import preview from '../../../.storybook/preview';
   import DragBar from './DragBar.svelte';
   import {
@@ -20,6 +21,7 @@
     args: {
       points: points(MARBURG),
       ruleSet: 'racing',
+      zones: RACING_ZONES,
       id: 1,
       y: 400,
       problem: null,
@@ -42,7 +44,7 @@
 <Story name="Start" args={{ id: 0 }} />
 <Story name="Free point" args={{ points: points(FREE_POINT) }} />
 <Story name="Place of a neighbor" args={{ problem: 'The next point is here' }} />
-<Story name="AAT" args={{ ruleSet: 'aat' }} />
+<Story name="AAT" args={{ ruleSet: 'aat', zones: AAT_ZONES }} />
 <Story name="Point near the top" args={{ y: 60 }} />
 <Story
   name="Long name"

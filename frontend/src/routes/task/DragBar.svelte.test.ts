@@ -3,6 +3,7 @@ import { render } from 'vitest-browser-svelte';
 
 import '../../app.css';
 
+import { AAT_ZONES, RACING_ZONES } from '#lib/task/zones.fixture.js';
 import DragBar from './DragBar.svelte';
 import {
   AACHEN,
@@ -18,7 +19,7 @@ const POINTS = taskFixture([AACHEN, MARBURG, PADERBORN]).taskEditor.points;
 function barProps(id: number, points = POINTS) {
   let covered = { bottom: 100, left: 0 };
   let waypoints = [AACHEN, MARBURG, PADERBORN].map(waypointFeature);
-  let rest = { ruleSet: 'racing' as const, distanceUnit: 'km' as const };
+  let rest = { ruleSet: 'racing' as const, zones: RACING_ZONES, distanceUnit: 'km' as const };
   return { points, id, y: 400, problem: null, waypoints, covered, ...rest };
 }
 
@@ -43,8 +44,8 @@ it('shows the name, the legs beside the point, and the shape with the total dist
 
   await rerender(barProps(0));
   expect(texts()).toEqual(['S Aachen Merzbrück', 'to 1 185 km · 67 %', '1 turnpoint 276 km']);
-  await rerender({ ...barProps(0), ruleSet: 'aat' });
-  expect(texts().at(-1)).toBe('1 area 276 km');
+  await rerender({ ...barProps(0), ruleSet: 'aat', zones: AAT_ZONES });
+  expect(texts()).toEqual(['S Aachen Merzbrück', 'to 1 185 km · 67 %', '1 area 249–306 km']);
   await rerender(barProps(0, POINTS.slice(0, 1)));
   expect(texts()).toEqual(['S Aachen Merzbrück']);
 });

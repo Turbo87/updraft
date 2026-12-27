@@ -649,6 +649,7 @@
   <DragBar
     {points}
     ruleSet={taskEditor.rules.ruleSet}
+    zones={task.zones}
     {id}
     {y}
     problem={problem && snapProblemText(problem)}

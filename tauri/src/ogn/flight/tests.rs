@@ -264,6 +264,15 @@ async fn requests_no_flight_track_without_a_network() {
 }
 
 #[test]
+fn ranking_with_an_unreadable_glider() {
+    let ranking = RANKING.replace("386.412", "null");
+    for radio_id in ["DD1234", "DD0001"] {
+        let radio_id = assert_ok!(radio_id.parse());
+        assert_err!(find_glider(ranking.as_bytes(), radio_id));
+    }
+}
+
+#[test]
 fn malformed_rankings_do_not_panic() {
     let radio_id = assert_ok!("DD1234".parse());
     for end in 0..RANKING.len() {

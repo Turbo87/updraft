@@ -89,6 +89,23 @@ mod tests {
     }
 
     #[test]
+    fn response_with_an_unreadable_report() {
+        let readable = r#"{"id":"DD1234","time":1797626737,"longitude":7.5,"latitude":50.5,"altitude":900,"bearing":42,"vario":0}"#;
+        let unreadable = [
+            "1".into(),
+            "{}".into(),
+            readable.replace("900", "null"),
+            readable.replace("900", r#""Jane Doe""#),
+            readable.replace("900", "1e999"),
+            readable.replace("}", r#","name":"\ud800"}"#),
+        ];
+        for report in unreadable {
+            let response = format!("[{report},{readable}]");
+            assert_err!(parse_reports(response.as_bytes()), "{report}");
+        }
+    }
+
+    #[test]
     fn parses_the_date_header() {
         let utc = assert_ok!(server_utc("Fri, 18 Dec 2026 20:45:38 GMT"));
         assert_eq!(utc.unix_milliseconds(), 1_797_626_738_000);

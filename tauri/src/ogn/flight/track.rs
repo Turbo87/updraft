@@ -226,6 +226,24 @@ mod tests {
     }
 
     #[test]
+    fn record_with_unreadable_positions() {
+        let position = |seconds: i64, altitude: Option<f64>| {
+            let time = TIME + seconds;
+            json!({ "time": time, "longitude": 7, "latitude": 50, "altitude": altitude })
+        };
+        let positions = [
+            position(0, Some(1000.)),
+            position(10, None),
+            position(20, Some(1000.)),
+            position(35, None),
+            position(50, Some(1000.)),
+        ];
+        let record = json!({ "DD1234": positions }).to_string();
+        let radio_id = assert_ok!("DD1234".parse());
+        assert_err!(parse_flight_track(record.as_bytes(), radio_id));
+    }
+
+    #[test]
     fn malformed_records_do_not_panic() {
         let radio_id = assert_ok!("DD1234".parse());
         let record = r#"{"DD1234":[{"time":1798189320,"longitude":7.05,"latitude":50.05,"altitude":900,"ground":300,"enl":12},{"time":1798189321,"longitude":7.06,"latitude":50.05,"altitude":901,"ground":300}]}"#;

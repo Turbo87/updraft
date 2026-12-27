@@ -13,7 +13,7 @@ pub struct TrafficMotion {
     /// The time of the altitude sample on the clock of its source.
     ///
     /// Corrected altitude samples use the GPS time of the device, unwrapped across midnight.
-    /// OGN samples use the Unix time.
+    /// WeGlide Live samples use the Unix time.
     pub gps_time: Option<Duration>,
     pub velocity: Option<Velocity>,
     pub wind: Option<Velocity>,

@@ -3,7 +3,7 @@
 Status: Current behavior
 
 Updraft accepts FLARM `$PFLAA` reports from enabled external devices. These are direct
-reports. It also requests [OGN reports](#ogn-reports) from the internet. The core
+reports. It also requests [WeGlide Live reports](#weglide-live-reports) from the internet. The core
 converts relative reports to absolute targets, stores them by identity, and
 publishes traffic updates. The frontend renders those targets on the map and in
 inspection routes.
@@ -152,24 +152,24 @@ The core publishes one value for each name of a target and for its frequency. An
 [entered value](#entered-values) comes before all received values. For the received values, the
 first source with a value wins:
 
-| Value                        | Sources                                         |
-| ---------------------------- | ----------------------------------------------- |
-| Competition ID, registration | Broadcast identity, aircraft database, OGN name |
-| Pilot, aircraft model        | Broadcast identity, aircraft database           |
-| Frequency                    | Aircraft database                               |
+| Value                        | Sources                                                  |
+| ---------------------------- | -------------------------------------------------------- |
+| Competition ID, registration | Broadcast identity, aircraft database, WeGlide Live name |
+| Pilot, aircraft model        | Broadcast identity, aircraft database                    |
+| Frequency                    | Aircraft database                                        |
 
 The core does not know the pilot from [WeGlide](#data-from-weglide). Only the details show it, for a
 target without another source of a pilot.
 
-OGN sends one name for each target. This is the competition ID, or the registration of a
+WeGlide Live sends one name for each target. This is the competition ID, or the registration of a
 glider without a competition ID. A competition ID in the aircraft database has at most three
-characters. Thus an OGN name with up to three characters is a competition ID, and a longer
+characters. Thus a WeGlide Live name with up to three characters is a competition ID, and a longer
 name is a registration.
 
-The last OGN report sets or removes the OGN name of a target, also while the target uses
-[direct data](#ogn-reports) and also if the position in the report is not newer. If the core
-uses only the name of a report, a changed name publishes the target again without a change of
-its position or its report age.
+The last WeGlide Live report sets or removes the WeGlide Live name of a target, also while the
+target uses [direct data](#weglide-live-reports) and also if the position in the report is not
+newer. If the core uses only the name of a report, a changed name publishes the target again without
+a change of its position or its report age.
 
 Some sources have the same text as the competition ID and as the registration. Such a text
 counts only as the competition ID with up to three characters, else only as the registration.
@@ -177,8 +177,8 @@ counts only as the competition ID with up to three characters, else only as the 
 The short name of a target is its competition ID, else its registration.
 [Navigation](navigation.md), pins, and recent targets show this name, or the ID of a target
 without a name. Recent targets, and a navigation target or a pin without a name in its last
-report, also use the last OGN name of a target that is not in the traffic anymore, and of all
-targets after the pilot turned OGN traffic off.
+report, also use the last WeGlide Live name of a target that is not in the traffic anymore, and of
+all targets after the pilot turned WeGlide Live traffic off.
 
 ## Entered values
 
@@ -207,10 +207,10 @@ publishes no new names of it. An open form then stays open.
 
 Each field of the form shows the entered value, else the received value. An empty field uses the
 received value and shows it as a placeholder. A field with another value than the received one
-shows the received value and its source below: FLARM, FlarmNet, OGN, or WeGlide. The form follows a new
-received value, except in a field that the pilot changed since the form opened. The pilot from
-[WeGlide](#data-from-weglide) is a received value in the form, if no other source has a pilot. The core
-does not store it unless the pilot enters a name.
+shows the received value and its source below: FLARM, FlarmNet, WeGlide Live, or WeGlide. The form
+follows a new received value, except in a field that the pilot changed since the form opened. The
+pilot from [WeGlide](#data-from-weglide) is a received value in the form, if no other source has a
+pilot. The core does not store it unless the pilot enters a name.
 
 The frequency must be at least 118 MHz and less than 137 MHz. The form accepts a decimal comma and
 shows an error for another text.
@@ -275,36 +275,40 @@ each invalid color and entered value.
 
 The records belong to the device and not to the [pilot](pilot.md).
 
-## OGN reports
+## WeGlide Live reports
 
-The core accepts reports from the Open Glider Network (OGN) in addition to the direct
-reports from external devices. An OGN report contains the address, a name, the position, the
-MSL altitude, the track, and the climb. It has no address type, aircraft type, or speed. An
-OGN report and a direct report with the same address are one target.
+The core accepts reports from WeGlide Live in addition to the direct reports from external
+devices. WeGlide Live combines several sources, such as the Open Glider Network (OGN), the GPS of
+phones, ADS-B, and satellite or cellular trackers. A report does not tell the source of its
+position, so Updraft shows "WeGlide Live" as the receiver. A WeGlide Live report contains the
+address, a name, the position, the MSL altitude, the track, and the climb. It has no address type,
+aircraft type, or speed. A WeGlide Live report and a direct report with the same address are one
+target.
 
-The [OGN name](#names) of a target does not depend on the source of its other data. Position,
-altitude, track, ground speed, and climb of a target always come from the same source:
+The [WeGlide Live name](#names) of a target does not depend on the source of its other data.
+Position, altitude, track, ground speed, and climb of a target always come from the same source:
 
 - A direct target keeps its data while its last report is less than five seconds old.
-- After that, an OGN report replaces the data if its position is newer.
+- After that, a WeGlide Live report replaces the data if its position is newer.
 - The next direct report takes over again. A direct report without a position does not
   replace anything.
-- An OGN report replaces the data of an earlier OGN report only if its position is newer.
+- A WeGlide Live report replaces the data of an earlier WeGlide Live report only if its position is
+  newer.
 
-The WeGlide server sends only gliders, so an OGN target is a glider. A known aircraft type
-from an earlier direct report stays. An OGN target has no warning and no ground speed. Updraft
-does not derive a ground speed from OGN positions.
+The WeGlide server sends only gliders, so a WeGlide Live target is a glider. A known aircraft type
+from an earlier direct report stays. A WeGlide Live target has no warning and no ground speed.
+Updraft does not derive a ground speed from WeGlide Live positions.
 
-The age of an OGN position is the difference between the server time of the response and the
+The age of a WeGlide Live position is the difference between the server time of the response and the
 time of the position. It does not depend on the clock of the device. The core ignores a
 report with a position that is at least one hour old, also its name.
 
 The symbol jumps when the source changes. The map does not show the source.
 
-## OGN requests
+## Requests for WeGlide Live reports
 
-The shell requests the reports from the WeGlide Live API. A [setting](settings.md) turns OGN
-traffic off. Each request contains a bounding box:
+The shell requests the reports from the WeGlide Live API. A [setting](settings.md) turns WeGlide
+Live traffic off. Each request contains a bounding box:
 
 - The first box is the visible map plus 5 degrees on each side.
 - The second box covers about 30 km in each direction around the ownship. The shell requests
@@ -316,7 +320,7 @@ second. After Android closes the activity, the shell continues to use the last v
 
 During a [replay](replay.md), the visible map does not select an area, because it shows
 another flight. The requests for normal mode then cover only the second box. The replay
-gets no OGN reports.
+gets no WeGlide Live reports.
 
 The shell sends the requests every 3 seconds, and every 10 seconds while the app is in the
 background. Desktop platforms have no background state. The requests pause while the
@@ -328,7 +332,7 @@ rejects a response without a valid `Date` header, because the position ages need
 time. After a failed request, the known targets stay and become older. The shell logs the first
 failure as a warning and does not notify the pilot. The failure ends when the requests for all boxes
 succeed.
-The [Developer page](settings.md#ogn-requests) shows whether the requests work.
+The [Developer page](settings.md#weglide-live-traffic) shows whether the requests work.
 
 The shell skips a report that it cannot read, for example a report without an altitude, and uses the
 others. If it cannot read any of the reports, the request fails, because the format has probably
@@ -339,8 +343,8 @@ The About page credits the Open Glider Network and WeGlide.
 
 ## WeGlide requests
 
-WeGlide has more data about many gliders than an OGN report. The shell requests the flight of
-today and the pilot of a single glider from the WeGlide Live API:
+WeGlide has more data about many gliders than a WeGlide Live report. The shell requests the flight
+of today and the pilot of a single glider from the WeGlide Live API:
 
 - The flight has the takeoff time, the airfield, the scored distance, and the average speed. A
   glider without a takeoff has no flight.
@@ -351,7 +355,7 @@ The API has no request for the flight and the pilot of one glider. It returns al
 WeGlide is in a bounding box, also a long time after the landing or the last contact. The box covers
 about 30 km in each direction around the last known position of the target, because WeGlide often
 receives no position while a glider flies 10 km to 30 km. The edges move outward to the next 0.1
-degrees, as for the [OGN requests](#ogn-requests).
+degrees, as for the [requests for WeGlide Live reports](#requests-for-weglide-live-reports).
 
 Another request returns the record of one glider with all its positions of today and their
 altitudes, about one for each second. The shell makes a flight track from it:
@@ -362,9 +366,9 @@ altitudes, about one for each second. The shell makes a flight track from it:
   stays within 10 m of each omitted position and of its altitude. Thus a long flight has about 6,000
   positions instead of 30,000, and its circles stay round.
 
-As for the OGN requests, the shell skips a glider or a position that it cannot read, and the request
-fails if it cannot read any of them. A target that the shell cannot read counts as a glider that
-WeGlide does not know. A skipped position is a missing position, so it can cause a gap.
+As for the WeGlide Live reports, the shell skips a glider or a position that it cannot read, and the
+request fails if it cannot read any of them. A target that the shell cannot read counts as a glider
+that WeGlide does not know. A skipped position is a missing position, so it can cause a gap.
 
 The shell keeps the last track for 5 minutes, so that the pilot can open the same details again
 without another request. A record needs up to 0.4 MB of mobile data.
@@ -379,8 +383,8 @@ address of the glider, and data of a pilot.
 
 A new report marks a target as current. A direct target becomes stale five seconds after
 its last report. The core then publishes it once with `stale: true` and without its
-warning. An OGN target does not become stale after five seconds, because OGN positions are
-normally some seconds old when they arrive.
+warning. A WeGlide Live target does not become stale after five seconds, because WeGlide Live
+positions are normally some seconds old when they arrive.
 
 When its position is 60 seconds old, each target becomes old and stale. An old position does
 not show where other aircraft are now, but it still shows where they found lift. The core
@@ -392,10 +396,10 @@ also contains the time of its position on the monotonic clock of the core. This 
 only with a new position, so clients can tell a new position from a repeated publication.
 
 Each published target also counts the changes of its altitude source. The source changes
-between direct and OGN reports, to another reporting device, and to another ownship altitude.
-Such a change can move the altitude by a step, which is not a climb. While the ownship altitude
-is too old for the [climb estimates](#climb-estimates), each altitude of a direct target counts
-as a change, because the movement of the ownship makes it wrong.
+between direct and WeGlide Live reports, to another reporting device, and to another ownship
+altitude. Such a change can move the altitude by a step, which is not a climb. While the ownship
+altitude is too old for the [climb estimates](#climb-estimates), each altitude of a direct target
+counts as a change, because the movement of the ownship makes it wrong.
 
 A newer report before removal replaces the stale target and clears the stale
 state. Tick inputs apply stale and removal transitions.
@@ -447,10 +451,10 @@ boundary. The shared core climb module keeps window history separate from the
 EMA's previous sample, weighted sum, and weight. The EMA normalizes its accumulated
 weight during startup. Both algorithms weight intervals by their duration.
 
-OGN targets use the same estimates, calculated from their altitudes and the times of their
-positions, without energy compensation. The estimates of direct and OGN targets never
+WeGlide Live targets use the same estimates, calculated from their altitudes and the times of their
+positions, without energy compensation. The estimates of direct and WeGlide Live targets never
 share samples, so each change of the source starts new estimates. Until the first estimate,
-an OGN target shows the climb from the report.
+a WeGlide Live target shows the climb from the report.
 
 Missing usable altitude makes the published estimates unavailable without
 refreshing averaging history. Reception gaps through 60 seconds use the altitude
@@ -568,9 +572,9 @@ and cause long frames on slow devices. The distance itself has no limit, because
 distant traffic is also useful. A target that becomes one of these 50 targets immediately shows
 the complete trail. Without an ownship position, the map shows no traffic trails.
 
-The trail contains direct and OGN positions and continues when the source changes. A time of
-more than 20 seconds between two positions is a gap. OGN positions normally arrive every 2 to
-10 seconds. A longer line would cut across a circle, which takes 20 to 30 seconds.
+The trail contains direct and WeGlide Live positions and continues when the source changes. A time
+of more than 20 seconds between two positions is a gap. WeGlide Live positions normally arrive every
+2 to 10 seconds. A longer line would cut across a circle, which takes 20 to 30 seconds.
 
 A [setting](settings.md) turns the trails off or selects their color. By default, the
 colors show climb and sink with the color scale of the vario mode of the own trail. The
@@ -628,10 +632,11 @@ same rules as for the [airspace details](airspace.md#map-and-details).
 
 While the details of a target are open, the map shows its flight track, which contains all positions
 of today. It has the same conditions as the other [data from WeGlide](#data-from-weglide): only for a
-target with an address, only while OGN traffic is on, and never in a [replay](replay.md). Without a
-track, for example without a network, the map shows only the [trail](#trails), and there is no error
-message. The frontend then asks again each minute. A glider without a takeoff has no track, because it
-has only positions on the ground. The track thus waits for the first answer about the flight of today.
+target with an address, only while WeGlide Live traffic is on, and never in a [replay](replay.md).
+Without a track, for example without a network, the map shows only the [trail](#trails), and there
+is no error message. The frontend then asks again each minute. A glider without a takeoff has no
+track, because it has only positions on the ground. The track thus waits for the first answer about
+the flight of today.
 
 The [shell](#weglide-requests) loads the track when the details open. Then the traffic reports of the
 target continue it while the details are open. The frontend uses the server time of the response to
@@ -726,7 +731,7 @@ which shows the direction of flight and the color of a FLARM warning. A
 the competition ID, else the registration, and then the first line of the details header
 below. The second line has the other names of this header and the icon of the receiver. A row does
 not use the pilot from [WeGlide](#data-from-weglide).
-An OGN target also shows the age of its position there, and a stale or unavailable
+A WeGlide Live target also shows the age of its position there, and a stale or unavailable
 target shows it in the caution color. When the position is 60 seconds old, the icon and
 the age are on the right instead of the climb and the altitudes.
 
@@ -750,8 +755,8 @@ scrolled, the header shows only a smaller plate and the first line. While the tr
 loads, and for a target that is not found, the header shows only the ID.
 
 An icon after the names shows the receiver: radio waves for direct reception and a cloud
-for OGN. An OGN target also shows the age of its position there. A stale or unavailable
-target has a crossed-out icon and the age in the caution color.
+for WeGlide Live. A WeGlide Live target also shows the age of its position there. A stale or
+unavailable target has a crossed-out icon and the age in the caution color.
 
 With a FLARM warning, the plate has the color of the symbol on the map: amber for low, orange
 for important, and red for urgent. The header does not name the level, because "Low" next to
@@ -768,7 +773,7 @@ Below the header, the traffic details show these parts:
    selected units.
 7. The [link to WeGlide](#data-from-weglide).
 8. The "Edit data" row for the [entered values](#entered-values).
-9. The receiver, FLARM or OGN, and the ID.
+9. The receiver, FLARM or WeGlide Live, and the ID.
 10. The ["This is me" switch](#own-aircraft).
 
 A value that is not known does not appear. The climb is the average climb with the shared
@@ -789,10 +794,10 @@ during a pause. The age can then be up to 1 s wrong.
 ## Data from WeGlide
 
 The traffic details show data from [WeGlide](#weglide-requests) for a target with an address, while
-OGN traffic is on, and never in a [replay](replay.md). The frontend asks for the data when the details
-open, and then each minute while they are open. The results do not show this data, and the map shows
-only the [flight track](#flight-track) and the takeoff, because Updraft loads the data only for the
-open target.
+WeGlide Live traffic is on, and never in a [replay](replay.md). The frontend asks for the data when
+the details open, and then each minute while they are open. The results do not show this data, and
+the map shows only the [flight track](#flight-track) and the takeoff, because Updraft loads the data
+only for the open target.
 
 The flight of today has the scored distance, the average speed, and the takeoff time with the
 airfield. The time is in the time zone of the device. A glider without a takeoff has no flight. A

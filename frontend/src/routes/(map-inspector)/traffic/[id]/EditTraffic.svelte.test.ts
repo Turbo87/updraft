@@ -64,7 +64,7 @@ it('shows the entered values, else the received values', async () => {
   await row.click();
 
   expect(readFields()).toEqual({
-    'Competition ID': 'XY [AB, OGN: AB]',
+    'Competition ID': 'XY [AB, WeGlide Live: AB]',
     Pilot: 'Jane Doe',
     Registration: 'D-1234 [D-1234]',
     Aircraft: 'LS 8 [LS 8]',

@@ -848,7 +848,7 @@ impl Input for InternalGps {
     }
 }
 
-/// The OGN reports of one server response.
+/// The WeGlide Live reports of one server response.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OgnTraffic {
     /// The time of the response on the clock of the server.
@@ -865,7 +865,7 @@ impl Input for OgnTraffic {
     type Response = ();
 
     fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
-        // A response can arrive after the pilot turned OGN traffic off.
+        // A response can arrive after the pilot turned WeGlide Live traffic off.
         if !core.settings.ogn_traffic {
             return Update::empty();
         }

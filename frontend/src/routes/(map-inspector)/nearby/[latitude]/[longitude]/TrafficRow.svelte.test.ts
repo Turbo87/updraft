@@ -141,9 +141,9 @@ describe('TrafficRow.svelte', () => {
   it.each<[string, Partial<PublishedTrafficTarget>, string, ReturnType<typeof readReceivers>]>([
     ['a direct target', {}, 'Direct reception', { detail: [''], values: [] }],
     [
-      'an OGN target',
+      'a WeGlide Live target',
       { source: 'ogn', positionAgeSeconds: 14 },
-      'OGN',
+      'WeGlide Live',
       { detail: ['14 s'], values: [] },
     ],
     [
@@ -153,9 +153,9 @@ describe('TrafficRow.svelte', () => {
       { detail: ['20 s'], values: [] },
     ],
     [
-      'an old OGN target',
+      'an old WeGlide Live target',
       { source: 'ogn', stale: true, old: true, positionAgeSeconds: 60 },
-      'OGN, Stale',
+      'WeGlide Live, Stale',
       { detail: [], values: ['1 min'] },
     ],
   ])('shows the receiver of %s once', async (_, overrides, name, expected) => {

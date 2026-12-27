@@ -29,7 +29,7 @@ follows a new received value while it is open.
   const SOURCE_NAMES: Record<ValueSource, string> = {
     broadcast: 'FLARM',
     database: 'FlarmNet',
-    ogn: 'OGN',
+    ogn: 'WeGlide Live',
     weglide: 'WeGlide',
   };
 

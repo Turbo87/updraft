@@ -1,5 +1,7 @@
-//! Requests the traffic of the Open Glider Network (OGN) and the flights of single gliders from the
-//! WeGlide Live API.
+//! Requests the traffic in an area and the flights of single gliders from the WeGlide Live API.
+//!
+//! The module has its name from the Open Glider Network (OGN), which is only one of the sources of
+//! this traffic.
 
 mod area;
 pub mod flight;
@@ -175,9 +177,9 @@ impl OgnService {
         let url = format!("{}?format=json&bbox={area}", self.url);
         let response = client.get(url).send().await?.error_for_status()?;
         let date = response.headers().get(reqwest::header::DATE);
-        let date = date.context("OGN response has no `Date` header")?;
+        let date = date.context("WeGlide Live response has no `Date` header")?;
         let server_utc = server_utc(date.to_str()?)?;
-        let message = "OGN response exceeds size limit";
+        let message = "WeGlide Live response exceeds size limit";
         let body = crate::http::read_bounded_body(response, MAX_RESPONSE_BYTES, message).await?;
         let reports = parse_reports(&body)?;
         Ok(OgnTraffic {
@@ -199,8 +201,8 @@ struct RequestConditions {
 impl RequestConditions {
     /// Waits until the next request is due and returns its areas, which are never empty.
     ///
-    /// This also waits while OGN traffic is off, while the network is unavailable, and while
-    /// no area is known. The status shows the reason for such a pause, and its end.
+    /// This also waits while WeGlide Live traffic is off, while the network is unavailable, and
+    /// while no area is known. The status shows the reason for such a pause, and its end.
     async fn wait(&mut self, last_request: Option<Instant>) -> Vec<RequestArea> {
         loop {
             let viewport = *self.viewport.borrow_and_update();
@@ -252,12 +254,12 @@ impl RequestConditions {
     }
 }
 
-/// Sets the visible part of the map, for which the app requests OGN traffic.
+/// Sets the visible part of the map, for which the app requests WeGlide Live traffic.
 ///
 /// # Errors
 ///
 /// Returns an error if `bounds` is not a valid viewport, and during a replay. The map then shows
-/// another area, and a replay has no OGN traffic.
+/// another area, and a replay has no WeGlide Live traffic.
 #[tauri::command]
 pub fn set_traffic_viewport(
     bounds: [f64; 4],

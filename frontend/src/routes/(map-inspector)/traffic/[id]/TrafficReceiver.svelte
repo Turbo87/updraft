@@ -31,7 +31,7 @@ The icon for direct reception is neutral, because the FLARM logo is a trademark.
   } satisfies Record<TrafficSource, { current: string; stale: string }>;
 
   const label = $derived.by(() => {
-    let name = source === 'ogn' ? 'OGN' : m.traffic_source_direct({}, { locale });
+    let name = source === 'ogn' ? 'WeGlide Live' : m.traffic_source_direct({}, { locale });
     return stale ? `${name}, ${m.stale_value({}, { locale })}` : name;
   });
 </script>

@@ -137,7 +137,7 @@
 <Story name="Without terrain data" args={{ client: createClient(null) }} />
 <Story name="Below the terrain" args={{ client: createClient(1380) }} />
 <Story
-  name="OGN target"
+  name="WeGlide Live target"
   args={targetArgs({
     ...target,
     source: 'ogn',

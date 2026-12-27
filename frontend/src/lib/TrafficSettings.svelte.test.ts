@@ -9,7 +9,7 @@ import TrafficSettings from './TrafficSettings.svelte';
 type Props = ComponentProps<typeof TrafficSettings>;
 
 const correction = page.getByRole('group', { name: 'FLARM position correction' });
-const ognTraffic = page.getByRole('group', { name: 'OGN traffic' });
+const ognTraffic = page.getByRole('group', { name: 'WeGlide Live traffic' });
 
 function props(overrides: Partial<Props> = {}): Props {
   return {
@@ -81,7 +81,7 @@ it('changes the mode of the traffic trails and reports a failure', async () => {
     .toHaveTextContent('Could not change the traffic trails.');
 });
 
-it('turns OGN traffic off and reports a failure', async () => {
+it('turns WeGlide Live traffic off and reports a failure', async () => {
   let setOgnTraffic = vi.fn().mockRejectedValue(new Error('driver stopped'));
   await render(TrafficSettings, props({ setOgnTraffic }));
 
@@ -90,5 +90,5 @@ it('turns OGN traffic off and reports a failure', async () => {
   expect(setOgnTraffic).toHaveBeenCalledExactlyOnceWith(false);
   await expect
     .element(page.getByRole('alert'))
-    .toHaveTextContent('Could not change the OGN traffic.');
+    .toHaveTextContent('Could not change the WeGlide Live traffic.');
 });

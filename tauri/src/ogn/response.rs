@@ -71,7 +71,7 @@ pub fn parse_entries<T: DeserializeOwned>(name: &str, entries: &[&RawValue]) -> 
 /// Returns an error for an invalid response, and if none of its reports is readable. A report with
 /// an invalid address or position is readable.
 pub fn parse_reports(bytes: &[u8]) -> Result<Vec<OgnReport>> {
-    let name = "OGN response";
+    let name = "WeGlide Live response";
     let entries: Vec<&RawValue> = parse_json(name, bytes)?;
     let locations: Vec<Location> = parse_entries(name, &entries)?;
     Ok(locations.into_iter().filter_map(Location::report).collect())
@@ -151,18 +151,19 @@ mod tests {
         let unreadable = unreadable.join(",");
         let response = format!("[{unreadable},{readable}]");
         assert_eq!(assert_ok!(parse_reports(response.as_bytes())), expected);
-        let line = "Skipped unreadable entries of the OGN response skipped=6";
+        let line = "Skipped unreadable entries of the WeGlide Live response skipped=6";
         assert!(logs_contain(line));
 
         let error = assert_err!(parse_reports(format!("[{unreadable}]").as_bytes()));
-        assert_eq!(error.to_string(), "OGN response has no readable entry");
+        let message = "WeGlide Live response has no readable entry";
+        assert_eq!(error.to_string(), message);
         assert!(!logs_contain("Jane Doe"));
     }
 
     #[test]
     fn error_does_not_contain_a_value_of_the_response() {
         let error = assert_err!(parse_reports(br#""Jane Doe""#));
-        let expected = "Invalid OGN response at line 1 column 10";
+        let expected = "Invalid WeGlide Live response at line 1 column 10";
         assert_eq!(error.to_string(), expected);
     }
 

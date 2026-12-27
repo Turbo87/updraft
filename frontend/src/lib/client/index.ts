@@ -145,7 +145,7 @@ export type WeatherLayerStatus = {
 };
 export type WeatherLayerSubscription = { close(): Promise<void> };
 /**
- * Whether the requests for OGN traffic work.
+ * Whether the requests for WeGlide Live traffic work.
  *
  * A request cycle covers one or two areas. It fails if the request for one of them fails.
  */
@@ -360,8 +360,8 @@ export interface UpdraftClient {
     onError: (error: unknown) => void,
   ): WeatherLayerSubscription;
   /**
-   * Delivers the status of the OGN requests now and after each change, also during a replay.
-   * Reports registration failures through `onError`.
+   * Delivers the status of the WeGlide Live requests now and after each change, also during a
+   * replay. Reports registration failures through `onError`.
    */
   subscribeOgnStatus(
     onUpdate: (status: OgnStatus) => void,
@@ -391,7 +391,7 @@ export interface UpdraftClient {
     onUpdate: (update: ArrivalUpdate) => void,
     onError: (error: unknown) => void,
   ): ArrivalSubscription;
-  /** Sets the visible part of the map, for which the app requests OGN traffic. */
+  /** Sets the visible part of the map, for which the app requests WeGlide Live traffic. */
   setTrafficViewport(bounds: MapViewport): Promise<void>;
   /**
    * Sets the visible part of a layer in the weather view, or `null` when the view closes. The images

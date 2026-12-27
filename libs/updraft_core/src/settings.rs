@@ -183,7 +183,7 @@ pub struct Settings {
     pub trail_drift_compensation: bool,
     pub relative_altitude_distance: RelativeAltitudeDistance,
     pub traffic_trail_mode: TrafficTrailMode,
-    /// Whether the shell requests traffic from OGN and the core uses it.
+    /// Whether the shell requests traffic from WeGlide Live and the core uses it.
     pub ogn_traffic: bool,
     /// Whether the map advances the ownship symbol between GPS fixes.
     pub ownship_dead_reckoning: bool,

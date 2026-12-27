@@ -222,7 +222,8 @@ struct StoredTrafficTarget {
     position_delay: Duration,
     /// See [`PublishedTrafficTarget::altitude_source_changes`].
     altitude_source_changes: u32,
-    /// The time of an OGN position on the clock of the server, or `None` for a direct report.
+    /// The time of a WeGlide Live position on the clock of the server, or `None` for a direct
+    /// report.
     ogn_utc: Option<UtcInstant>,
     /// The age of the position in minutes, or `None` while the target is not old.
     old_minutes: Option<u64>,
@@ -263,8 +264,8 @@ pub struct TrafficState {
     climbs: BTreeMap<TrafficTargetId, TrafficClimb>,
     broadcast_identities: BTreeMap<TrafficTargetId, FlarmBroadcastIdentity>,
     ogn_names: BTreeMap<TrafficTargetId, String>,
-    /// The OGN names for [`Self::last_known_identity()`]. In contrast to `ogn_names`, they stay
-    /// after a target leaves the traffic and after the pilot turns OGN traffic off.
+    /// The WeGlide Live names for [`Self::last_known_identity()`]. In contrast to `ogn_names`, they
+    /// stay after a target leaves the traffic and after the pilot turns WeGlide Live traffic off.
     last_ogn_names: BTreeMap<TrafficTargetId, String>,
     /// The identities of the own aircraft. Their targets are stored but not published.
     own_ids: BTreeSet<TrafficTargetId>,
@@ -456,11 +457,11 @@ impl TrafficState {
         changes + u32::from(!same)
     }
 
-    /// Uses the name of an OGN report, and its data if it is better than the current data.
+    /// Uses the name of a WeGlide Live report, and its data if it is better than the current data.
     ///
     /// A direct target keeps its data while it is fresh, and while its position is not older
-    /// than the OGN position. The name does not depend on this, because direct reports contain
-    /// no name. A report with a position that is at least one hour old has no effect.
+    /// than the WeGlide Live position. The name does not depend on this, because direct reports
+    /// contain no name. A report with a position that is at least one hour old has no effect.
     ///
     /// `server_utc` is the server time when the report arrived.
     pub fn observe_ogn(
@@ -543,7 +544,7 @@ impl TrafficState {
         changes.upsert(stored);
     }
 
-    /// Removes the OGN targets, and the OGN names of the direct targets.
+    /// Removes the WeGlide Live targets, and the WeGlide Live names of the direct targets.
     pub fn remove_ogn_targets(&mut self) -> TrafficChanges {
         let mut changes = TrafficChanges::default();
         let names = std::mem::take(&mut self.ogn_names);
@@ -628,8 +629,8 @@ impl TrafficState {
         self.received_with_ogn_name(id, database, self.ogn_names.get(&id))
     }
 
-    /// Returns the identity of a target, also with an OGN name that is not in [`Self::identity()`]
-    /// anymore.
+    /// Returns the identity of a target, also with a WeGlide Live name that is not in
+    /// [`Self::identity()`] anymore.
     pub fn last_known_identity(
         &self,
         id: TrafficTargetId,
@@ -795,8 +796,9 @@ pub struct PublishedTrafficTarget {
     pub altitude_msl_meters: Option<f64>,
     /// How often the source of the altitude has changed since the core first received the target.
     ///
-    /// The source changes between direct and OGN reports, to another external device, and to
-    /// another ownship altitude. Each altitude from an outdated ownship altitude is also a change.
+    /// The source changes between direct and WeGlide Live reports, to another external device, and
+    /// to another ownship altitude. Each altitude from an outdated ownship altitude is also a
+    /// change.
     /// The difference between two altitudes with different counts is not a climb.
     pub altitude_source_changes: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -806,7 +808,7 @@ pub struct PublishedTrafficTarget {
     pub track_degrees: Option<f64>,
     /// The ground speed in the last report, or `None` if the report does not contain it.
     ///
-    /// OGN reports never contain it. A stale target keeps its last value.
+    /// WeGlide Live reports never contain it. A stale target keeps its last value.
     pub ground_speed_meters_per_second: Option<f64>,
     pub alarm_level: TrafficAlarmLevel,
     pub stale: bool,
@@ -880,7 +882,7 @@ impl StoredTrafficTarget {
 
     fn update_age(&mut self, at: Timestamp) {
         let position_age = self.position_age(at);
-        // OGN positions are normally some seconds old when they arrive.
+        // WeGlide Live positions are normally some seconds old when they arrive.
         let stale = match self.ogn_utc {
             Some(_) => position_age >= OLD_AFTER,
             None => at.saturating_since(self.observed_at) >= STALE_AFTER,

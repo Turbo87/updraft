@@ -19,7 +19,7 @@ The page for the developer tools. It opens only while developer mode is on.
 
   type Props = {
     settings: Settings;
-    /** The status of the OGN requests, or `null` until the app has reported it. */
+    /** The status of the WeGlide Live requests, or `null` until the app has reported it. */
     ognStatus: OgnStatus | null;
     /** Whether the page shows the button that turns off developer mode. */
     canDisable: boolean;

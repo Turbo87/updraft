@@ -15,15 +15,16 @@ received: ReceivedValues, id: string, source: TrafficSource, position: LatLon, a
 /**
  * How often the source of the altitude has changed since the core first received the target.
  *
- * The source changes between direct and OGN reports, to another external device, and to
- * another ownship altitude. Each altitude from an outdated ownship altitude is also a change.
+ * The source changes between direct and WeGlide Live reports, to another external device, and
+ * to another ownship altitude. Each altitude from an outdated ownship altitude is also a
+ * change.
  * The difference between two altitudes with different counts is not a climb.
  */
 altitudeSourceChanges: number, climb?: ClimbEstimates, trafficType: TrafficType, trackDegrees: number | null, 
 /**
  * The ground speed in the last report, or `None` if the report does not contain it.
  *
- * OGN reports never contain it. A stale target keeps its last value.
+ * WeGlide Live reports never contain it. A stale target keeps its last value.
  */
 groundSpeedMetersPerSecond: number | null, alarmLevel: TrafficAlarmLevel, stale: boolean, 
 /**

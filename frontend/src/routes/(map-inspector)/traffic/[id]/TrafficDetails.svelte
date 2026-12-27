@@ -197,7 +197,7 @@
       <dl>
         <div>
           <dt>{m.traffic_receiver_label()}</dt>
-          <dd>{target.source === 'ogn' ? 'OGN' : 'FLARM'}</dd>
+          <dd>{target.source === 'ogn' ? 'WeGlide Live' : 'FLARM'}</dd>
         </div>
         <div>
           <dt>{m.traffic_id_label()}</dt>

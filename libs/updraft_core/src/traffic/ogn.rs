@@ -2,7 +2,10 @@ use crate::{RadioId, UtcInstant};
 use updraft_geo::LatLon;
 use updraft_units::{Angle, MslAltitude, Speed};
 
-/// One position of an aircraft from the Open Glider Network (OGN).
+/// One position of an aircraft from WeGlide Live.
+///
+/// The type has its name from the Open Glider Network (OGN), which is only one of the sources of
+/// WeGlide Live.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OgnReport {
     pub radio_id: RadioId,

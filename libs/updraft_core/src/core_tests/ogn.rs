@@ -244,7 +244,7 @@ fn ogn_climb_is_reported_until_the_first_average_of_ogn_altitudes() {
     receive(&mut core, 11, vec![report(10, 1_212.)]);
     assert_eq!(average(&core), Speed::from_meters_per_second(3.));
 
-    // The first direct report after the OGN reports starts new averages.
+    // The first direct report after the WeGlide Live reports starts new averages.
     core.apply(Bytes::new(device_id, GGA), at(12_000));
     core.apply(Bytes::new(device_id, PFLAA_A), at(12_000));
     assert_none!(target(&core).climb);

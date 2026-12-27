@@ -33,7 +33,7 @@ pub struct ReceivedValue {
 ///
 /// 1. The broadcast identity
 /// 2. The aircraft database
-/// 3. The name from OGN, which is a competition ID with up to three characters, and a
+/// 3. The name from WeGlide Live, which is a competition ID with up to three characters, and a
 ///    registration if it is longer
 ///
 /// Some sources have the same text as the competition ID and as the registration. Such a text
@@ -70,7 +70,7 @@ impl ReceivedValues {
 
         let broadcast = broadcast.cloned().unwrap_or_default();
         let record = record.cloned().unwrap_or_default();
-        // OGN sends the registration as the name of a glider without a competition ID.
+        // WeGlide Live sends the registration as the name of a glider without a competition ID.
         let ogn_id = ogn_name.filter(|name| has_competition_id_length(name));
         let ogn_registration = ogn_name.filter(|name| !has_competition_id_length(name));
 

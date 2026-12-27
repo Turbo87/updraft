@@ -1,7 +1,7 @@
 <!--
 @component
-Shows whether the requests for OGN traffic work. Without traffic on the map, this tells a failure from
-a pause and from an area without gliders.
+Shows whether the requests for WeGlide Live traffic work. Without traffic on the map, this tells a
+failure from a pause and from an area without gliders.
 -->
 <script lang="ts">
   import type { OgnStatus } from '#lib/client/index.js';

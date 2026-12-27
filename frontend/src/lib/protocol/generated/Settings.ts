@@ -11,7 +11,7 @@ import type { UnitSettings } from "./UnitSettings";
 
 export type Settings = { flarmPositionCorrection: boolean, energyCompensation: boolean, climbAverageMethod: ClimbAverageMethod, hillshadeDirection: HillshadeDirection, trailColorMode: TrailColorMode, trailLength: TrailLength, trailDriftCompensation: boolean, relativeAltitudeDistance: RelativeAltitudeDistance, trafficTrailMode: TrafficTrailMode, 
 /**
- * Whether the shell requests traffic from OGN and the core uses it.
+ * Whether the shell requests traffic from WeGlide Live and the core uses it.
  */
 ognTraffic: boolean, 
 /**

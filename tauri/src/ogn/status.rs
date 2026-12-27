@@ -5,7 +5,7 @@ use tauri::ipc::Channel;
 
 pub type OgnSubscriptions = StatusChannels<OgnStatus>;
 
-/// Shows whether the requests for OGN traffic work.
+/// Shows whether the requests for WeGlide Live traffic work.
 ///
 /// A request cycle covers one or two areas. It fails if the request for one of them fails.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -38,7 +38,7 @@ pub enum RequestState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum PauseReason {
-    /// The pilot turned off OGN traffic.
+    /// The pilot turned off WeGlide Live traffic.
     Disabled,
     /// The platform reports that no network is available.
     NoNetwork,
@@ -65,7 +65,8 @@ pub fn error_text(error: anyhow::Error) -> String {
     }
 }
 
-/// Sends the status of the OGN requests now and after each request cycle, pause, and resumption.
+/// Sends the status of the WeGlide Live requests now and after each request cycle, pause, and
+/// resumption.
 #[tauri::command]
 pub fn subscribe_ogn_status(
     channel: Channel<OgnStatus>,

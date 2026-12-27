@@ -1,4 +1,4 @@
-import type { WeglideTrackPoint } from '#lib/client/index.js';
+import type { WeglideFlightTrack, WeglideTrackPoint } from '#lib/client/index.js';
 import type { FlightTrackLines } from './flight-track.svelte';
 import type { TrafficPositionSample } from './traffic-trail';
 
@@ -15,8 +15,17 @@ const LONG_AGO = 1_000_000;
 
 /** Returns a track that WeGlide sends `now` seconds after the first point. */
 function trackOf(now: number, ...parts: WeglideTrackPoint[][]): FlightTrack {
+  return new FlightTrack(...response(now, parts));
+}
+
+/** Loads the track again, `now` seconds after the first point. */
+function reload(track: FlightTrack, now: number, ...parts: WeglideTrackPoint[][]): void {
+  track.reload(...response(now, parts));
+}
+
+function response(now: number, parts: WeglideTrackPoint[][]): [WeglideFlightTrack, number] {
   let track = { serverUnixMilliseconds: now * 1000, parts };
-  return new FlightTrack(track, now * 1000 + CLOCK_DIFFERENCE);
+  return [track, now * 1000 + CLOCK_DIFFERENCE];
 }
 
 function sample(seconds: number, altitudeMeters = 1000, sourceChanges = 0): TrafficPositionSample {
@@ -134,4 +143,106 @@ it('keeps the route until the next full minute', () => {
   expect(track.route).toBe(route);
   track.extend([sample(660)]);
   expect(track.route.at(-1)?.milliseconds).toBe(660_000);
+});
+
+it('shows late positions after a reload and continues it with the live positions', () => {
+  let track = trackOf(20, [point(0), point(10)]);
+  track.extend([sample(100), sample(110), sample(120)]);
+  expect(summary(track.liveLines)).toEqual([
+    ['gap', 10, 100],
+    [0, 100, 110, 120],
+  ]);
+
+  reload(track, 120, [point(0), point(60), point(110)]);
+  expect(summary(track.recordedLines)).toEqual([[0, 0, 60, 110]]);
+  expect(summary(track.liveLines)).toEqual([['gap', 110, 120]]);
+
+  track.extend([sample(110), sample(120), sample(130)]);
+  expect(summary(track.liveLines)).toEqual([
+    ['gap', 110, 120],
+    [0, 120, 130],
+  ]);
+});
+
+it('keeps the received positions in the gaps of each new record', () => {
+  let track = trackOf(20, [point(0), point(10)]);
+  track.extend([sample(20), sample(30), sample(40), sample(100), sample(110)]);
+
+  reload(track, 100, [point(0), point(20)], [point(90), point(100)]);
+  expect(summary(track.recordedLines)).toEqual([
+    [0, 0, 20],
+    ['gap', 20, 30],
+    [0, 30, 40],
+    ['gap', 40, 90],
+    [0, 90, 100],
+  ]);
+  expect(summary(track.liveLines)).toEqual([['gap', 100, 110]]);
+
+  // The live positions of the last record are in a gap of this one.
+  reload(track, 200, [point(0), point(40)], [point(190), point(200)]);
+  expect(summary(track.recordedLines)).toEqual([
+    [0, 0, 40],
+    ['gap', 40, 100],
+    [0, 100, 110],
+    ['gap', 110, 190],
+    [0, 190, 200],
+  ]);
+  expect(summary(track.liveLines)).toEqual([]);
+});
+
+it('splits the received positions in a gap of the record at their own gaps', () => {
+  let track = trackOf(20, [point(0), point(10)]);
+  track.extend([sample(20), sample(30), sample(100), sample(110), sample(112, 1100, 1)]);
+
+  reload(track, 200, [point(0), point(10)], [point(190), point(200)]);
+  expect(summary(track.recordedLines)).toEqual([
+    [0, 0, 10],
+    ['gap', 10, 20],
+    [0, 20, 30],
+    ['gap', 30, 100],
+    [0, 100, 110],
+    ['gap', 110, 112],
+    ['gap', 112, 190],
+    [0, 190, 200],
+  ]);
+});
+
+it('shows only the new flight after WeGlide starts a new record', () => {
+  let track = trackOf(20, [point(0), point(10)]);
+  track.extend([sample(20), sample(30)]);
+
+  reload(track, 1020, [point(1000), point(1010)]);
+  expect(summary(track.recordedLines)).toEqual([[0, 1000, 1010]]);
+  expect(summary(track.liveLines)).toEqual([]);
+  expect(track.route[0]!.milliseconds).toBe(1_000_000);
+});
+
+it('has the route of the new record after a reload', () => {
+  let points = Array.from({ length: 41 }, (_, index) => point(30 * index));
+  let track = trackOf(620, points.slice(0, 5), points.slice(18, 21));
+  track.extend([sample(1190), sample(1200)]);
+  let read = track.route;
+
+  // The last position is still in the same minute.
+  reload(track, 1200, points);
+  let whole = trackOf(1200, points);
+  expect(track.route).not.toEqual(read);
+  expect(track.route).toEqual(whole.route);
+  expect(track.recordedRouteLines).toEqual(whole.recordedRouteLines);
+  expect(track.liveRouteLines).toEqual(whole.liveRouteLines);
+});
+
+it('uses the clock difference and the time of the last load', () => {
+  let track = trackOf(200, [point(0, 1000), point(100, 1200)]);
+  let shifted = 2_000;
+  let record = {
+    serverUnixMilliseconds: LONG_AGO * 1000,
+    parts: [[point(0, 1000), point(100, 1200)]],
+  };
+  track.reload(record, LONG_AGO * 1000 + CLOCK_DIFFERENCE + shifted);
+
+  expect(track.recordedAltitudes[0]![0]!.milliseconds).toBe(CLOCK_DIFFERENCE + shifted);
+  expect(track.route[0]!.milliseconds).toBe(0);
+  let { properties } = track.recordedLines.features[0]!;
+  expect('strength' in properties && properties.strength.toFixed(2)).toBe('0.80');
 });

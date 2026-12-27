@@ -33,9 +33,12 @@ type TrackPoint = {
   altitudeMeters: number;
 };
 
-/** The positions from WeGlide, with times on the clock of the core. */
+/**
+ * The positions until the end of the last load, with times on the clock of the core. Received positions
+ * can fill the gaps of the WeGlide record.
+ */
 type FlightRecord = {
-  /** The fade counts from this time, so that the lines do not change later. */
+  /** The fade counts from this time, so that the lines do not change until the next load. */
   loadedAt: number;
   /** Add this to a time on the clock of WeGlide for the time on the clock of the core. */
   clockDifference: number;
@@ -56,11 +59,14 @@ export type FlightTrackProperties =
 export type FlightTrackLines = GeoJSON.FeatureCollection<GeoJSON.LineString, FlightTrackProperties>;
 
 /**
- * The positions of a traffic target today. WeGlide knows the positions until the details open, and
- * the traffic reports continue them.
+ * The positions of a traffic target today. WeGlide knows the positions until the last load, and the
+ * traffic reports continue them.
  */
 export class FlightTrack {
   #record: FlightRecord;
+  /** All positions that `extend()` added, with the oldest first. A reload can need them again. */
+  #received: TrafficPositionSample[] = [];
+  /** The received positions after the last recorded one, in the parts between their gaps. */
   #live = $state.raw<TrafficPositionSample[][]>([]);
   /** The part of the route that the live positions do not change. */
   #recordedRoute = $derived.by(() => routePoints(this.#record.parts).slice(0, -OPEN_POINTS));
@@ -71,20 +77,23 @@ export class FlightTrack {
   });
   #lastMinute = $derived(Math.floor(this.#liveRoute.at(-1)!.milliseconds / MINUTE_MILLISECONDS));
 
-  /** The lines of the positions from WeGlide, which stay the same. */
+  /** The lines of the recorded positions, which stay the same until the next load. */
   readonly recordedLines = $derived.by(() => this.#lines(this.#record.parts));
-  /** The lines of the positions from the traffic reports. */
+  /** The lines of the positions from the traffic reports after the last recorded one. */
   readonly liveLines = $derived.by(() => {
     let end = this.#record.parts.at(-1)?.at(-1);
     return this.#lines(this.#live, end);
   });
-  /** The lines of the route that stay the same. The route shows the track without its circles. */
+  /**
+   * The lines of the route that stay the same until the next load. The route shows the track without
+   * its circles.
+   */
   readonly recordedRouteLines = $derived.by(() => routeLines(this.#recordedRoute, 0));
   /** The lines that continue the route to the last position. */
   readonly liveRouteLines = $derived(routeLines(this.#liveRoute, 1));
   /**
-   * The points of the whole route with their Unix time. It changes at most once each minute, because
-   * not each report must move the labels on the route.
+   * The points of the whole route with their Unix time. It changes after a load, and otherwise at
+   * most once each minute, because not each report must move the labels on the route.
    */
   readonly route = $derived.by(() => {
     void this.#lastMinute;
@@ -101,8 +110,9 @@ export class FlightTrack {
   }
 
   /**
-   * The altitudes from WeGlide in the parts between the gaps, with the oldest first. They omit the
-   * altitudes on an almost steady climb, so the time between two of them can be long.
+   * The altitudes until the last load in the parts between the gaps, with the oldest first. WeGlide
+   * does not know the altitudes that `reload()` kept in a gap of the record. The altitudes on an
+   * almost steady climb are omitted, so the time between two of them can be long.
    */
   get recordedAltitudes(): readonly (readonly AltitudeSample[])[] {
     return this.#record.parts;
@@ -113,24 +123,36 @@ export class FlightTrack {
     return [...this.#record.parts, ...this.#live].flat().map(({ coordinates }) => coordinates);
   }
 
+  /**
+   * Replaces the recorded positions with the ones of a new response. `loadedAt` is the current time
+   * on the clock of the core.
+   *
+   * WeGlide can miss positions that Updraft received directly. They stay in the gaps of the new record
+   * and after its end. Earlier positions go away, because WeGlide starts a new record for a new flight.
+   */
+  reload(track: WeglideFlightTrack, loadedAt: number): void {
+    let record = flightRecord(track, loadedAt);
+    let receivedBetween = (start: number, end: number) =>
+      appendSamples(
+        [],
+        this.#received.filter(({ milliseconds }) => milliseconds > start && milliseconds < end),
+      );
+    let parts = record.parts.flatMap((part, index) => {
+      let previous = record.parts[index - 1];
+      if (!previous) return [part];
+      return [...receivedBetween(previous.at(-1)!.milliseconds, part[0]!.milliseconds), part];
+    });
+    this.#record = { ...record, parts };
+    this.#live = receivedBetween(parts.at(-1)!.at(-1)!.milliseconds, Infinity);
+  }
+
   /** Adds the positions that are newer than the track. The oldest sample is first. */
   extend(samples: TrafficPositionSample[]): void {
     let end = (this.#live.at(-1) ?? this.#record.parts.at(-1))?.at(-1)?.milliseconds ?? -Infinity;
     let added = samples.filter(({ milliseconds }) => milliseconds > end);
     if (added.length === 0) return;
-
-    let parts = [...this.#live];
-    for (let sample of added) {
-      let part = parts.at(-1);
-      let last = part?.at(-1);
-      // Another altitude source can change the altitude by a step, which is not a climb.
-      let continues =
-        last?.sourceChanges === sample.sourceChanges &&
-        sample.milliseconds - last.milliseconds <= MAX_LINE_MILLISECONDS;
-      if (part && continues) parts[parts.length - 1] = [...part, sample];
-      else parts.push([sample]);
-    }
-    this.#live = parts;
+    this.#received.push(...added);
+    this.#live = appendSamples(this.#live, added);
   }
 
   /** Returns the lines of the parts, and the gaps between them and after `previous`. */
@@ -163,6 +185,25 @@ function flightRecord(track: WeglideFlightTrack, loadedAt: number): FlightRecord
     })),
   );
   return { loadedAt, clockDifference, parts };
+}
+
+/** Returns the parts with the samples at their end. A gap between two samples starts a new part. */
+function appendSamples(
+  parts: TrafficPositionSample[][],
+  samples: TrafficPositionSample[],
+): TrafficPositionSample[][] {
+  let result = parts.map((part) => [...part]);
+  for (let sample of samples) {
+    let part = result.at(-1);
+    let last = part?.at(-1);
+    // Another altitude source can change the altitude by a step, which is not a climb.
+    let continues =
+      last?.sourceChanges === sample.sourceChanges &&
+      sample.milliseconds - last.milliseconds <= MAX_LINE_MILLISECONDS;
+    if (part && continues) part.push(sample);
+    else result.push([sample]);
+  }
+  return result;
 }
 
 function feature(

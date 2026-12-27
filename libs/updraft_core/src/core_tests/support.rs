@@ -6,8 +6,8 @@ use crate::settings::SettingsSnapshot;
 use crate::topic::{GpsInstruments, Instruments};
 use crate::traffic::{PublishedTrafficTarget, TrafficDelta, TrafficUpdate};
 use crate::{
-    AddExternalDevice, Bugs, ChangeTask, MacCready, NavigationTarget, TaskCommand, TaskPoint,
-    TaskRules, TrailEngineRun, Water,
+    AddExternalDevice, Bugs, ChangeTask, MacCready, NavigationTarget, TaskCommand, TaskId,
+    TaskPoint, TaskRules, TrailEngineRun, Water,
 };
 use claims::{assert_ok, assert_some};
 use updraft_geo::LatLon;
@@ -68,6 +68,12 @@ pub fn device_id(core: &Core, index: usize) -> ExternalDeviceId {
     devices[index].device_id
 }
 
+/// Changes the task of a core whose task has the nil ID.
+pub fn change_task(core: &mut Core, command: TaskCommand, at: Timestamp) {
+    let change = ChangeTask::new(TaskId::default(), command);
+    assert_ok!(core.apply(change, at).response);
+}
+
 /// Adds `target` as the last point of the task.
 pub fn add_task_point(core: &mut Core, target: NavigationTarget, at: Timestamp) {
     let route = core.task.route();
@@ -75,8 +81,7 @@ pub fn add_task_point(core: &mut Core, target: NavigationTarget, at: Timestamp) 
     let mut points = route.points.clone();
     points.push(TaskPoint::new(id, target));
     let rules = TaskRules::default();
-    let change = ChangeTask(TaskCommand::Edit { points, rules });
-    assert_ok!(core.apply(change, at).response);
+    change_task(core, TaskCommand::Edit { points, rules }, at);
 }
 
 pub fn core_with_external_device() -> (Core, ExternalDeviceId) {

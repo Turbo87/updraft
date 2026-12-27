@@ -2,8 +2,8 @@ use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_core::{
     ChangeTask, Core, Effect, GetNavigationTarget, GetRecentTargets, GetTask, NavigationTarget,
     PublishedTask, RestoreTask, RuleSet, SetNavigationTarget, SettingsSnapshot, StartNewFlight,
-    Task, TaskCommand, TaskPoint, TaskProgress, TaskRules, TaskTime, Tick, Timestamp, Topic,
-    TrafficTargetId, TrafficTargetIdType, Update, UtcInstant, UtcTick,
+    Task, TaskCommand, TaskId, TaskPoint, TaskProgress, TaskRules, TaskTime, Tick, Timestamp,
+    Topic, TrafficTargetId, TrafficTargetIdType, Update, UtcInstant, UtcTick,
 };
 
 fn waypoint(name: &str) -> NavigationTarget {
@@ -21,14 +21,14 @@ fn a_task_can_be_edited_selected_and_pinned_independently_of_goto() {
     let at = Timestamp::default();
     add(&mut core, waypoint("Start"));
     assert_err!(
-        core.apply(ChangeTask(TaskCommand::Select { id: 0 }), at)
-            .response
+        core.apply(
+            ChangeTask::new(TaskId::default(), TaskCommand::Select { id: 0 }),
+            at
+        )
+        .response
     );
     add(&mut core, waypoint("Finish"));
-    assert_ok!(
-        core.apply(ChangeTask(TaskCommand::Select { id: 1 }), at)
-            .response
-    );
+    change(&mut core, TaskCommand::Select { id: 1 });
     let task = core.apply(GetTask, at).response;
     assert_some_eq!(task.target, 1);
     assert_ok!(
@@ -106,7 +106,10 @@ fn task(core: &mut Core) -> PublishedTask {
 
 fn change(core: &mut Core, command: TaskCommand) {
     let at = Timestamp::default();
-    assert_ok!(core.apply(ChangeTask(command), at).response);
+    assert_ok!(
+        core.apply(ChangeTask::new(TaskId::default(), command), at)
+            .response
+    );
 }
 
 fn navigation_target(core: &mut Core) -> Option<NavigationTarget> {
@@ -163,7 +166,7 @@ fn the_task_topic_follows_only_changes_of_the_task() {
     let same_leg = emitted_task(fix_with_utc(&mut core, 0., 0.007, Some(3000), 3000));
     assert_none!(same_leg);
     assert_none!(emitted_task(core.apply(Tick, Timestamp::from_millis(3100))));
-    let select = ChangeTask(TaskCommand::Select { id: 2 });
+    let select = ChangeTask::new(TaskId::default(), TaskCommand::Select { id: 2 });
     let selected = emitted_task(core.apply(select, Timestamp::from_millis(3200)));
     assert_some_eq!(assert_some!(selected).target, 2);
 }
@@ -286,7 +289,7 @@ fn manual_selection_does_not_change_progress() {
     fix(&mut core, 0.006, 2000);
     fix(&mut core, 0.02, 3000);
     let progress = task(&mut core).progress;
-    let select = ChangeTask(TaskCommand::Select { id: 0 });
+    let select = ChangeTask::new(TaskId::default(), TaskCommand::Select { id: 0 });
     assert_ok!(core.apply(select, Timestamp::from_millis(3000)).response);
     assert_eq!(task(&mut core).progress, progress);
     fix(&mut core, 0., 4000);
@@ -299,7 +302,7 @@ fn manual_selection_does_not_change_progress() {
 #[test]
 fn a_selected_target_needs_a_new_entry() {
     let mut core = route();
-    let select = ChangeTask(TaskCommand::Select { id: 1 });
+    let select = ChangeTask::new(TaskId::default(), TaskCommand::Select { id: 1 });
     assert_ok!(core.apply(select, Timestamp::default()).response);
     fix(&mut core, 0.02, 1000);
     fix(&mut core, 0.021, 2000);
@@ -350,7 +353,7 @@ fn the_target_follows_a_skipped_point_and_clears_task_navigation_at_the_finish()
     fix(&mut core, 0., 1000);
     fix(&mut core, 0.006, 2000);
     assert_some_eq!(task(&mut core).target, 1);
-    let select = ChangeTask(TaskCommand::Select { id: 2 });
+    let select = ChangeTask::new(TaskId::default(), TaskCommand::Select { id: 2 });
     assert_ok!(core.apply(select, Timestamp::from_millis(2000)).response);
     fix(&mut core, 0.04, 3000);
     let task_at_tp3 = task(&mut core);
@@ -572,7 +575,7 @@ fn only_a_changed_route_gets_the_time_of_the_device_clock() {
         (700, set_points(&[&c]), Some(1_000_700)),
         (800, set_points(&[]), Some(1_000_800)),
     ] {
-        let change = ChangeTask(command.clone());
+        let change = ChangeTask::new(TaskId::default(), command.clone());
         assert_ok!(core.apply(change, Timestamp::from_millis(millis)).response);
         assert_eq!(changed_at(&mut core), expected, "{command:?}");
     }
@@ -591,9 +594,21 @@ fn rejected_change_keeps_the_time_of_the_route() {
 
     let points = vec![TaskPoint::new(0, NavigationTarget::Task)];
     for command in [TaskCommand::Select { id: 9 }, edit(points)] {
-        let change = ChangeTask(command);
+        let change = ChangeTask::new(TaskId::default(), command);
         assert_err!(core.apply(change, Timestamp::default()).response);
         assert_some_eq!(changed_at(&mut core), 1_000);
+    }
+}
+
+#[test]
+fn a_change_of_another_task_has_no_effect() {
+    let mut core = route();
+    let before = task(&mut core);
+    let other_id = TaskId(uuid::Uuid::from_u128(1));
+    for command in [edit(Vec::new()), TaskCommand::Select { id: 1 }] {
+        let change = ChangeTask::new(other_id, command);
+        assert_err!(core.apply(change, Timestamp::default()).response);
+        assert_eq!(task(&mut core), before);
     }
 }
 
@@ -655,7 +670,7 @@ fn an_invalid_point_rejects_all_new_points_and_rules() {
             rule_set: RuleSet::Aat,
             ..Default::default()
         };
-        let change = ChangeTask(TaskCommand::Edit { points, rules });
+        let change = ChangeTask::new(TaskId::default(), TaskCommand::Edit { points, rules });
         assert_err!(core.apply(change, Timestamp::default()).response);
         assert_eq!(task(&mut core), before, "{id}");
     }
@@ -699,7 +714,7 @@ fn a_change_of_only_the_zones_or_the_rules_keeps_the_time_the_progress_and_the_t
     with_rules.zones = RuleSet::Aat.zones();
     for expected in [with_zone, with_rules, before] {
         let Task { points, rules, .. } = expected.route.clone();
-        let command = ChangeTask(TaskCommand::Edit { points, rules });
+        let command = ChangeTask::new(TaskId::default(), TaskCommand::Edit { points, rules });
         let update = core.apply(command, Timestamp::from_millis(5000));
         assert_ok!(update.response);
         assert_some_eq!(emitted_task(update), expected);
@@ -768,9 +783,8 @@ fn restoring_a_route_skips_invalid_points_and_corrects_the_next_id() {
     let mut core = Core::new(SettingsSnapshot::default());
     let restore = RestoreTask(Task {
         points,
-        rules: TaskRules::default(),
-        next_id: 0,
         changed_at: Some(UtcInstant::from_unix_milliseconds(1_000)),
+        ..Default::default()
     });
     core.apply(restore, Timestamp::default());
     let route = task(&mut core).route;
@@ -778,9 +792,9 @@ fn restoring_a_route_skips_invalid_points_and_corrects_the_next_id() {
         route,
         Task {
             points: vec![point(4, waypoint("Start")), point(2, waypoint("Finish"))],
-            rules: TaskRules::default(),
             next_id: 5,
             changed_at: Some(UtcInstant::from_unix_milliseconds(1_000)),
+            ..Default::default()
         }
     );
 }
@@ -817,8 +831,7 @@ fn selecting_a_moved_point_navigates_to_the_task_without_a_recent_target() {
         .map(|point| point.id)
         .collect::<Vec<_>>();
     assert_eq!(ids, [0, 2, 1]);
-    let select = ChangeTask(TaskCommand::Select { id: 2 });
-    assert_ok!(core.apply(select, at).response);
+    change(&mut core, TaskCommand::Select { id: 2 });
     assert_some_eq!(core.apply(GetTask, at).response.target, 2);
     let navigation = core.apply(GetNavigationTarget, at).response;
     assert_some_eq!(navigation, NavigationTarget::Task);
@@ -829,8 +842,7 @@ fn selecting_a_moved_point_navigates_to_the_task_without_a_recent_target() {
 fn removing_all_points_clears_only_task_navigation() {
     let mut core = route();
     let at = Timestamp::default();
-    let select = ChangeTask(TaskCommand::Select { id: 0 });
-    assert_ok!(core.apply(select, at).response);
+    change(&mut core, TaskCommand::Select { id: 0 });
     set_points(&mut core, &[]);
     assert_none!(core.apply(GetNavigationTarget, at).response);
     let mut core = route();

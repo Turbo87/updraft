@@ -1,7 +1,7 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    AirspaceCatalog, BuddyColor, ChangeLoad, ChangeTask, ConnectionSpec, CopySetup, LoadChange,
+    AirspaceCatalog, BuddyColor, ChangeLoad, ConnectionSpec, CopySetup, LoadChange,
     NavigationTarget, PinTarget, ReplaceWaypointCatalog, RestartWithSetup, RuleSet, SetBuddyColor,
     SetNavigationTarget, TaskCommand, TaskRules, UnpinTarget, WaypointCatalog,
 };
@@ -44,8 +44,7 @@ fn core_in_flight() -> Core {
         rule_set: RuleSet::Aat,
         minimum_minutes: assert_ok!(serde_json::from_str("150")),
     };
-    let edit = ChangeTask(TaskCommand::Edit { points, rules });
-    assert_ok!(core.apply(edit, at(0)).response);
+    change_task(&mut core, TaskCommand::Edit { points, rules }, at(0));
     for pin in [waypoint("Pin", 52.), NavigationTarget::Task] {
         assert_ok!(core.apply(PinTarget(pin), at(0)).response);
     }
@@ -173,8 +172,7 @@ fn restart_keeps_the_choices_of_the_pilot() {
             at(0),
         )
         .response;
-    let select = ChangeTask(TaskCommand::Select { id: 1 });
-    assert_ok!(setup.apply(select, at(5_000)).response);
+    change_task(&mut setup, TaskCommand::Select { id: 1 }, at(5_000));
     assert_ok!(setup.apply(UnpinTarget(1), at(5_000)).response);
 
     let mut restarted = setup.apply(RestartWithSetup, at(6_000)).response;
@@ -190,14 +188,12 @@ fn restart_keeps_the_choices_of_the_pilot() {
 fn restart_after_the_removal_of_the_selected_point_targets_the_start() {
     let mut setup = core_in_flight().apply(CopySetup, at(0)).response;
     add_task_point(&mut setup, waypoint("Added", 52.), at(0));
-    let select = ChangeTask(TaskCommand::Select { id: 1 });
-    assert_ok!(setup.apply(select, at(0)).response);
+    change_task(&mut setup, TaskCommand::Select { id: 1 }, at(0));
     let mut points = setup.task.route().points.clone();
     points.remove(1);
     let rules = TaskRules::default();
     for (points, target) in [(points, Some(0)), (Vec::new(), None)] {
-        let change = ChangeTask(TaskCommand::Edit { points, rules });
-        assert_ok!(setup.apply(change, at(0)).response);
+        change_task(&mut setup, TaskCommand::Edit { points, rules }, at(0));
         let restarted = setup.apply(RestartWithSetup, at(0)).response;
         assert_eq!(restarted.task.snapshot().target, target);
     }

@@ -4,6 +4,9 @@ expression: core.task.snapshot()
 ---
 PublishedTask {
     route: Task {
+        id: TaskId(
+            00000000-0000-0000-0000-000000000000,
+        ),
         points: [
             TaskPoint {
                 id: 0,

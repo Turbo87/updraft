@@ -216,8 +216,8 @@ takeoff is provisional. When a provisional takeoff disappears, for example after
 task counts again. An open file never changes its declaration. Navigation always uses the newest task.
 
 - **Time:** the UTC of the last change of the route, from the device clock. An old task is thus visible as
-  old. The declaration has the time of the first fix in the file when a task from an earlier version of
-  Updraft has no time, or when the year is not from 1993 to 2092.
+  old. The declaration has the time of the first fix in the file when Updraft does not know this time, or
+  when the year is not from 1993 to 2092.
 - **Points:** the names and the positions of the start, the turnpoints, and the finish. The IGC
   specification shows words such as `START` before the names. Updraft leaves them out, because other
   recorders do not write them, and programs would show them as a part of the name.

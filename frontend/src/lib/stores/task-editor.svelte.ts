@@ -3,6 +3,7 @@ import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.
 import type { RuleSet } from '#lib/protocol/generated/RuleSet.js';
 import type { Task } from '#lib/protocol/generated/Task.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
+import type { TaskId } from '#lib/protocol/generated/TaskId.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { TaskRules } from '#lib/protocol/generated/TaskRules.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
@@ -40,6 +41,8 @@ class AcceptedSteps {
 }
 
 type QueuedCommand = {
+  /** The task that the pilot saw. The core rejects the command when another one is open. */
+  taskId: TaskId;
   command: TaskCommand;
   /** The steps after this command. */
   steps: Steps;
@@ -342,7 +345,8 @@ export class TaskEditor {
     this.failed = false;
     this.#preview = null;
     let accepted = this.#acceptedSteps;
-    this.#queue.push({ command, steps: this.#steps, accepted, replied: false });
+    let taskId = this.navigation.task.id;
+    this.#queue.push({ taskId, command, steps: this.#steps, accepted, replied: false });
     if (!this.#sent) void this.#sendNext();
   }
 
@@ -355,7 +359,7 @@ export class TaskEditor {
     }
     this.#sent = sent;
     try {
-      await this.client.changeTask(sent.command);
+      await this.client.changeTask(sent.taskId, sent.command);
     } catch (error) {
       if (this.#sent !== sent) return;
       console.warn('The task change was rejected', error);

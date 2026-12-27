@@ -5,7 +5,7 @@ use igcfile::{Policy, Reader, Record};
 use std::hint::black_box;
 use updraft_core::{
     ChangeTask, Core, Fix, GetTask, InternalGps, NavigationTarget, SettingsSnapshot, TaskCommand,
-    TaskPoint, TaskRules, Timestamp, UtcInstant,
+    TaskId, TaskPoint, TaskRules, Timestamp, UtcInstant,
 };
 use updraft_geo::LatLon;
 
@@ -59,9 +59,9 @@ fn replay(fixes: &[(Timestamp, Fix)], task: bool) -> Core {
         });
         let points = points.collect();
         let rules = TaskRules::default();
-        let change = ChangeTask(TaskCommand::Edit { points, rules });
+        let change = ChangeTask::new(TaskId::default(), TaskCommand::Edit { points, rules });
         core.apply(change, start).response.unwrap();
-        let select = ChangeTask(TaskCommand::Select { id: 0 });
+        let select = ChangeTask::new(TaskId::default(), TaskCommand::Select { id: 0 });
         core.apply(select, start).response.unwrap();
     }
     for &(at, fix) in fixes {

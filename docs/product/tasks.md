@@ -17,7 +17,8 @@ order, or remove them. The map displays the route and the [zone](#zones) of each
 editor.
 
 The editor and the map show each change at once, also when the pilot is faster than the core.
-It sends the changes one after the other, in the order of the pilot. When the core
+It sends the changes one after the other, in the order of the pilot. Each change contains the ID of the
+task, so that a late change cannot reach another task. When the core
 rejects a change, the editor drops the later ones. It then shows the task of the
 core again with an error text. When a replay starts or ends, the editor also drops the
 changes that it has not sent yet, because they belong to the other task.
@@ -715,16 +716,17 @@ A waypoint with an [unknown elevation](waypoints.md#unknown-elevations) follows 
 terrain data instead.
 
 The core owns the route, the [rules](#rules), the progress, and the navigation target. The rules are the
-rule set and the minimum time of an assigned area task. The task file stores only the route, the rules,
-and the UTC of the last route change. This is the time of the device
+rule set and the minimum time of an assigned area task. The file `tasks.json` stores only the route, the rules,
+the ID of the task, and the UTC of the last route change. This is the time of the device
 clock when the pilot adds, replaces, moves, or removes a point. The selection of a navigation
 target, a change of only the rules or a [zone](#zone-of-a-point), a restart, and a retry after a failed
-save do not change it. Task files with
-saved progress from earlier versions load as their route. Invalid points are left
+save do not change it. Invalid points are left
 out, and the other points stay. A point with an invalid zone also stays, and it gets the zone of the
 rule set. An invalid rule set becomes Racing with the zones of DAeC SWO, and an invalid minimum time becomes 3
 hours. Updraft logs a warning for each invalid
-value, and the app shows no message. After a restart, the core derives progress from the
+value, and the app shows no message. When Updraft cannot read the file at all, it renames the file to
+`tasks.json.broken` and starts with an empty task. The task file `task.json` of an earlier version is not
+used. After a restart, the core derives progress from the
 restored flight recording. A failed save retains live state and exposes a retry
 action that saves the current route without repeating an edit.
 

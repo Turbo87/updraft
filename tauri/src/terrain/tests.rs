@@ -13,8 +13,8 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::time::timeout;
 use updraft_core::{
     ChangeTask, Core, Fix, GetTask, Instruments, InternalGps, NavigationTarget, PinTarget,
-    SetNavigationTarget, SettingsSnapshot, TaskCommand, TaskPoint, TaskRules, Timestamp, Topic,
-    WaypointCatalog, WaypointSource,
+    SetNavigationTarget, SettingsSnapshot, TaskCommand, TaskId, TaskPoint, TaskRules, Timestamp,
+    Topic, WaypointCatalog, WaypointSource,
 };
 use updraft_geo::LatLon;
 use updraft_units::{EllipsoidAltitude, Length};
@@ -1341,7 +1341,7 @@ async fn free_points_keep_the_first_terrain_elevation() {
     };
     let points = vec![free_point(0, 40.), free_point(1, 41.)];
     let rules = TaskRules::default();
-    let set_points = ChangeTask(TaskCommand::Edit { points, rules });
+    let set_points = ChangeTask::new(TaskId::default(), TaskCommand::Edit { points, rules });
     assert_ok!(assert_ok!(driver.send(set_points).await));
     assert_eq!(elevations().await, [None, None]);
 
@@ -1456,7 +1456,7 @@ async fn waypoint_targets_at_0_meters_use_the_terrain_while_it_is_active() {
         TaskPoint::new(1, free_point),
     ];
     let rules = TaskRules::default();
-    let set_points = ChangeTask(TaskCommand::Edit { points, rules });
+    let set_points = ChangeTask::new(TaskId::default(), TaskCommand::Edit { points, rules });
     assert_ok!(assert_ok!(driver.send(set_points).await));
     for pin in [waypoint.clone(), NavigationTarget::Task] {
         assert_ok!(assert_ok!(driver.send(PinTarget(pin)).await));

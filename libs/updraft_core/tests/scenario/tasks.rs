@@ -1,8 +1,8 @@
 use super::support::core_with_external_device;
 use claims::assert_ok;
 use updraft_core::{
-    Bytes, ChangeTask, Core, Effect, NavigationTarget, SetNavigationTarget, TaskCommand, TaskPoint,
-    TaskRules, Timestamp, Topic,
+    Bytes, ChangeTask, Core, Effect, NavigationTarget, SetNavigationTarget, TaskCommand, TaskId,
+    TaskPoint, TaskRules, Timestamp, Topic,
 };
 
 /// Sets a task with a start, a turnpoint, and a finish on the equator.
@@ -18,7 +18,7 @@ fn set_task(core: &mut Core) {
     });
     let points = points.into();
     let rules = TaskRules::default();
-    let change = ChangeTask(TaskCommand::Edit { points, rules });
+    let change = ChangeTask::new(TaskId::default(), TaskCommand::Edit { points, rules });
     assert_ok!(core.apply(change, Timestamp::default()).response);
 }
 
@@ -28,7 +28,7 @@ fn replayed_nmea_positions_advance_the_task_while_a_goto_remains_selected() {
     set_task(&mut core);
     assert_ok!(
         core.apply(
-            ChangeTask(TaskCommand::Select { id: 0 }),
+            ChangeTask::new(TaskId::default(), TaskCommand::Select { id: 0 }),
             Timestamp::default()
         )
         .response
@@ -98,7 +98,7 @@ fn check_batched_positions(gga: bool, start_seconds: usize) {
     set_task(&mut core);
     assert_ok!(
         core.apply(
-            ChangeTask(TaskCommand::Select { id: 0 }),
+            ChangeTask::new(TaskId::default(), TaskCommand::Select { id: 0 }),
             Timestamp::default()
         )
         .response

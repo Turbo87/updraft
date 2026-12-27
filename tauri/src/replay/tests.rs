@@ -28,7 +28,7 @@ use tauri::http::StatusCode;
 use tauri::test::MockRuntime;
 use updraft_core::{
     AircraftProfiles, Bytes, IgcLogWrite, Qnh, ReplaceFlarmnetDatabase, SetQnh, SettingsSnapshot,
-    Topic,
+    TaskId, Topic,
 };
 use updraft_flarmnet::FlarmnetDatabase;
 use updraft_units::Pressure;
@@ -891,7 +891,7 @@ async fn task_and_targets_of_a_replay_are_not_saved() {
     for (command, arguments) in [
         (
             "change_task",
-            json!({ "command": { "type": "edit", "points": [{ "id": 0, "target": target }], "rules": {} } }),
+            json!({ "taskId": TaskId::default(), "command": { "type": "edit", "points": [{ "id": 0, "target": target }], "rules": {} } }),
         ),
         ("save_task", json!({})),
         ("set_navigation_target", json!({ "target": target })),
@@ -1050,9 +1050,17 @@ async fn assert_seek_gives_the_state_of_the_playback(file_name: &str, flight: &[
         json!({ "id": 2, "target": waypoint("Finish", 51.) }),
     ];
     let command = json!({ "type": "edit", "points": points, "rules": {} });
-    assert_ok!(app.in_mode(0, "change_task", json!({ "command": command })));
+    assert_ok!(app.in_mode(
+        0,
+        "change_task",
+        json!({ "taskId": TaskId::default(), "command": command })
+    ));
     let select = json!({ "type": "select", "id": 1 });
-    assert_ok!(app.in_mode(0, "change_task", json!({ "command": select })));
+    assert_ok!(app.in_mode(
+        0,
+        "change_task",
+        json!({ "taskId": TaskId::default(), "command": select })
+    ));
     let position =
         json!({ "type": "mapPosition", "latitudeDegrees": 50.7, "longitudeDegrees": 6.1 });
     assert_ok!(app.in_mode(0, "pin_target", json!({ "target": position })));
@@ -1178,7 +1186,11 @@ async fn free_point_keeps_its_elevation_after_a_backward_seek_without_terrain() 
         json!({ "type": "mapPosition", "latitudeDegrees": 50.9, "longitudeDegrees": 6.2 });
     let points = [json!({ "id": 0, "target": free_place })];
     let command = json!({ "type": "edit", "points": points, "rules": {} });
-    assert_ok!(app.in_mode(1, "change_task", json!({ "command": command })));
+    assert_ok!(app.in_mode(
+        1,
+        "change_task",
+        json!({ "taskId": TaskId::default(), "command": command })
+    ));
     let terrain = app.app.state::<Arc<Mutex<Terrain>>>().inner().clone();
     assert_ok!(terrain.lock().unwrap().set_enabled(name, false));
 

@@ -7,6 +7,7 @@ import type { TestApp } from './app';
 import { expect } from '@playwright/test';
 
 import { waypointsFixture } from '../../frontend/src/lib/map/waypoint.fixture';
+import { TASK_ID } from '../../frontend/src/lib/task/task.fixture';
 import {
   AAT_RULES,
   AAT_ZONES,
@@ -58,13 +59,13 @@ function approximately(points: TaskPoint[]): unknown[] {
 
 /** Returns the recorded call for a change of the points or of the rules. */
 function edit(points: TaskPoint[], rules = RACING_RULES) {
-  return ['changeTask', { type: 'edit', points, rules }];
+  return ['changeTask', TASK_ID, { type: 'edit', points, rules }];
 }
 
 /** Returns the points of each `edit` command. */
 async function sentPoints(app: TestApp): Promise<TaskPoint[][]> {
   let commands = await app.navigationCommands();
-  return commands.flatMap(([name, command]) =>
+  return commands.flatMap(([name, , command]) =>
     name === 'changeTask' && command.type === 'edit' ? [command.points] : [],
   );
 }
@@ -201,7 +202,7 @@ async function emitTask(
   let target = points[0]?.id ?? null;
   await app.emit({
     topic: 'task',
-    value: { points, rules, nextId: 9, target, progress, zones },
+    value: { id: TASK_ID, points, rules, nextId: 9, target, progress, zones },
   });
 }
 

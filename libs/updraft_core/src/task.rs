@@ -8,6 +8,11 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 pub use zone::{RuleSetZones, Zone, ZoneStyle};
 
+/// The permanent ID of a [`Task`]. The shell creates it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct TaskId(pub uuid::Uuid);
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -57,12 +62,13 @@ impl TaskPoint {
     }
 }
 
-/// The points and the rules of the task, and the time of the last change of the points. The task file
+/// The points and the rules of a task, and the time of the last change of the points. The task file
 /// stores only the fields of this type.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
+    pub id: TaskId,
     #[serde(default)]
     pub points: Vec<TaskPoint>,
     #[serde(default)]
@@ -73,7 +79,7 @@ pub struct Task {
     /// The UTC of the device clock at the last change of the points, in Unix milliseconds. A change of
     /// only the zones or the rules does not count, because the declaration of the task has neither.
     ///
-    /// `None` when it is not known, such as for a task file from an earlier version.
+    /// `None` when it is not known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional, type = "number"))]
     pub changed_at: Option<UtcInstant>,
@@ -291,6 +297,7 @@ impl TaskState {
         match command {
             TaskCommand::Edit { points, rules } => {
                 let mut route = Task {
+                    id: self.route.id,
                     points: Vec::with_capacity(points.len()),
                     rules,
                     next_id: self.route.next_id,

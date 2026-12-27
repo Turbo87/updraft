@@ -1,9 +1,12 @@
 use crate::driver::{DriverHandle, DriverStopped};
+use crate::json_file;
 use crate::modes::CommandMode;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::Manager as _;
-use updraft_core::{ChangeTask, GetTask, RestoreTask, Task, TaskCommand};
+use updraft_core::{ChangeTask, GetTask, RestoreTask, Task, TaskCommand, TaskId};
+use uuid::Uuid;
 
 /// Restores the saved task and manages its file.
 ///
@@ -23,6 +26,13 @@ pub fn set_up<R: tauri::Runtime>(
     Ok(file)
 }
 
+/// The content of the task file.
+#[derive(Deserialize, Serialize)]
+struct StoredTasks {
+    /// The open task, or `None` when the file has no valid one.
+    open: Option<Task>,
+}
+
 pub struct TaskFile {
     path: PathBuf,
     changes: tokio::sync::Mutex<()>,
@@ -31,14 +41,21 @@ pub struct TaskFile {
 impl TaskFile {
     pub fn new(directory: PathBuf) -> Self {
         Self {
-            path: directory.join("task.json"),
+            path: directory.join("tasks.json"),
             changes: Default::default(),
         }
     }
 
-    /// Loads the route without its invalid points and without the invalid zones of the other points.
+    /// Loads the open task without its invalid points and without the invalid zones of the other points.
+    ///
+    /// Without a stored task, this creates an empty one.
     pub fn load(&self) -> Task {
-        crate::json_file::load(&self.path, "task").unwrap_or_default()
+        let stored = json_file::load_or_rename::<StoredTasks>(&self.path, "tasks");
+        let open = stored.and_then(|tasks| tasks.open);
+        open.unwrap_or_else(|| Task {
+            id: TaskId(Uuid::new_v4()),
+            ..Default::default()
+        })
     }
 
     pub fn start(
@@ -68,20 +85,20 @@ impl TaskFile {
     }
 
     pub async fn save(&self, handle: &DriverHandle) -> Result<bool, String> {
-        let task = handle
-            .send(GetTask)
-            .await
-            .map_err(|error| error.to_string())?
-            .route;
+        let task = handle.send(GetTask).await;
+        let task = task.map_err(|error| error.to_string())?;
+        let tasks = StoredTasks {
+            open: Some(task.route),
+        };
         let path = self.path.clone();
         match tauri::async_runtime::spawn_blocking(move || {
-            crate::navigation::save_target_file(path, &task)
+            crate::navigation::save_target_file(path, &tasks)
         })
         .await
         {
             Ok(Ok(())) => Ok(true),
             error => {
-                tracing::warn!(?error, "Could not save task");
+                tracing::warn!(?error, "Could not save tasks");
                 Ok(false)
             }
         }
@@ -90,13 +107,14 @@ impl TaskFile {
 
 #[tauri::command]
 pub async fn change_task(
+    task_id: TaskId,
     command: TaskCommand,
     mode: CommandMode,
     file: tauri::State<'_, Arc<TaskFile>>,
     navigation: tauri::State<'_, crate::navigation::NavigationFile>,
 ) -> Result<bool, String> {
     mode.driver
-        .send(ChangeTask(command))
+        .send(ChangeTask::new(task_id, command))
         .await
         .map_err(|error| error.to_string())?
         .map_err(str::to_owned)?;
@@ -112,7 +130,7 @@ pub async fn save_task(
     persist_mode(&file, &navigation, &mode).await
 }
 
-/// Saves the task of normal mode. An overlay saves nothing, which also counts as a success.
+/// Saves the tasks of normal mode. An overlay saves nothing, which also counts as a success.
 async fn persist_mode(
     file: &TaskFile,
     navigation: &crate::navigation::NavigationFile,
@@ -144,7 +162,7 @@ async fn persist(
 mod tests {
     use super::*;
     use crate::test_support::{invoke, spawn_driver};
-    use claims::{assert_ok, assert_some};
+    use claims::{assert_ok, assert_ok_eq, assert_some};
     use serde_json::json;
     use tauri::Manager;
 
@@ -174,7 +192,7 @@ mod tests {
             assert_ok!(invoke(
                 &app,
                 "change_task",
-                json!({"command":{"type":"edit","points":points,"rules":rules}})
+                json!({"taskId":TaskId::default(),"command":{"type":"edit","points":points,"rules":rules}})
             )),
             json!(true)
         );
@@ -182,19 +200,22 @@ mod tests {
             assert_ok!(invoke(
                 &app,
                 "change_task",
-                json!({"command":{"type":"select","id":1}})
+                json!({"taskId":TaskId::default(),"command":{"type":"select","id":1}})
             )),
             json!(true)
         );
-        let saved = assert_ok!(std::fs::read_to_string(directory.path().join("task.json")));
+        let saved = assert_ok!(std::fs::read_to_string(directory.path().join("tasks.json")));
         let mut saved: serde_json::Value = assert_ok!(serde_json::from_str(&saved));
-        let changed_at = saved.as_object_mut().and_then(|it| it.remove("changedAt"));
+        let changed_at = saved["open"]
+            .as_object_mut()
+            .and_then(|it| it.remove("changedAt"));
         assert_some!(changed_at.and_then(|it| it.as_i64()));
-        assert_eq!(saved, json!({"points":points,"rules":rules,"nextId":2}));
+        let task = json!({"id":TaskId::default(),"points":points,"rules":rules,"nextId":2});
+        assert_eq!(saved, json!({"open":task}));
         zone["r1Meters"] = json!(0.);
         let mut invalid = point(0, "Start");
         invalid["zone"] = zone;
-        let set_points = json!({"command":{"type":"edit","points":[invalid],"rules":rules}});
+        let set_points = json!({"taskId":TaskId::default(),"command":{"type":"edit","points":[invalid],"rules":rules}});
         claims::assert_err!(invoke(&app, "change_task", set_points));
         assert_eq!(app.state::<Arc<TaskFile>>().load().points.len(), 2);
         claims::assert_some_eq!(
@@ -205,7 +226,7 @@ mod tests {
             assert_ok!(invoke(
                 &app,
                 "change_task",
-                json!({"command":{"type":"edit","points":[],"rules":rules}})
+                json!({"taskId":TaskId::default(),"command":{"type":"edit","points":[],"rules":rules}})
             )),
             json!(true)
         );
@@ -218,7 +239,7 @@ mod tests {
             assert_ok!(invoke(
                 &app,
                 "change_task",
-                json!({"command":{"type":"edit","points":[point(0, "Extra")],"rules":rules}})
+                json!({"taskId":TaskId::default(),"command":{"type":"edit","points":[point(0, "Extra")],"rules":rules}})
             )),
             json!(false)
         );
@@ -232,18 +253,34 @@ mod tests {
         assert_some!(unsaved.changed_at);
         assert_eq!(file.load(), unsaved);
         let logs = tracing_test::internal::global_buf().lock().unwrap().clone();
-        assert!(String::from_utf8_lossy(&logs).contains("Could not save task"));
+        assert!(String::from_utf8_lossy(&logs).contains("Could not save tasks"));
     }
 
     #[test]
-    fn a_task_file_with_progress_fields_loads_as_its_route() {
+    #[tracing_test::traced_test]
+    fn a_missing_file_gives_an_empty_task_with_an_id_of_its_own() {
         let directory = assert_ok!(tempfile::tempdir());
         let file = TaskFile::new(directory.path().to_owned());
-        let point = json!({"id":0,"target":{"type":"waypoint","name":"Start","latitudeDegrees":50.,"longitudeDegrees":6.,"elevationMeters":100.}});
-        let saved = json!({"points":[point],"current":0,"status":"completed","nextId":1,"start":{"unixMilliseconds":1000},"finish":{"unixMilliseconds":null},"restartAllowed":false});
-        assert_ok!(std::fs::write(&file.path, saved.to_string()));
-        let route: Task = assert_ok!(serde_json::from_value(json!({"points":[point],"nextId":1})));
-        assert_eq!(file.load(), route);
+        let task = file.load();
+        assert_ne!(task.id, file.load().id);
+        assert_ne!(task.id, TaskId::default());
+        assert_eq!(task.points, []);
+        assert!(!logs_contain("WARN"));
+    }
+
+    #[test]
+    #[tracing_test::traced_test]
+    fn an_unreadable_file_is_renamed_and_not_overwritten() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let file = TaskFile::new(directory.path().to_owned());
+        for content in ["{\"open\":", "5"] {
+            assert_ok!(std::fs::write(&file.path, content));
+            assert_eq!(file.load().points, []);
+            assert!(!file.path.exists());
+            let broken = directory.path().join("tasks.json.broken");
+            assert_ok_eq!(std::fs::read_to_string(broken), content);
+        }
+        assert!(logs_contain("Could not load tasks"));
     }
 
     #[test]
@@ -252,9 +289,12 @@ mod tests {
         let file = TaskFile::new(directory.path().to_owned());
         let point = |id, elevation: serde_json::Value| json!({"id":id,"target":{"type":"waypoint","name":"Start","latitudeDegrees":50.,"longitudeDegrees":6.,"elevationMeters":elevation}});
         let points = [point(0, json!(100.)), point(1, json!("invalid"))];
-        let saved = json!({"points":points,"nextId":"invalid"});
+        let task = |points| json!({"id":TaskId::default(),"points":points});
+        let mut saved = json!({"open":task(points.to_vec())});
+        saved["open"]["nextId"] = json!("invalid");
         assert_ok!(std::fs::write(&file.path, saved.to_string()));
-        let route: Task = assert_ok!(serde_json::from_value(json!({"points":[points[0]]})));
+        let [valid, _] = points;
+        let route: Task = assert_ok!(serde_json::from_value(task(vec![valid])));
         assert_eq!(file.load(), route);
     }
 
@@ -284,7 +324,7 @@ mod tests {
         let points: Vec<_> = points.collect();
         assert_ok!(std::fs::write(
             &file.path,
-            json!({"points":points}).to_string()
+            json!({"open":{"id":TaskId::default(),"points":points}}).to_string()
         ));
 
         let points = file.load().points;
@@ -294,7 +334,7 @@ mod tests {
         for (index, point) in points.iter().enumerate().skip(1) {
             claims::assert_none!(point.zone);
             assert!(logs_contain(&format!(
-                "Ignored an invalid value in task location=points[{index}].zone"
+                "Ignored an invalid value in tasks location=open.points[{index}].zone"
             )));
         }
     }
@@ -306,7 +346,8 @@ mod tests {
         let file = TaskFile::new(directory.path().to_owned());
         let point = json!({"id":0,"target":{"type":"mapPosition","latitudeDegrees":50.,"longitudeDegrees":6.}});
         let load = |rules| {
-            let saved = json!({"points":[point],"rules":rules});
+            let task = json!({"id":TaskId::default(),"points":[point],"rules":rules});
+            let saved = json!({"open":task});
             assert_ok!(std::fs::write(&file.path, saved.to_string()));
             let task = file.load();
             assert_eq!(task.points.len(), 1);
@@ -325,7 +366,7 @@ mod tests {
             (json!(5), "rules", rules("racing", 180)),
         ] {
             assert_eq!(load(stored), expected);
-            let warning = format!("Ignored an invalid value in task location={location} ");
+            let warning = format!("Ignored an invalid value in tasks location=open.{location} ");
             assert!(logs_contain(&warning), "{location}");
         }
     }
@@ -349,18 +390,21 @@ mod tests {
         file.start(handle.clone(), navigation);
         assert_ok!(
             handle
-                .send(ChangeTask(TaskCommand::Edit {
-                    points: vec![updraft_core::TaskPoint::new(
-                        0,
-                        updraft_core::NavigationTarget::Waypoint {
-                            name: "Start".into(),
-                            latitude_degrees: 50.,
-                            longitude_degrees: 6.,
-                            elevation_meters: 100.
-                        }
-                    )],
-                    rules: Default::default(),
-                }))
+                .send(ChangeTask::new(
+                    TaskId::default(),
+                    TaskCommand::Edit {
+                        points: vec![updraft_core::TaskPoint::new(
+                            0,
+                            updraft_core::NavigationTarget::Waypoint {
+                                name: "Start".into(),
+                                latitude_degrees: 50.,
+                                longitude_degrees: 6.,
+                                elevation_meters: 100.
+                            }
+                        )],
+                        rules: Default::default(),
+                    }
+                ))
                 .await
         )
         .unwrap();

@@ -1,12 +1,14 @@
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
+import type { TaskId } from '#lib/protocol/generated/TaskId.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { TaskRules } from '#lib/protocol/generated/TaskRules.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { DAEC_KEYHOLE, RACING_RULES, RACING_ZONES, zoneFixture } from '#lib/task/zones.fixture.js';
+import { publishedTaskFixture, TASK_ID } from '#lib/task/task.fixture.js';
+import { DAEC_KEYHOLE, RACING_RULES, zoneFixture } from '#lib/task/zones.fixture.js';
 import { NavigationStore } from './navigation.svelte';
 import { TaskEditor } from './task-editor.svelte';
 
@@ -32,7 +34,7 @@ function point(id: number) {
 /** Creates an editor for a task that the core published with points of the given IDs. */
 function setup(...ids: number[]) {
   let replies: PromiseWithResolvers<boolean>[] = [];
-  let changeTask = vi.fn<(command: TaskCommand) => Promise<boolean>>(() => {
+  let changeTask = vi.fn<(taskId: TaskId, command: TaskCommand) => Promise<boolean>>(() => {
     let reply = Promise.withResolvers<boolean>();
     replies.push(reply);
     return reply.promise;
@@ -46,14 +48,11 @@ function setup(...ids: number[]) {
   function publishPoints(points: TaskPoint[], rules: TaskRules = RACING_RULES) {
     let topic: Topic = {
       topic: 'task',
-      value: {
+      value: publishedTaskFixture({
         points,
         rules,
         nextId: Math.max(navigation.task.nextId, ...points.map(({ id }) => id + 1)),
-        target: null,
-        progress: { reached: 0, start: null, finish: null },
-        zones: RACING_ZONES,
-      },
+      }),
     };
     navigation.apply(topic);
     editor.apply(topic);
@@ -67,7 +66,7 @@ function setup(...ids: number[]) {
   }
   /** The sent commands, with the IDs of their points. */
   function sent() {
-    return changeTask.mock.calls.map(([command]) =>
+    return changeTask.mock.calls.map(([, command]) =>
       command.type === 'edit' ? command.points.map(({ id }) => id) : command,
     );
   }
@@ -226,7 +225,9 @@ it('moves a point to another place with one command after its previews', () => {
   editor.relocate(point(1), waypoint('Marburg'));
   expect(editor.previewing).toBe(false);
   expect(editor.points).toEqual(moved);
-  expect(changeTask.mock.calls).toEqual([[{ type: 'edit', points: moved, rules: RACING_RULES }]]);
+  expect(changeTask.mock.calls).toEqual([
+    [TASK_ID, { type: 'edit', points: moved, rules: RACING_RULES }],
+  ]);
   expect(editor.lastChange).toEqual({ change: 'relocate', by: 'edit' });
   editor.undo();
   expect(editor.points).toEqual([point(0), point(1), point(2)]);
@@ -260,7 +261,11 @@ it('replaces a waypoint, keeps the ID of its point, and can undo this', () => {
   editor.replace(point(1), waypoint('Marburg'));
   expect(editor.points).toEqual(points);
   expect(editor.lastChange).toEqual({ change: 'replace', by: 'edit' });
-  expect(changeTask).toHaveBeenCalledExactlyOnceWith({ type: 'edit', points, rules: RACING_RULES });
+  expect(changeTask).toHaveBeenCalledExactlyOnceWith(TASK_ID, {
+    type: 'edit',
+    points,
+    rules: RACING_RULES,
+  });
 
   editor.undo();
   expect(editor.points).toEqual([point(0), point(1), point(2)]);
@@ -325,6 +330,7 @@ it('removes the zone of a point that gets another role, until an undo', () => {
   editor.move(point(1), 0);
   expect(withZone()).toEqual([2, 3]);
   expect(changeTask.mock.lastCall).toEqual([
+    TASK_ID,
     { type: 'edit', points: editor.points, rules: RACING_RULES },
   ]);
   editor.undo();
@@ -400,7 +406,9 @@ it('changes the rule set and removes the zones of the points, until an undo', ()
   editor.setRuleSet('aat');
   expect(editor.rules).toEqual(aat);
   expect(withZone()).toEqual([]);
-  expect(changeTask.mock.calls).toEqual([[{ type: 'edit', points: editor.points, rules: aat }]]);
+  expect(changeTask.mock.calls).toEqual([
+    [TASK_ID, { type: 'edit', points: editor.points, rules: aat }],
+  ]);
   expect(editor.lastChange).toEqual({ change: 'ruleSet', by: 'edit' });
 
   editor.undo();
@@ -429,7 +437,7 @@ it('changes the zone of one point and brings back the zone of the rules', () => 
   editor.setZone(points[1], zone);
   expect(zones()).toEqual([first, zone, third]);
   expect(changeTask.mock.calls).toEqual([
-    [{ type: 'edit', points: editor.points, rules: RACING_RULES }],
+    [TASK_ID, { type: 'edit', points: editor.points, rules: RACING_RULES }],
   ]);
   expect(editor.lastChange).toEqual({ change: 'zone', by: 'edit' });
   // The page can pass the point from before the last change.

@@ -30,23 +30,35 @@ impl Input for GetTask {
     }
 }
 
-/// Changes the task.
+/// Changes the open task. The input fails when `task_id` is the ID of another task.
 ///
 /// The task becomes the navigation target when the pilot selects one of its points. Without another
 /// target, it also becomes the target when a change takes it from fewer than two points to at least
 /// two.
 #[derive(Clone, Debug)]
-pub struct ChangeTask(pub crate::TaskCommand);
+pub struct ChangeTask {
+    task_id: crate::TaskId,
+    command: crate::TaskCommand,
+}
+
+impl ChangeTask {
+    pub fn new(task_id: crate::TaskId, command: crate::TaskCommand) -> Self {
+        Self { task_id, command }
+    }
+}
 
 impl Sealed for ChangeTask {}
 
 impl Input for ChangeTask {
     type Response = Result<(), &'static str>;
     fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
-        let select = matches!(self.0, crate::TaskCommand::Select { .. });
+        if self.task_id != core.task.route().id {
+            return Update::empty().with_response(Err("The task is not open"));
+        }
+        let select = matches!(self.command, crate::TaskCommand::Select { .. });
         let had_two_points = core.task.route().points.len() >= 2;
         let utc = core.device_utc_at(at);
-        if let Err(error) = core.task.change(self.0, utc) {
+        if let Err(error) = core.task.change(self.command, utc) {
             return Update::empty().with_response(Err(error));
         }
         // The task has a target only with at least two points, and only until all are reached.

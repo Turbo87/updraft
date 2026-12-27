@@ -3,6 +3,7 @@ use crate::ogn::tests::{response, server};
 use crate::test_support::{invoke, modes, spawn_driver};
 use claims::{
     assert_err, assert_err_eq, assert_ge, assert_none, assert_ok, assert_ok_eq, assert_some,
+    assert_some_eq,
 };
 use serde_json::{Value, json};
 use tauri::Manager as _;
@@ -39,7 +40,8 @@ fn app(url: &str, network: NetworkState) -> tauri::App<tauri::test::MockRuntime>
         .invoke_handler(tauri::generate_handler![
             load_weglide_flight_track,
             load_weglide_glider,
-            load_weglide_picture
+            load_weglide_picture,
+            stored_weglide_flight_track
         ])
         .build(tauri::test::mock_context(tauri::test::noop_assets()));
     assert_ok!(app)
@@ -182,6 +184,19 @@ fn load_track(app: &tauri::App<tauri::test::MockRuntime>, radio_id: &str) -> Res
     )
 }
 
+fn stored_track(app: &tauri::App<tauri::test::MockRuntime>, radio_id: &str) -> Value {
+    let body = json!({ "radioId": radio_id });
+    assert_ok!(invoke(app, "stored_weglide_flight_track", body))
+}
+
+/// Moves the time of the last answer into the past.
+fn make_older(app: &tauri::App<tauri::test::MockRuntime>, age: Duration) {
+    let client = app.state::<WeglideClient>();
+    let mut track = client.last_track.lock().unwrap();
+    let track = assert_some!(track.as_mut());
+    track.loaded = assert_some!(track.loaded.checked_sub(age));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn returns_the_flight_track() {
     let (app, requests) = app_with_server(vec![response(200, DATE, RECORD)]).await;
@@ -197,35 +212,43 @@ async fn returns_the_flight_track() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn loads_a_flight_track_again_only_after_5_minutes() {
-    let responses = vec![response(200, DATE, RECORD); 2];
-    let (app, requests) = app_with_server(responses).await;
-    let load = || assert_ok!(load_track(&app, "DD1234"));
+async fn returns_the_stored_flight_track_with_its_age() {
+    let (app, requests) = app_with_server(vec![response(200, DATE, RECORD)]).await;
+    assert_eq!(stored_track(&app, "DD1234"), Value::Null);
+    let track = assert_ok!(load_track(&app, "DD1234"));
 
-    let track = load();
-    assert_eq!(load()["parts"], track["parts"]);
+    make_older(&app, Duration::from_secs(3600));
+    let stored = stored_track(&app, "DD1234");
+    assert_eq!(stored["track"]["parts"], track["parts"]);
+    // The time of the test is not constant.
+    let age = assert_some!(stored["ageMilliseconds"].as_i64());
+    assert_ge!(age, 3_600_000);
+    let server_time = stored["track"]["serverUnixMilliseconds"].as_i64();
+    assert_some_eq!(server_time, DATE_UNIX_MILLISECONDS + age);
 
-    let client = app.state::<WeglideClient>();
-    let earlier = |track: &mut LoadedTrack| {
-        track.loaded = assert_some!(track.loaded.checked_sub(MAX_TRACK_AGE));
-    };
-    client
-        .last_track
-        .lock()
-        .unwrap()
-        .iter_mut()
-        .for_each(earlier);
-    load();
-    assert_eq!(assert_ok!(requests.await).len(), 2);
+    assert_eq!(stored_track(&app, "DD5678"), Value::Null);
+    make_older(&app, Duration::from_secs(5 * 3600));
+    assert_eq!(stored_track(&app, "DD1234"), Value::Null);
+    assert_eq!(assert_ok!(requests.await).len(), 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn asks_again_for_a_flight_track_without_positions() {
-    let responses = vec![response(200, DATE, r#"{"DD0001":[]}"#); 2];
-    let (app, requests) = app_with_server(responses).await;
+async fn only_an_answer_without_positions_deletes_the_stored_flight_track() {
+    let responses = vec![
+        response(200, DATE, RECORD),
+        response(503, DATE, ""),
+        response(200, DATE, r#"{"DD0001":[]}"#),
+        response(200, DATE, r#"{"DD1234":[]}"#),
+    ];
+    let (app, _requests) = app_with_server(responses).await;
+    assert_ok!(load_track(&app, "DD1234"));
+
+    assert_err!(load_track(&app, "DD1234"));
     assert_ok_eq!(load_track(&app, "DD0001"), Value::Null);
-    assert_ok_eq!(load_track(&app, "DD0001"), Value::Null);
-    assert_eq!(assert_ok!(requests.await).len(), 2);
+    assert_ne!(stored_track(&app, "DD1234"), Value::Null);
+
+    assert_ok_eq!(load_track(&app, "DD1234"), Value::Null);
+    assert_eq!(stored_track(&app, "DD1234"), Value::Null);
 }
 
 #[tokio::test(flavor = "multi_thread")]

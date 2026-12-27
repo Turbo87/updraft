@@ -33,9 +33,8 @@ const MAX_PICTURE_BYTES: usize = 128 * 1024;
 const MAX_RECORD_BYTES: usize = 8 * 1024 * 1024;
 /// A record has up to 0.4 MB with compression, and WeGlide needs up to 5 seconds for it.
 const RECORD_TIMEOUT: Duration = Duration::from_secs(30);
-/// The frontend keeps the received positions for 10 minutes, so they cover the time since the track
-/// was loaded.
-const MAX_TRACK_AGE: Duration = Duration::from_secs(5 * 60);
+/// The frontend shows a track of up to this age while a new one loads.
+const MAX_STORED_AGE: Duration = Duration::from_secs(6 * 60 * 60);
 
 /// What WeGlide knows about a glider today.
 #[derive(Debug, Serialize)]
@@ -75,6 +74,15 @@ pub struct WeglideFlightTrack {
     parts: Vec<Vec<TrackPoint>>,
 }
 
+/// A flight track from an earlier request.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredFlightTrack {
+    /// The time since the response of WeGlide.
+    age_milliseconds: i64,
+    track: WeglideFlightTrack,
+}
+
 /// The track of the last request.
 struct LoadedTrack {
     radio_id: RadioId,
@@ -86,11 +94,15 @@ struct LoadedTrack {
 }
 
 impl LoadedTrack {
-    fn current(&self) -> WeglideFlightTrack {
-        let elapsed = self.loaded.elapsed().as_millis() as i64;
-        WeglideFlightTrack {
-            server_unix_milliseconds: self.server_unix_milliseconds + elapsed,
+    fn current(&self) -> StoredFlightTrack {
+        let age_milliseconds = self.loaded.elapsed().as_millis() as i64;
+        let track = WeglideFlightTrack {
+            server_unix_milliseconds: self.server_unix_milliseconds + age_milliseconds,
             parts: self.parts.clone(),
+        };
+        StoredFlightTrack {
+            age_milliseconds,
+            track,
         }
     }
 }
@@ -144,15 +156,8 @@ impl WeglideClient {
     }
 
     /// Returns the flight track of the glider with this address, or `None` if WeGlide has no
-    /// positions of today. It sends no request if the last track is of this glider and recent.
+    /// positions of today.
     async fn flight_track(&self, radio_id: RadioId) -> Result<Option<WeglideFlightTrack>> {
-        if let Some(track) = &*self.last_track.lock().unwrap()
-            && track.radio_id == radio_id
-            && track.loaded.elapsed() < MAX_TRACK_AGE
-        {
-            return Ok(Some(track.current()));
-        }
-
         let url = format!("{}/{:06X}", self.records_url, radio_id.address());
         let request = self.http.get(url).timeout(RECORD_TIMEOUT);
         let response = request.send().await?.error_for_status()?;
@@ -164,6 +169,8 @@ impl WeglideClient {
         let body = crate::http::read_bounded_body(response, MAX_RECORD_BYTES, message).await?;
         let parts = parse_flight_track(&body, radio_id)?;
         if parts.is_empty() {
+            let mut last_track = self.last_track.lock().unwrap();
+            last_track.take_if(|track| track.radio_id == radio_id);
             return Ok(None);
         }
 
@@ -173,9 +180,16 @@ impl WeglideClient {
             loaded,
             parts,
         };
-        let current = track.current();
+        let current = track.current().track;
         *self.last_track.lock().unwrap() = Some(track);
         Ok(Some(current))
+    }
+
+    /// Returns the last track if it is of this glider and not too old.
+    fn stored_flight_track(&self, radio_id: RadioId) -> Option<StoredFlightTrack> {
+        let track = self.last_track.lock().unwrap();
+        let track = track.as_ref().filter(|track| track.radio_id == radio_id)?;
+        (track.loaded.elapsed() <= MAX_STORED_AGE).then(|| track.current())
     }
 
     async fn get(&self, url: &str, limit: usize, limit_message: &'static str) -> Result<Vec<u8>> {
@@ -292,6 +306,23 @@ pub async fn load_weglide_flight_track(
         tracing::warn!(error, "Could not load a flight track from WeGlide");
         "Could not load the flight track from WeGlide"
     })
+}
+
+/// Returns the flight track of the last request without a new one.
+///
+/// The result is `null` if this request was for another glider or is more than 6 hours old. An answer
+/// without positions also removes the track.
+///
+/// # Errors
+///
+/// Returns an error during a replay, which shows another day.
+#[tauri::command]
+pub async fn stored_weglide_flight_track(
+    radio_id: RadioId,
+    _mode: NormalMode,
+    client: State<'_, WeglideClient>,
+) -> Result<Option<StoredFlightTrack>, &'static str> {
+    Ok(client.stored_flight_track(radio_id))
 }
 
 /// Loads a profile picture as a data URL. `path` is the one from [`load_weglide_glider()`].

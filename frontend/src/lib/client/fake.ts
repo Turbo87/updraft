@@ -48,6 +48,7 @@ import type {
   PositionInspection,
   ReplayProfile,
   SelectedDataFile,
+  StoredFlightTrack,
   StoredIgcLog,
   TerrainStatus,
   TerrainSubscription,
@@ -277,6 +278,10 @@ export class FakeClient implements UpdraftClient {
 
   setWeglideFlightTrack(track: WeglideFlightTrack | null): void {
     this.#weglideFlightTrack = track;
+  }
+
+  async storedWeglideFlightTrack(): Promise<StoredFlightTrack | null> {
+    return null;
   }
 
   /** Returns the path, so a test or a story sets a data URL as the picture of the pilot. */

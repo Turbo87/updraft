@@ -421,6 +421,7 @@ pub fn run() {
             ogn::flight::load_weglide_flight_track,
             ogn::flight::load_weglide_glider,
             ogn::flight::load_weglide_picture,
+            ogn::flight::stored_weglide_flight_track,
             ogn::status::subscribe_ogn_status,
             ogn::status::unsubscribe_ogn_status,
             weather::select_weather_image,

@@ -1,4 +1,9 @@
-import type { UpdraftClient, WeglideFlightTrack, WeglideGlider } from '#lib/client/index.js';
+import type {
+  StoredFlightTrack,
+  UpdraftClient,
+  WeglideFlightTrack,
+  WeglideGlider,
+} from '#lib/client/index.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { RadioId } from '#lib/protocol/generated/RadioId.js';
 
@@ -37,6 +42,7 @@ function positionAt(latitudeDegrees: number): LatLon {
 /** Holds each request open until the test resolves or rejects it. */
 function setup(
   start: { radioId?: RadioId | null; position?: LatLon } = { position: positionAt(50) },
+  storedTrack: StoredFlightTrack | null = null,
 ) {
   let client: UpdraftClient = new FakeClient();
   let requests: [RadioId, number][] = [];
@@ -49,6 +55,8 @@ function setup(
   });
   let loadPicture = vi.spyOn(client, 'loadWeglidePicture');
   let loadTrack = vi.spyOn(client, 'loadWeglideFlightTrack');
+  let loadStoredTrack = vi.spyOn(client, 'storedWeglideFlightTrack');
+  loadStoredTrack.mockResolvedValue(storedTrack);
   let traffic = new TrafficStore();
   type State = { radioId: RadioId | null; position: LatLon | undefined };
   let inputs = $state.raw<State>({ radioId: 'DD1234', position: undefined, ...start });
@@ -67,6 +75,7 @@ function setup(
     data,
     loadPicture,
     loadTrack,
+    loadStoredTrack,
     traffic,
     change(changes: Partial<State>) {
       inputs = { ...inputs, ...changes };
@@ -277,6 +286,7 @@ const LONGER_TRACK = weglideFlightTrack({
 
 it('loads an open flight track again when the answer is 5 minutes old', async () => {
   let { data, loadTrack, respond } = setup();
+  await settle();
   let first = Promise.withResolvers<WeglideFlightTrack | null>();
   loadTrack.mockReturnValueOnce(first.promise);
   vi.advanceTimersByTime(60_000);
@@ -401,6 +411,85 @@ it('ignores a late flight track of the previous target', async () => {
   change({ radioId: 'DD5678' });
   late.resolve(weglideFlightTrack());
   await respond(null);
+  expect(data.flightTrack).toBeNull();
+});
+
+it('shows a stored flight track at once and replaces it with a new one', async () => {
+  let stored = { ageMilliseconds: 5 * 60_000, track: weglideFlightTrack() };
+  let { data, loadTrack, respond } = setup(undefined, stored);
+  let response = Promise.withResolvers<WeglideFlightTrack | null>();
+  loadTrack.mockReturnValue(response.promise);
+  await settle();
+  // The first answer about the takeoff is still missing.
+  expect(data.loading).toBe(true);
+  let track = data.flightTrack!;
+  expect(trackLength(data)).toBe(2);
+  expect(loadTrack).toHaveBeenCalledExactlyOnceWith('DD1234');
+
+  response.resolve(LONGER_TRACK);
+  await settle();
+  expect(data.flightTrack).toBe(track);
+  expect(trackLength(data)).toBe(3);
+  await respond(weglideGlider());
+  expect(data.flightTrack).toBe(track);
+});
+
+it('loads no flight track while the stored one is younger than 5 minutes', async () => {
+  let stored = { ageMilliseconds: 3 * 60_000 + 1, track: weglideFlightTrack() };
+  let { data, loadTrack } = setup(undefined, stored);
+  await settle();
+  expect(data.flightTrack).not.toBeNull();
+  vi.advanceTimersByTime(60_000);
+  expect(loadTrack).not.toHaveBeenCalled();
+
+  vi.advanceTimersByTime(60_000);
+  expect(loadTrack).toHaveBeenCalledExactlyOnceWith('DD1234');
+});
+
+it('keeps an old stored flight track when the request fails', async () => {
+  let stored = { ageMilliseconds: 60 * 60_000, track: weglideFlightTrack() };
+  let { data, loadTrack, respond } = setup(undefined, stored);
+  loadTrack.mockRejectedValue('No network');
+  await respond(null);
+  expect(loadTrack).toHaveBeenCalledOnce();
+  expect(data.flightTrack).not.toBeNull();
+});
+
+it('hides a stored flight track when the glider did not take off', async () => {
+  let stored = { ageMilliseconds: 0, track: weglideFlightTrack() };
+  let { data, respond } = setup(undefined, stored);
+  await settle();
+  expect(data.flightTrack).not.toBeNull();
+
+  await respond(weglideGlider({ flight: null }));
+  expect(data.flightTrack).toBeNull();
+});
+
+it('loads the flight track when the stored one is not available', async () => {
+  let { loadTrack, loadStoredTrack, change } = setup({});
+  loadStoredTrack.mockRejectedValue('Not available in a replay');
+  change({ position: positionAt(50) });
+  await settle();
+  expect(loadTrack).toHaveBeenCalledExactlyOnceWith('DD1234');
+});
+
+it('forgets the stored flight track of the previous target', async () => {
+  let stored = { ageMilliseconds: 0, track: weglideFlightTrack() };
+  let { data, loadTrack, loadStoredTrack, change } = setup(undefined, stored);
+  await settle();
+  let late = Promise.withResolvers<StoredFlightTrack | null>();
+  loadStoredTrack.mockReturnValueOnce(late.promise);
+  change({ radioId: 'DD5678' });
+  expect(loadStoredTrack).toHaveBeenLastCalledWith('DD5678');
+  expect(data.flightTrack).toBeNull();
+
+  loadStoredTrack.mockResolvedValue(null);
+  loadTrack.mockResolvedValue(weglideFlightTrack());
+  change({ radioId: 'DD9ABC' });
+  late.resolve(stored);
+  await settle();
+  // The new track of this target waits for the answer about the takeoff.
+  expect(loadTrack).toHaveBeenCalledExactlyOnceWith('DD9ABC');
   expect(data.flightTrack).toBeNull();
 });
 

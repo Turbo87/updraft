@@ -97,6 +97,7 @@ export type NavigationCommand = Call<
   | 'changeTask'
   | 'openTask'
   | 'openNewTask'
+  | 'copyTask'
   | 'renameTask'
   | 'pinTarget'
   | 'unpinTarget'
@@ -238,6 +239,9 @@ export class FakeClient implements UpdraftClient {
   }
   async openNewTask(): Promise<boolean> {
     return this.#reply(['openNewTask']);
+  }
+  async copyTask(taskId: TaskId): Promise<boolean> {
+    return this.#reply(['copyTask', taskId]);
   }
   async renameTask(taskId: TaskId, name: TaskName | null): Promise<boolean> {
     return this.#reply(['renameTask', taskId, name]);

@@ -348,11 +348,12 @@ it('records navigation commands and replies with queued results without publishi
     await client.changeTask(TASK_ID, { type: 'edit', points: [], rules: RACING_RULES }),
     await client.openTask(TASK_ID),
     await client.openNewTask(),
+    await client.copyTask(TASK_ID),
     await client.renameTask(TASK_ID, 'Task A'),
     await client.saveTask(),
   ];
 
-  expect(replies).toEqual([false, true, true, true, true, true, true, true]);
+  expect(replies).toEqual([false, true, true, true, true, true, true, true, true]);
   expect(client.navigationCommands).toEqual([
     ['pinTarget', target],
     ['unpinTarget', 0],
@@ -360,6 +361,7 @@ it('records navigation commands and replies with queued results without publishi
     ['changeTask', TASK_ID, { type: 'edit', points: [], rules: RACING_RULES }],
     ['openTask', TASK_ID],
     ['openNewTask'],
+    ['copyTask', TASK_ID],
     ['renameTask', TASK_ID, 'Task A'],
     ['saveTask'],
   ]);

@@ -179,6 +179,7 @@ impl TestApp {
                 crate::task::save_task,
                 crate::task::open_task,
                 crate::task::open_new_task,
+                crate::task::copy_task,
                 crate::task::rename_task,
                 crate::pinned_targets::pin_target,
                 crate::pinned_targets::unpin_target,
@@ -943,6 +944,7 @@ async fn replay_rejects_the_commands_for_devices_the_flight_live_traffic_and_oth
         ("set_traffic_viewport", bounds),
         ("open_task", json!({ "taskId": TaskId::default() })),
         ("open_new_task", json!({})),
+        ("copy_task", json!({ "taskId": TaskId::default() })),
         (
             "rename_task",
             json!({ "taskId": TaskId::default(), "name": "Task A" }),

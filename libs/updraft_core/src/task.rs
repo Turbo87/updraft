@@ -82,7 +82,8 @@ pub struct Task {
     #[serde(default)]
     pub next_id: u32,
     /// The UTC of the device clock at the last edit of the points, the zones, or the rules, in Unix
-    /// milliseconds. A new name does not count. `None` when it is not known.
+    /// milliseconds. A new name does not count. A copy starts with its own time. `None` when it is not
+    /// known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional, type = "number"))]
     pub edited_at: Option<UtcInstant>,
@@ -363,6 +364,35 @@ impl TaskState {
             rules: self.route.rules,
             ..Default::default()
         });
+    }
+
+    /// Opens a copy with the ID `copy_id` of a task, which can be the open one.
+    ///
+    /// The copy has the name of [`TaskName::of_copy()`]. `utc` is the time of its last edit and of its
+    /// declaration. The next point becomes the first unreached one.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when no task with a point has this ID.
+    pub fn copy(
+        &mut self,
+        id: TaskId,
+        copy_id: TaskId,
+        utc: Option<UtcInstant>,
+    ) -> Result<(), &'static str> {
+        let tasks = || std::iter::once(&self.route).chain(&self.others);
+        let original = tasks().find(|task| task.id == id && !task.points.is_empty());
+        let original = original.ok_or("Unknown or empty task")?;
+        let used: Vec<_> = tasks().filter_map(|task| task.name.as_ref()).collect();
+        let name = original.name.as_ref().map(|name| name.of_copy(&used));
+        self.replace_open_task(Task {
+            id: copy_id,
+            name,
+            edited_at: utc,
+            declared_at: utc,
+            ..original.clone()
+        });
+        Ok(())
     }
 
     /// Replaces the open task and derives the progress. The earlier one is lost when it has no points.

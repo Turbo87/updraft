@@ -458,6 +458,7 @@ pub fn run() {
             task::change_task,
             task::open_task,
             task::open_new_task,
+            task::copy_task,
             task::rename_task,
             task::save_task,
             pinned_targets::pin_target,

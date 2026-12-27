@@ -753,6 +753,7 @@
     onCoveredArea={setCoveredArea}
     onFocus={raisePage}
     onRename={(name) => taskEditor.rename(id, name)}
+    onCopy={() => taskEditor.copyTask(id)}
     onBack={showTasks}
     onClose={closeEditor}
   />

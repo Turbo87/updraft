@@ -25,6 +25,7 @@ function renderSheet(props: Partial<ComponentProps<typeof TaskDetailsSheet>> = {
     onCoveredArea: () => {},
     onFocus: () => {},
     onRename: () => {},
+    onCopy: () => {},
     onBack: () => {},
     onClose: () => {},
     ...props,
@@ -61,4 +62,26 @@ it('saves the name when the page closes before the pilot leaves the field', asyn
   await field.fill('Task C');
   await unmount();
   expect(onRename).toHaveBeenCalledExactlyOnceWith('Task C');
+});
+
+it('saves the name of a copy that the number made longer than the limit', async () => {
+  let onRename = vi.fn<(name: string | null) => void>();
+  let name = `${'A'.repeat(50)} (2)`;
+  await renderSheet({ onRename, task: otherTaskFixture([AACHEN], { id: 'copy', name }) });
+  await field.click();
+  await userEvent.keyboard('{Backspace}{Enter}');
+  await expect.element(field).not.toHaveFocus();
+  expect(onRename).toHaveBeenCalledOnce();
+  expect(onRename.mock.calls[0][0]).toHaveLength(name.length - 1);
+});
+
+it('saves the name before a copy', async () => {
+  let calls: string[] = [];
+  await renderSheet({
+    onRename: (name) => calls.push(`name ${name}`),
+    onCopy: () => calls.push('copy'),
+  });
+  await field.fill('Task C');
+  await sheet.getByRole('button', { name: 'Copy' }).click();
+  expect(calls).toEqual(['name Task C', 'copy']);
 });

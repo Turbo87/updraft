@@ -346,6 +346,11 @@ export interface UpdraftClient {
   /** Opens a new empty task. Returns false if the app could not save this. It rejects in a replay. */
   openNewTask(): Promise<boolean>;
   /**
+   * Opens a copy of a task. Returns false if the app could not save this. It rejects in a replay and
+   * without a task with a point and with this ID.
+   */
+  copyTask(taskId: TaskId): Promise<boolean>;
+  /**
    * Changes the name of a task, or removes it with `null`. Returns false if the app could not save this.
    * It rejects in a replay, without a task with this ID, and for a name that is empty or has spaces around
    * it.

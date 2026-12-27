@@ -1,10 +1,10 @@
 use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_core::{
-    ChangeTask, Core, Effect, GetNavigationTarget, GetRecentTargets, NavigationTarget, OpenNewTask,
-    OpenTask, OtherTask, PublishedTask, RenameTask, RestoreTasks, RuleSet, SetNavigationTarget,
-    SettingsSnapshot, StartNewFlight, Task, TaskCommand, TaskId, TaskName, TaskPoint, TaskProgress,
-    TaskRules, TaskTime, Tasks, Tick, Timestamp, Topic, TrafficTargetId, TrafficTargetIdType,
-    Update, UtcInstant, UtcTick,
+    ChangeTask, CopyTask, Core, Effect, GetNavigationTarget, GetRecentTargets, NavigationTarget,
+    OpenNewTask, OpenTask, OtherTask, PublishedTask, RenameTask, RestoreTasks, RuleSet,
+    SetNavigationTarget, SettingsSnapshot, StartNewFlight, Task, TaskCommand, TaskId, TaskName,
+    TaskPoint, TaskProgress, TaskRules, TaskTime, Tasks, Tick, Timestamp, Topic, TrafficTargetId,
+    TrafficTargetIdType, Update, UtcInstant, UtcTick,
 };
 
 fn waypoint(name: &str) -> NavigationTarget {
@@ -1234,4 +1234,82 @@ fn a_name_stays_after_an_edit_and_a_new_task_has_none() {
     let new_id = TaskId(uuid::Uuid::from_u128(2));
     core.apply(OpenNewTask(new_id), Timestamp::default());
     assert_none!(task(&mut core).route.name);
+}
+
+/// Copies a task and returns the ID of the copy.
+fn copy(core: &mut Core, id: TaskId, copy_id: u128) -> TaskId {
+    let copy_id = TaskId(uuid::Uuid::from_u128(copy_id));
+    let update = core.apply(CopyTask { id, copy_id }, Timestamp::default());
+    assert_ok!(update.response);
+    let topic = Effect::Emit(Topic::OtherTasks(others(core)));
+    assert!(update.effects.contains(&topic));
+    copy_id
+}
+
+#[test]
+fn a_copy_opens_and_has_the_time_of_the_copy() {
+    let mut core = two_tasks();
+    rename(&mut core, TaskId::default(), Some(name("Task A")));
+    set_clock(&mut core, 1_000);
+    set_points(&mut core, &[1, 0]);
+    let original = task(&mut core).route;
+    open(&mut core, OTHER_ID);
+    let open = task(&mut core).route;
+    set_clock(&mut core, 2_000);
+
+    let copy_id = copy(&mut core, original.id, 2);
+    let time = Some(UtcInstant::from_unix_milliseconds(2_000));
+    let expected = Task {
+        id: copy_id,
+        name: Some(name("Task A (2)")),
+        edited_at: time,
+        declared_at: time,
+        ..original.clone()
+    };
+    assert_eq!(task(&mut core).route, expected);
+    let others: Vec<_> = others(&core).into_iter().map(|it| it.task).collect();
+    assert_eq!(others, [original, open]);
+}
+
+#[test]
+fn a_copy_of_the_open_task_targets_the_first_unreached_point_and_a_goto_stays() {
+    let mut core = two_tasks();
+    change(&mut core, TaskCommand::Select { id: 2 });
+    copy(&mut core, TaskId::default(), 2);
+    assert_some_eq!(task(&mut core).target, 0);
+    assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
+
+    let goto = SetNavigationTarget(Some(waypoint("Elsewhere")));
+    assert_ok!(core.apply(goto, Timestamp::default()).response);
+    copy(&mut core, OTHER_ID, 3);
+    assert_some_eq!(navigation_target(&mut core), waypoint("Elsewhere"));
+}
+
+#[test]
+fn a_copy_gets_the_lowest_number_that_no_task_has() {
+    let mut core = two_tasks();
+    rename(&mut core, TaskId::default(), Some(name("Task A")));
+    let second = copy(&mut core, TaskId::default(), 2);
+    assert_some_eq!(task(&mut core).route.name, name("Task A (2)"));
+    copy(&mut core, second, 3);
+    assert_some_eq!(task(&mut core).route.name, name("Task A (3)"));
+    rename(&mut core, second, Some(name("Task B")));
+    copy(&mut core, TaskId::default(), 4);
+    assert_some_eq!(task(&mut core).route.name, name("Task A (2)"));
+
+    copy(&mut core, OTHER_ID, 5);
+    assert_none!(task(&mut core).route.name);
+}
+
+#[test]
+fn an_unknown_and_an_empty_task_have_no_copy() {
+    let mut core = two_tasks();
+    set_points(&mut core, &[]);
+    let before = (task(&mut core), others(&core));
+    let copy_id = TaskId(uuid::Uuid::from_u128(2));
+    for id in [TaskId::default(), copy_id] {
+        let copy = CopyTask { id, copy_id };
+        assert_err!(core.apply(copy, Timestamp::default()).response);
+    }
+    assert_eq!((task(&mut core), others(&core)), before);
 }

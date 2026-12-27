@@ -43,9 +43,11 @@ function setup(...ids: number[]) {
   let changeTask = vi.fn<(taskId: TaskId, command: TaskCommand) => Promise<boolean>>(waitForReply);
   let openTask = vi.fn<(taskId: TaskId) => Promise<boolean>>(waitForReply);
   let openNewTask = vi.fn<() => Promise<boolean>>(waitForReply);
+  let copyTask = vi.fn<(taskId: TaskId) => Promise<boolean>>(waitForReply);
   let renameTask = vi.fn<(taskId: TaskId, name: TaskName | null) => Promise<boolean>>(waitForReply);
   let navigation = new NavigationStore();
-  let editor = new TaskEditor({ changeTask, openTask, openNewTask, renameTask }, navigation);
+  let client = { changeTask, openTask, openNewTask, copyTask, renameTask };
+  let editor = new TaskEditor(client, navigation);
 
   function publish(...ids: number[]) {
     publishPoints(ids.map(point));
@@ -85,6 +87,7 @@ function setup(...ids: number[]) {
   publish(...ids);
   return {
     changeTask,
+    copyTask,
     editor,
     navigation,
     openNewTask,
@@ -877,4 +880,24 @@ it('does not rename a task while another one opens', async () => {
   publishOther(2);
   expect(shown()).toEqual([2]);
   expect(renameTask).not.toHaveBeenCalled();
+});
+
+it('copies a task with its new name after the earlier edits, and opens the copy', async () => {
+  let { copyTask, editor, publish, publishOther, renameTask, reply, shown } = setup(0, 1, 2);
+
+  editor.remove(point(0));
+  editor.rename(TASK_ID, 'Task A');
+  editor.copyTask(TASK_ID);
+  expect(editor.switching).toBe(true);
+  await reply();
+  publish(1, 2);
+  expect(renameTask).toHaveBeenCalledOnce();
+  expect(copyTask).not.toHaveBeenCalled();
+  await reply();
+  expect(copyTask).toHaveBeenCalledExactlyOnceWith(TASK_ID);
+
+  publishOther(1, 2);
+  expect(editor.switching).toBe(false);
+  expect(shown()).toEqual([1, 2]);
+  expect(editor.hasSteps).toBe(false);
 });

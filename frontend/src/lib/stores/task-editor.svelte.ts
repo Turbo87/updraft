@@ -42,7 +42,8 @@ class AcceptedSteps {
   current = $state.raw(NO_STEPS);
 }
 
-type SwitchCommand = { type: 'openTask'; id: TaskId } | { type: 'openNewTask' };
+type SwitchCommand =
+  { type: 'openTask'; id: TaskId } | { type: 'openNewTask' } | { type: 'copyTask'; id: TaskId };
 type RenameCommand = { type: 'rename'; id: TaskId; name: TaskName | null };
 
 type QueuedCommand = {
@@ -101,7 +102,10 @@ export class TaskEditor {
   #acceptedSteps = $state.raw(this.#normalSteps);
 
   constructor(
-    private client: Pick<UpdraftClient, 'changeTask' | 'openTask' | 'openNewTask' | 'renameTask'>,
+    private client: Pick<
+      UpdraftClient,
+      'changeTask' | 'openTask' | 'openNewTask' | 'copyTask' | 'renameTask'
+    >,
     private navigation: NavigationStore,
   ) {}
 
@@ -115,7 +119,7 @@ export class TaskEditor {
     return this.#task.rules;
   }
 
-  /** Whether `openTask()` or `openNewTask()` waits for the core. All edits are then without effect. */
+  /** Whether `openTask()`, `openNewTask()`, or `copyTask()` waits for the core. All edits are then without effect. */
   get switching(): boolean {
     return this.#switching;
   }
@@ -169,6 +173,11 @@ export class TaskEditor {
   /** Opens a new empty task in the same way as `openTask()`. */
   openNewTask(): void {
     this.#switchTask({ type: 'openNewTask' });
+  }
+
+  /** Opens a copy of a task, which can be the open one, in the same way as `openTask()`. */
+  copyTask(id: TaskId): void {
+    this.#switchTask({ type: 'copyTask', id });
   }
 
   /**
@@ -425,10 +434,18 @@ export class TaskEditor {
   }
 
   #execute({ taskId, command }: QueuedCommand): Promise<boolean> {
-    if (command.type === 'openTask') return this.client.openTask(command.id);
-    if (command.type === 'openNewTask') return this.client.openNewTask();
-    if (command.type === 'rename') return this.client.renameTask(command.id, command.name);
-    return this.client.changeTask(taskId, command);
+    switch (command.type) {
+      case 'openTask':
+        return this.client.openTask(command.id);
+      case 'openNewTask':
+        return this.client.openNewTask();
+      case 'copyTask':
+        return this.client.copyTask(command.id);
+      case 'rename':
+        return this.client.renameTask(command.id, command.name);
+      default:
+        return this.client.changeTask(taskId, command);
+    }
   }
 
   /** Sends the next command if the core has replied to the last one and published its result. */

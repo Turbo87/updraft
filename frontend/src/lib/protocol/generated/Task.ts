@@ -18,7 +18,8 @@ name?: TaskName, points: Array<TaskPoint>, rules: TaskRules,
 nextId: number, 
 /**
  * The UTC of the device clock at the last edit of the points, the zones, or the rules, in Unix
- * milliseconds. A new name does not count. `None` when it is not known.
+ * milliseconds. A new name does not count. A copy starts with its own time. `None` when it is not
+ * known.
  */
 editedAt?: number, 
 /**

@@ -1326,6 +1326,31 @@ test('opens a task from an empty one and ends the add mode', async ({ page, app 
   await expect(taskSheet(page).getByRole('button', { name: 'Rules' })).toBeInViewport();
 });
 
+test('names and copies the open task, and shows the points of the copy', async ({ page, app }) => {
+  await openEditor(page, app, REGIONAL_TASK);
+  await page.waitForTimeout(600);
+  await taskSheet(page).getByRole('button', { name: 'Tasks' }).click();
+  await page.waitForTimeout(600);
+  await taskListSheet(page).getByRole('button', { name: /^Edit/ }).click();
+  let sheet = page.getByRole('region', { name: 'Edit task', exact: true });
+  await sheet.getByRole('textbox', { name: 'Name' }).fill('Task A');
+  await sheet.getByRole('button', { name: 'Copy' }).click();
+  await expect
+    .poll(() => app.navigationCommands())
+    .toEqual([
+      ['renameTask', TASK_ID, 'Task A'],
+      ['copyTask', TASK_ID],
+    ]);
+  // The page stays until the core publishes the copy.
+  await expect(sheet).toBeVisible();
+
+  await emitTask(app, REGIONAL_TASK, { id: 'copy', name: 'Task A (2)' });
+  await emitOtherTasks(app, { [TASK_ID]: REGIONAL_TASK });
+  let heading = taskSheet(page).getByRole('heading', { level: 1 });
+  await expect(heading).toHaveText(/^Task A \(2\)/);
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
+});
+
 test('opens a new task instead of a named task that lost its points', async ({ page, app }) => {
   await openAddMode(page, app);
   await emitTask(app, [], { name: 'Task A' });

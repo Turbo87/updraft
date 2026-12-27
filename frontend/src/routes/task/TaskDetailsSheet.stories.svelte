@@ -22,6 +22,7 @@
       onCoveredArea: () => {},
       onFocus: () => {},
       onRename: () => {},
+      onCopy: () => {},
       onBack: () => {},
       onClose: () => {},
     },

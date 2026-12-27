@@ -942,6 +942,7 @@
   "task_name": "Name",
   "task_edit": "Edit task",
   "task_edit_named": "Edit {name}",
+  "task_copy": "Copy",
   "task_remove": "Remove",
   "task_start": "Start",
   "task_finish": "Finish",

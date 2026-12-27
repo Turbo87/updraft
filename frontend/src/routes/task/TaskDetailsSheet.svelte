@@ -1,7 +1,7 @@
 <!--
 @component
-The page of one task in the list, on which the pilot gives it a name. It replaces `TaskListSheet` while it
-is open.
+The page of one task in the list, on which the pilot gives it a name or copies it. It replaces
+`TaskListSheet` while it is open.
 -->
 
 <script lang="ts">
@@ -13,6 +13,7 @@ is open.
 
   import { onDestroy, untrack } from 'svelte';
 
+  import Button from '#lib/Button.svelte';
   import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
@@ -42,6 +43,8 @@ is open.
     onFocus: () => void;
     /** Receives the new name, or `null` when the pilot removed it. */
     onRename: (name: TaskName | null) => void;
+    /** Opens a copy of the task. A changed name comes before this. */
+    onCopy: () => void;
     /** Returns to the list. */
     onBack: () => void;
     onClose: () => void;
@@ -59,6 +62,7 @@ is open.
     onCoveredArea,
     onFocus,
     onRename,
+    onCopy,
     onBack,
     onClose,
   }: Props = $props();
@@ -103,8 +107,11 @@ is open.
 
   <FailureNotice {rejected} {onSave} {saving} />
   <div class="details">
-    <!-- The form makes Enter leave the field. This saves the name and closes the keyboard. -->
-    <form bind:this={form} onsubmit={leaveField}>
+    <!--
+      The form makes Enter leave the field. This saves the name and closes the keyboard. The number of a copy can
+      make the name longer than `maxlength`, and the validation of the browser would then stop Enter.
+    -->
+    <form bind:this={form} novalidate onsubmit={leaveField}>
       <TextField
         label={m.task_name()}
         autocomplete="off"
@@ -117,6 +124,12 @@ is open.
       />
     </form>
     <TaskSummary {task} {active} {distanceUnit} {now} />
+    <div class="buttons">
+      <Button variant="secondary" onclick={onCopy}>
+        <span class="i-mdi-content-copy" aria-hidden="true"></span>
+        {m.task_copy()}
+      </Button>
+    </div>
   </div>
 </MapSheet>
 
@@ -133,5 +146,14 @@ is open.
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
     padding: var(--space-3) var(--space-4) var(--space-4);
+  }
+
+  .buttons {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .buttons span {
+    font-size: 1.5rem;
   }
 </style>

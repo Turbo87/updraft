@@ -96,6 +96,9 @@ export class TauriClient implements UpdraftClient {
   openNewTask(): Promise<boolean> {
     return this.#invoke('open_new_task');
   }
+  copyTask(taskId: TaskId): Promise<boolean> {
+    return this.#invoke('copy_task', { taskId });
+  }
   renameTask(taskId: TaskId, name: TaskName | null): Promise<boolean> {
     return this.#invoke('rename_task', { taskId, name });
   }

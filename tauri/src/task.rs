@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::Manager as _;
 use updraft_core::{
-    ChangeTask, GetTasks, OpenNewTask, OpenTask, RenameTask, RestoreTasks, Task, TaskCommand,
-    TaskId, TaskName, Tasks,
+    ChangeTask, CopyTask, GetTasks, OpenNewTask, OpenTask, RenameTask, RestoreTasks, Task,
+    TaskCommand, TaskId, TaskName, Tasks,
 };
 use uuid::Uuid;
 
@@ -163,6 +163,28 @@ pub async fn open_new_task(
     persist(&file, &navigation, &mode.driver).await
 }
 
+/// Opens a copy of a task. Returns `false` when the app could not save this.
+///
+/// # Errors
+///
+/// Returns an error in a replay, when there is no task with a point and with this ID, or when the driver
+/// stopped.
+#[tauri::command]
+pub async fn copy_task(
+    task_id: TaskId,
+    mode: NormalMode,
+    file: tauri::State<'_, Arc<TaskFile>>,
+    navigation: tauri::State<'_, crate::navigation::NavigationFile>,
+) -> Result<bool, String> {
+    let copy = CopyTask {
+        id: task_id,
+        copy_id: new_id(),
+    };
+    let copied = mode.driver.send(copy).await;
+    copied.map_err(|error| error.to_string())??;
+    persist(&file, &navigation, &mode.driver).await
+}
+
 /// Changes the name of a task, or removes it without a `name`. Returns `false` when the app could not save
 /// this.
 ///
@@ -238,6 +260,7 @@ mod tests {
                 change_task,
                 open_task,
                 open_new_task,
+                copy_task,
                 rename_task,
                 save_task
             ])
@@ -360,6 +383,31 @@ mod tests {
         assert_eq!(tasks.open.id, first.id);
         assert_eq!(tasks.others, []);
         claims::assert_some_eq!(navigation.load(), updraft_core::NavigationTarget::Task);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_command_opens_and_saves_a_copy() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let driver = spawn_driver(
+            Default::default(),
+            updraft_core::AirspaceState::none_at_startup(),
+        );
+        let file = TaskFile::new(directory.path().to_owned());
+        let point = json!({"id":0,"target":{"type":"mapPosition","latitudeDegrees":50.,"longitudeDegrees":6.}});
+        let id = TaskId(Uuid::from_u128(1));
+        let stored = json!({"open":{"id":id,"name":"Task A","points":[point],"nextId":1}});
+        assert_ok!(std::fs::write(&file.path, stored.to_string()));
+        let original = file.load().open;
+        assert_ok!(driver.send(RestoreTasks(file.load())).await);
+        let app = task_app(directory.path(), &driver);
+
+        assert_ok_eq!(invoke(&app, "copy_task", json!({"taskId":id})), json!(true));
+        let tasks = file.load();
+        assert_ne!(tasks.open.id, id);
+        assert_eq!(json!(tasks.open.name), json!("Task A (2)"));
+        assert_eq!(tasks.open.points, original.points);
+        assert_eq!(tasks.others, [original]);
+        claims::assert_err!(invoke(&app, "copy_task", json!({"taskId":new_id()})));
     }
 
     #[tokio::test(flavor = "multi_thread")]

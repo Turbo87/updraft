@@ -208,6 +208,21 @@ The name has no [undo step](#undo-and-redo). An empty task has no row in the lis
 only from its first point on. A [replay](replay.md) does not show the name, because the pilot sees only a copy of
 the task there.
 
+### Copy of a task
+
+**Copy** on the [page of a task](#name-of-a-task) opens a copy of this task at once. The copy has the same points,
+[zones](#zones), and [rules](#rules), and the original stays in the list. The copy opens like
+[another task from the list](#list-of-tasks): the undo steps end, the next point is the first unreached one, and
+a goto stays.
+
+- **Name:** the copy has the name with the lowest number from 2 on that no other task has. A copy of "Task A" is
+  "Task A (2)", and a copy of "Task A (2)" is "Task A (3)". The number can make the name longer than 50
+  characters. The copy of a task without a name has no name.
+- **Day:** the time of the copy is the time of its last edit. When the pilot opens another task, the copy is thus
+  the first one of the others.
+
+A [replay](replay.md) and an empty task have no copy.
+
 ### New task
 
 **New task** opens an empty task with the [rules](#rules) of the open one and without a name. It has no question, because the earlier
@@ -780,7 +795,8 @@ the rule set and the minimum time of an assigned area task. The file `tasks.json
 is open. A stored task has an ID, the route, the rules, two times in UTC of the device clock, and a name if the
 pilot gave it one:
 
-- **Last edit:** the time of the last change of the points, the zones, or the rules.
+- **Last edit:** the time of the last change of the points, the zones, or the rules, or the time of the
+  [copy](#copy-of-a-task).
 - **Declaration:** the time when the pilot last changed the points or opened the task. The
   [IGC file](igc-log.md#task) contains it. A change of only the rules or a [zone](#zone-of-a-point) does not
   change it, because the IGC file does not contain them.

@@ -100,6 +100,31 @@ impl Input for OpenNewTask {
     }
 }
 
+/// Opens a copy of a task, which can be the open one. The input fails when there is no task with a point
+/// and with this ID.
+///
+/// The copy becomes the navigation target, unless the pilot flies to another one.
+#[derive(Clone, Copy, Debug)]
+pub struct CopyTask {
+    pub id: crate::TaskId,
+    /// The new ID of the copy.
+    pub copy_id: crate::TaskId,
+}
+
+impl Sealed for CopyTask {}
+
+impl Input for CopyTask {
+    type Response = Result<(), &'static str>;
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
+        let utc = core.device_utc_at(at);
+        let result = core.task.copy(self.id, self.copy_id, utc);
+        if result.is_ok() {
+            core.navigate_to_opened_task();
+        }
+        core.stored_tasks_update(result)
+    }
+}
+
 /// Changes or removes the name of a task, which can be the open one. The input fails when there is no
 /// task with this ID.
 #[derive(Clone, Debug)]

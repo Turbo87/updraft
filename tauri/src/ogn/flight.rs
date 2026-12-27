@@ -65,7 +65,7 @@ struct WeglidePilot {
     picture: Option<String>,
 }
 
-/// All positions of a glider today.
+/// The positions of a glider today. WeGlide normally starts a new record for each flight.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WeglideFlightTrack {

@@ -190,7 +190,7 @@ export type WeglidePilot = {
   /** The path of the profile picture for `loadWeglidePicture()`. */
   picture: string | null;
 };
-/** All positions of a glider today from WeGlide. */
+/** The positions of a glider today. WeGlide normally starts a new record for each flight. */
 export type WeglideFlightTrack = {
   /** The current time on the clock of WeGlide, which also gives the times of the points. */
   serverUnixMilliseconds: number;
@@ -485,7 +485,7 @@ export interface UpdraftClient {
    */
   loadWeglideGlider(radioId: RadioId, position: LatLon): Promise<WeglideGlider | null>;
   /**
-   * Loads all positions of a glider today from WeGlide. Returns `null` if WeGlide has none, and
+   * Loads the positions of a glider today from WeGlide. Returns `null` if WeGlide has none, and
    * without a network. Rejects after a failed request and during a replay.
    */
   loadWeglideFlightTrack(radioId: RadioId): Promise<WeglideFlightTrack | null>;

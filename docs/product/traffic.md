@@ -357,7 +357,7 @@ about 30 km in each direction around the last known position of the target, beca
 receives no position while a glider flies 10 km to 30 km. The edges move outward to the next 0.1
 degrees, as for the [requests for WeGlide Live reports](#requests-for-weglide-live-reports).
 
-Another request returns the record of one glider with all its positions of today and their
+Another request returns the record of one glider with the positions of its last flight today and their
 altitudes, about one for each second. The shell makes a flight track from it:
 
 - A time of more than 20 seconds between two positions is a gap, as in the [trails](#trails). Many
@@ -630,8 +630,8 @@ same rules as for the [airspace details](airspace.md#map-and-details).
 
 ## Flight track
 
-While the details of a target are open, the map shows its flight track, which contains all positions
-of today. It has the same conditions as the other [data from WeGlide](#data-from-weglide): only for a
+While the details of a target are open, the map shows its flight track, which contains the positions
+of its last flight today. It has the same conditions as the other [data from WeGlide](#data-from-weglide): only for a
 target with an address, only while WeGlide Live traffic is on, and never in a [replay](replay.md).
 Without a track, for example without a network, the map shows only the [trail](#trails), and there
 is no error message. The frontend then asks again each minute. A glider without a takeoff has no
@@ -642,9 +642,8 @@ The [shell](#weglide-requests) loads the track when the details open. Then the t
 target continue it while the details are open. The frontend uses the server time of the response to
 find the time of each position, so a wrong clock of the device does not matter.
 
-If a glider flew more than once today, the track shows all its flights. The takeoff in the details is
-then the one of the first flight. Updraft cannot find each landing, because it can be in a gap of the
-reception.
+If a glider flew more than once today, the track and the takeoff in the details normally belong to the
+last flight, because WeGlide starts a new record for it.
 
 The look of the track depends on the zoom. Close up, it has the climb colors. Zoomed out, it is a
 [route](#route-of-the-flight). The change is at 0.6 zoom levels above the zoom that shows the whole
@@ -678,7 +677,7 @@ The route has these marks:
 
 - **Takeoff:** a dot with the airfield and the time from [WeGlide](#data-from-weglide), at the start of
   the track. Without a known airfield, it has only the time. It also shows close up. Without a known
-  takeoff, there is no dot. Only the first takeoff of the day has a mark.
+  takeoff, there is no dot.
 - **Hours:** a circle with the time at each full hour, or at each half hour of a flight of up to 2.5
   hours. There is no circle in a gap with a dotted line, because the position is not known. There is
   also none close to the takeoff or to the glider, or without space for its time.

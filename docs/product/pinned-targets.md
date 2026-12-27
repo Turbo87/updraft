@@ -19,7 +19,7 @@ inputs, and stale indications follow [goto navigation](navigation.md). Arrival
 margins do not establish terrain clearance or landing suitability.
 
 A task pin follows the navigation target of the open task, so it changes when the pilot opens another
-task. Unpinning the task does not change it or add it to recents. Unpinning other targets moves them to recent goto history.
+task. After the [removal](tasks.md#removal-of-a-task) of the open task, the pin stays without guidance. Unpinning the task does not change it or add it to recents. Unpinning other targets moves them to recent goto history.
 
 Selecting a row opens its details. **Navigate to target** makes it primary and
 keeps it pinned. **Unpin target** removes only the pin.

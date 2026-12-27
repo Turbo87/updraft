@@ -65,6 +65,12 @@
   })}
 />
 <Story name="Undo and redo" args={{ ...changedTask(), showsHistory: true }} />
+<Story
+  name="Long name"
+  args={taskFixture([AACHEN, MARBURG, PADERBORN, AACHEN], {
+    name: 'Club championship 2026, day 3, alternative task B',
+  })}
+/>
 <Story name="Replay" args={{ replaying: true }} />
 <Story name="Failed save" args={{ onSave: () => {} }} />
 <Story

@@ -67,7 +67,15 @@ export function taskFixture(
     ...task,
   });
   let accept = async () => true;
-  let client = { changeTask: accept, openTask: accept, openNewTask: accept };
+  let client = {
+    changeTask: accept,
+    openTask: accept,
+    openNewTask: accept,
+    copyTask: accept,
+    removeTask: accept,
+    undoTaskRemoval: accept,
+    renameTask: accept,
+  };
   let taskEditor = new TaskEditor(client, navigation);
   return { task: navigation.task, taskEditor };
 }

@@ -165,13 +165,15 @@ The page opens at full height. The open task is the first row, and the others fo
 first. An empty task has no row. A row has these parts:
 
 - a small drawing of the route with north at the top and a larger dot for the start
+- the [name](#name-of-a-task) of the task, if it has one
 - the [distance](#distances) and the [shape](#shape), for example "480 km · Triangle". A task with one point has
   the name of this point instead.
 - the mark "Active" for the open task
 - the [rules](#rules), and the local day of the last edit for the other tasks, for example "Racing · DMSt ·
-  Yesterday". The day does not change when the pilot only opens or flies a task.
+  Yesterday". The day does not change when the pilot only opens, names, or flies a task.
 - the names of the turnpoints in one line, or of the start and the finish without a turnpoint. The start and the
   finish are not enough to tell two tasks apart, because most tasks start and finish at the same airfield.
+- a button "⋮" that opens the [page of the task](#name-of-a-task)
 
 A tap on a row opens the task at once and without a question, also in flight:
 
@@ -185,14 +187,65 @@ A tap on a row opens the task at once and without a question, also in flight:
   before.
 - Without another navigation target, Updraft navigates to the task. A goto stays, so that the pilot can look at
   another task without losing it. [**Fly here**](#points) then starts the task navigation.
-- An empty task is lost when another task opens, together with its rules.
+- An empty task is lost when another task opens, together with its name and its rules.
 
 A tap on the open task only closes the page. The back button and the system Back do the same. The list has no
 limit for the number of tasks.
 
+### Name of a task
+
+The button "⋮" in a row of the [list](#list-of-tasks) opens the page of this task. The task does not open. The page
+has a field for the name and shows the same data as the row. The name can have up to 50 characters. Enter, a tap
+on another place, and the system Back save it. An empty text removes the name. Different tasks can have the same
+name.
+
+The header of the editor shows the name before the [shape](#shape), for example "Task A · Triangle". A long name
+gets an ellipsis, so that the lowest height of the sheet does not depend on it. At full height in portrait,
+only the shape shows while undo and redo are in the header. The name of the task shows only in the editor. The
+target bar, the Navigation page, and a pin show the word "Task".
+
+The name has no [undo step](#undo-and-redo). An empty task has no row in the list, so the pilot can name a task
+only from its first point on. A [replay](replay.md) does not show the name, because the pilot sees only a copy of
+the task there.
+
+### Copy of a task
+
+**Copy** on the [page of a task](#name-of-a-task) opens a copy of this task at once. The copy has the same points,
+[zones](#zones), and [rules](#rules), and the original stays in the list. The copy opens like
+[another task from the list](#list-of-tasks): the undo steps end, the next point is the first unreached one, and
+a goto stays.
+
+- **Name:** the copy has the name with the lowest number from 2 on that no other task has. A copy of "Task A" is
+  "Task A (2)", and a copy of "Task A (2)" is "Task A (3)". The number can make the name longer than 50
+  characters. The copy of a task without a name has no name.
+- **Day:** the time of the copy is the time of its last edit. When the pilot opens another task, the copy is thus
+  the first one of the others.
+
+A [replay](replay.md) and an empty task have no copy.
+
+### Removal of a task
+
+**Remove** on the [page of a task](#name-of-a-task) removes the task without a question and returns to the
+[list](#list-of-tasks). In the list, a row with the name and the button **Undo** takes the place of the task. Without
+a name, it has the distance and the shape. Each removed task has its own row, so that the pilot can bring back the
+tasks in any order.
+
+- **Undo** brings the task back to the list with its name and its last edit. It does not open the task again, also
+  when it was the open one.
+- The rows with **Undo** stay while the pilot opens the page of another task. They end when the pilot leaves the
+  list, for example to the points or to another task. The task is then lost.
+- After the removal of the open task, an empty task with the same [rules](#rules) is open, as after
+  [**New task**](#new-task). Updraft then flies without a task. This stops the task navigation, but a goto stays.
+  The [undo steps](#undo-and-redo) end.
+- The removal of another task does not change the open one, its undo steps, or the navigation.
+
+While the list or the page of a task is open, the map does not show **Undo** and **Redo**, because the pilot could
+take them for the undo of a removal. A second tap at the place of **Remove** or **Undo** has no effect for 600 ms. It
+would open the task below the finger. A [replay](replay.md) has no removal.
+
 ### New task
 
-**New task** opens an empty task with the [rules](#rules) of the open one. It has no question, because the earlier
+**New task** opens an empty task with the [rules](#rules) of the open one and without a name. It has no question, because the earlier
 task stays in the [list](#list-of-tasks). The button is below the points and at the bottom of the list. In a
 [replay](replay.md), there is no such button.
 
@@ -542,13 +595,16 @@ The pilot can undo and redo each change of the points: an added, inserted, repla
 point, a new order, **Reverse**, **Close task**, and the removal of the finish with **Closed**. The steps also include each
 change of a [zone](#zone-page), of the [rule set](#rules), and of the minimum time. A complete drag is one
 step. A canceled drag and a drop at the old place are no steps. A new change removes the steps that the
-pilot can redo. **Fly here** does not change the task, so it has no step.
+pilot can redo. **Fly here** does not change the task, so it has no step. A new [name](#name-of-a-task) has no step
+either.
 
 The buttons **Undo** and **Redo** are on the map, at the right above the sheet. They show from the first
 change on. A button without a step is then disabled and keeps its place, so that a fast tap cannot hit
 the other button or the map. During a [preview](#preview-of-a-waypoint), **Undo** ends the preview and does
 not take back a change. The buttons thus also show in a preview before the first change. At full height in
 portrait, the preview has neither button. A preview is no step.
+
+The buttons do not show on the map while the [list of tasks](#removal-of-a-task) is open.
 
 The lowest height of the sheet does not depend on the number of points, so an undo or a redo moves the
 buttons only when it ends a preview, or when it starts or ends the [add mode](#add-mode).
@@ -563,10 +619,10 @@ A short message on the map names each change, each undo, and each redo for 3 sec
 at the same place. At full height in portrait, there is no message. The message of a point from the
 [search](#search) shows when the page closes and the map is visible again.
 
-The steps stay when the editor closes. They are lost when another task opens and when Updraft restarts, and
-also when Android loads the page again while Updraft runs, for example after a change of the system font size.
-After a rejected change, the steps are those from after the last change that the core accepted. A failed save
-keeps all steps.
+The steps stay when the editor closes. They are lost when another task opens, when the pilot removes the
+open task, and when Updraft restarts, and also when Android loads the page again while Updraft runs, for
+example after a change of the system font size. After a rejected change, the steps are those from after the
+last change that the core accepted. A failed save keeps all steps.
 
 An undo brings back the rules and the points with their [zones](#zone-of-a-point), and the core then applies the rules for the
 [navigation target](#navigation-target). The result can differ from the target before the change:
@@ -604,7 +660,7 @@ number format of the language. A distance of 10 or more in this unit has no deci
 ### Shape
 
 From the second point on, the header shows the shape of the task below the total distance, instead of the
-title "Task". Updraft finds the shape from the points, and the pilot does not select it. In a replay, the
+title "Task" and behind the [name](#name-of-a-task). Updraft finds the shape from the points, and the pilot does not select it. In a replay, the
 title stays, for example "Replay task · Triangle". The bar of a [drag](#drag-on-the-map) also shows the shape,
 so that the pilot sees each change of it.
 
@@ -758,28 +814,29 @@ terrain data instead.
 
 The core owns all tasks, and the progress and the navigation target of the open one. The rules of a task are
 the rule set and the minimum time of an assigned area task. The file `tasks.json` stores all tasks and which one
-is open. A stored task has an ID, the route, the rules, and two times in UTC of the device clock:
+is open. A stored task has an ID, the route, the rules, two times in UTC of the device clock, and a name if the
+pilot gave it one:
 
-- **Last edit:** the time of the last change of the points, the zones, or the rules.
+- **Last edit:** the time of the last change of the points, the zones, or the rules, or the time of the
+  [copy](#copy-of-a-task).
 - **Declaration:** the time when the pilot last changed the points or opened the task. The
   [IGC file](igc-log.md#task) contains it. A change of only the rules or a [zone](#zone-of-a-point) does not
   change it, because the IGC file does not contain them.
 
-A selected navigation target, a restart, and a retry after a failed save change neither of them. Invalid
-points are left out, and the other points stay. A point with an invalid zone also stays, and it gets the zone
-of the rule set. An invalid rule set becomes Racing with the zones of DAeC SWO, and an invalid minimum time
-becomes 3 hours. Another task that is not open is left out when it has no ID or no valid point. Updraft logs a
-warning for each invalid value, and the app shows no message. When Updraft cannot read the file at all, it
-renames the file to `tasks.json.broken` and starts with one empty task. The task file `task.json` of an
-earlier version is not used. After a restart, the core derives progress from the restored flight recording. A
-failed save retains live state and exposes a retry action that saves the current route without repeating an
-edit.
+A new name, a selected navigation target, a restart, and a retry after a failed save change neither of them.
+Different tasks can have the same name. Invalid points are left out, and the other points stay. A point with an
+invalid zone also stays, and it gets the zone of the rule set. An invalid rule set becomes Racing with the zones
+of DAeC SWO, and an invalid minimum time becomes 3 hours. A task with an invalid name has no name. Another task
+that is not open is left out when it has no ID or no valid point. Updraft logs a warning for each invalid value,
+and the app shows no message. When Updraft cannot read the file at all, it renames the file to `tasks.json.broken`
+and starts with one empty task. The task file `task.json` of an earlier version is not used. After a restart, the
+core derives progress from the restored flight recording. A failed save retains live state and exposes a retry
+action that saves the current route without repeating an edit.
 
 A [replay](replay.md) starts with a copy of the open task and has its own progress. It has no other tasks. The
 task editor then has the title "Replay task" and a note. Changes do not reach the task of normal mode, and the
 task file does not change. Each replay has [undo steps](#undo-and-redo) of its own. After the replay, the
 steps of normal mode are there again.
 
-The detection of the observation zones, task import, a named task
-library, and record validation require later slices. Physical Android lifecycle
-and in-flight readability checks remain open.
+The detection of the observation zones, task import, and record validation require later slices. Physical Android
+lifecycle and in-flight readability checks remain open.

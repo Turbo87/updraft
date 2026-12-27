@@ -26,12 +26,14 @@
       otherTasks: [
         otherTaskFixture([AACHEN, PADERBORN, AACHEN], {
           id: 'aat',
+          name: 'Task B',
           rules: AAT_RULES,
           zones: AAT_ZONES,
           editedAt: now - day,
         }),
         otherTaskFixture([AACHEN, longName, FREE_POINT, longName, AACHEN], {
           id: 'long',
+          name: 'Club championship 2026, day 3, alternative task B',
           editedAt: now - 21 * day,
         }),
         otherTaskFixture([AACHEN, MARBURG], { id: 'goal', editedAt: now - 500 * day }),
@@ -42,6 +44,9 @@
       size: 'full',
       onCoveredArea: () => {},
       onOpen: () => {},
+      onEdit: () => {},
+      removedTasks: [],
+      onUndoRemoval: () => {},
       onNew: () => {},
       onBack: () => {},
       onClose: () => {},
@@ -55,6 +60,23 @@
 
 <Story name="Default" />
 <Story name="Empty open task" args={taskFixture([])} />
+<Story
+  name="Removed tasks"
+  args={{
+    ...taskFixture([]),
+    removedTasks: [
+      { task: otherTaskFixture([AACHEN, MARBURG, AACHEN], { id: 'open' }), wasOpen: true },
+      {
+        task: otherTaskFixture([AACHEN, MARBURG, AACHEN], {
+          id: 'removed',
+          name: 'Club championship 2026, day 3, alternative task B',
+          editedAt: now - 2 * day,
+        }),
+        wasOpen: false,
+      },
+    ],
+  }}
+/>
 
 <style>
   .map-placeholder {

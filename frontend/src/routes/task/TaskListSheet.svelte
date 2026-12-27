@@ -1,7 +1,8 @@
 <!--
 @component
-The sheet with all tasks of the pilot. A tap on a task opens it, and a button opens a new one. It replaces
-`TaskSheet` while it is open.
+The sheet with all tasks of the pilot. A tap on a task opens it, a button in its row opens
+`TaskDetailsSheet`, and another button opens a new task. A removed task has a row with an undo button. The
+sheet replaces `TaskSheet` while it is open.
 -->
 
 <script lang="ts">
@@ -12,16 +13,16 @@ The sheet with all tasks of the pilot. A tap on a task opens it, and a button op
   import type { TaskId } from '#lib/protocol/generated/TaskId.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
   import type { TaskEditor } from '#lib/stores/task-editor.svelte.js';
-  import type { ListedTask } from './task-list';
+  import type { RemovedTask } from './task-list';
 
   import Button from '#lib/Button.svelte';
+  import IconButton from '#lib/IconButton.svelte';
   import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
-  import { rulesText } from '#lib/task/rules.js';
   import FailureNotice from './FailureNotice.svelte';
-  import { byLastEdit, dayText, taskTitle, turnpointsText } from './task-list';
-  import TaskSketch from './TaskSketch.svelte';
+  import { listedTasks, listRows, taskTitle } from './task-list';
+  import TaskSummary from './TaskSummary.svelte';
 
   type Props = {
     /** The open task that the core published last. */
@@ -30,6 +31,8 @@ The sheet with all tasks of the pilot. A tap on a task opens it, and a button op
     taskEditor: TaskEditor;
     /** The tasks that are not open, in any order. */
     otherTasks: OtherTask[];
+    /** The tasks that the pilot removed since the list opened. See `listRows()`. */
+    removedTasks: RemovedTask[];
     distanceUnit: DistanceUnit;
     /** The Unix milliseconds that tell which day is today. */
     now: number;
@@ -38,10 +41,18 @@ The sheet with all tasks of the pilot. A tap on a task opens it, and a button op
     /** See `FailureNotice`. */
     saving?: boolean;
     size: SheetSize;
+    /** The scroll position of the list. See `MapSheet`. */
+    scrollTop?: number;
+    /** See `MapSheet`. */
+    expandedHeaderHeight?: number;
     /** Receives the screen area that the sheet covers. See `MapSheet`. */
     onCoveredArea: ComponentProps<typeof MapSheet>['onCoveredArea'];
     /** Receives the ID of the task that the pilot tapped. This can be the open task. */
     onOpen: (id: TaskId) => void;
+    /** Opens the page of the task with this ID. */
+    onEdit: (id: TaskId) => void;
+    /** Brings back the removed task with this ID. */
+    onUndoRemoval: (id: TaskId) => void;
     /** Opens a new empty task. */
     onNew: () => void;
     /** Returns to the list of the points. */
@@ -53,50 +64,28 @@ The sheet with all tasks of the pilot. A tap on a task opens it, and a button op
     task,
     taskEditor,
     otherTasks,
+    removedTasks,
     distanceUnit,
     now,
     onSave,
     saving,
     size = $bindable(),
+    scrollTop = $bindable(0),
+    expandedHeaderHeight = $bindable(0),
     onCoveredArea,
     onOpen,
+    onEdit,
+    onUndoRemoval,
     onNew,
     onBack,
     onClose,
   }: Props = $props();
 
-  const openTask = $derived({
-    points: taskEditor.points,
-    rules: taskEditor.rules,
-    zones: task.zones,
-  });
+  const tasks = $derived(listedTasks(task, taskEditor, otherTasks));
+  const rows = $derived(listRows(tasks, task.id, removedTasks));
 </script>
 
-{#snippet row(id: TaskId, listed: ListedTask, editedAt?: number)}
-  {let active = $derived(id === task.id)}
-  {let turnpoints = $derived(turnpointsText(listed))}
-  <li class={{ active }}>
-    <button type="button" aria-current={active ? 'true' : undefined} onclick={() => onOpen(id)}>
-      <TaskSketch points={listed.points} />
-      <span class="text">
-        <span class="title">{taskTitle(listed, distanceUnit)}</span>
-        <span>
-          {#if active}
-            <strong>
-              <span class="i-mdi-navigation" aria-hidden="true"></span>
-              {m.task_active()}
-            </strong> ·
-          {/if}
-          {rulesText(listed.rules)}
-          {#if !active && editedAt !== undefined}· {dayText(editedAt, now)}{/if}
-        </span>
-        {#if turnpoints}<span class="turnpoints">{turnpoints}</span>{/if}
-      </span>
-    </button>
-  </li>
-{/snippet}
-
-<MapSheet label={m.task_list()} bind:size {onCoveredArea}>
+<MapSheet label={m.task_list()} bind:size bind:scrollTop bind:expandedHeaderHeight {onCoveredArea}>
   {#snippet header({ compact }: { compact: boolean })}
     <SheetHeader {compact} back={{ label: m.back(), onclick: onBack }} {onClose}>
       <h1>{m.task_list()}</h1>
@@ -114,9 +103,38 @@ The sheet with all tasks of the pilot. A tap on a task opens it, and a button op
 
   <FailureNotice rejected={taskEditor.failed} {onSave} {saving} />
   <ul>
-    {#if openTask.points.length > 0}{@render row(task.id, openTask)}{/if}
-    {#each byLastEdit(otherTasks) as other (other.id)}
-      {@render row(other.id, other, other.editedAt)}
+    {#each rows as { task: listed, removed } (listed.id)}
+      {let active = $derived(listed.id === task.id)}
+      {let name = $derived(taskTitle(listed, distanceUnit))}
+      {#if removed}
+        <li class="removed">
+          <span>{m.task_removed({ name })}</span>
+          <Button
+            variant="secondary"
+            aria-label={m.task_undo_removal({ name })}
+            onclick={() => onUndoRemoval(listed.id)}
+          >
+            <span class="i-mdi-undo" aria-hidden="true"></span>
+            {m.task_undo()}
+          </Button>
+        </li>
+      {:else}
+        <li class={{ active }}>
+          <button
+            type="button"
+            aria-current={active ? 'true' : undefined}
+            onclick={() => onOpen(listed.id)}
+          >
+            <TaskSummary task={listed} named {active} {distanceUnit} {now} />
+          </button>
+          <IconButton
+            icon="i-mdi-dots-vertical"
+            label={m.task_edit_named({ name })}
+            variant="plain"
+            onclick={() => onEdit(listed.id)}
+          />
+        </li>
+      {/if}
     {/each}
   </ul>
 </MapSheet>
@@ -136,20 +154,43 @@ The sheet with all tasks of the pilot. A tap on a task opens it, and a button op
   }
 
   li {
+    display: flex;
+    align-items: center;
+    padding-inline-end: var(--space-2);
     border-bottom: 1px solid var(--color-separator);
+  }
+
+  .removed {
+    gap: var(--space-3);
+    justify-content: space-between;
+    padding: var(--space-2) var(--space-4);
+    font: var(--text-row-detail);
+  }
+
+  .removed > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .removed > :global(button) {
+    flex: none;
+  }
+
+  .removed .i-mdi-undo {
+    font-size: 1.5rem;
   }
 
   .active {
     box-shadow: inset 0.25rem 0 0 var(--color-success-text);
   }
 
-  button {
+  li:not(.removed) > button {
     display: flex;
+    flex: 1;
     align-items: center;
-    gap: var(--space-3);
-    width: 100%;
+    min-width: 0;
     min-height: var(--target-flight);
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-3) 0 var(--space-3) var(--space-4);
     border: 0;
     background: transparent;
     color: var(--color-text);
@@ -157,43 +198,13 @@ The sheet with all tasks of the pilot. A tap on a task opens it, and a button op
     cursor: pointer;
   }
 
-  button:active {
+  li:not(.removed) > button:active {
     background: var(--color-control-surface-pressed);
   }
 
-  button:focus-visible {
+  li:not(.removed) > button:focus-visible {
     outline: 2px solid var(--color-focus-ring);
     outline-offset: -2px;
-  }
-
-  .text {
-    display: grid;
-    flex: 1;
-    min-width: 0;
-    color: var(--color-text-muted);
-    font: var(--text-caption);
-    overflow-wrap: anywhere;
-  }
-
-  .title {
-    color: var(--color-text);
-    font: var(--text-row-label);
-  }
-
-  .turnpoints {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  strong {
-    color: var(--color-success-text);
-    font-weight: 700;
-  }
-
-  strong span {
-    display: inline-block;
-    vertical-align: -0.125em;
   }
 
   .actions {

@@ -23,6 +23,7 @@ import type { PositionGlide } from '#lib/protocol/generated/PositionGlide.js';
 import type { RadioId } from '#lib/protocol/generated/RadioId.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { TaskId } from '#lib/protocol/generated/TaskId.js';
+import type { TaskName } from '#lib/protocol/generated/TaskName.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
 import type { Vne } from '#lib/protocol/generated/Vne.js';
@@ -344,6 +345,27 @@ export interface UpdraftClient {
   openTask(taskId: TaskId): Promise<boolean>;
   /** Opens a new empty task. Returns false if the app could not save this. It rejects in a replay. */
   openNewTask(): Promise<boolean>;
+  /**
+   * Opens a copy of a task. Returns false if the app could not save this. It rejects in a replay and
+   * without a task with a point and with this ID.
+   */
+  copyTask(taskId: TaskId): Promise<boolean>;
+  /**
+   * Removes a task, and opens an empty one when it was the open one. Returns false if the app could not save
+   * this. It rejects in a replay and without a task with a point and with this ID.
+   */
+  removeTask(taskId: TaskId): Promise<boolean>;
+  /**
+   * Brings a removed task back as a task that is not open. Returns false if the app could not save this. It
+   * rejects in a replay and without a removed task with this ID. A restart of the app loses the removed tasks.
+   */
+  undoTaskRemoval(taskId: TaskId): Promise<boolean>;
+  /**
+   * Changes the name of a task, or removes it with `null`. Returns false if the app could not save this.
+   * It rejects in a replay, without a task with this ID, and for a name that is empty or has spaces around
+   * it.
+   */
+  renameTask(taskId: TaskId, name: TaskName | null): Promise<boolean>;
   /** Adds a pin. Returns false if the live change could not be saved. */
   pinTarget(target: NavigationTarget): Promise<boolean>;
   /** Removes a pin. Returns false if the live change could not be saved. */

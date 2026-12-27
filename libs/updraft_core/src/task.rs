@@ -1,8 +1,10 @@
 use crate::{NavigationTarget, Sample, TaskPointElevation, UtcInstant};
 use updraft_geo::LatLon;
 mod cylinder;
+mod name;
 mod rules;
 mod zone;
+pub use name::TaskName;
 pub use rules::{MinimumMinutes, RuleSet, TaskRules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -68,6 +70,10 @@ impl TaskPoint {
 #[serde(rename_all = "camelCase")]
 pub struct Task {
     pub id: TaskId,
+    /// `None` when the pilot gave no name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub name: Option<TaskName>,
     #[serde(default)]
     pub points: Vec<TaskPoint>,
     #[serde(default)]
@@ -76,7 +82,8 @@ pub struct Task {
     #[serde(default)]
     pub next_id: u32,
     /// The UTC of the device clock at the last edit of the points, the zones, or the rules, in Unix
-    /// milliseconds. `None` when it is not known.
+    /// milliseconds. A new name does not count. A copy starts with its own time. `None` when it is not
+    /// known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional, type = "number"))]
     pub edited_at: Option<UtcInstant>,
@@ -212,6 +219,8 @@ pub struct TaskState {
     route: Task,
     /// The tasks that are not open. Each one has a point.
     others: Vec<Task>,
+    /// The tasks that the pilot removed and can bring back, until the core stops.
+    removed: Vec<Task>,
     /// The recorded fixes of the current recording.
     fixes: Vec<PositionReport>,
     progress: TaskProgress,
@@ -359,6 +368,35 @@ impl TaskState {
         });
     }
 
+    /// Opens a copy with the ID `copy_id` of a task, which can be the open one.
+    ///
+    /// The copy has the name of [`TaskName::of_copy()`]. `utc` is the time of its last edit and of its
+    /// declaration. The next point becomes the first unreached one.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when no task with a point has this ID.
+    pub fn copy(
+        &mut self,
+        id: TaskId,
+        copy_id: TaskId,
+        utc: Option<UtcInstant>,
+    ) -> Result<(), &'static str> {
+        let tasks = || std::iter::once(&self.route).chain(&self.others);
+        let original = tasks().find(|task| task.id == id && !task.points.is_empty());
+        let original = original.ok_or("Unknown or empty task")?;
+        let used: Vec<_> = tasks().filter_map(|task| task.name.as_ref()).collect();
+        let name = original.name.as_ref().map(|name| name.of_copy(&used));
+        self.replace_open_task(Task {
+            id: copy_id,
+            name,
+            edited_at: utc,
+            declared_at: utc,
+            ..original.clone()
+        });
+        Ok(())
+    }
+
     /// Replaces the open task and derives the progress. The earlier one is lost when it has no points.
     fn replace_open_task(&mut self, task: Task) {
         let earlier = std::mem::replace(&mut self.route, task);
@@ -366,6 +404,47 @@ impl TaskState {
             self.others.push(earlier);
         }
         self.derive_progress();
+    }
+
+    /// Removes a task. When it is the open one, this opens an empty task with the ID `empty_id`.
+    ///
+    /// [`Self::undo_removal()`] brings the task back.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when no task with a point has this ID.
+    pub fn remove(&mut self, id: TaskId, empty_id: TaskId) -> Result<(), &'static str> {
+        if id == self.route.id && !self.route.points.is_empty() {
+            self.open_new(empty_id);
+        }
+        let index = self.others.iter().position(|task| task.id == id);
+        let task = self.others.remove(index.ok_or("Unknown or empty task")?);
+        self.removed.push(task);
+        Ok(())
+    }
+
+    /// Brings a removed task back as one of the tasks that are not open, also when it was open before.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the pilot did not remove a task with this ID, or already brought it back.
+    pub fn undo_removal(&mut self, id: TaskId) -> Result<(), &'static str> {
+        let index = self.removed.iter().position(|task| task.id == id);
+        let task = self.removed.remove(index.ok_or("Unknown removed task")?);
+        self.others.push(task);
+        Ok(())
+    }
+
+    /// Changes or removes the name of a task, which can be the open one.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when no task has this ID.
+    pub fn rename(&mut self, id: TaskId, name: Option<TaskName>) -> Result<(), &'static str> {
+        let mut tasks = std::iter::once(&mut self.route).chain(&mut self.others);
+        let task = tasks.find(|task| task.id == id);
+        task.ok_or("Unknown task")?.name = name;
+        Ok(())
     }
 
     fn validate_target(target: &NavigationTarget) -> Result<(), &'static str> {
@@ -396,6 +475,7 @@ impl TaskState {
             TaskCommand::Edit { points, rules } => {
                 let mut route = Task {
                     id: self.route.id,
+                    name: self.route.name.clone(),
                     points: Vec::with_capacity(points.len()),
                     rules,
                     next_id: self.route.next_id,

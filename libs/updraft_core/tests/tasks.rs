@@ -1,10 +1,10 @@
 use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_core::{
-    ChangeTask, Core, Effect, GetNavigationTarget, GetRecentTargets, NavigationTarget, OpenNewTask,
-    OpenTask, OtherTask, PublishedTask, RestoreTasks, RuleSet, SetNavigationTarget,
-    SettingsSnapshot, StartNewFlight, Task, TaskCommand, TaskId, TaskPoint, TaskProgress,
-    TaskRules, TaskTime, Tasks, Tick, Timestamp, Topic, TrafficTargetId, TrafficTargetIdType,
-    Update, UtcInstant, UtcTick,
+    ChangeTask, CopyTask, Core, Effect, GetNavigationTarget, GetRecentTargets, NavigationTarget,
+    OpenNewTask, OpenTask, OtherTask, PublishedTask, RemoveTask, RenameTask, RestoreTasks, RuleSet,
+    SetNavigationTarget, SettingsSnapshot, StartNewFlight, Task, TaskCommand, TaskId, TaskName,
+    TaskPoint, TaskProgress, TaskRules, TaskTime, Tasks, Tick, Timestamp, Topic, TrafficTargetId,
+    TrafficTargetIdType, UndoTaskRemoval, Update, UtcInstant, UtcTick,
 };
 
 fn waypoint(name: &str) -> NavigationTarget {
@@ -1178,4 +1178,234 @@ fn restoring_leaves_out_other_tasks_without_points_or_with_a_used_id() {
     ];
     core.apply(RestoreTasks(Tasks { open, others }), Timestamp::default());
     assert_eq!(other_ids(&core), [OTHER_ID]);
+}
+
+fn name(name: &str) -> TaskName {
+    assert_ok!(TaskName::try_from(name.to_owned()))
+}
+
+fn rename(core: &mut Core, id: TaskId, name: Option<TaskName>) -> Update<Result<(), &'static str>> {
+    let update = core.apply(RenameTask { id, name }, Timestamp::default());
+    assert_ok!(update.response);
+    update
+}
+
+#[test]
+fn a_new_name_changes_only_the_name() {
+    let mut core = two_tasks();
+    set_clock(&mut core, 1_000);
+    set_points(&mut core, &[1, 0]);
+    change(&mut core, TaskCommand::Select { id: 0 });
+    let mut open = task(&mut core);
+    let mut others = others(&core);
+    set_clock(&mut core, 2_000);
+
+    open.route.name = Some(name("Task A"));
+    rename(&mut core, TaskId::default(), Some(name("Task A")));
+    assert_eq!(task(&mut core), open);
+    assert_eq!(self::others(&core), others);
+
+    others[0].task.name = Some(name("Task B"));
+    let update = rename(&mut core, OTHER_ID, Some(name("Task B")));
+    assert_eq!(task(&mut core), open);
+    assert_eq!(self::others(&core), others);
+    let topic = Effect::Emit(Topic::OtherTasks(others));
+    assert!(update.effects.contains(&topic));
+
+    rename(&mut core, OTHER_ID, None);
+    assert_none!(&self::others(&core)[0].task.name);
+
+    let unknown = RenameTask {
+        id: TaskId(uuid::Uuid::from_u128(2)),
+        name: None,
+    };
+    assert_err!(core.apply(unknown, Timestamp::default()).response);
+}
+
+#[test]
+fn a_name_stays_after_an_edit_and_a_new_task_has_none() {
+    let mut core = two_tasks();
+    rename(&mut core, TaskId::default(), Some(name("Task A")));
+    for ids in [&[1, 0][..], &[]] {
+        set_points(&mut core, ids);
+        assert_some_eq!(task(&mut core).route.name, name("Task A"));
+    }
+
+    let new_id = TaskId(uuid::Uuid::from_u128(2));
+    core.apply(OpenNewTask(new_id), Timestamp::default());
+    assert_none!(task(&mut core).route.name);
+}
+
+/// Copies a task and returns the ID of the copy.
+fn copy(core: &mut Core, id: TaskId, copy_id: u128) -> TaskId {
+    let copy_id = TaskId(uuid::Uuid::from_u128(copy_id));
+    let update = core.apply(CopyTask { id, copy_id }, Timestamp::default());
+    assert_ok!(update.response);
+    let topic = Effect::Emit(Topic::OtherTasks(others(core)));
+    assert!(update.effects.contains(&topic));
+    copy_id
+}
+
+#[test]
+fn a_copy_opens_and_has_the_time_of_the_copy() {
+    let mut core = two_tasks();
+    rename(&mut core, TaskId::default(), Some(name("Task A")));
+    set_clock(&mut core, 1_000);
+    set_points(&mut core, &[1, 0]);
+    let original = task(&mut core).route;
+    open(&mut core, OTHER_ID);
+    let open = task(&mut core).route;
+    set_clock(&mut core, 2_000);
+
+    let copy_id = copy(&mut core, original.id, 2);
+    let time = Some(UtcInstant::from_unix_milliseconds(2_000));
+    let expected = Task {
+        id: copy_id,
+        name: Some(name("Task A (2)")),
+        edited_at: time,
+        declared_at: time,
+        ..original.clone()
+    };
+    assert_eq!(task(&mut core).route, expected);
+    let others: Vec<_> = others(&core).into_iter().map(|it| it.task).collect();
+    assert_eq!(others, [original, open]);
+}
+
+#[test]
+fn a_copy_of_the_open_task_targets_the_first_unreached_point_and_a_goto_stays() {
+    let mut core = two_tasks();
+    change(&mut core, TaskCommand::Select { id: 2 });
+    copy(&mut core, TaskId::default(), 2);
+    assert_some_eq!(task(&mut core).target, 0);
+    assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
+
+    let goto = SetNavigationTarget(Some(waypoint("Elsewhere")));
+    assert_ok!(core.apply(goto, Timestamp::default()).response);
+    copy(&mut core, OTHER_ID, 3);
+    assert_some_eq!(navigation_target(&mut core), waypoint("Elsewhere"));
+}
+
+#[test]
+fn a_copy_gets_the_lowest_number_that_no_task_has() {
+    let mut core = two_tasks();
+    rename(&mut core, TaskId::default(), Some(name("Task A")));
+    let second = copy(&mut core, TaskId::default(), 2);
+    assert_some_eq!(task(&mut core).route.name, name("Task A (2)"));
+    copy(&mut core, second, 3);
+    assert_some_eq!(task(&mut core).route.name, name("Task A (3)"));
+    rename(&mut core, second, Some(name("Task B")));
+    copy(&mut core, TaskId::default(), 4);
+    assert_some_eq!(task(&mut core).route.name, name("Task A (2)"));
+
+    copy(&mut core, OTHER_ID, 5);
+    assert_none!(task(&mut core).route.name);
+}
+
+#[test]
+fn an_unknown_and_an_empty_task_have_no_copy() {
+    let mut core = two_tasks();
+    set_points(&mut core, &[]);
+    let before = (task(&mut core), others(&core));
+    let copy_id = TaskId(uuid::Uuid::from_u128(2));
+    for id in [TaskId::default(), copy_id] {
+        let copy = CopyTask { id, copy_id };
+        assert_err!(core.apply(copy, Timestamp::default()).response);
+    }
+    assert_eq!((task(&mut core), others(&core)), before);
+}
+
+/// Removes a task. An empty task with `EMPTY_ID` opens when it was the open one.
+fn remove(core: &mut Core, id: TaskId) {
+    let empty_id = EMPTY_ID;
+    let update = core.apply(RemoveTask { id, empty_id }, Timestamp::default());
+    assert_ok!(update.response);
+    let topic = Effect::Emit(Topic::OtherTasks(others(core)));
+    assert!(update.effects.contains(&topic));
+}
+
+fn undo_removal(core: &mut Core, id: TaskId) {
+    let update = core.apply(UndoTaskRemoval(id), Timestamp::default());
+    assert_ok!(update.response);
+    let topic = Effect::Emit(Topic::OtherTasks(others(core)));
+    assert!(update.effects.contains(&topic));
+}
+
+const EMPTY_ID: TaskId = TaskId(uuid::Uuid::from_u128(9));
+
+#[test]
+fn the_removal_of_another_task_changes_nothing_else_and_the_undo_brings_it_back() {
+    let mut core = two_tasks();
+    change(&mut core, TaskCommand::Select { id: 2 });
+    let stop = SetNavigationTarget(None);
+    assert_ok!(core.apply(stop, Timestamp::default()).response);
+    let before = (task(&mut core), others(&core));
+    set_clock(&mut core, 1_000);
+
+    remove(&mut core, OTHER_ID);
+    assert_eq!(others(&core), []);
+    assert_eq!(task(&mut core), before.0);
+    assert_none!(navigation_target(&mut core));
+
+    undo_removal(&mut core, OTHER_ID);
+    assert_eq!((task(&mut core), others(&core)), before);
+    assert_none!(navigation_target(&mut core));
+    let again = core.apply(UndoTaskRemoval(OTHER_ID), Timestamp::default());
+    assert_err!(again.response);
+    assert_eq!(others(&core), before.1);
+}
+
+#[test]
+fn the_removal_of_the_open_task_opens_an_empty_one_and_the_undo_does_not_open_it_again() {
+    let task_target = Some(NavigationTarget::Task);
+    let goto = Some(waypoint("Elsewhere"));
+    for (target, removed) in [(task_target, None), (goto.clone(), goto)] {
+        let mut core = two_tasks();
+        open(&mut core, OTHER_ID);
+        let set_target = SetNavigationTarget(target);
+        assert_ok!(core.apply(set_target, Timestamp::default()).response);
+        let open = task(&mut core).route;
+
+        remove(&mut core, OTHER_ID);
+        let expected = Task {
+            id: EMPTY_ID,
+            rules: open.rules,
+            ..Default::default()
+        };
+        assert_eq!(task(&mut core).route, expected);
+        assert_eq!(other_ids(&core), [TaskId::default()]);
+        assert_eq!(navigation_target(&mut core), removed);
+
+        undo_removal(&mut core, OTHER_ID);
+        assert_eq!(task(&mut core).route, expected);
+        assert_eq!(other_ids(&core), [TaskId::default(), OTHER_ID]);
+        assert_eq!(others(&core)[1].task, open);
+        assert_eq!(navigation_target(&mut core), removed);
+    }
+}
+
+#[test]
+fn each_of_several_removed_tasks_can_come_back_in_any_order() {
+    let mut core = two_tasks();
+    let third = copy(&mut core, OTHER_ID, 2);
+    for id in [OTHER_ID, third, TaskId::default()] {
+        remove(&mut core, id);
+    }
+    assert_eq!(others(&core), []);
+    for id in [third, OTHER_ID] {
+        undo_removal(&mut core, id);
+    }
+    assert_eq!(other_ids(&core), [third, OTHER_ID]);
+}
+
+#[test]
+fn an_unknown_and_an_empty_task_cannot_be_removed() {
+    let mut core = two_tasks();
+    set_points(&mut core, &[]);
+    let before = (task(&mut core), others(&core));
+    for id in [TaskId::default(), TaskId(uuid::Uuid::from_u128(2))] {
+        let empty_id = EMPTY_ID;
+        let remove = RemoveTask { id, empty_id };
+        assert_err!(core.apply(remove, Timestamp::default()).response);
+    }
+    assert_eq!((task(&mut core), others(&core)), before);
 }

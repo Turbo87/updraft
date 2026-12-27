@@ -29,6 +29,19 @@ impl Core {
     fn other_tasks_topic(&self) -> Effect {
         Effect::Emit(Topic::OtherTasks(self.task.others()))
     }
+
+    /// Returns the update for the `result` of a change of the stored tasks. It publishes the tasks that are
+    /// not open, but only after a success.
+    fn stored_tasks_update(
+        &self,
+        result: Result<(), &'static str>,
+    ) -> Update<Result<(), &'static str>> {
+        let effects = result.is_ok().then(|| self.other_tasks_topic());
+        Update {
+            response: result,
+            effects: effects.into_iter().collect(),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -59,14 +72,11 @@ impl Input for OpenTask {
             return Update::empty().with_response(Ok(()));
         }
         let utc = core.device_utc_at(at);
-        if let Err(error) = core.task.open(self.0, utc) {
-            return Update::empty().with_response(Err(error));
+        let result = core.task.open(self.0, utc);
+        if result.is_ok() {
+            core.navigate_to_opened_task();
         }
-        core.navigate_to_opened_task();
-        Update {
-            response: Ok(()),
-            effects: vec![core.other_tasks_topic()],
-        }
+        core.stored_tasks_update(result)
     }
 }
 
@@ -87,6 +97,92 @@ impl Input for OpenNewTask {
             response: (),
             effects: vec![core.other_tasks_topic()],
         }
+    }
+}
+
+/// Opens a copy of a task, which can be the open one. The input fails when there is no task with a point
+/// and with this ID.
+///
+/// The copy becomes the navigation target, unless the pilot flies to another one.
+#[derive(Clone, Copy, Debug)]
+pub struct CopyTask {
+    pub id: crate::TaskId,
+    /// The new ID of the copy.
+    pub copy_id: crate::TaskId,
+}
+
+impl Sealed for CopyTask {}
+
+impl Input for CopyTask {
+    type Response = Result<(), &'static str>;
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
+        let utc = core.device_utc_at(at);
+        let result = core.task.copy(self.id, self.copy_id, utc);
+        if result.is_ok() {
+            core.navigate_to_opened_task();
+        }
+        core.stored_tasks_update(result)
+    }
+}
+
+/// Changes or removes the name of a task, which can be the open one. The input fails when there is no
+/// task with this ID.
+#[derive(Clone, Debug)]
+pub struct RenameTask {
+    pub id: crate::TaskId,
+    pub name: Option<crate::TaskName>,
+}
+
+impl Sealed for RenameTask {}
+
+impl Input for RenameTask {
+    type Response = Result<(), &'static str>;
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        let result = core.task.rename(self.id, self.name);
+        core.stored_tasks_update(result)
+    }
+}
+
+/// Removes a task. The input fails when there is no task with a point and with this ID.
+///
+/// After the removal of the open task, an empty one with its rules is open. This stops task navigation, but
+/// another navigation target stays. The removal of another task does not change the navigation.
+/// [`UndoTaskRemoval`] brings the task back.
+#[derive(Clone, Copy, Debug)]
+pub struct RemoveTask {
+    pub id: crate::TaskId,
+    /// The new ID of the empty task that opens after the removal of the open one.
+    pub empty_id: crate::TaskId,
+}
+
+impl Sealed for RemoveTask {}
+
+impl Input for RemoveTask {
+    type Response = Result<(), &'static str>;
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        let was_open = self.id == core.task.route().id;
+        let result = core.task.remove(self.id, self.empty_id);
+        if was_open && result.is_ok() {
+            core.navigate_to_opened_task();
+        }
+        core.stored_tasks_update(result)
+    }
+}
+
+/// Brings a task back that [`RemoveTask`] removed. The input fails when there is no such task.
+///
+/// The task is not open, also when it was open before the removal, so this does not change the navigation.
+/// The core keeps the removed tasks only until the app stops.
+#[derive(Clone, Copy, Debug)]
+pub struct UndoTaskRemoval(pub crate::TaskId);
+
+impl Sealed for UndoTaskRemoval {}
+
+impl Input for UndoTaskRemoval {
+    type Response = Result<(), &'static str>;
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        let result = core.task.undo_removal(self.0);
+        core.stored_tasks_update(result)
     }
 }
 

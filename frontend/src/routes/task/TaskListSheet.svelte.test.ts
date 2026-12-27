@@ -31,6 +31,9 @@ async function renderSheet(props: Partial<ComponentProps<typeof TaskListSheet>> 
     size: 'full',
     onCoveredArea: () => {},
     onOpen: () => {},
+    onEdit: () => {},
+    removedTasks: [],
+    onUndoRemoval: () => {},
     onNew: () => {},
     onBack: () => {},
     onClose: () => {},
@@ -57,17 +60,39 @@ it('shows the open task first and then the last edited one', async () => {
     .toHaveTextContent(
       '205 km · Goal flight Racing · DAeC SWO · Dec 6 Aachen Merzbrück, Paderborn Haxterberg',
     );
-  let active = sheet.getByRole('button', { name: '480 km' });
+  let active = rows.nth(0).getByRole('button').first();
   await expect.element(active).toHaveAttribute('aria-current', 'true');
+});
+
+it('shows the name as the title and moves the distance and the shape below it', async () => {
+  let open = taskFixture([AACHEN, MARBURG], { name: 'Task A' });
+  await renderSheet({ ...open, otherTasks: [{ ...OTHERS[1], name: 'Task B' }] });
+
+  await expect
+    .element(rows.nth(0))
+    .toHaveTextContent(
+      'Task A 185 km · Goal flight Active · Racing · DAeC SWO Aachen Merzbrück, Marburg Schönstadt',
+    );
+  await expect
+    .element(rows.nth(1))
+    .toHaveTextContent(
+      'Task B 409 km · Out and return Racing · DAeC SWO · Yesterday Paderborn Haxterberg',
+    );
 });
 
 it('gives the ID of the tapped task', async () => {
   let onOpen = vi.fn<(id: string) => void>();
-  await renderSheet({ onOpen });
+  let onEdit = vi.fn<(id: string) => void>();
+  await renderSheet({ onOpen, onEdit, otherTasks: [{ ...OTHERS[0], name: 'Task B' }] });
 
-  await rows.nth(2).getByRole('button').click();
-  await rows.nth(0).getByRole('button').click();
+  await rows.nth(1).getByRole('button').first().click();
+  await rows.nth(0).getByRole('button').first().click();
   expect(onOpen.mock.calls).toEqual([['old'], [TASK_ID]]);
+  expect(onEdit).not.toHaveBeenCalled();
+  await sheet.getByRole('button', { name: 'Edit Task B' }).click();
+  await sheet.getByRole('button', { name: 'Edit 480 km · Triangle' }).click();
+  expect(onEdit.mock.calls).toEqual([['old'], [TASK_ID]]);
+  expect(onOpen).toHaveBeenCalledTimes(2);
 });
 
 it('opens a new task with the fixed button', async () => {
@@ -109,4 +134,17 @@ it('shows a rejected change', async () => {
   await expect
     .element(sheet.getByRole('alert'))
     .toHaveTextContent('The task change failed or was not saved.');
+});
+
+it('has an undo button for each removed task', async () => {
+  let onUndoRemoval = vi.fn<(id: string) => void>();
+  let [old, recent] = OTHERS;
+  let removedTasks = [old, { ...recent, name: 'Task B' }].map((task) => ({ task, wasOpen: false }));
+  await renderSheet({ otherTasks: [], removedTasks, onUndoRemoval });
+
+  await expect.element(rows).toHaveLength(3);
+  await expect.element(rows.nth(1)).toHaveTextContent('Task B removed Undo');
+  await expect.element(rows.nth(2)).toHaveTextContent('205 km · Goal flight removed Undo');
+  await sheet.getByRole('button', { name: 'Undo: Task B removed' }).click();
+  expect(onUndoRemoval).toHaveBeenCalledExactlyOnceWith('new');
 });

@@ -75,7 +75,7 @@ it('shows no cell for an unknown value', async () => {
   let unknown = trafficTarget(id, { source: 'ogn', altitudeMslMeters: null });
   await renderDetails({ id, traffic: createStore(unknown) });
 
-  expect(readValues()).toEqual({ 'Received by': 'OGN', ID: 'RANDOM ABC123' });
+  expect(readValues()).toEqual({ 'Received by': 'WeGlide Live', ID: 'RANDOM ABC123' });
 });
 
 it('shows no height above ground without terrain data', async () => {

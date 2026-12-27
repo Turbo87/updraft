@@ -215,7 +215,7 @@ _Avoid_: live mode
 the area at a task point that the glider must reach or cross, such as a line, a cylinder, or a keyhole. Also called zone.
 
 **OGN**:
-Open Glider Network, crowd-sourced ground-station network for glider position tracking via FLARM.
+Open Glider Network, crowd-sourced ground-station network for glider position tracking via FLARM. It is one of the sources of WeGlide Live.
 
 **OpenAir**:
 de-facto standard airspace text format.
@@ -335,3 +335,7 @@ _Avoid_: weather overlay
 
 **Weather layer**:
 the satellite images or the rain in the weather view. The pilot can turn each one on and off.
+
+**WeGlide Live**:
+the service of WeGlide that sends the positions of gliders over the internet. OGN is only one of its sources. WeGlide Live does not tell the source of a position. The code and the stored setting use the name `ogn` for WeGlide Live.
+_Avoid_: OGN, as the name of this service

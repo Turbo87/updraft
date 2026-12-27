@@ -319,13 +319,13 @@ control. Failure restores the published value and shows an error. The selection 
 saved across restarts, and a settings file without this field uses the default. See
 [Traffic](traffic.md#trails).
 
-The Traffic page offers enabled and disabled options for OGN traffic. It defaults to
+The Traffic page offers enabled and disabled options for WeGlide Live traffic. It defaults to
 enabled, because it shows gliders that FLARM cannot receive. It is saved across
-restarts, and a settings file without this field enables it. The core removes all OGN
-targets, and all OGN names from the traffic, when the pilot disables it. The traffic details then
-also show no [data from WeGlide](traffic.md#data-from-weglide). A pending command disables the
-control. Failure restores the published value and shows an error. See
-[Traffic](traffic.md#ogn-reports).
+restarts, and a settings file without this field enables it. The core removes all WeGlide Live
+targets, and all WeGlide Live names from the traffic, when the pilot disables it. The traffic
+details then also show no [data from WeGlide](traffic.md#data-from-weglide). A pending command
+disables the control. Failure restores the published value and shows an error. See
+[Traffic](traffic.md#weglide-live-reports).
 
 The Traffic page also offers enabled and disabled options for experimental FLARM
 position correction. It defaults to enabled and is saved across restarts.
@@ -449,13 +449,13 @@ The map options do not need the debug panel. They also apply in the
 - **Continuous redraw:** The map draws frame after frame, also when nothing changes. The
   page warns that this uses more battery.
 
-### OGN requests
+### WeGlide Live traffic
 
-A map without OGN traffic can have many causes. The section **OGN traffic** shows whether the
-[requests](traffic.md#ogn-requests) are the cause:
+A map without WeGlide Live traffic can have many causes. The section **WeGlide Live traffic** shows
+whether the [requests](traffic.md#requests-for-weglide-live-reports) are the cause:
 
 - **State:** The requests are paused, wait for a response, work, or fail. For a pause, the
-  page shows the first reason that applies: OGN traffic is turned off, no network is
+  page shows the first reason that applies: WeGlide Live traffic is turned off, no network is
   available, or the app knows no area. After a pause, the page shows that the app waits for a
   response, because an earlier success does not prove that the requests work again.
 - **Last response:** The age of the last success. It stays visible during a pause and during
@@ -465,9 +465,9 @@ A map without OGN traffic can have many causes. The section **OGN traffic** show
 - **Error:** The error text while the requests fail. The text is in English and does not
   contain the URL, because the URL shows the approximate position of the aircraft.
 
-A request cycle has one request for each [box](traffic.md#ogn-requests), so one or two. The
-page shows one combined state. A cycle fails if one of its requests fails, and the page shows
-the first error. The number of reports is the sum of its requests.
+A request cycle has one request for each [box](traffic.md#requests-for-weglide-live-reports), so one
+or two. The page shows one combined state. A cycle fails if one of its requests fails, and the page
+shows the first error. The number of reports is the sum of its requests.
 
 ### Log files
 

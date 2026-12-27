@@ -5,7 +5,7 @@
   const lastSuccess = { unixMilliseconds: Date.now() - 2_000, reports: 142 };
 
   const { Story } = preview.meta({
-    title: 'Developer/OGN requests',
+    title: 'Developer/WeGlide Live requests',
     component: OgnRequests,
     args: { status: { state: { type: 'working' }, lastSuccess } },
   });

@@ -1722,7 +1722,7 @@ test('forgets the open traffic target of a replay when the replay ends', async (
   await expect(page.getByText('Received by')).toBeVisible();
 });
 
-test('shows data from WeGlide only with OGN traffic, and not in a replay', async ({
+test('shows data from WeGlide only with WeGlide Live traffic, and not in a replay', async ({
   page,
   app,
 }) => {

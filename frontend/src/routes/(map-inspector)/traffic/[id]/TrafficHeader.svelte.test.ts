@@ -171,7 +171,7 @@ describe('TrafficHeader.svelte', () => {
 
   it.each<[string, Partial<PublishedTrafficTarget>, string, string]>([
     ['a direct target', {}, 'Direct reception', ''],
-    ['an OGN target', { source: 'ogn', positionAgeSeconds: 14 }, 'OGN', '14 s'],
+    ['a WeGlide Live target', { source: 'ogn', positionAgeSeconds: 14 }, 'WeGlide Live', '14 s'],
     [
       'a stale direct target',
       { stale: true, positionAgeSeconds: 8 },
@@ -179,9 +179,9 @@ describe('TrafficHeader.svelte', () => {
       '8 s',
     ],
     [
-      'an old OGN target',
+      'an old WeGlide Live target',
       { source: 'ogn', stale: true, old: true, positionAgeSeconds: 130 },
-      'OGN, Stale',
+      'WeGlide Live, Stale',
       '2 min',
     ],
   ])('shows the receiver of %s', async (_, overrides, name, age) => {

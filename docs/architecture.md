@@ -299,10 +299,10 @@ The shell owns the files that the app downloads, and their storage, requests, an
 - `flarmnet` downloads the [United FlarmNet database](product/traffic.md#database-refresh).
   `updraft_flarmnet` owns the parser and the lookup by address or registration. The core
   owns the parsed database and uses it for the [names of traffic](product/traffic.md#names).
-- `ogn` requests [OGN traffic](product/traffic.md#ogn-requests) for the visible map and the
-  ownship position. Each response becomes one `OgnTraffic` input, and the core merges the
-  reports with direct traffic. A status channel tells the Developer page whether the requests
-  work. Three commands load the [flight, the pilot, the profile
+- `ogn` requests [WeGlide Live traffic](product/traffic.md#requests-for-weglide-live-reports) for
+  the visible map and the ownship position. Each response becomes one `OgnTraffic` input, and the
+  core merges the reports with direct traffic. A status channel tells the Developer page whether the
+  requests work. Three commands load the [flight, the pilot, the profile
   picture, and the flight track](product/traffic.md#weglide-requests) of a single glider from
   WeGlide for the frontend.
 - `weather` loads the [satellite images](product/weather.md#satellite-images) and the

@@ -171,12 +171,12 @@ adds and flies becomes active in both modes. Updraft refuses to remove an aircra
 configuration that is active in normal mode or in the replay.
 
 The replay shows the traffic in the file. It does not show the live traffic of normal
-mode, also not from the [OGN](traffic.md#ogn-requests). It uses the installed airspace,
+mode, also not from [WeGlide Live](traffic.md#weglide-live-reports). It uses the installed airspace,
 waypoints, terrain, and FlarmNet data of today, also for an old flight.
 
 The [names of traffic](traffic.md#names) come from the [entered values](traffic.md#entered-values),
 from the file, and from the FlarmNet data. Thus a pin or a recent target can show its ID, although
-normal mode knows a name from OGN.
+normal mode knows a name from WeGlide Live.
 
 The trail and the [contest scores](contest-scores.md) come from the replayed flight. They
 exist only until the replay ends.

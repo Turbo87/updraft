@@ -175,9 +175,9 @@ impl OgnService {
         let url = format!("{}?format=json&bbox={area}", self.url);
         let response = client.get(url).send().await?.error_for_status()?;
         let date = response.headers().get(reqwest::header::DATE);
-        let date = date.context("OGN response has no `Date` header")?;
+        let date = date.context("WeGlide Live response has no `Date` header")?;
         let server_utc = server_utc(date.to_str()?)?;
-        let message = "OGN response exceeds size limit";
+        let message = "WeGlide Live response exceeds size limit";
         let body = crate::http::read_bounded_body(response, MAX_RESPONSE_BYTES, message).await?;
         let reports = parse_reports(&body)?;
         Ok(OgnTraffic {

@@ -227,6 +227,10 @@ impl Input for ChangeTask {
     }
 }
 
+/// Replaces all tasks with the stored ones.
+///
+/// Send this after [`RestoreRecording`](crate::RestoreRecording). The stored task at the takeoff stays
+/// only when the restored recording ends in flight.
 #[derive(Clone, Debug)]
 pub struct RestoreTasks(pub crate::Tasks);
 
@@ -236,6 +240,9 @@ impl Input for RestoreTasks {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         core.task.restore(self.0);
+        if !core.is_in_flight() {
+            core.task.forget_takeoff();
+        }
         core.stop_task_navigation_below_two_points();
         Update {
             response: (),

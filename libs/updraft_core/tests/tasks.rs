@@ -110,10 +110,18 @@ fn task(core: &mut Core) -> PublishedTask {
     assert_some!(task)
 }
 
+fn tasks(open: Task, others: Vec<Task>) -> Tasks {
+    Tasks {
+        open,
+        others,
+        at_takeoff: None,
+    }
+}
+
 /// Restores the open task without other tasks.
 fn restore(core: &mut Core, open: Task) {
     let others = Vec::new();
-    core.apply(RestoreTasks(Tasks { open, others }), Timestamp::default());
+    core.apply(RestoreTasks(tasks(open, others)), Timestamp::default());
 }
 
 fn change(core: &mut Core, command: TaskCommand) {
@@ -783,6 +791,7 @@ fn restoring_a_route_targets_its_start() {
             target: Some(0),
             progress: TaskProgress::default(),
             zones: RuleSet::Racing.zones(),
+            at_takeoff: None,
         }
     );
 }
@@ -1025,7 +1034,7 @@ fn two_tasks() -> Core {
         ..Default::default()
     };
     let others = vec![other];
-    core.apply(RestoreTasks(Tasks { open, others }), Timestamp::default());
+    core.apply(RestoreTasks(tasks(open, others)), Timestamp::default());
     core
 }
 
@@ -1176,7 +1185,7 @@ fn restoring_leaves_out_other_tasks_without_points_or_with_a_used_id() {
         other(OTHER_ID, valid.clone()),
         other(OTHER_ID, valid),
     ];
-    core.apply(RestoreTasks(Tasks { open, others }), Timestamp::default());
+    core.apply(RestoreTasks(tasks(open, others)), Timestamp::default());
     assert_eq!(other_ids(&core), [OTHER_ID]);
 }
 

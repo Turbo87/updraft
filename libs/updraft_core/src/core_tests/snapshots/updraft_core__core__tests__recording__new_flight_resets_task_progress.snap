@@ -85,4 +85,5 @@ PublishedTask {
             line: false,
         },
     },
+    at_takeoff: None,
 }

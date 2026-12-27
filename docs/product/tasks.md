@@ -833,6 +833,18 @@ and starts with one empty task. The task file `task.json` of an earlier version 
 core derives progress from the restored flight recording. A failed save retains live state and exposes a retry
 action that saves the current route without repeating an edit.
 
+The file also stores the task at the takeoff while the glider is in the air. This is a copy of the open task from
+the moment when the [flight state](flight-state.md) changes to airborne, also when this is provisional. An empty
+task gives no copy.
+
+- A confirmed landing, a takeoff that disappears again, and **New flight** remove the copy. A provisional landing
+  keeps it, because it can be a hover.
+- A restart in flight keeps the copy. When the flight recording is too old for the same flight, Updraft removes
+  it.
+- When a flight recording starts in the air, the copy is the open task at the time when Updraft detects the flight.
+- The IGC log has its own rule for the [task that it declares](igc-log.md#task). The two can differ after a takeoff
+  that disappears.
+
 A [replay](replay.md) starts with a copy of the open task and has its own progress. It has no other tasks. The
 task editor then has the title "Replay task" and a note. Changes do not reach the task of normal mode, and the
 task file does not change. Each replay has [undo steps](#undo-and-redo) of its own. After the replay, the

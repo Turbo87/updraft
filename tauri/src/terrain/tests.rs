@@ -1499,8 +1499,12 @@ async fn an_opened_task_keeps_the_terrain_elevation_of_a_shared_start() {
     };
     let (open, other) = (task(1, 41.), task(2, 42.));
     let other_id = other.id;
-    let others = vec![other];
-    assert_ok!(driver.send(RestoreTasks(Tasks { open, others })).await);
+    let tasks = Tasks {
+        open,
+        others: vec![other],
+        at_takeoff: None,
+    };
+    assert_ok!(driver.send(RestoreTasks(tasks)).await);
     assert_ok!(driver.send(fix_at(40.0)).await);
     for pin in [start.clone(), NavigationTarget::Task] {
         assert_ok!(assert_ok!(driver.send(PinTarget(pin)).await));

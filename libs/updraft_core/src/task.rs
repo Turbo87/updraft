@@ -137,6 +137,8 @@ pub struct Tasks {
     pub open: Task,
     /// The tasks that are not open, in any order.
     pub others: Vec<Task>,
+    /// See [`PublishedTask::at_takeoff`].
+    pub at_takeoff: Option<Task>,
 }
 
 /// A task that is not open. It has no progress and no navigation target.
@@ -148,6 +150,15 @@ pub struct OtherTask {
     pub task: Task,
     /// See [`PublishedTask::zones`].
     pub zones: RuleSetZones,
+}
+
+impl From<&Task> for OtherTask {
+    fn from(task: &Task) -> Self {
+        Self {
+            task: task.clone(),
+            zones: task.rules.rule_set.zones(),
+        }
+    }
 }
 
 /// The reached task points and the start and finish times.
@@ -180,6 +191,11 @@ pub struct PublishedTask {
     /// They have no point IDs, because the task editor also shows points that the core does not know
     /// yet, for example during a drag.
     pub zones: RuleSetZones,
+    /// The open task as it was at the takeoff, while the glider is in the air.
+    ///
+    /// `None` on the ground, and when the open task had no points at the takeoff. A takeoff counts as
+    /// soon as it is provisional. When it disappears, this becomes `None` again.
+    pub at_takeoff: Option<Box<OtherTask>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -221,6 +237,8 @@ pub struct TaskState {
     others: Vec<Task>,
     /// The tasks that the pilot removed and can bring back, until the core stops.
     removed: Vec<Task>,
+    /// See [`PublishedTask::at_takeoff`].
+    at_takeoff: Option<Task>,
     /// The recorded fixes of the current recording.
     fixes: Vec<PositionReport>,
     progress: TaskProgress,
@@ -243,6 +261,7 @@ impl TaskState {
             target: self.target,
             progress: self.progress.clone(),
             zones: self.route.rules.rule_set.zones(),
+            at_takeoff: self.at_takeoff.as_ref().map(|task| Box::new(task.into())),
         }
     }
 
@@ -255,11 +274,13 @@ impl TaskState {
             target,
             progress,
             zones,
+            at_takeoff,
         } = published;
         self.route == *route
             && self.target == *target
             && self.progress == *progress
             && *zones == self.route.rules.rule_set.zones()
+            && self.at_takeoff.as_ref() == at_takeoff.as_ref().map(|it| &it.task)
     }
 
     pub fn route(&self) -> &Task {
@@ -270,15 +291,12 @@ impl TaskState {
         Tasks {
             open: self.route.clone(),
             others: self.others.clone(),
+            at_takeoff: self.at_takeoff.clone(),
         }
     }
 
     pub fn others(&self) -> Vec<OtherTask> {
-        let publish = |task: &Task| OtherTask {
-            task: task.clone(),
-            zones: task.rules.rule_set.zones(),
-        };
-        self.others.iter().map(publish).collect()
+        self.others.iter().map(Into::into).collect()
     }
 
     pub fn target(&self) -> Option<&TaskPoint> {
@@ -326,8 +344,15 @@ impl TaskState {
 
     /// Replaces all tasks with stored ones. This leaves out invalid points, and each other task that
     /// has no point or the ID of an earlier task.
-    pub fn restore(&mut self, Tasks { open, others }: Tasks) {
+    pub fn restore(&mut self, tasks: Tasks) {
+        let Tasks {
+            open,
+            others,
+            at_takeoff,
+        } = tasks;
         self.route = open.without_invalid_points();
+        let at_takeoff = at_takeoff.map(Task::without_invalid_points);
+        self.at_takeoff = at_takeoff.filter(|task| !task.points.is_empty());
         self.others.clear();
         for task in others.into_iter().map(Task::without_invalid_points) {
             let mut ids = self.others.iter().map(|other| other.id);
@@ -593,8 +618,20 @@ impl TaskState {
         self.derive_progress();
     }
 
-    /// Removes the fixes and the progress of the flight, and targets the start.
+    /// Keeps a copy of the open task as [`PublishedTask::at_takeoff`], or none when it has no points.
+    pub fn take_off(&mut self) {
+        let is_empty = self.route.points.is_empty();
+        self.at_takeoff = (!is_empty).then(|| self.route.clone());
+    }
+
+    /// Removes the copy of [`Self::take_off()`].
+    pub fn forget_takeoff(&mut self) {
+        self.at_takeoff = None;
+    }
+
+    /// Removes the fixes, the progress, and the task at the takeoff of the flight, and targets the start.
     pub fn start_new_flight(&mut self) {
+        self.forget_takeoff();
         self.fixes.clear();
         self.derive_progress();
     }

@@ -15,6 +15,7 @@ export function publishedTaskFixture(values: Partial<PublishedTask> = {}): Publi
     target: null,
     progress: { reached: 0, start: null, finish: null },
     zones: RACING_ZONES,
+    atTakeoff: null,
     ...values,
   };
 }

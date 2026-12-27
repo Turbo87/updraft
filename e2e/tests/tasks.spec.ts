@@ -6,7 +6,8 @@ import { expect } from '@playwright/test';
 
 import { waypointsFixture } from '../../frontend/src/lib/map/waypoint.fixture';
 import { waypointTarget } from '../../frontend/src/lib/navigation-target';
-import { RACING_RULES, RACING_ZONES } from '../../frontend/src/lib/task/zones.fixture';
+import { publishedTaskFixture, TASK_ID } from '../../frontend/src/lib/task/task.fixture';
+import { RACING_RULES } from '../../frontend/src/lib/task/zones.fixture';
 import { pinnedTarget, test } from './app';
 
 const targets = waypointsFixture.features.map((feature) =>
@@ -20,18 +21,11 @@ function points(order: number[]): TaskPoint[] {
 
 /** Returns the recorded call for a change of the points. */
 function edit(points: TaskPoint[]) {
-  return ['changeTask', { type: 'edit', points, rules: RACING_RULES }];
+  return ['changeTask', TASK_ID, { type: 'edit', points, rules: RACING_RULES }];
 }
 
 function task(order: number[], target = order[0] ?? null): PublishedTask {
-  return {
-    points: points(order),
-    rules: RACING_RULES,
-    nextId: targets.length,
-    target,
-    progress: { reached: 0, start: null, finish: null },
-    zones: RACING_ZONES,
-  };
+  return publishedTaskFixture({ points: points(order), nextId: targets.length, target });
 }
 
 for (let viewport of [
@@ -104,17 +98,15 @@ for (let viewport of [
     if (viewport.height > viewport.width) {
       await page.getByRole('button', { name: 'Resize panel' }).click();
     }
-    await page.getByRole('button', { name: 'Stop task' }).click();
-    let dialog = page.getByRole('alertdialog', { name: 'Stop the task?' });
-    await dialog.getByRole('button', { name: 'Stop task' }).click();
-    await app.emit({ topic: 'task', value: task([]) });
-    await expect(dialog).toBeHidden();
+    await page.getByRole('button', { name: 'New task' }).click();
+    await app.emit({ topic: 'task', value: { ...task([]), id: 'new' } });
+    await expect(page.getByRole('status')).toHaveText('Tap where you start');
     await expect(rows).toHaveCount(0);
     expect((await app.navigationCommands()).slice(3)).toEqual([
       edit(points([0, 2, 1])),
-      ['changeTask', { type: 'select', id: 2 }],
+      ['changeTask', TASK_ID, { type: 'select', id: 2 }],
       ['pinTarget', { type: 'task' }],
-      edit([]),
+      ['openNewTask'],
     ]);
   });
 }

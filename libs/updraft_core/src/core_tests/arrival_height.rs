@@ -244,10 +244,8 @@ fn free_point_has_an_arrival_height_with_its_first_elevation() {
     );
     let points = vec![free_point(0, 50.1), free_point(1, 50.2)];
     let rules = TaskRules::default();
-    let set_points = TaskCommand::Edit { points, rules };
-    assert_ok!(core.apply(ChangeTask(set_points), at(0)).response);
-    let select = |id| ChangeTask(TaskCommand::Select { id });
-    assert_ok!(core.apply(select(0), at(0)).response);
+    change_task(&mut core, TaskCommand::Edit { points, rules }, at(0));
+    change_task(&mut core, TaskCommand::Select { id: 0 }, at(0));
     assert_none!(task_margin(&core));
 
     for ignored in [
@@ -271,15 +269,14 @@ fn free_point_has_an_arrival_height_with_its_first_elevation() {
     // The undo steps of the task editor can have a point from before its elevation.
     let points = vec![free_point(1, 50.2), free_point(0, 50.1)];
     let rules = TaskRules::default();
-    let set_points = TaskCommand::Edit { points, rules };
-    assert_ok!(core.apply(ChangeTask(set_points), at(0)).response);
-    assert_ok!(core.apply(select(0), at(0)).response);
+    change_task(&mut core, TaskCommand::Edit { points, rules }, at(0));
+    change_task(&mut core, TaskCommand::Select { id: 0 }, at(0));
     assert_some_eq!(task_margin(&core), waypoint_margin - 100.);
 
     let copy = core.apply(crate::RestartWithSetup, at(0)).response;
     assert_eq!(copy.task.route(), core.task.route());
 
-    assert_ok!(core.apply(select(1), at(0)).response);
+    change_task(&mut core, TaskCommand::Select { id: 1 }, at(0));
     assert_none!(task_margin(&core));
 }
 
@@ -294,8 +291,7 @@ fn core_with_task() -> Core {
     };
     let points = vec![TaskPoint::new(0, home), TaskPoint::new(1, finish)];
     let rules = TaskRules::default();
-    let set_points = TaskCommand::Edit { points, rules };
-    assert_ok!(core.apply(ChangeTask(set_points), at(0)).response);
+    change_task(&mut core, TaskCommand::Edit { points, rules }, at(0));
     core
 }
 

@@ -7,6 +7,9 @@ Updraft is a cross-platform soaring flight computer. This glossary defines the p
 **AAT**:
 Assigned Area Task (competition task type with area turnpoints).
 
+**Active task**:
+the task that the pilot opened. Updraft guides along it, and the IGC file declares it. Also called the open task. A closed task can be open in this sense too.
+
 **Add mode**:
 the mode of the task editor in which each tap on a waypoint on the map adds a point to the task.
 
@@ -295,6 +298,9 @@ _Avoid_: launch, which is the way into the air up to the release
 **Takeoff mass**:
 the mass of the active aircraft with everything on board. It includes the current water, so it also changes in flight.
 _Avoid_: total mass, gross mass
+
+**Task**:
+an ordered list of task points with its rules. Updraft stores several tasks, and one of them is the active task.
 
 **Task point**:
 one place of a task: the start, a turnpoint, or the finish. It is a waypoint or a free point.

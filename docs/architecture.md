@@ -119,12 +119,13 @@ It supplies offline
 terrain samples for map targets and for the free points of the task. Traffic targets retain their latest reports
 in memory after traffic-list expiry. Only traffic IDs are saved. Pins and the
 primary target use separate storage files.
-The core also owns the ordered task and its progress. Primary navigation
+The core also owns the ordered tasks. One of them is open, and only this one has progress. The `task`
+topic has the open task, and the `otherTasks` topic has all other ones. Primary navigation
 can refer to the task without copying its current point. The core publishes the observation zones of the
 rule set by the role of a point. A point can also have a zone of its own. The frontend selects the zone of
 each point and calculates its direction, because the zones follow a drag before the core knows the new
-place. The shell saves only the points and the rules of the task and the time of the last change of the
-points. A shell worker saves them and the
+place. The shell creates the ID of each task. It saves all tasks in one file, without the progress and
+the navigation target. A shell worker saves them and the
 primary target when the task changes, because the core clears the primary target at the
 finish without a command.
 
@@ -237,7 +238,9 @@ is a preview in `TaskEditor`, and only the drop sends a command.
 `TaskEditor` also has the undo steps, and the core does not know them. Each step has the complete
 points and rules, so an undo is a normal command with the earlier rules and the earlier points with their
 old IDs. Normal mode and each
-replay have their own steps. After a rejected command, the steps are those from after the last command
+replay have their own steps. The steps end when the pilot opens another task. This waits until the core has all
+earlier changes, and `TaskEditor` then shows the old task and ignores further changes until the core publishes
+the other one. After a rejected command, the steps are those from after the last command
 that the core accepted.
 
 Each command that uses the core names the mode that the pilot saw. The shell

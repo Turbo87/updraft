@@ -24,26 +24,20 @@ pub fn write(path: &Path, value: &impl Serialize) -> Result<()> {
     Ok(())
 }
 
-/// Loads a value that the pilot entered, or returns `None` without a usable file.
+/// Loads the valid values that the pilot entered, or returns `None` without a usable file.
 ///
-/// This renames an unusable file to the same name with `.broken` at the end, so that the
-/// next write does not destroy the data. The warning names the `subject`, for example
-/// "aircraft".
-#[cfg(any(target_os = "android", test))]
+/// [`load()`] describes the warnings. This renames an unusable file to the same name with `.broken`
+/// at the end, so that the next write does not destroy the data. The warning names the `subject`, for
+/// example "tasks".
 pub fn load_or_rename<T: DeserializeOwned>(path: &Path, subject: &'static str) -> Option<T> {
-    let read = || -> Result<T> { Ok(serde_json::from_reader(BufReader::new(File::open(path)?))?) };
-    match read() {
-        Ok(value) => Some(value),
-        Err(error) if error.kind() == ErrorKind::NotFound => None,
-        Err(error) => {
-            tracing::warn!(path = %path.display(), %error, "Could not load {subject}");
-            let broken = path.with_added_extension("broken");
-            if let Err(error) = std::fs::rename(path, &broken) {
-                tracing::warn!(path = %broken.display(), %error, "Could not rename {subject} file");
-            }
-            None
+    let value = load(path, subject);
+    if value.is_none() && path.exists() {
+        let broken = path.with_added_extension("broken");
+        if let Err(error) = std::fs::rename(path, &broken) {
+            tracing::warn!(path = %broken.display(), %error, "Could not rename {subject} file");
         }
     }
+    value
 }
 
 /// Loads the valid values from the JSON file at `path`.

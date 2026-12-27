@@ -1,4 +1,5 @@
 import type { Navigation } from '#lib/protocol/generated/Navigation.js';
+import type { OtherTask } from '#lib/protocol/generated/OtherTask.js';
 import type { PinnedTarget } from '#lib/protocol/generated/PinnedTarget.js';
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 import type { RecentTarget } from '#lib/protocol/generated/RecentTarget.js';
@@ -18,6 +19,7 @@ const NO_ZONE: Zone = {
 
 export class NavigationStore {
   task = $state.raw<PublishedTask>({
+    id: '',
     points: [],
     rules: { ruleSet: 'racing', minimumMinutes: 180 },
     nextId: 0,
@@ -25,6 +27,8 @@ export class NavigationStore {
     progress: { reached: 0, start: null, finish: null },
     zones: { start: NO_ZONE, turnpoint: NO_ZONE, finish: NO_ZONE },
   });
+  /** The tasks that are not open, in any order. */
+  otherTasks = $state.raw<OtherTask[]>([]);
   taskSaveFailed = $state(false);
   recents = $state.raw<RecentTarget[]>([]);
   pins = $state.raw<PinnedTarget[]>([]);
@@ -32,6 +36,7 @@ export class NavigationStore {
   apply(topic: Topic): void {
     if (topic.topic === 'taskSaveFailed') this.taskSaveFailed = topic.value;
     if (topic.topic === 'task') this.task = topic.value;
+    if (topic.topic === 'otherTasks') this.otherTasks = topic.value;
     if (topic.topic === 'recentTargets') this.recents = topic.value;
     if (topic.topic === 'pinnedTargets') this.pins = topic.value;
     if (topic.topic === 'navigation') this.current = topic.value;

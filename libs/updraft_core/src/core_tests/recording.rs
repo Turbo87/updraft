@@ -1,11 +1,11 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    ChangeTask, ContinueFlight, FlightBoundaryQuestion, NavigationTarget, RestoreRecording,
-    RestoreTask, Sample, StartNewFlight, StoredSample, Task, TaskCommand, TaskPoint, TaskRules,
-    TaskTime, Velocity,
+    ContinueFlight, FlightBoundaryQuestion, NavigationTarget, RestoreRecording, RestoreTasks,
+    Sample, StartNewFlight, StoredSample, Task, TaskCommand, TaskPoint, TaskRules, TaskTime, Tasks,
+    Velocity,
 };
-use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
+use claims::{assert_none, assert_some, assert_some_eq};
 use updraft_geo::LatLon;
 use updraft_units::Speed;
 
@@ -305,10 +305,7 @@ fn new_flight_resets_task_progress() {
     for (name, latitude_degrees) in [("Start", 50.0), ("Finish", 51.0)] {
         add_task_point(&mut core, waypoint(name, latitude_degrees), at(0));
     }
-    assert_ok!(
-        core.apply(ChangeTask(TaskCommand::Select { id: 0 }), at(0))
-            .response
-    );
+    change_task(&mut core, TaskCommand::Select { id: 0 }, at(0));
     core.apply(utc_fix(UTC, 50.0), at(0));
     core.apply(utc_fix(UTC + 1_000, 50.01), at(1_000));
     let started = core.task.snapshot();
@@ -438,13 +435,13 @@ fn restore_route(core: &mut Core, route: &[(&str, f64)]) {
         .zip(0..)
         .map(|(&(name, latitude_degrees), id)| TaskPoint::new(id, waypoint(name, latitude_degrees)))
         .collect::<Vec<_>>();
-    let task = Task {
+    let open = Task {
         next_id: points.len() as u32,
         points,
-        rules: TaskRules::default(),
-        changed_at: None,
+        ..Default::default()
     };
-    core.apply(RestoreTask(task), at(0));
+    let others = Vec::new();
+    core.apply(RestoreTasks(Tasks { open, others }), at(0));
 }
 
 #[test]
@@ -477,8 +474,7 @@ fn route_change_after_restore_derives_task_progress_from_restored_and_live_sampl
     let mut points = core.task.route().points.clone();
     points.remove(1);
     let rules = TaskRules::default();
-    let change = ChangeTask(TaskCommand::Edit { points, rules });
-    assert_ok!(core.apply(change, at(3_000)).response);
+    change_task(&mut core, TaskCommand::Edit { points, rules }, at(3_000));
     let task = core.task.snapshot();
     insta::assert_debug_snapshot!((task.target, task.progress));
 }

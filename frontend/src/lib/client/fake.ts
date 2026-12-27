@@ -18,6 +18,7 @@ import type { PolarPreview } from '#lib/protocol/generated/PolarPreview.js';
 import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { RadioId } from '#lib/protocol/generated/RadioId.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
+import type { TaskId } from '#lib/protocol/generated/TaskId.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
 import type { Vne } from '#lib/protocol/generated/Vne.js';
@@ -70,7 +71,7 @@ import { previewPolarFixture } from '#lib/polar.fixture.js';
 import { replayProfileFixture } from '#lib/replay/profile.fixture.js';
 import { defaultSettings } from '#lib/settings.js';
 import { EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
-import { RACING_RULES, RACING_ZONES } from '#lib/task/zones.fixture.js';
+import { publishedTaskFixture } from '#lib/task/task.fixture.js';
 import { calculateVneTableFixture } from '#lib/vne.fixture.js';
 
 /** Initial platform state for browser development. */
@@ -90,7 +91,13 @@ type Call<Method extends keyof UpdraftClient> = {
  * The fake client does not change state or emit topics for these commands.
  */
 export type NavigationCommand = Call<
-  'saveTask' | 'changeTask' | 'pinTarget' | 'unpinTarget' | 'setNavigationTarget'
+  | 'saveTask'
+  | 'changeTask'
+  | 'openTask'
+  | 'openNewTask'
+  | 'pinTarget'
+  | 'unpinTarget'
+  | 'setNavigationTarget'
 >;
 
 /**
@@ -220,8 +227,14 @@ export class FakeClient implements UpdraftClient {
   async saveTask(): Promise<boolean> {
     return this.#reply(['saveTask']);
   }
-  async changeTask(command: TaskCommand): Promise<boolean> {
-    return this.#reply(['changeTask', command]);
+  async changeTask(taskId: TaskId, command: TaskCommand): Promise<boolean> {
+    return this.#reply(['changeTask', taskId, command]);
+  }
+  async openTask(taskId: TaskId): Promise<boolean> {
+    return this.#reply(['openTask', taskId]);
+  }
+  async openNewTask(): Promise<boolean> {
+    return this.#reply(['openNewTask']);
   }
   async pinTarget(target: NavigationTarget): Promise<boolean> {
     return this.#reply(['pinTarget', target]);
@@ -338,14 +351,8 @@ export class FakeClient implements UpdraftClient {
       trail: null,
       navigation: null,
       recentTargets: [],
-      task: {
-        points: [],
-        rules: RACING_RULES,
-        nextId: 0,
-        target: null,
-        progress: { reached: 0, start: null, finish: null },
-        zones: RACING_ZONES,
-      },
+      task: publishedTaskFixture(),
+      otherTasks: [],
       taskSaveFailed: false,
       flightBoundaryQuestion: null,
       pinnedTargets: [],

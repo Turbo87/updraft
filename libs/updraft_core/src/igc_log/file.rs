@@ -328,8 +328,8 @@ pub(super) fn declaration(task: &Task, first_fix: UtcInstant, locale: Locale) ->
         return String::new();
     };
     let turnpoints = &turnpoints[..turnpoints.len().min(MAX_TURNPOINTS)];
-    let changed_at = task.changed_at.and_then(record_date_time);
-    let declared_at = changed_at.unwrap_or_else(|| date_time(first_fix));
+    let declared_at = task.declared_at.and_then(record_date_time);
+    let declared_at = declared_at.unwrap_or_else(|| date_time(first_fix));
     let declaration = TaskDeclaration {
         date: declared_at.date().try_into().expect("the year fits"),
         time: declared_at.time().into(),
@@ -759,9 +759,9 @@ mod tests {
         };
         Task {
             points: (0..count).map(point).collect(),
-            rules: Default::default(),
             next_id: count,
-            changed_at: Some(UTC),
+            declared_at: Some(UTC),
+            ..Default::default()
         }
     }
 
@@ -797,7 +797,7 @@ mod tests {
             UtcInstant::from_offset_date_time(date.midnight().assume_utc())
         };
         let first_fix = "C010126120000";
-        for (changed_at, expected) in [
+        for (declared_at, expected) in [
             (None, first_fix),
             (Some(UtcInstant::UNIX_EPOCH), first_fix),
             (Some(day(1992, 366)), first_fix),
@@ -811,13 +811,13 @@ mod tests {
         ] {
             let text = declaration(
                 &Task {
-                    changed_at,
+                    declared_at,
                     ..task(2)
                 },
                 UTC,
                 Locale::En,
             );
-            assert_eq!(&text[..13], expected, "{changed_at:?}");
+            assert_eq!(&text[..13], expected, "{declared_at:?}");
         }
     }
 

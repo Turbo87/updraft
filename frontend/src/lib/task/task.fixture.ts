@@ -1,0 +1,20 @@
+import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
+
+import { RACING_RULES, RACING_ZONES } from './zones.fixture.js';
+
+/** The ID of `publishedTaskFixture()`. */
+export const TASK_ID = '00000000-0000-4000-8000-000000000001';
+
+/** Returns the open task as the core publishes it, without points and with some other values. */
+export function publishedTaskFixture(values: Partial<PublishedTask> = {}): PublishedTask {
+  return {
+    id: TASK_ID,
+    points: [],
+    rules: RACING_RULES,
+    nextId: 0,
+    target: null,
+    progress: { reached: 0, start: null, finish: null },
+    zones: RACING_ZONES,
+    ...values,
+  };
+}

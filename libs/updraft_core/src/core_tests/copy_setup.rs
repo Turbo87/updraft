@@ -1,9 +1,10 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    AirspaceCatalog, BuddyColor, ChangeLoad, ChangeTask, ConnectionSpec, CopySetup, LoadChange,
-    NavigationTarget, PinTarget, ReplaceWaypointCatalog, RestartWithSetup, RuleSet, SetBuddyColor,
-    SetNavigationTarget, TaskCommand, TaskRules, UnpinTarget, WaypointCatalog,
+    AirspaceCatalog, BuddyColor, ChangeLoad, ConnectionSpec, CopySetup, LoadChange,
+    NavigationTarget, OpenNewTask, PinTarget, ReplaceWaypointCatalog, RestartWithSetup, RuleSet,
+    SetBuddyColor, SetNavigationTarget, TaskCommand, TaskId, TaskRules, UnpinTarget,
+    WaypointCatalog,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 
@@ -44,8 +45,7 @@ fn core_in_flight() -> Core {
         rule_set: RuleSet::Aat,
         minimum_minutes: assert_ok!(serde_json::from_str("150")),
     };
-    let edit = ChangeTask(TaskCommand::Edit { points, rules });
-    assert_ok!(core.apply(edit, at(0)).response);
+    change_task(&mut core, TaskCommand::Edit { points, rules }, at(0));
     for pin in [waypoint("Pin", 52.), NavigationTarget::Task] {
         assert_ok!(core.apply(PinTarget(pin), at(0)).response);
     }
@@ -116,6 +116,19 @@ fn copy_has_the_setup_and_no_flight_data() {
 }
 
 #[test]
+fn copy_has_only_the_open_task() {
+    let mut core = core_in_flight();
+    let new_id = TaskId(uuid::Uuid::from_u128(1));
+    core.apply(OpenNewTask(new_id), at(0));
+    let tasks = core.task.tasks();
+    assert_eq!(tasks.others.len(), 1);
+
+    let copy = core.apply(CopySetup, at(0)).response.task.tasks();
+    assert_eq!(copy.open, tasks.open);
+    assert_eq!(copy.others, []);
+}
+
+#[test]
 fn copy_does_not_keep_the_report_of_a_traffic_target() {
     let mut core = core_in_flight();
     let id = crate::TrafficTargetId {
@@ -173,8 +186,7 @@ fn restart_keeps_the_choices_of_the_pilot() {
             at(0),
         )
         .response;
-    let select = ChangeTask(TaskCommand::Select { id: 1 });
-    assert_ok!(setup.apply(select, at(5_000)).response);
+    change_task(&mut setup, TaskCommand::Select { id: 1 }, at(5_000));
     assert_ok!(setup.apply(UnpinTarget(1), at(5_000)).response);
 
     let mut restarted = setup.apply(RestartWithSetup, at(6_000)).response;
@@ -190,14 +202,12 @@ fn restart_keeps_the_choices_of_the_pilot() {
 fn restart_after_the_removal_of_the_selected_point_targets_the_start() {
     let mut setup = core_in_flight().apply(CopySetup, at(0)).response;
     add_task_point(&mut setup, waypoint("Added", 52.), at(0));
-    let select = ChangeTask(TaskCommand::Select { id: 1 });
-    assert_ok!(setup.apply(select, at(0)).response);
+    change_task(&mut setup, TaskCommand::Select { id: 1 }, at(0));
     let mut points = setup.task.route().points.clone();
     points.remove(1);
     let rules = TaskRules::default();
     for (points, target) in [(points, Some(0)), (Vec::new(), None)] {
-        let change = ChangeTask(TaskCommand::Edit { points, rules });
-        assert_ok!(setup.apply(change, at(0)).response);
+        change_task(&mut setup, TaskCommand::Edit { points, rules }, at(0));
         let restarted = setup.apply(RestartWithSetup, at(0)).response;
         assert_eq!(restarted.task.snapshot().target, target);
     }

@@ -186,15 +186,17 @@ it('stays active when a drag moves a turnpoint of a closed task or opens the tas
   expect(mode.active).toBe(true);
 });
 
-it('starts when the task loses its last point and ends when an undo brings all points back', () => {
+it('starts when the task loses its last point and ends when all points come back', () => {
   let { mode, taskEditor, run } = setup(AACHEN, MARBURG);
 
-  run(() => taskEditor.stop());
-  expect(mode.active).toBe(true);
-  run(() => taskEditor.undo());
+  run(() => taskEditor.remove(taskEditor.points[0]));
   expect(mode.active).toBe(false);
-  run(() => taskEditor.redo());
+  run(() => taskEditor.remove(taskEditor.points[0]));
   expect(mode.active).toBe(true);
+  // This drops the changes, as after a rejected command.
+  run(() => taskEditor.changeMode({ replay: false }));
+  expect(taskEditor.points).toHaveLength(2);
+  expect(mode.active).toBe(false);
 });
 
 it('stays active when an undo removes and a redo adds the first points', () => {

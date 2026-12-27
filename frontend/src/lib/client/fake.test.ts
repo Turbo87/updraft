@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { instrumentsFixture } from '#lib/instruments.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
 import { settingsFixture } from '#lib/settings.fixture.js';
+import { TASK_ID } from '#lib/task/task.fixture.js';
 import { RACING_RULES } from '#lib/task/zones.fixture.js';
 import { FakeClient } from './fake';
 
@@ -344,16 +345,20 @@ it('records navigation commands and replies with queued results without publishi
     await client.pinTarget(target),
     await client.unpinTarget(0),
     await client.setNavigationTarget(target),
-    await client.changeTask({ type: 'edit', points: [], rules: RACING_RULES }),
+    await client.changeTask(TASK_ID, { type: 'edit', points: [], rules: RACING_RULES }),
+    await client.openTask(TASK_ID),
+    await client.openNewTask(),
     await client.saveTask(),
   ];
 
-  expect(replies).toEqual([false, true, true, true, true]);
+  expect(replies).toEqual([false, true, true, true, true, true, true]);
   expect(client.navigationCommands).toEqual([
     ['pinTarget', target],
     ['unpinTarget', 0],
     ['setNavigationTarget', target],
-    ['changeTask', { type: 'edit', points: [], rules: RACING_RULES }],
+    ['changeTask', TASK_ID, { type: 'edit', points: [], rules: RACING_RULES }],
+    ['openTask', TASK_ID],
+    ['openNewTask'],
     ['saveTask'],
   ]);
   expect(onTopic).not.toHaveBeenCalled();

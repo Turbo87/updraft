@@ -22,6 +22,7 @@ import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { PositionGlide } from '#lib/protocol/generated/PositionGlide.js';
 import type { RadioId } from '#lib/protocol/generated/RadioId.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
+import type { TaskId } from '#lib/protocol/generated/TaskId.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
 import type { Vne } from '#lib/protocol/generated/Vne.js';
@@ -322,7 +323,18 @@ export type SelectedDataFile = {
  */
 export interface UpdraftClient {
   saveTask(): Promise<boolean>;
-  changeTask(command: TaskCommand): Promise<boolean>;
+  /**
+   * Changes the open task. Returns false if the app could not save the change. It rejects when the task
+   * with this ID is not open, or when the core rejects the command.
+   */
+  changeTask(taskId: TaskId, command: TaskCommand): Promise<boolean>;
+  /**
+   * Opens another task. Returns false if the app could not save this. It rejects in a replay and
+   * without a task with this ID.
+   */
+  openTask(taskId: TaskId): Promise<boolean>;
+  /** Opens a new empty task. Returns false if the app could not save this. It rejects in a replay. */
+  openNewTask(): Promise<boolean>;
   /** Adds a pin. Returns false if the live change could not be saved. */
   pinTarget(target: NavigationTarget): Promise<boolean>;
   /** Removes a pin. Returns false if the live change could not be saved. */

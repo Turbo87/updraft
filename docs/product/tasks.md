@@ -2,13 +2,13 @@
 
 Status: Current behavior
 
-Updraft retains one editable task across restarts. A task is an ordered list of
-points. Each point is the snapshot of a waypoint, or a free point, which has only
-coordinates. The first point is the start, the last is the finish, and
-intermediate points are turnpoints. A task is closed when it has at least three points
+Updraft stores several tasks across restarts. One of them is open, and this is the active task: Updraft guides
+along it, and the [IGC file](igc-log.md#task) declares it. A task is an ordered list of points. Each point is
+the snapshot of a waypoint, or a free point, which has only coordinates. The first point is the start, the
+last is the finish, and intermediate points are turnpoints. A task is closed when it has at least three points
 and its start and finish are at the same place. Each point has an [observation zone](#zones) that comes from
-the rules of the task, but Updraft does not detect the zones yet. It counts a point when the glider is within 500 m of its center.
-A task with fewer than two points has no progress and no navigation target.
+the rules of the task, but Updraft does not detect the zones yet. It counts a point when the glider is within
+500 m of its center. A task with fewer than two points has no progress and no navigation target.
 
 ## Planning and navigation
 
@@ -17,7 +17,8 @@ order, or remove them. The map displays the route and the [zone](#zones) of each
 editor.
 
 The editor and the map show each change at once, also when the pilot is faster than the core.
-It sends the changes one after the other, in the order of the pilot. When the core
+It sends the changes one after the other, in the order of the pilot. Each change contains the ID of the
+task, so that a late change cannot reach another task. When the core
 rejects a change, the editor drops the later ones. It then shows the task of the
 core again with an error text. When a replay starts or ends, the editor also drops the
 changes that it has not sent yet, because they belong to the other task.
@@ -153,6 +154,51 @@ The editor hides the infoboxes, the target bar, the pinned targets, the map cont
 traffic, airspaces, and warnings. A tap on the map does not open the map
 inspector.
 
+### List of tasks
+
+**Tasks** at the left of the header opens a page of the sheet with all tasks. An empty task has this button in the
+action bar instead, and only when there is another task. A [replay](replay.md) does not have it, because it has only
+a copy of the open task. At full height in portrait, the button has only its icon while undo and redo are next
+to it, because the distance range of an AAT would not fit in one line otherwise.
+
+The page opens at full height. The open task is the first row, and the others follow with the last edited one
+first. An empty task has no row. A row has these parts:
+
+- a small drawing of the route with north at the top and a larger dot for the start
+- the [distance](#distances) and the [shape](#shape), for example "480 km · Triangle". A task with one point has
+  the name of this point instead.
+- the mark "Active" for the open task
+- the [rules](#rules), and the local day of the last edit for the other tasks, for example "Racing · DMSt ·
+  Yesterday". The day does not change when the pilot only opens or flies a task.
+- the names of the turnpoints in one line, or of the start and the finish without a turnpoint. The start and the
+  finish are not enough to tell two tasks apart, because most tasks start and finish at the same airfield.
+
+A tap on a row opens the task at once and without a question, also in flight:
+
+- The open task changes only after the core has all earlier changes of the pilot. Until then, the list stays,
+  and taps have no effect.
+- The page closes. The map shows the complete task. The sheet has its earlier height again.
+- The [add mode](#add-mode) starts for a task with fewer than two points and ends for all others.
+- The [undo steps](#undo-and-redo) end.
+- The [progress](#progress) comes from the complete flight recording. The points that this flight already
+  reached thus count. The next point is the first unreached one, also when the pilot selected another point
+  before.
+- Without another navigation target, Updraft navigates to the task. A goto stays, so that the pilot can look at
+  another task without losing it. [**Fly here**](#points) then starts the task navigation.
+- An empty task is lost when another task opens, together with its rules.
+
+A tap on the open task only closes the page. The back button and the system Back do the same. The list has no
+limit for the number of tasks.
+
+### New task
+
+**New task** opens an empty task with the [rules](#rules) of the open one. It has no question, because the earlier
+task stays in the [list](#list-of-tasks). The button is below the points and at the bottom of the list. In a
+[replay](replay.md), there is no such button.
+
+While the empty task is open, Updraft flies without a task. This stops the task navigation, but a goto stays. The
+[add mode](#add-mode) starts, and the task gets its place in the list with its first point.
+
 ### Add mode
 
 In the add mode, each tap on a waypoint on the map adds it to the task without a question. A task with
@@ -187,7 +233,6 @@ of another point.
 **Close task** also ends the mode, and so does a [drag](#drag-on-the-map) that closes the task. While the
 editor stays open, the undo of a close that ended the mode starts it again, so that the pilot can continue
 after a tap on the start by mistake. The redo ends it.
-The undo of **Stop task** ends the mode when it brings back at least two points.
 
 In a task with at least two points, the system Back ends the mode, and the next Back closes the editor.
 With fewer points, Back closes the editor at once. This loses no point, because each tap already changed
@@ -249,7 +294,7 @@ points, **Add by name** takes this place.
 
 The other buttons are below the last point. In a task with at least two points, **Add by name** opens the
 [search](#search) for a new point, and **Reverse** reverses the order of the points. From the first point
-on, **Stop task** [removes all points](#stopping-and-storage).
+on, **New task** opens a [new empty task](#new-task).
 
 A tap on a row opens the details of the point in the sheet, at the same height. A tap on the
 [circle](#labels-on-the-map) of a point on the map also opens them, and at the lowest height, the sheet
@@ -494,7 +539,7 @@ effect for 600 ms.
 ### Undo and redo
 
 The pilot can undo and redo each change of the points: an added, inserted, replaced, moved, or removed
-point, a new order, **Reverse**, **Close task**, an opened task, and **Stop task**. The steps also include each
+point, a new order, **Reverse**, **Close task**, and the removal of the finish with **Closed**. The steps also include each
 change of a [zone](#zone-page), of the [rule set](#rules), and of the minimum time. A complete drag is one
 step. A canceled drag and a drop at the old place are no steps. A new change removes the steps that the
 pilot can redo. **Fly here** does not change the task, so it has no step.
@@ -518,10 +563,10 @@ A short message on the map names each change, each undo, and each redo for 3 sec
 at the same place. At full height in portrait, there is no message. The message of a point from the
 [search](#search) shows when the page closes and the map is visible again.
 
-The steps stay when the editor closes. They are lost when Updraft restarts, and also when Android loads
-the page again while Updraft runs, for example after a change of the system font size. After a rejected
-change, the steps are those from after the last change that the core accepted. A failed save keeps all
-steps.
+The steps stay when the editor closes. They are lost when another task opens and when Updraft restarts, and
+also when Android loads the page again while Updraft runs, for example after a change of the system font size.
+After a rejected change, the steps are those from after the last change that the core accepted. A failed save
+keeps all steps.
 
 An undo brings back the rules and the points with their [zones](#zone-of-a-point), and the core then applies the rules for the
 [navigation target](#navigation-target). The result can differ from the target before the change:
@@ -569,7 +614,7 @@ so that the pilot sees each change of it.
 | Out and return | Closed, with one turnpoint |
 | Triangle, DMSt triangle, or FAI triangle | Closed, with two turnpoints. Some tasks with three turnpoints are also triangles. |
 | Quadrilateral | Closed, with three turnpoints. The route turns to the same side at the start and at each turnpoint. |
-| Number of turnpoints, for example "4 turnpoints" | All other tasks, such as an open task with turnpoints or several laps |
+| Number of turnpoints, for example "4 turnpoints" | All other tasks, such as a task with turnpoints that is not closed, or several laps |
 
 An AAT shows the number of its areas instead, for example "2 areas", because its rules know no shapes. Points at
 the same place that follow each other count as one corner.
@@ -694,7 +739,7 @@ that the pilot selected.
 
 The task becomes the primary navigation target when a route change takes it from fewer than two
 points to two or more, for example when the pilot adds the second point. An undo or a redo can also
-do this. Another navigation target stays, so the pilot can plan a task during a goto. If the pilot
+do this. An opened task with a next point also becomes the target. Another navigation target stays, so the pilot can plan a task during a goto. If the pilot
 stopped the navigation, an edit of a task with at least two points does not start it again. A task
 whose points are all reached does not become the target.
 
@@ -702,36 +747,38 @@ A route change that leaves fewer than two points clears primary navigation only
 when primary navigation follows the task. A task pin stays. It has no guidance until the
 task has two points again.
 
-## Stopping and storage
-
-**Stop task** asks for a confirmation. It then removes all points and the
-progress. The [rules](#rules) stay for the next task. It clears primary navigation only when that follows the task.
+## Storage
 
 A free point has no elevation of its own. When the [offline terrain](terrain.md) covers its place,
 Updraft stores this elevation with the point. Otherwise, Updraft adds it as soon as such terrain data is
-there. After this, it stays the same until the pilot moves the point, also when the terrain data
+there and the task is open. After this, it stays the same until the pilot moves the point, also when the terrain data
 changes. The next point needs it for the [arrival margin](navigation.md#target-lifetime).
 A waypoint with an [unknown elevation](waypoints.md#unknown-elevations) follows the current
 terrain data instead.
 
-The core owns the route, the [rules](#rules), the progress, and the navigation target. The rules are the
-rule set and the minimum time of an assigned area task. The task file stores only the route, the rules,
-and the UTC of the last route change. This is the time of the device
-clock when the pilot adds, replaces, moves, or removes a point. The selection of a navigation
-target, a change of only the rules or a [zone](#zone-of-a-point), a restart, and a retry after a failed
-save do not change it. Task files with
-saved progress from earlier versions load as their route. Invalid points are left
-out, and the other points stay. A point with an invalid zone also stays, and it gets the zone of the
-rule set. An invalid rule set becomes Racing with the zones of DAeC SWO, and an invalid minimum time becomes 3
-hours. Updraft logs a warning for each invalid
-value, and the app shows no message. After a restart, the core derives progress from the
-restored flight recording. A failed save retains live state and exposes a retry
-action that saves the current route without repeating an edit.
+The core owns all tasks, and the progress and the navigation target of the open one. The rules of a task are
+the rule set and the minimum time of an assigned area task. The file `tasks.json` stores all tasks and which one
+is open. A stored task has an ID, the route, the rules, and two times in UTC of the device clock:
 
-A [replay](replay.md) starts with a copy of the route and the rules and has its own progress. The task
-editor then has the title "Replay task" and a note. Changes do not reach the task of normal
-mode, and the task file does not change. Each replay has [undo steps](#undo-and-redo) of its own. After
-the replay, the steps of normal mode are there again.
+- **Last edit:** the time of the last change of the points, the zones, or the rules.
+- **Declaration:** the time when the pilot last changed the points or opened the task. The
+  [IGC file](igc-log.md#task) contains it. A change of only the rules or a [zone](#zone-of-a-point) does not
+  change it, because the IGC file does not contain them.
+
+A selected navigation target, a restart, and a retry after a failed save change neither of them. Invalid
+points are left out, and the other points stay. A point with an invalid zone also stays, and it gets the zone
+of the rule set. An invalid rule set becomes Racing with the zones of DAeC SWO, and an invalid minimum time
+becomes 3 hours. Another task that is not open is left out when it has no ID or no valid point. Updraft logs a
+warning for each invalid value, and the app shows no message. When Updraft cannot read the file at all, it
+renames the file to `tasks.json.broken` and starts with one empty task. The task file `task.json` of an
+earlier version is not used. After a restart, the core derives progress from the restored flight recording. A
+failed save retains live state and exposes a retry action that saves the current route without repeating an
+edit.
+
+A [replay](replay.md) starts with a copy of the open task and has its own progress. It has no other tasks. The
+task editor then has the title "Replay task" and a note. Changes do not reach the task of normal mode, and the
+task file does not change. Each replay has [undo steps](#undo-and-redo) of its own. After the replay, the
+steps of normal mode are there again.
 
 The detection of the observation zones, task import, a named task
 library, and record validation require later slices. Physical Android lifecycle

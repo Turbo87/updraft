@@ -8,7 +8,7 @@ use std::time::SystemTime;
 use tracing_test::traced_test;
 use updraft_core::{
     AddExternalDevice, Bytes, ChangeTask, ConnectionSpec, Core, Effect, EnableIgcLog,
-    ExternalDeviceId, Input, NavigationTarget, SettingsSnapshot, StopIgcLog, TaskCommand,
+    ExternalDeviceId, Input, NavigationTarget, SettingsSnapshot, StopIgcLog, TaskCommand, TaskId,
     TaskPoint, TaskRules, Tick, Timestamp,
 };
 use updraft_replay::Replay;
@@ -80,7 +80,7 @@ pub(super) fn flight() -> Vec<IgcLogWrite> {
     });
     let points = points.into();
     let rules = TaskRules::default();
-    let change = ChangeTask(TaskCommand::Edit { points, rules });
+    let change = ChangeTask::new(TaskId::default(), TaskCommand::Edit { points, rules });
     assert_ok!(core.apply(change, Timestamp::default()).response);
     let device = AddExternalDevice::new(ConnectionSpec::tcp("127.0.0.1", 4353));
     let device = core.apply(device, Timestamp::default()).response;

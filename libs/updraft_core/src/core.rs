@@ -401,6 +401,7 @@ impl Core {
             Topic::PinnedTargets(self.pinned_targets()),
             Topic::RecentTargets(self.recent_targets.clone()),
             Topic::Task(self.task.snapshot()),
+            Topic::OtherTasks(self.task.others()),
             Topic::TaskSaveFailed(self.task_save_failed),
             Topic::FlightBoundaryQuestion(self.flight_boundary_question),
             Topic::Qnh(self.qnh),
@@ -938,7 +939,7 @@ impl Core {
 /// Returns a new core with the setup of this core and without its flight data.
 ///
 /// The setup is everything that the pilot chose or installed: the settings, the aircraft, the
-/// pilots, the traffic records, the values of the day, the installed data, the task route, and the
+/// pilots, the traffic records, the values of the day, the installed data, the open task, and the
 /// targets. The new core has no external devices, and its time starts at zero. A running water
 /// dump continues.
 ///
@@ -1006,7 +1007,10 @@ impl Core {
             copy.remember_target(recent.target.clone());
         }
         copy.pinned_targets = self.pinned_targets.without_reports();
-        copy.task.restore(self.task.route().clone());
+        copy.task.restore(crate::Tasks {
+            open: self.task.route().clone(),
+            others: Vec::new(),
+        });
         copy.navigation_target = self.navigation_target.clone();
         copy.stop_task_navigation_below_two_points();
         copy

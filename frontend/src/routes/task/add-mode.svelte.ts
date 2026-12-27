@@ -50,7 +50,7 @@ export class AddMode {
     this.#setActive(this.#options.taskEditor.points.length < 2);
   }
 
-  /** Closes the task and ends the mode. Call this only for an open task with a second point. */
+  /** Closes the task and ends the mode. Call this only as `TaskEditor.close()`. */
   close(): void {
     let { taskEditor } = this.#options;
     taskEditor.close();
@@ -69,7 +69,7 @@ export class AddMode {
     let previous = this.#points;
     this.#points = points;
     if (points.length === 0) this.#setActive(true);
-    // Only an undo, a redo, or another task has more than one new point.
+    // After a rejected change, the task of the core can have more than one point again.
     else if (previous.length === 0 && points.length >= 2) this.#setActive(false);
 
     if (lastChange === this.#followed) return;

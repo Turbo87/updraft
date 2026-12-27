@@ -3,6 +3,7 @@
   import type { FeatureCollection, Point, Position } from 'geojson';
   import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
   import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
+  import type { TaskId } from '#lib/protocol/generated/TaskId.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
   import type { WaypointFeature, WaypointProperties } from '#lib/waypoints.js';
   import type { Drop } from './map-drag.svelte';
@@ -14,7 +15,6 @@
   import { getAppContext } from '#lib/app-context.js';
   import Button from '#lib/Button.svelte';
   import { closeOnBack } from '#lib/close-on-back.svelte.js';
-  import ConfirmDialog from '#lib/ConfirmDialog.svelte';
   import { closeControlSheet, recordMapOrigin } from '#lib/control-sheet-history.js';
   import { closestLongitude } from '#lib/geographic-position.js';
   import { mapPadding } from '#lib/map-padding.js';
@@ -38,6 +38,7 @@
   import PreviewSheet from './PreviewSheet.svelte';
   import RulesSheet from './RulesSheet.svelte';
   import { snapPoint } from './snap';
+  import TaskListSheet from './TaskListSheet.svelte';
   import TaskSheet from './TaskSheet.svelte';
   import WaypointSearchSheet from './WaypointSearchSheet.svelte';
   import ZoneSheet from './ZoneSheet.svelte';
@@ -46,10 +47,12 @@
   const { client, instruments, navigation, mapState, replay, settings, taskEditor, waypoints } =
     app;
   const task = $derived(navigation.task);
+  /** Changes only when another task opens. An effect that reads `task.id` runs after each edit. */
+  const taskId = $derived(task.id);
+  const replaying = $derived(replay.current !== null);
   const points = $derived(taskEditor.points);
   const onSave = $derived(navigation.taskSaveFailed ? save : undefined);
   let saving = $state(false);
-  let confirmingStop = $state(false);
   /** The waypoints of the map, or `null` until they are loaded. */
   let loadedWaypoints = $state.raw<WaypointFeature[] | null>(null);
   let loadError = $state(false);
@@ -69,7 +72,7 @@
    * The page that replaces the list or the details, or `null` without one. The page for the zone belongs
    * to the selected point.
    */
-  let sheetPage = $state<'search' | 'rules' | 'zone' | null>(null);
+  let sheetPage = $state<'tasks' | 'search' | 'rules' | 'zone' | null>(null);
   let pageSize = $state<SheetSize>('full');
 
   /** The preview of a new point. It starts with a waypoint that the pilot tapped. */
@@ -189,7 +192,8 @@
   }
 
   function dropLockedTap(event: MouseEvent) {
-    if (mapDrag.isEndOfDrag(event)) {
+    // A tap before the other task opens belongs to neither of them.
+    if (mapDrag.isEndOfDrag(event) || taskEditor.switching) {
       event.stopPropagation();
       return;
     }
@@ -287,8 +291,14 @@
   });
   $effect(() => {
     // The mode belongs to one task. Normal mode and each replay have their own one.
-    void app.modeNumber;
+    void [app.modeNumber, taskId];
     untrack(() => addMode.reset());
+  });
+  let shownTaskId = untrack(() => taskId);
+  $effect(() => {
+    if (taskId === shownTaskId) return;
+    shownTaskId = taskId;
+    untrack(showOpenedTask);
   });
 
   $effect(() => {
@@ -540,6 +550,39 @@
     selectedId = null;
   }
 
+  function openTasks() {
+    sheetPage = 'tasks';
+    pageSize = 'full';
+    lockTapPlace();
+  }
+
+  /** Opens a task from the list. The list closes when the core has published the task. */
+  function openTask(id: TaskId) {
+    if (id === taskId) closePage();
+    else taskEditor.openTask(id);
+  }
+
+  function openNewTask() {
+    // The list also has the button while an empty task is open.
+    if (points.length === 0) closePage();
+    else taskEditor.openNewTask();
+  }
+
+  /** Shows the points of a task that just opened, and the complete task on the map. */
+  function showOpenedTask() {
+    // Another task can have points with the same IDs.
+    mapDrag.cancel();
+    insertion.cancel();
+    closeDetails();
+    if (sheetPage) closePage();
+    listScrollTop = 0;
+    showAll();
+    if (!addMode.active) return;
+    // The mode does not start again when it was active in the earlier task.
+    size = 'peek';
+    lockTapPlace();
+  }
+
   /** Opens the search for the selected point, or for a new point without a selected one. */
   function openSearch() {
     sheetPage = 'search';
@@ -613,10 +656,6 @@
     if (source && data) void source.setData(data);
     retryCount++;
   }
-  function stop() {
-    taskEditor.stop();
-    confirmingStop = false;
-  }
   async function save() {
     saving = true;
     try {
@@ -659,7 +698,23 @@
   />
 {/if}
 
-{#if sheetPage === 'search'}
+{#if sheetPage === 'tasks'}
+  <TaskListSheet
+    {task}
+    {taskEditor}
+    otherTasks={navigation.otherTasks}
+    distanceUnit={settings.current.units.distance}
+    now={Date.now()}
+    {onSave}
+    {saving}
+    bind:size={pageSize}
+    onCoveredArea={setCoveredArea}
+    onOpen={openTask}
+    onNew={openNewTask}
+    onBack={closePage}
+    onClose={closeEditor}
+  />
+{:else if sheetPage === 'search'}
   <WaypointSearchSheet
     {taskEditor}
     replaced={selected}
@@ -737,7 +792,7 @@
     {taskEditor}
     waypoints={shownWaypoints}
     distanceUnit={settings.current.units.distance}
-    replaying={replay.current !== null}
+    {replaying}
     {onSave}
     {saving}
     onRetryWaypoints={available === 'failed' ? retryLoad : undefined}
@@ -747,14 +802,24 @@
     bind:expandedHeaderHeight={listHeaderHeight}
     onCoveredArea={setCoveredArea}
     onAdd={openSearch}
+    onTasks={openTasks}
     onRules={openRules}
     onSelect={(id) => (selectedId = id)}
-    onStop={() => (confirmingStop = true)}
+    onNew={openNewTask}
     onClose={closeControlSheet}
   >
     {#snippet actions()}
-      <div class={['actions', { single: points.length === 0 }]}>
-        {#if points.length > 0}
+      <div
+        class={['actions', { single: points.length === 0 && navigation.otherTasks.length === 0 }]}
+      >
+        {#if points.length === 0}
+          {#if navigation.otherTasks.length > 0}
+            <Button variant="secondary" onclick={openTasks}>
+              <span class="i-mdi-folder-outline" aria-hidden="true"></span>
+              {m.task_list()}
+            </Button>
+          {/if}
+        {:else}
           <Button
             variant={addMode.active ? 'primary' : 'secondary'}
             onclick={() => addMode.toggle()}
@@ -788,16 +853,6 @@
     {/snippet}
   </TaskSheet>
 {/if}
-
-<ConfirmDialog
-  bind:open={confirmingStop}
-  title={m.task_stop_confirm_title()}
-  description={m.task_stop_hint()}
-  cancelLabel={m.cancel()}
-  confirmLabel={m.task_stop()}
-  onCancel={() => (confirmingStop = false)}
-  onConfirm={stop}
-/>
 
 <style>
   .actions {

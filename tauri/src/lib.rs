@@ -455,6 +455,8 @@ pub fn run() {
             airspace_distance::airspace_distance,
             nearby_features::nearby_features,
             task::change_task,
+            task::open_task,
+            task::open_new_task,
             task::save_task,
             pinned_targets::pin_target,
             pinned_targets::unpin_target,

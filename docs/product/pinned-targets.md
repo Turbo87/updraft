@@ -2,7 +2,7 @@
 
 Status: Current behavior
 
-Pilots can pin waypoints, map positions, traffic, and the saved task independently of the primary
+Pilots can pin waypoints, map positions, traffic, and the open task independently of the primary
 navigation target. Target details provide pin and unpin actions. Pinning does
 not start navigation. Unpinning does not stop navigation.
 
@@ -18,8 +18,8 @@ for a fixed target or relative altitude for traffic. Calculations, units, missin
 inputs, and stale indications follow [goto navigation](navigation.md). Arrival
 margins do not establish terrain clearance or landing suitability.
 
-A task pin follows the navigation target of the task. Unpinning the task does
-not change it or add it to recents. Unpinning other targets moves them to recent goto history.
+A task pin follows the navigation target of the open task, so it changes when the pilot opens another
+task. Unpinning the task does not change it or add it to recents. Unpinning other targets moves them to recent goto history.
 
 Selecting a row opens its details. **Navigate to target** makes it primary and
 keeps it pinned. **Unpin target** removes only the pin.

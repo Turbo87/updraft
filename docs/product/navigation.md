@@ -7,8 +7,9 @@ guidance while task progress remains independent. A pilot can select a waypoint,
 or a traffic aircraft. A new selection replaces the current target.
 Navigation continues until the pilot selects another target or uses **Stop
 navigation**. Passing a target does not stop navigation. [Task
-navigation](tasks.md#navigation-target) also stops at the finish, and when a
-route change leaves fewer than two points.
+navigation](tasks.md#navigation-target) also stops at the finish, when a
+route change leaves fewer than two points, and when the pilot opens a task without a next point, such as a
+new task.
 
 ## Selection and display
 
@@ -54,7 +55,7 @@ Bearing and distance remain available. Terrain inventory changes trigger a
 new sample. A result for different target coordinates cannot change the
 current arrival margin.
 
-A [free point](tasks.md#stopping-and-storage) of the task keeps the first elevation that the terrain
+A [free point](tasks.md#storage) of the task keeps the first elevation that the terrain
 gives for it. Without one, the arrival margin of the task is unavailable while this point is the next one.
 
 A traffic target follows its ID, also when its source changes. The bar shows

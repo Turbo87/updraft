@@ -28,7 +28,7 @@ use tauri::http::StatusCode;
 use tauri::test::MockRuntime;
 use updraft_core::{
     AircraftProfiles, Bytes, IgcLogWrite, Qnh, ReplaceFlarmnetDatabase, SetQnh, SettingsSnapshot,
-    Topic,
+    TaskId, Topic,
 };
 use updraft_flarmnet::FlarmnetDatabase;
 use updraft_units::Pressure;
@@ -177,6 +177,8 @@ impl TestApp {
                 crate::ipc::set_navigation_target,
                 crate::task::change_task,
                 crate::task::save_task,
+                crate::task::open_task,
+                crate::task::open_new_task,
                 crate::pinned_targets::pin_target,
                 crate::pinned_targets::unpin_target,
                 crate::pilots::change_pilot,
@@ -891,7 +893,7 @@ async fn task_and_targets_of_a_replay_are_not_saved() {
     for (command, arguments) in [
         (
             "change_task",
-            json!({ "command": { "type": "edit", "points": [{ "id": 0, "target": target }], "rules": {} } }),
+            json!({ "taskId": TaskId::default(), "command": { "type": "edit", "points": [{ "id": 0, "target": target }], "rules": {} } }),
         ),
         ("save_task", json!({})),
         ("set_navigation_target", json!({ "target": target })),
@@ -911,7 +913,7 @@ async fn task_and_targets_of_a_replay_are_not_saved() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn replay_rejects_the_commands_for_devices_the_flight_and_live_traffic() {
+async fn replay_rejects_the_commands_for_devices_the_flight_live_traffic_and_other_tasks() {
     let app = TestApp::new(Terrain::default());
     let bounds = json!({ "bounds": [6, 50, 7, 51] });
     assert_ok!(app.in_mode(0, "set_traffic_viewport", bounds.clone()));
@@ -938,6 +940,8 @@ async fn replay_rejects_the_commands_for_devices_the_flight_and_live_traffic() {
             json!({ "deviceId": 0, "enabled": false }),
         ),
         ("set_traffic_viewport", bounds),
+        ("open_task", json!({ "taskId": TaskId::default() })),
+        ("open_new_task", json!({})),
     ] {
         let error = assert_err!(app.in_mode(1, command, arguments), "{command}");
         assert_eq!(error, json!("Not available in a replay"), "{command}");
@@ -1050,9 +1054,17 @@ async fn assert_seek_gives_the_state_of_the_playback(file_name: &str, flight: &[
         json!({ "id": 2, "target": waypoint("Finish", 51.) }),
     ];
     let command = json!({ "type": "edit", "points": points, "rules": {} });
-    assert_ok!(app.in_mode(0, "change_task", json!({ "command": command })));
+    assert_ok!(app.in_mode(
+        0,
+        "change_task",
+        json!({ "taskId": TaskId::default(), "command": command })
+    ));
     let select = json!({ "type": "select", "id": 1 });
-    assert_ok!(app.in_mode(0, "change_task", json!({ "command": select })));
+    assert_ok!(app.in_mode(
+        0,
+        "change_task",
+        json!({ "taskId": TaskId::default(), "command": select })
+    ));
     let position =
         json!({ "type": "mapPosition", "latitudeDegrees": 50.7, "longitudeDegrees": 6.1 });
     assert_ok!(app.in_mode(0, "pin_target", json!({ "target": position })));
@@ -1178,7 +1190,11 @@ async fn free_point_keeps_its_elevation_after_a_backward_seek_without_terrain() 
         json!({ "type": "mapPosition", "latitudeDegrees": 50.9, "longitudeDegrees": 6.2 });
     let points = [json!({ "id": 0, "target": free_place })];
     let command = json!({ "type": "edit", "points": points, "rules": {} });
-    assert_ok!(app.in_mode(1, "change_task", json!({ "command": command })));
+    assert_ok!(app.in_mode(
+        1,
+        "change_task",
+        json!({ "taskId": TaskId::default(), "command": command })
+    ));
     let terrain = app.app.state::<Arc<Mutex<Terrain>>>().inner().clone();
     assert_ok!(terrain.lock().unwrap().set_enabled(name, false));
 

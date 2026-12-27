@@ -11,8 +11,11 @@ A row of a list with a value and with a button on each side that changes it.
   type Props = {
     label: string;
     detail?: string;
-    /** The change for one tap with its unit, for the names of the buttons. */
-    step: string;
+    /**
+     * The change for one tap with its unit, for the names of the buttons. Without it, the names do not
+     * tell the change, for example because it depends on the value.
+     */
+    step?: string;
     /** The lowest value is reached. */
     atMin: boolean;
     /** The highest value is reached. */
@@ -46,7 +49,7 @@ A row of a list with a value and with a button on each side that changes it.
   <div class="controls">
     <button
       type="button"
-      aria-label={m.value_decrease({ name: label, step })}
+      aria-label={step ? m.value_decrease({ name: label, step }) : m.value_lower({ name: label })}
       disabled={atMin}
       onclick={onDecrease}
     >
@@ -55,7 +58,7 @@ A row of a list with a value and with a button on each side that changes it.
     {@render children()}
     <button
       type="button"
-      aria-label={m.value_increase({ name: label, step })}
+      aria-label={step ? m.value_increase({ name: label, step }) : m.value_raise({ name: label })}
       disabled={atMax}
       onclick={onIncrease}
     >

@@ -49,6 +49,7 @@ async function renderPoint(id: number, props: Partial<ComponentProps<typeof Poin
     distanceUnit: 'km',
     size: 'half',
     onCoveredArea: () => {},
+    onZone: () => {},
     onReplace: () => {},
     onBack: () => {},
     onClose: () => {},
@@ -171,7 +172,7 @@ it('keeps all buttons inside the narrow panel of a small phone in landscape', as
     let panel = page.getByRole('region', { name: 'Aufgabenpunkt' });
     await expect.poll(() => panel.element().getBoundingClientRect().width).toBeLessThan(270);
     let { right } = panel.element().getBoundingClientRect();
-    for (let name of ['Später anfliegen', 'Hierhin fliegen', 'Ersetzen', 'Entfernen']) {
+    for (let name of ['Später anfliegen', 'Hierhin fliegen', 'Zone', 'Ersetzen', 'Entfernen']) {
       let button = panel.getByRole('button', { name }).element();
       expect(button.getBoundingClientRect().right, name).toBeLessThan(right);
     }
@@ -184,8 +185,8 @@ it('fills the width of a tablet in portrait with the buttons', async () => {
     await renderPoint(1);
     let bounds = (button: typeof flyHere) => button.element().getBoundingClientRect();
     let remove = sheet.getByRole('button', { name: 'Remove' });
-    await expect.poll(() => bounds(flyHere).width).toBe(512);
-    expect(bounds(remove).right).toBeCloseTo(bounds(flyHere).right, 0);
+    await expect.poll(() => bounds(remove).right - bounds(flyHere).left).toBeCloseTo(512, 0);
+    expect(bounds(remove).width).toBeCloseTo(bounds(flyHere).width, 0);
   });
 });
 
@@ -196,17 +197,20 @@ it('removes the point', async () => {
   expect(taskEditor.points.map(({ id }) => id)).toEqual([0, 2, 3]);
 });
 
-it('opens the search for another waypoint, but not with the second tap of a double tap', async () => {
-  let onReplace = vi.fn<() => void>();
-  await renderPoint(1, { onReplace });
-  let replace = sheet.getByRole('button', { name: 'Replace' });
+it.each([
+  ['the page for the zone', 'Zone', 'onZone'],
+  ['the search for another waypoint', 'Replace', 'onReplace'],
+])('opens %s, but not with the second tap of a double tap', async (_, name, property) => {
+  let onOpen = vi.fn<() => void>();
+  await renderPoint(1, { [property]: onOpen });
+  let button = sheet.getByRole('button', { name });
 
   now -= 1;
-  await replace.click();
-  expect(onReplace).not.toHaveBeenCalled();
+  await button.click();
+  expect(onOpen).not.toHaveBeenCalled();
   now += 1;
-  await replace.click();
-  expect(onReplace).toHaveBeenCalledOnce();
+  await button.click();
+  expect(onOpen).toHaveBeenCalledOnce();
 });
 
 it('flies to a point that is not the target', async () => {

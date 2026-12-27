@@ -1,7 +1,7 @@
 <!--
 @component
 The sheet with the details of a task point. Its buttons select, replace, remove, and move the
-point.
+point, and open the page for its zone.
 
 It replaces `TaskSheet` while it is open. The buttons that change the task ignore taps for 600 ms
 after the sheet opens. The second tap of a double tap on a row of the list then has no effect.
@@ -50,6 +50,8 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
     showsHistory?: boolean;
     /** Receives the screen area that the sheet covers. See `MapSheet`. */
     onCoveredArea: ComponentProps<typeof MapSheet>['onCoveredArea'];
+    /** Opens the page for the zone. */
+    onZone: () => void;
     /** Opens the search for another waypoint. */
     onReplace: () => void;
     /** Returns to the list of the points. */
@@ -69,6 +71,7 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
     size = $bindable(),
     showsHistory = false,
     onCoveredArea,
+    onZone,
     onReplace,
     onBack,
     onClose,
@@ -108,12 +111,15 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
     <div class="actions">
       <!-- The core rejects the task as a target before it has two points. -->
       <Button
-        class="fly-here"
         disabled={count < 2 || (isNext && isTaskTarget)}
         onclick={(event) => tap(event, () => taskEditor.select(point))}
       >
         <span class="i-mdi-navigation" aria-hidden="true"></span>
         {m.task_fly_here()}
+      </Button>
+      <Button variant="secondary" onclick={(event) => tap(event, onZone)}>
+        <span class="i-mdi-target" aria-hidden="true"></span>
+        {m.task_zone()}
       </Button>
       <Button variant="secondary" onclick={(event) => tap(event, onReplace)}>
         <span class="i-mdi-magnify" aria-hidden="true"></span>
@@ -187,10 +193,6 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
      */
     grid-template-columns: repeat(auto-fit, minmax(max(8.5rem, 50% - var(--space-2)), 1fr));
     gap: var(--space-2);
-  }
-
-  .actions :global(.fly-here) {
-    grid-column: 1 / -1;
   }
 
   .actions span {

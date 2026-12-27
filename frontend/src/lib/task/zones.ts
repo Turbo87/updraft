@@ -6,7 +6,7 @@ import { m } from '#lib/paraglide/messages.js';
 import { formatDisplayNumber } from '#lib/quantity.js';
 
 /** Returns the role of the point with this index in a task with `count` points. */
-function zoneRole(index: number, count: number): keyof RuleSetZones {
+export function zoneRole(index: number, count: number): keyof RuleSetZones {
   if (index === 0) return 'start';
   return index === count - 1 ? 'finish' : 'turnpoint';
 }
@@ -51,6 +51,16 @@ export function zonesMatch(a: Zone | undefined, b: Zone | undefined): boolean {
   );
 }
 
+/** Tells whether a zone that is not a line is one full circle. */
+export function isCylinder({ a1Degrees, r2Meters, a2Degrees }: Zone): boolean {
+  return a1Degrees === 180 && (r2Meters === 0 || a2Degrees === 180);
+}
+
+/** Tells whether a zone that is not a line is a sector of 90° with a cylinder around the point. */
+export function isKeyhole({ a1Degrees, r2Meters, a2Degrees }: Zone): boolean {
+  return a1Degrees === 45 && r2Meters > 0 && a2Degrees === 180;
+}
+
 /**
  * Returns the type and the size of a line or a cylinder, such as `Line 20 km`, and the name of all
  * other zones. A `10 km Keyhole` is only the exact zone of the German contest rules, and an
@@ -58,13 +68,12 @@ export function zonesMatch(a: Zone | undefined, b: Zone | undefined): boolean {
  * full cylinder, but other values.
  */
 export function zoneText(zone: Zone): string {
-  let { style, r1Meters, a1Degrees, r2Meters, a2Degrees, line } = zone;
+  let { style, r1Meters, r2Meters, line } = zone;
   if (r1Meters !== null && line) return m.task_line({ length: zoneLength(2 * r1Meters) });
-  let hasCylinder = r2Meters > 0 && a2Degrees === 180;
-  if (r1Meters !== null && a1Degrees === 180 && (r2Meters === 0 || hasCylinder)) {
+  if (r1Meters !== null && isCylinder(zone)) {
     return m.task_cylinder({ radius: zoneLength(r1Meters) });
   }
-  if (a1Degrees !== 45 || !hasCylinder) return m.task_custom_zone();
+  if (!isKeyhole(zone)) return m.task_custom_zone();
   if (style === 'symmetrical' && r2Meters === 500) {
     if (r1Meters === 10_000) return m.task_keyhole();
     if (r1Meters === null) return m.task_open_keyhole();
@@ -73,7 +82,7 @@ export function zoneText(zone: Zone): string {
 }
 
 /** Returns a length in m or km, because the contest rules do not use the units of the settings. */
-function zoneLength(meters: number): string {
+export function zoneLength(meters: number): string {
   if (meters < 1000) return `${formatDisplayNumber(meters, { min: 0, max: 0 })}\u00a0m`;
   return `${formatDisplayNumber(meters / 1000, { min: 0, max: 2 })}\u00a0km`;
 }

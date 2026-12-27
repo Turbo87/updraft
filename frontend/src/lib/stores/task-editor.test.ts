@@ -420,6 +420,31 @@ it('keeps the zones of the points when the pilot selects the same rule set', () 
   expect(changeTask).not.toHaveBeenCalled();
 });
 
+it('changes the zone of one point and brings back the zone of the rules', () => {
+  let { changeTask, editor, points } = setupWithZones(3);
+  let zone = zoneFixture({ r1Meters: 3_000 });
+  let zones = () => editor.points.map((point) => point.zone);
+  let [first, second, third] = points.map((point) => point.zone);
+
+  editor.setZone(points[1], zone);
+  expect(zones()).toEqual([first, zone, third]);
+  expect(changeTask.mock.calls).toEqual([
+    [{ type: 'edit', points: editor.points, rules: RACING_RULES }],
+  ]);
+  expect(editor.lastChange).toEqual({ change: 'zone', by: 'edit' });
+  // The page can pass the point from before the last change.
+  editor.setZone(points[1], undefined);
+  expect(zones()).toEqual([first, undefined, third]);
+
+  editor.undo();
+  expect(zones()).toEqual([first, zone, third]);
+  editor.undo();
+  expect(zones()).toEqual([first, second, third]);
+  editor.redo();
+  expect(zones()).toEqual([first, zone, third]);
+  expect(editor.lastChange).toEqual({ change: 'zone', by: 'redo' });
+});
+
 it('keeps the minimum time with another rule set and has a step for each change', () => {
   let { editor, points } = setupWithZones(2);
 

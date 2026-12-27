@@ -48,4 +48,30 @@ describe('InlineChoiceGroup.svelte', () => {
 
     expect(onChange).toHaveBeenCalledExactlyOnceWith('ft');
   });
+
+  it('keeps its accessible name when the legend is beside the options or hidden', async () => {
+    let props = {
+      name: 'altitude',
+      legend: 'Altitude',
+      options: altitudeOptions,
+      value: 'm' as const,
+    };
+    let { rerender } = await render(InlineChoiceGroup, {
+      ...props,
+      legendPosition: 'beside',
+      onChange: () => {},
+    });
+    let group = page.getByRole('group', { name: 'Altitude', exact: true });
+    let options = group.getByRole('radio', { name: 'm', exact: true });
+    await expect.element(options).toBeInTheDocument();
+    let label = group.element().querySelector('.row-label')!.getBoundingClientRect();
+    let option = page.getByText('m', { exact: true }).element().closest('label')!;
+    let { left, top, bottom } = option.getBoundingClientRect();
+    expect(label.right).toBeLessThanOrEqual(left);
+    expect((label.top + label.bottom) / 2).toBeCloseTo((top + bottom) / 2, 0);
+
+    await rerender({ legendPosition: 'hidden' });
+    await expect.element(options).toBeInTheDocument();
+    expect(group.element().querySelector('.row-label')).toBeNull();
+  });
 });

@@ -25,6 +25,7 @@
       isTaskTarget: true,
       size: 'half',
       onCoveredArea: () => {},
+      onZone: () => {},
       onReplace: () => {},
       onBack: () => {},
       onClose: () => {},

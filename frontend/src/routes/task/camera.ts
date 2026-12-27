@@ -2,7 +2,7 @@ import type { Map } from 'maplibre-gl';
 import type { MapPadding } from '#lib/map-padding.js';
 import type { MapState } from '#lib/map-state.svelte.js';
 
-import { LngLatBounds } from 'maplibre-gl';
+import { LngLat, LngLatBounds } from 'maplibre-gl';
 
 import { fitBounds } from '#lib/map/fit-bounds.js';
 
@@ -11,6 +11,12 @@ import { fitBounds } from '#lib/map/fit-bounds.js';
  * name of a point is usually below its circle.
  */
 const MARGIN: MapPadding = { top: 48, right: 48, bottom: 72, left: 48 };
+
+/**
+ * The radius of the area that `showZone()` shows, as a multiple of the reach of the zone. The usual sizes
+ * of a zone go up by a factor of 2 at most.
+ */
+const ZONE_SCALE = 2.1;
 
 type Coordinates = [longitude: number, latitude: number];
 
@@ -60,4 +66,26 @@ export function showRoute(
   }
   let center = route[0] ?? ownship;
   map.easeTo({ ...(center && { center }), zoom, padding });
+}
+
+/**
+ * Animates the map to a task point and its zone. `reach` is the distance from the point to the outer edge
+ * of the zone in meters. The map also shows an area around the zone, so that the zone can grow by one
+ * usual step without another move of the map.
+ */
+export function showZone(
+  map: Map,
+  center: Coordinates,
+  { reach, padding }: { reach: number; padding: MapPadding },
+) {
+  let bounds = LngLatBounds.fromLngLat(LngLat.convert(center), ZONE_SCALE * reach);
+  fitBounds(map, bounds, { padding, margin: { top: 0, right: 0, bottom: 0, left: 0 } });
+}
+
+/**
+ * Tells whether a zone with this reach needs another call of `showZone()`, because it does not fit into
+ * the area of the last call or is very small in it.
+ */
+export function needsOtherZoom(reach: number, shownReach: number): boolean {
+  return reach > ZONE_SCALE * shownReach || reach < shownReach / 3;
 }

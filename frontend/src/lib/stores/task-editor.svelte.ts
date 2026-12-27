@@ -4,6 +4,7 @@ import type { RuleSet } from '#lib/protocol/generated/RuleSet.js';
 import type { Task } from '#lib/protocol/generated/Task.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { TaskId } from '#lib/protocol/generated/TaskId.js';
+import type { TaskName } from '#lib/protocol/generated/TaskName.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { TaskRules } from '#lib/protocol/generated/TaskRules.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
@@ -42,11 +43,12 @@ class AcceptedSteps {
 }
 
 type SwitchCommand = { type: 'openTask'; id: TaskId } | { type: 'openNewTask' };
+type RenameCommand = { type: 'rename'; id: TaskId; name: TaskName | null };
 
 type QueuedCommand = {
   /** The task that the pilot saw. The core rejects a change when another one is open. */
   taskId: TaskId;
-  command: TaskCommand | SwitchCommand;
+  command: TaskCommand | SwitchCommand | RenameCommand;
   /** The steps after this command. */
   steps: Steps;
   /** Gets `steps` when the core accepts the command. */
@@ -99,7 +101,7 @@ export class TaskEditor {
   #acceptedSteps = $state.raw(this.#normalSteps);
 
   constructor(
-    private client: Pick<UpdraftClient, 'changeTask' | 'openTask' | 'openNewTask'>,
+    private client: Pick<UpdraftClient, 'changeTask' | 'openTask' | 'openNewTask' | 'renameTask'>,
     private navigation: NavigationStore,
   ) {}
 
@@ -167,6 +169,14 @@ export class TaskEditor {
   /** Opens a new empty task in the same way as `openTask()`. */
   openNewTask(): void {
     this.#switchTask({ type: 'openNewTask' });
+  }
+
+  /**
+   * Changes the name of a task, which can be the open one, or removes it with `null`. The core rejects a name
+   * that is empty or has spaces around it. The name is no step for `undo()`.
+   */
+  rename(id: TaskId, name: TaskName | null): void {
+    if (!this.#switching) this.#send({ type: 'rename', id, name });
   }
 
   /** Adds a point at the end of the task, or before the finish of a closed task, which stays closed. */
@@ -417,6 +427,7 @@ export class TaskEditor {
   #execute({ taskId, command }: QueuedCommand): Promise<boolean> {
     if (command.type === 'openTask') return this.client.openTask(command.id);
     if (command.type === 'openNewTask') return this.client.openNewTask();
+    if (command.type === 'rename') return this.client.renameTask(command.id, command.name);
     return this.client.changeTask(taskId, command);
   }
 
@@ -435,7 +446,7 @@ export class TaskEditor {
   #isPublished(sent: QueuedCommand): boolean {
     let { command } = sent;
     let { points, rules } = this.navigation.task;
-    if (command.type === 'select') return true;
+    if (command.type === 'select' || command.type === 'rename') return true;
     if (command.type !== 'edit') return this.#isSwitched(sent);
     let { ruleSet, minimumMinutes } = command.rules;
     if (ruleSet !== rules.ruleSet || minimumMinutes !== rules.minimumMinutes) return false;

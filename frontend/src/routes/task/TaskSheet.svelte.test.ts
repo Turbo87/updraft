@@ -80,9 +80,49 @@ it('shows the shape instead of the title from the second point on', async () => 
   await expect.element(heading).toHaveTextContent(/^1 area$/);
 });
 
-it('shows the title and the shape in a replay', async () => {
+it('shows the name before the shape, or instead of the title', async () => {
+  let heading = sheet.getByRole('heading', { level: 1 });
+  let fixture = taskFixture([AACHEN], { name: 'Task A' });
+  await renderSheet(fixture);
+  await expect.element(heading).toHaveTextContent(/^Task A$/);
+  fixture.taskEditor.add(MARBURG);
+  await expect.element(heading).toHaveTextContent(/^Task A · Goal flight$/);
+});
+
+it('cuts a long name and keeps the height of the header and the shape', async () => {
+  await withViewport(async () => {
+    await page.viewport(360, 740);
+    let heading = sheet.getByRole('heading', { level: 1 });
+    await renderSheet({ size: 'half' });
+    let height = heading.element().clientHeight;
+    await cleanup();
+    let name = 'Club championship 2026, day 3, alternative task B';
+    await renderSheet({
+      ...taskFixture([AACHEN, MARBURG, PADERBORN, AACHEN], { name }),
+      size: 'half',
+    });
+    expect(heading.element().clientHeight).toBe(height);
+    let shape = heading.getByText('Triangle').element().getBoundingClientRect();
+    let close = sheet.getByRole('button', { name: 'Back to map' }).element();
+    expect(shape.right).toBeLessThanOrEqual(close.getBoundingClientRect().left);
+  });
+});
+
+it('shows only the shape while undo and redo need the space of the name', async () => {
+  let heading = sheet.getByRole('heading', { level: 1 });
+  let fixture = taskFixture([AACHEN, MARBURG], { name: 'Task A' });
+  await renderSheet({ ...fixture, showsHistory: true });
+  await expect.element(heading).toHaveTextContent(/^Task A · Goal flight$/);
+  fixture.taskEditor.reverse();
+  await expect.element(heading).toHaveTextContent(/^Goal flight$/);
+  fixture.taskEditor.remove(fixture.taskEditor.points[0]);
+  await expect.element(heading).toHaveTextContent(/^Task A$/);
+});
+
+it('shows the title and the shape in a replay, but no name', async () => {
   let heading = page.getByRole('heading', { level: 1 });
-  await renderSheet({ replaying: true });
+  let task = taskFixture([AACHEN, MARBURG, PADERBORN, AACHEN], { name: 'Task A' });
+  await renderSheet({ ...task, replaying: true });
   await expect.element(heading).toHaveTextContent(/^Replay task · Triangle$/);
   await cleanup();
   await renderSheet({ ...taskFixture([AACHEN]), replaying: true });

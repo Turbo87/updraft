@@ -97,12 +97,17 @@ point, reverse the order, and open other tasks.
   const ruleSet = $derived(taskEditor.rules.ruleSet);
   const legs = $derived(taskLegs(points));
   const historyInHeader = $derived(showsHistory && taskEditor.hasSteps);
-  /** The shape of the task. In a replay, it does not replace the title, which tells that this is a copy. */
-  const heading = $derived.by(() => {
-    if (points.length < 2) return title;
-    let shape = shapeText(points, ruleSet);
-    return replaying ? `${title} · ${shape}` : shape;
-  });
+  const shape = $derived(points.length < 2 ? undefined : shapeText(points, ruleSet));
+  /**
+   * The name that the pilot gave to the task. A replay shows none. Undo and redo leave no space for the name
+   * and the shape together.
+   */
+  const name = $derived(replaying || (historyInHeader && shape) ? undefined : task.name);
+  /**
+   * The text of the header when no name shows. In a replay, the shape does not replace the title,
+   * which tells that this is a copy.
+   */
+  const heading = $derived(replaying && shape ? `${title} · ${shape}` : (shape ?? title));
 </script>
 
 <MapSheet
@@ -132,7 +137,14 @@ point, reverse the order, and open other tasks.
         {#if legs.length > 0}
           <p class="total">{distanceText(points, ruleSet, task.zones, distanceUnit)}</p>
         {/if}
-        <h1 class={{ 'below-total': legs.length > 0 }}>{heading}</h1>
+        <h1 class={{ named: name, 'below-total': legs.length > 0 }}>
+          {#if name}
+            <span class="name">{name}</span>
+            {#if shape}<span class="shape">{` · ${shape}`}</span>{/if}
+          {:else}
+            {heading}
+          {/if}
+        </h1>
       </div>
       {#if historyInHeader}
         <HistoryButtons {taskEditor} variant="plain" />
@@ -186,12 +198,13 @@ point, reverse the order, and open other tasks.
 <style>
   /*
    * The height does not change when the total distance appears. The lowest sheet and the buttons on
-   * the map thus stay in place while the pilot adds the second point. Only the longer text of a replay
-   * can need a second line on a narrow screen.
+   * the map thus stay in place while the pilot adds the second point. For the same reason, a long name
+   * gets an ellipsis. Only the longer text of a replay can need a second line on a narrow screen.
    */
   .heading {
     display: grid;
     flex: 1;
+    grid-template-columns: minmax(0, 1fr);
     align-content: center;
     min-width: 0;
     min-height: 3.0625rem;
@@ -206,6 +219,21 @@ point, reverse the order, and open other tasks.
     margin: 0;
     font: var(--text-value-sm);
     font-variant-numeric: tabular-nums;
+  }
+
+  .named {
+    display: flex;
+  }
+
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .shape {
+    flex: none;
+    white-space: pre;
   }
 
   .below-total {

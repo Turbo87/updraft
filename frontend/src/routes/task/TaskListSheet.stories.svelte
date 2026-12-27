@@ -26,12 +26,14 @@
       otherTasks: [
         otherTaskFixture([AACHEN, PADERBORN, AACHEN], {
           id: 'aat',
+          name: 'Task B',
           rules: AAT_RULES,
           zones: AAT_ZONES,
           editedAt: now - day,
         }),
         otherTaskFixture([AACHEN, longName, FREE_POINT, longName, AACHEN], {
           id: 'long',
+          name: 'Club championship 2026, day 3, alternative task B',
           editedAt: now - 21 * day,
         }),
         otherTaskFixture([AACHEN, MARBURG], { id: 'goal', editedAt: now - 500 * day }),
@@ -42,6 +44,7 @@
       size: 'full',
       onCoveredArea: () => {},
       onOpen: () => {},
+      onEdit: () => {},
       onNew: () => {},
       onBack: () => {},
       onClose: () => {},

@@ -165,13 +165,15 @@ The page opens at full height. The open task is the first row, and the others fo
 first. An empty task has no row. A row has these parts:
 
 - a small drawing of the route with north at the top and a larger dot for the start
+- the [name](#name-of-a-task) of the task, if it has one
 - the [distance](#distances) and the [shape](#shape), for example "480 km · Triangle". A task with one point has
   the name of this point instead.
 - the mark "Active" for the open task
 - the [rules](#rules), and the local day of the last edit for the other tasks, for example "Racing · DMSt ·
-  Yesterday". The day does not change when the pilot only opens or flies a task.
+  Yesterday". The day does not change when the pilot only opens, names, or flies a task.
 - the names of the turnpoints in one line, or of the start and the finish without a turnpoint. The start and the
   finish are not enough to tell two tasks apart, because most tasks start and finish at the same airfield.
+- a button "⋮" that opens the [page of the task](#name-of-a-task)
 
 A tap on a row opens the task at once and without a question, also in flight:
 
@@ -185,14 +187,30 @@ A tap on a row opens the task at once and without a question, also in flight:
   before.
 - Without another navigation target, Updraft navigates to the task. A goto stays, so that the pilot can look at
   another task without losing it. [**Fly here**](#points) then starts the task navigation.
-- An empty task is lost when another task opens, together with its rules.
+- An empty task is lost when another task opens, together with its name and its rules.
 
 A tap on the open task only closes the page. The back button and the system Back do the same. The list has no
 limit for the number of tasks.
 
+### Name of a task
+
+The button "⋮" in a row of the [list](#list-of-tasks) opens the page of this task. The task does not open. The page
+has a field for the name and shows the same data as the row. The name can have up to 50 characters. Enter, a tap
+on another place, and the system Back save it. An empty text removes the name. Different tasks can have the same
+name.
+
+The header of the editor shows the name before the [shape](#shape), for example "Task A · Triangle". A long name
+gets an ellipsis, so that the lowest height of the sheet does not depend on it. At full height in portrait,
+only the shape shows while undo and redo are in the header. The name of the task shows only in the editor. The
+target bar, the Navigation page, and a pin show the word "Task".
+
+The name has no [undo step](#undo-and-redo). An empty task has no row in the list, so the pilot can name a task
+only from its first point on. A [replay](replay.md) does not show the name, because the pilot sees only a copy of
+the task there.
+
 ### New task
 
-**New task** opens an empty task with the [rules](#rules) of the open one. It has no question, because the earlier
+**New task** opens an empty task with the [rules](#rules) of the open one and without a name. It has no question, because the earlier
 task stays in the [list](#list-of-tasks). The button is below the points and at the bottom of the list. In a
 [replay](replay.md), there is no such button.
 
@@ -542,7 +560,8 @@ The pilot can undo and redo each change of the points: an added, inserted, repla
 point, a new order, **Reverse**, **Close task**, and the removal of the finish with **Closed**. The steps also include each
 change of a [zone](#zone-page), of the [rule set](#rules), and of the minimum time. A complete drag is one
 step. A canceled drag and a drop at the old place are no steps. A new change removes the steps that the
-pilot can redo. **Fly here** does not change the task, so it has no step.
+pilot can redo. **Fly here** does not change the task, so it has no step. A new [name](#name-of-a-task) has no step
+either.
 
 The buttons **Undo** and **Redo** are on the map, at the right above the sheet. They show from the first
 change on. A button without a step is then disabled and keeps its place, so that a fast tap cannot hit
@@ -604,7 +623,7 @@ number format of the language. A distance of 10 or more in this unit has no deci
 ### Shape
 
 From the second point on, the header shows the shape of the task below the total distance, instead of the
-title "Task". Updraft finds the shape from the points, and the pilot does not select it. In a replay, the
+title "Task" and behind the [name](#name-of-a-task). Updraft finds the shape from the points, and the pilot does not select it. In a replay, the
 title stays, for example "Replay task · Triangle". The bar of a [drag](#drag-on-the-map) also shows the shape,
 so that the pilot sees each change of it.
 
@@ -781,6 +800,5 @@ task editor then has the title "Replay task" and a note. Changes do not reach th
 task file does not change. Each replay has [undo steps](#undo-and-redo) of its own. After the replay, the
 steps of normal mode are there again.
 
-The detection of the observation zones, task import, a named task
-library, and record validation require later slices. Physical Android lifecycle
-and in-flight readability checks remain open.
+The detection of the observation zones, task import, and record validation require later slices. Physical Android
+lifecycle and in-flight readability checks remain open.

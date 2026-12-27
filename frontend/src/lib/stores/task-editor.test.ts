@@ -1,6 +1,7 @@
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { TaskId } from '#lib/protocol/generated/TaskId.js';
+import type { TaskName } from '#lib/protocol/generated/TaskName.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { TaskRules } from '#lib/protocol/generated/TaskRules.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
@@ -42,8 +43,9 @@ function setup(...ids: number[]) {
   let changeTask = vi.fn<(taskId: TaskId, command: TaskCommand) => Promise<boolean>>(waitForReply);
   let openTask = vi.fn<(taskId: TaskId) => Promise<boolean>>(waitForReply);
   let openNewTask = vi.fn<() => Promise<boolean>>(waitForReply);
+  let renameTask = vi.fn<(taskId: TaskId, name: TaskName | null) => Promise<boolean>>(waitForReply);
   let navigation = new NavigationStore();
-  let editor = new TaskEditor({ changeTask, openTask, openNewTask }, navigation);
+  let editor = new TaskEditor({ changeTask, openTask, openNewTask, renameTask }, navigation);
 
   function publish(...ids: number[]) {
     publishPoints(ids.map(point));
@@ -90,6 +92,7 @@ function setup(...ids: number[]) {
     publish,
     publishOther,
     publishPoints,
+    renameTask,
     reply,
     sent,
     shown,
@@ -842,4 +845,36 @@ it('does not wait for another task after a new mode', () => {
   publish(0, 1);
   editor.remove(point(0));
   expect(shown()).toEqual([1]);
+});
+
+it('renames a task between two edits and keeps the steps', async () => {
+  let { editor, publish, renameTask, reply, sent, shown } = setup(0, 1, 2);
+
+  editor.remove(point(0));
+  editor.rename('other', 'Task B');
+  editor.remove(point(1));
+  expect(renameTask).not.toHaveBeenCalled();
+  await reply();
+  publish(1, 2);
+  expect(renameTask).toHaveBeenCalledExactlyOnceWith('other', 'Task B');
+  expect(sent()).toEqual([[1, 2]]);
+
+  // The core publishes no open task after a new name of another one.
+  await reply();
+  expect(sent()).toEqual([[1, 2], [2]]);
+  expect(shown()).toEqual([2]);
+  editor.undo();
+  editor.undo();
+  expect(shown()).toEqual([0, 1, 2]);
+});
+
+it('does not rename a task while another one opens', async () => {
+  let { editor, publishOther, renameTask, reply, shown } = setup(0, 1);
+
+  editor.openTask('other');
+  editor.rename('other', 'Task B');
+  await reply();
+  publishOther(2);
+  expect(shown()).toEqual([2]);
+  expect(renameTask).not.toHaveBeenCalled();
 });

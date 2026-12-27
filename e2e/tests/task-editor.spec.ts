@@ -1132,7 +1132,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       await expect(rows).toHaveCount(2);
       await expect(rows.nth(0)).toContainText('Active');
       await page.waitForTimeout(600);
-      await rows.nth(1).getByRole('button').click();
+      await rows.nth(1).getByRole('button').first().click();
       expect((await app.navigationCommands()).at(-1)).toEqual(['openTask', 'other']);
       // The list stays until the core publishes the task.
       await expect(taskListSheet(page)).toBeVisible();
@@ -1144,6 +1144,33 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       await expectInFreeMapArea(page, LARGE_TASK);
       // The steps of the other task are gone.
       await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+    });
+
+    test('names a task of the list above the on-screen keyboard', async ({ page, app }) => {
+      await openEditor(page, app, REGIONAL_TASK);
+      await emitOtherTasks(app, { other: LARGE_TASK });
+      await page.waitForTimeout(600);
+      await taskSheet(page).getByRole('button', { name: 'Tasks' }).click();
+      await page.waitForTimeout(600);
+      let list = taskListSheet(page);
+      await list.getByRole('listitem').nth(1).getByRole('button', { name: /^Edit/ }).click();
+      // The error is above the field and takes space.
+      await app.emit({ topic: 'taskSaveFailed', value: true });
+      let sheet = page.getByRole('region', { name: 'Edit task', exact: true });
+      let field = sheet.getByRole('textbox', { name: 'Name' });
+      await field.click();
+      await page.setViewportSize({ ...viewport, height: heightWithKeyboard });
+      // The sheet changes its height after the screen.
+      await page.waitForTimeout(500);
+      await expect(field).toBeInViewport({ ratio: 1 });
+
+      // The system Back closes only the page of the task, and the typed name is not lost.
+      await field.fill('Task B');
+      await page.goBack();
+      expect(await app.navigationCommands()).toEqual([['renameTask', 'other', 'Task B']]);
+      await expect(list.getByRole('listitem')).toHaveCount(2);
+      await page.goBack();
+      await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
     });
 
     test('starts a new task with the next taps on the map', async ({ page, app }) => {
@@ -1290,13 +1317,45 @@ test('opens a task from an empty one and ends the add mode', async ({ page, app 
   await expect(taskSheet(page).getByRole('button', { name: 'Tasks' })).toHaveCount(0);
   await emitOtherTasks(app, { other: REGIONAL_TASK });
   await taskSheet(page).getByRole('button', { name: 'Tasks' }).click();
-  await taskListSheet(page).getByRole('listitem').getByRole('button').click();
+  await taskListSheet(page).getByRole('listitem').getByRole('button').first().click();
   await emitTask(app, REGIONAL_TASK, { id: 'other' });
 
   await expect(taskSheet(page).getByRole('button', { name: 'Add points' })).toBeVisible();
   await expect(page.getByText('Tap where you start')).toHaveCount(0);
   // The sheet has the height from before the add mode.
   await expect(taskSheet(page).getByRole('button', { name: 'Rules' })).toBeInViewport();
+});
+
+test('opens a new task instead of a named task that lost its points', async ({ page, app }) => {
+  await openAddMode(page, app);
+  await emitTask(app, [], { name: 'Task A' });
+  await emitOtherTasks(app, { other: REGIONAL_TASK });
+  let heading = taskSheet(page).getByRole('heading', { level: 1 });
+  await expect(heading).toHaveText('Task A');
+  await taskSheet(page).getByRole('button', { name: 'Tasks' }).click();
+  await page.waitForTimeout(600);
+  await taskListSheet(page).getByRole('button', { name: 'New task' }).click();
+  expect(await app.navigationCommands()).toEqual([['openNewTask']]);
+});
+
+test('keeps the end of the list of tasks after a return from the page of a task', async ({
+  page,
+  app,
+}) => {
+  await openEditor(page, app, REGIONAL_TASK);
+  let ids = Array.from({ length: 12 }, (_, index) => `other ${index}`);
+  await emitOtherTasks(app, Object.fromEntries(ids.map((id) => [id, LARGE_TASK])));
+  await page.waitForTimeout(600);
+  await taskSheet(page).getByRole('button', { name: 'Tasks' }).click();
+  let last = taskListSheet(page).getByRole('listitem').last();
+  await last.evaluate((row) => row.scrollIntoView({ block: 'end' }));
+  await page.waitForTimeout(600);
+  let before = await last.boundingBox();
+  await last.getByRole('button', { name: /^Edit/ }).click();
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.waitForTimeout(600);
+  expect(await last.boundingBox()).toEqual(before);
 });
 
 test('ignores the second tap of a double tap that opens a task', async ({ page, app }) => {

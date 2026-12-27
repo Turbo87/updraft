@@ -242,6 +242,7 @@ replay have their own steps. The steps end when the pilot opens another task. Th
 earlier changes, and `TaskEditor` then shows the old task and ignores further changes until the core publishes
 the other one. After a rejected command, the steps are those from after the last command
 that the core accepted.
+A new name of a task waits in the same queue, but it is no step.
 
 Each command that uses the core names the mode that the pilot saw. The shell
 rejects a command for a mode that has ended.

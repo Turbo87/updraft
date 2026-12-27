@@ -8,3 +8,6 @@ export const MAX_NAME_LENGTH = 100;
 
 /** The `maxlength` of the competition ID. */
 export const MAX_COMPETITION_ID_LENGTH = 10;
+
+/** The `maxlength` of the name of a task. A longer name would need too many lines in the list of tasks. */
+export const MAX_TASK_NAME_LENGTH = 50;

@@ -38,6 +38,8 @@
   import PreviewSheet from './PreviewSheet.svelte';
   import RulesSheet from './RulesSheet.svelte';
   import { snapPoint } from './snap';
+  import { listedTasks } from './task-list';
+  import TaskDetailsSheet from './TaskDetailsSheet.svelte';
   import TaskListSheet from './TaskListSheet.svelte';
   import TaskSheet from './TaskSheet.svelte';
   import WaypointSearchSheet from './WaypointSearchSheet.svelte';
@@ -70,10 +72,18 @@
 
   /**
    * The page that replaces the list or the details, or `null` without one. The page for the zone belongs
-   * to the selected point.
+   * to the selected point, and `taskDetails` to `detailedTask`.
    */
-  let sheetPage = $state<'tasks' | 'search' | 'rules' | 'zone' | null>(null);
+  let sheetPage = $state<'tasks' | 'taskDetails' | 'search' | 'rules' | 'zone' | null>(null);
   let pageSize = $state<SheetSize>('full');
+  /** The scroll position of the list of tasks, which must not change while the page of a task is open. */
+  let tasksScrollTop = $state(0);
+  let tasksHeaderHeight = $state(0);
+  let detailedTaskId = $state<TaskId | null>(null);
+  const detailedTask = $derived.by(() => {
+    let tasks = listedTasks(task, taskEditor, navigation.otherTasks);
+    return tasks.find(({ id }) => id === detailedTaskId);
+  });
 
   /** The preview of a new point. It starts with a waypoint that the pilot tapped. */
   const insertion = new InsertionPreview(taskEditor);
@@ -165,6 +175,7 @@
   );
   closeOnBack(() => selected !== undefined, closeDetails);
   closeOnBack(() => sheetPage !== null, closePage);
+  closeOnBack(() => sheetPage === 'taskDetails', showTasks);
   closeOnBack(() => previewing, insertion.cancel);
   closeOnBack(() => mapDrag.active, mapDrag.cancel);
   $effect(() => {
@@ -551,8 +562,19 @@
   }
 
   function openTasks() {
-    sheetPage = 'tasks';
     pageSize = 'full';
+    tasksScrollTop = 0;
+    showTasks();
+  }
+
+  function showTasks() {
+    sheetPage = 'tasks';
+    lockTapPlace();
+  }
+
+  function openTaskDetails(id: TaskId) {
+    detailedTaskId = id;
+    sheetPage = 'taskDetails';
     lockTapPlace();
   }
 
@@ -563,8 +585,8 @@
   }
 
   function openNewTask() {
-    // The list also has the button while an empty task is open.
-    if (points.length === 0) closePage();
+    // The list also has the button while an empty task is open. A task that lost its points has its old name.
+    if (points.length === 0 && !task.name) closePage();
     else taskEditor.openNewTask();
   }
 
@@ -708,10 +730,30 @@
     {onSave}
     {saving}
     bind:size={pageSize}
+    bind:scrollTop={tasksScrollTop}
+    bind:expandedHeaderHeight={tasksHeaderHeight}
     onCoveredArea={setCoveredArea}
     onOpen={openTask}
+    onEdit={openTaskDetails}
     onNew={openNewTask}
     onBack={closePage}
+    onClose={closeEditor}
+  />
+{:else if sheetPage === 'taskDetails' && detailedTask}
+  {let { id } = $derived(detailedTask)}
+  <TaskDetailsSheet
+    task={detailedTask}
+    active={id === taskId}
+    distanceUnit={settings.current.units.distance}
+    now={Date.now()}
+    rejected={taskEditor.failed}
+    {onSave}
+    {saving}
+    bind:size={pageSize}
+    onCoveredArea={setCoveredArea}
+    onFocus={raisePage}
+    onRename={(name) => taskEditor.rename(id, name)}
+    onBack={showTasks}
     onClose={closeEditor}
   />
 {:else if sheetPage === 'search'}

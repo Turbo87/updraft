@@ -646,8 +646,9 @@ find the time of each position, so a wrong clock of the device does not matter.
 WeGlide can get positions late, for example after a glider had no mobile network. The frontend thus
 loads an open track again when the last answer is 5 minutes old. An answer from the memory of the shell
 also counts as new, so the track can then be up to 11 minutes old. This check runs each minute. The old
-track stays until the new one arrives, and also when the request fails or gives no data. A reload does
-not move the map and does not end the view of the [whole flight](#whole-flight).
+track stays until the new one arrives, and also when the request fails. It goes away when WeGlide has
+no positions of today anymore. A reload does not move the map and does not end the view of the
+[whole flight](#whole-flight).
 
 WeGlide does not always have the positions that Updraft received by FLARM. After a reload, these
 positions stay in the gaps of the new record and after its end.
@@ -822,7 +823,8 @@ nothing from WeGlide appears, and there is no error message. The graph then also
 flight, so the parts between the graph and the link do not move. Without a graph, this space stays
 empty. The parts below a missing link move up once, because an empty space there would look like an
 error, and they are not visible at half height. When a later request fails or gives no data, the last
-data stays while the details are open.
+data stays while the details are open. The [flight track](#flight-track) has its own rules for a failed
+request and for an answer without positions.
 
 ## Altitude graph
 

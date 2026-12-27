@@ -29,7 +29,8 @@ type Inputs = {
  *
  * It loads the data when the position is known, and again each minute. The data stays when WeGlide
  * does not answer anymore, because the pilot does not need to know this. The traffic reports continue
- * the flight track. WeGlide can get positions late, so the track also loads again after 5 minutes.
+ * the flight track. WeGlide can get positions late, so the track also loads again after 5 minutes. It
+ * goes away when WeGlide has no positions of today anymore.
  *
  * Create the instance during component initialization.
  */
@@ -89,8 +90,12 @@ export class WeglideData {
         if (performance.now() - trackLoadedAt < TRACK_RELOAD_MILLISECONDS) return;
         let track = await client()
           .loadWeglideFlightTrack(id)
-          .catch(() => null);
-        if (!active || !track) return;
+          .catch(() => undefined);
+        if (!active || track === undefined) return;
+        if (!track) {
+          this.#loadedTrack = null;
+          return;
+        }
         trackLoadedAt = performance.now();
         let coreTime = store.trails.coreTime(store.now());
         if (this.#loadedTrack) this.#loadedTrack.reload(track, coreTime);

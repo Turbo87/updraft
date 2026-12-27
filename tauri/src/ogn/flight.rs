@@ -272,11 +272,12 @@ pub async fn load_weglide_glider(
 
 /// Loads the positions of today of the glider with this address.
 ///
-/// The result is `null` if WeGlide has no positions, and without a network.
+/// The result is `null` if WeGlide has no positions.
 ///
 /// # Errors
 ///
-/// Returns an error if the request fails, and during a replay, which shows another day.
+/// Returns an error if the request fails, without a network, and during a replay, which shows another
+/// day.
 #[tauri::command]
 pub async fn load_weglide_flight_track(
     radio_id: RadioId,
@@ -284,7 +285,7 @@ pub async fn load_weglide_flight_track(
     client: State<'_, WeglideClient>,
 ) -> Result<Option<WeglideFlightTrack>, &'static str> {
     if *client.network.borrow() == NetworkState::Unavailable {
-        return Ok(None);
+        return Err("No network");
     }
     client.flight_track(radio_id).await.map_err(|error| {
         let error = error_text(error);

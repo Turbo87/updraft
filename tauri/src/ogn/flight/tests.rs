@@ -264,7 +264,7 @@ async fn track_failure_does_not_log_the_glider() {
 async fn requests_no_flight_track_without_a_network() {
     let (url, _requests) = server(vec![response(200, DATE, RECORD)]).await;
     let app = app(&url, NetworkState::Unavailable);
-    assert_ok_eq!(load_track(&app, "DD1234"), Value::Null);
+    assert_err_eq!(load_track(&app, "DD1234"), json!("No network"));
 }
 
 #[test]

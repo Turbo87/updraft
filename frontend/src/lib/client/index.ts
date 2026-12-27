@@ -485,8 +485,8 @@ export interface UpdraftClient {
    */
   loadWeglideGlider(radioId: RadioId, position: LatLon): Promise<WeglideGlider | null>;
   /**
-   * Loads the positions of a glider today from WeGlide. Returns `null` if WeGlide has none, and
-   * without a network. Rejects after a failed request and during a replay.
+   * Loads the positions of a glider today from WeGlide. Returns `null` if WeGlide has none. Rejects
+   * after a failed request, without a network, and during a replay.
    */
   loadWeglideFlightTrack(radioId: RadioId): Promise<WeglideFlightTrack | null>;
   /**

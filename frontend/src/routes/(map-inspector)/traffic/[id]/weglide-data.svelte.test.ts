@@ -335,7 +335,7 @@ it('loads the flight track of the next target at once', async () => {
   expect(data.flightTrack).not.toBeNull();
 });
 
-it('keeps the flight track and asks again after a minute when a reload gives no data', async () => {
+it('keeps the flight track and asks again after a minute when a reload fails', async () => {
   let { data, loadTrack, respond } = setup();
   loadTrack.mockResolvedValue(weglideFlightTrack());
   vi.advanceTimersByTime(60_000);
@@ -346,15 +346,26 @@ it('keeps the flight track and asks again after a minute when a reload gives no 
   await settle();
   expect(trackLength(data)).toBe(2);
 
-  loadTrack.mockResolvedValueOnce(null);
-  vi.advanceTimersByTime(60_000);
-  await settle();
-  expect(trackLength(data)).toBe(2);
-
   loadTrack.mockResolvedValue(LONGER_TRACK);
   vi.advanceTimersByTime(60_000);
   await settle();
   expect(trackLength(data)).toBe(3);
+});
+
+it('removes the flight track and asks again after a minute when WeGlide has no positions', async () => {
+  let { data, loadTrack, respond } = setup();
+  loadTrack.mockResolvedValue(weglideFlightTrack());
+  vi.advanceTimersByTime(60_000);
+  await respond(weglideGlider());
+
+  loadTrack.mockResolvedValueOnce(null);
+  vi.advanceTimersByTime(5 * 60_000);
+  await settle();
+  expect(data.flightTrack).toBeNull();
+
+  vi.advanceTimersByTime(60_000);
+  await settle();
+  expect(data.flightTrack).not.toBeNull();
 });
 
 it('has no flight track for a glider that did not take off', async () => {

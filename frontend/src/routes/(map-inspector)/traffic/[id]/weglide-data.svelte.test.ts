@@ -13,13 +13,14 @@ import {
   weglideFlightTrack,
   weglideGlider,
   weglidePilot,
+  weglideTrackPoint,
 } from '#lib/weglide.fixture.js';
 import { WeglideData } from './weglide-data.svelte';
 
 let dispose: (() => void) | undefined;
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] });
 });
 
 afterEach(() => {
@@ -222,7 +223,7 @@ function report(traffic: TrafficStore, id: string, positionTimeMilliseconds: num
   traffic.apply({ topic: 'traffic', value: { type: 'delta', value } });
 }
 
-it('loads the flight track once and continues it with the reports of the target', async () => {
+it('loads the flight track and continues it with the reports of the target', async () => {
   let { data, loadTrack, traffic, respond, change } = setup({});
   loadTrack.mockResolvedValue(weglideFlightTrack());
   // The recorded positions end 60 seconds before this report.
@@ -263,6 +264,97 @@ it('tries to load the flight track again each minute', async () => {
   vi.advanceTimersByTime(60_000);
   await settle();
   expect(data.flightTrack).not.toBeNull();
+});
+
+/** Returns the number of positions in the track. */
+function trackLength(data: WeglideData): number {
+  return data.flightTrack!.coordinates.length;
+}
+
+const LONGER_TRACK = weglideFlightTrack({
+  parts: [[weglideTrackPoint(0), weglideTrackPoint(50, 1200), weglideTrackPoint(100, 1200)]],
+});
+
+it('loads an open flight track again when the answer is 5 minutes old', async () => {
+  let { data, loadTrack, respond } = setup();
+  let first = Promise.withResolvers<WeglideFlightTrack | null>();
+  loadTrack.mockReturnValueOnce(first.promise);
+  vi.advanceTimersByTime(60_000);
+  vi.advanceTimersByTime(1_000);
+  first.resolve(weglideFlightTrack());
+  await respond(weglideGlider());
+  loadTrack.mockClear();
+  let track = data.flightTrack!;
+  let response = Promise.withResolvers<WeglideFlightTrack | null>();
+  loadTrack.mockReturnValue(response.promise);
+
+  // The answer is one second younger than the request, so the fifth check is too early.
+  vi.advanceTimersByTime(5 * 60_000 - 1_000);
+  expect(loadTrack).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(60_000);
+  expect(loadTrack).toHaveBeenCalledExactlyOnceWith('DD1234');
+  // The old track stays until the new one arrives.
+  expect(trackLength(data)).toBe(2);
+
+  response.resolve(LONGER_TRACK);
+  await settle();
+  // Another object would make the map draw all layers again.
+  expect(data.flightTrack).toBe(track);
+  expect(trackLength(data)).toBe(3);
+
+  loadTrack.mockClear();
+  vi.advanceTimersByTime(4 * 60_000);
+  expect(loadTrack).not.toHaveBeenCalled();
+});
+
+it('gives the current time on the clock of the core to each flight track', async () => {
+  let { data, loadTrack, traffic, respond } = setup();
+  loadTrack.mockResolvedValue(weglideFlightTrack());
+  report(traffic, 'DD1234', 5_000_000);
+  vi.advanceTimersByTime(60_000);
+  await respond(weglideGlider());
+  let start = () => data.flightTrack!.recordedAltitudes[0]![0]!.milliseconds;
+  expect(start()).toBe(5_060_000 - 160_000);
+
+  loadTrack.mockResolvedValue(weglideFlightTrack({ serverUnixMilliseconds: 400_000 }));
+  vi.advanceTimersByTime(5 * 60_000);
+  await settle();
+  expect(start()).toBe(5_360_000 - 400_000);
+});
+
+it('loads the flight track of the next target at once', async () => {
+  let { data, loadTrack, respond, change } = setup();
+  loadTrack.mockResolvedValue(weglideFlightTrack());
+  vi.advanceTimersByTime(60_000);
+  await respond(weglideGlider());
+  expect(data.flightTrack).not.toBeNull();
+
+  change({ radioId: 'DD5678' });
+  await respond(weglideGlider());
+  expect(loadTrack).toHaveBeenLastCalledWith('DD5678');
+  expect(data.flightTrack).not.toBeNull();
+});
+
+it('keeps the flight track and asks again after a minute when a reload gives no data', async () => {
+  let { data, loadTrack, respond } = setup();
+  loadTrack.mockResolvedValue(weglideFlightTrack());
+  vi.advanceTimersByTime(60_000);
+  await respond(weglideGlider());
+
+  loadTrack.mockRejectedValueOnce('Could not load the flight track from WeGlide');
+  vi.advanceTimersByTime(5 * 60_000);
+  await settle();
+  expect(trackLength(data)).toBe(2);
+
+  loadTrack.mockResolvedValueOnce(null);
+  vi.advanceTimersByTime(60_000);
+  await settle();
+  expect(trackLength(data)).toBe(2);
+
+  loadTrack.mockResolvedValue(LONGER_TRACK);
+  vi.advanceTimersByTime(60_000);
+  await settle();
+  expect(trackLength(data)).toBe(3);
 });
 
 it('has no flight track for a glider that did not take off', async () => {

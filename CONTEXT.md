@@ -315,7 +315,7 @@ the form of the route of a racing task, such as an out and return or a triangle.
 the map rendering of the current flight recording. Also called snail trail.
 
 **Flight track**:
-all positions of one traffic target today, from WeGlide. It starts some minutes before the first takeoff of the day. A traffic trail has only the last minutes.
+the positions of one traffic target on its last flight today, from WeGlide and the traffic reports. It normally starts shortly before the takeoff. A traffic trail has only the last minutes.
 
 **Traffic trail**:
 the map rendering of the recent positions of one traffic target. "Trail" alone always means the trail of the own aircraft.

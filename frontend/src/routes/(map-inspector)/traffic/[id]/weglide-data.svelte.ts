@@ -9,6 +9,11 @@ import { untrack } from 'svelte';
 import { FlightTrack } from '#lib/map/flight-track.svelte.js';
 
 const REFRESH_INTERVAL_MILLISECONDS = 60_000;
+/**
+ * A record needs up to 0.4 MB of mobile data. With a shorter time, the shell could return the same
+ * track again, because it keeps a track for 5 minutes.
+ */
+const TRACK_RELOAD_MILLISECONDS = 5 * 60_000;
 
 type Inputs = {
   client: () => UpdraftClient;
@@ -23,8 +28,8 @@ type Inputs = {
  * The flight of today, the flight track, and the pilot of the open target from WeGlide.
  *
  * It loads the data when the position is known, and again each minute. The data stays when WeGlide
- * does not answer anymore, because the pilot does not need to know this. The flight track loads only
- * once, and then the traffic reports continue it.
+ * does not answer anymore, because the pilot does not need to know this. The traffic reports continue
+ * the flight track. WeGlide can get positions late, so the track also loads again after 5 minutes.
  *
  * Create the instance during component initialization.
  */
@@ -41,7 +46,8 @@ export class WeglideData {
    * which has only positions on the ground. A glider that WeGlide does not find in the area can have
    * a track.
    *
-   * A refresh of the other data does not notify the readers.
+   * The track stays the same object when it loads again. A refresh of the other data does not notify
+   * the readers.
    */
   readonly flightTrack = $derived(this.#tookOff ? this.#loadedTrack : null);
 
@@ -78,13 +84,17 @@ export class WeglideData {
       };
       let store = traffic();
       let continueTrack = () => this.#loadedTrack?.extend(store.trails.positions(id));
+      let trackLoadedAt = -Infinity;
       let loadTrack = async () => {
-        if (this.#loadedTrack) return;
+        if (performance.now() - trackLoadedAt < TRACK_RELOAD_MILLISECONDS) return;
         let track = await client()
           .loadWeglideFlightTrack(id)
           .catch(() => null);
         if (!active || !track) return;
-        this.#loadedTrack = new FlightTrack(track, store.trails.coreTime(store.now()));
+        trackLoadedAt = performance.now();
+        let coreTime = store.trails.coreTime(store.now());
+        if (this.#loadedTrack) this.#loadedTrack.reload(track, coreTime);
+        else this.#loadedTrack = new FlightTrack(track, coreTime);
         continueTrack();
       };
       let loadAll = () => void Promise.all([load(), loadTrack()]);

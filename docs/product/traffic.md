@@ -357,7 +357,7 @@ about 30 km in each direction around the last known position of the target, beca
 receives no position while a glider flies 10 km to 30 km. The edges move outward to the next 0.1
 degrees, as for the [requests for WeGlide Live reports](#requests-for-weglide-live-reports).
 
-Another request returns the record of one glider with all its positions of today and their
+Another request returns the record of one glider with the positions of its last flight today and their
 altitudes, about one for each second. The shell makes a flight track from it:
 
 - A time of more than 20 seconds between two positions is a gap, as in the [trails](#trails). Many
@@ -371,7 +371,8 @@ request fails if it cannot read any of them. A target that the shell cannot read
 that WeGlide does not know. A skipped position is a missing position, so it can cause a gap.
 
 The shell keeps the last track for 5 minutes, so that the pilot can open the same details again
-without another request. A record needs up to 0.4 MB of mobile data.
+without another request. A record needs up to 0.4 MB of mobile data, also for a reload, because the API
+has no request for only the new positions.
 
 The shell sends no request during a [replay](replay.md), and no request for a glider while the
 [network state](../architecture.md#network-state) is unavailable. A request has a 10-second timeout,
@@ -630,8 +631,8 @@ same rules as for the [airspace details](airspace.md#map-and-details).
 
 ## Flight track
 
-While the details of a target are open, the map shows its flight track, which contains all positions
-of today. It has the same conditions as the other [data from WeGlide](#data-from-weglide): only for a
+While the details of a target are open, the map shows its flight track, which contains the positions
+of its last flight today. It has the same conditions as the other [data from WeGlide](#data-from-weglide): only for a
 target with an address, only while WeGlide Live traffic is on, and never in a [replay](replay.md).
 Without a track, for example without a network, the map shows only the [trail](#trails), and there
 is no error message. The frontend then asks again each minute. A glider without a takeoff has no
@@ -642,9 +643,17 @@ The [shell](#weglide-requests) loads the track when the details open. Then the t
 target continue it while the details are open. The frontend uses the server time of the response to
 find the time of each position, so a wrong clock of the device does not matter.
 
-If a glider flew more than once today, the track shows all its flights. The takeoff in the details is
-then the one of the first flight. Updraft cannot find each landing, because it can be in a gap of the
-reception.
+WeGlide can get positions late, for example after a glider had no mobile network. The frontend thus
+loads an open track again when the last answer is 5 minutes old. An answer from the memory of the shell
+also counts as new, so the track can then be up to 11 minutes old. This check runs each minute. The old
+track stays until the new one arrives, and also when the request fails or gives no data. A reload does
+not move the map and does not end the view of the [whole flight](#whole-flight).
+
+WeGlide does not always have the positions that Updraft received by FLARM. After a reload, these
+positions stay in the gaps of the new record and after its end.
+
+If a glider flew more than once today, the track and the takeoff in the details normally belong to the
+last flight, because WeGlide starts a new record for it. A reload then removes the earlier flight.
 
 The look of the track depends on the zoom. Close up, it has the climb colors. Zoomed out, it is a
 [route](#route-of-the-flight). The change is at 0.6 zoom levels above the zoom that shows the whole
@@ -652,8 +661,8 @@ flight, but not below zoom 9, because circles are only dots there.
 
 Close up, the track has the climb colors of the trails, and level flight up to 0.3 m/s is grey. Each
 line has the average climb of a part in which the altitude stays within 15 m of a steady climb. Thus
-circles and gusts do not make stripes. Older parts are paler, mostly in the last hour before the details opened.
-Climbs keep more of their color than glides, because a pale climb would look like a weak climb.
+circles and gusts do not make stripes. Older parts are paler, mostly in the last hour before the last
+load. Climbs keep more of their color than glides, because a pale climb would look like a weak climb.
 
 More than 20 seconds without a position are a gap, as is a change of the altitude source. The change
 from the record to the traffic reports also counts as a gap, because the altitudes of direct reports can
@@ -678,18 +687,18 @@ The route has these marks:
 
 - **Takeoff:** a dot with the airfield and the time from [WeGlide](#data-from-weglide), at the start of
   the track. Without a known airfield, it has only the time. It also shows close up. Without a known
-  takeoff, there is no dot. Only the first takeoff of the day has a mark.
+  takeoff, there is no dot.
 - **Hours:** a circle with the time at each full hour, or at each half hour of a flight of up to 2.5
   hours. There is no circle in a gap with a dotted line, because the position is not known. There is
   also none close to the takeoff or to the glider, or without space for its time.
 - **Direction:** an arrow about halfway between two of these marks, but not in a gap or at a sharp turn.
 
 The times are in the time zone of the device. The route follows the live positions, but its marks
-change at most once each minute, so that they do not move with each report. The hours and the arrows
-are hidden when the zoom is more than 1.2 levels below the zoom that shows the whole flight, because
-they are too close to each other there. The view of the whole flight can be below this zoom when a
-distant ownship makes a short flight small. The zoom levels and the places of the labels are for a map
-with north at the top.
+change after a reload, and otherwise at most once each minute, so that they do not move with each
+report. The hours and the arrows are hidden when the zoom is more than 1.2 levels below the zoom that
+shows the whole flight, because they are too close to each other there. The view of the whole flight can
+be below this zoom when a distant ownship makes a short flight small. The zoom levels and the places of
+the labels are for a map with north at the top.
 
 ## Whole flight
 

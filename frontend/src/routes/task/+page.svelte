@@ -648,6 +648,7 @@
   {let { id, y, problem } = $derived(mapDrag.current)}
   <DragBar
     {points}
+    ruleSet={taskEditor.rules.ruleSet}
     {id}
     {y}
     problem={problem && snapProblemText(problem)}

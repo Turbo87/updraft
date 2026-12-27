@@ -19,6 +19,7 @@
     render: template,
     args: {
       points: points(MARBURG),
+      ruleSet: 'racing',
       id: 1,
       y: 400,
       problem: null,
@@ -41,6 +42,7 @@
 <Story name="Start" args={{ id: 0 }} />
 <Story name="Free point" args={{ points: points(FREE_POINT) }} />
 <Story name="Place of a neighbor" args={{ problem: 'The next point is here' }} />
+<Story name="AAT" args={{ ruleSet: 'aat' }} />
 <Story name="Point near the top" args={{ y: 60 }} />
 <Story
   name="Long name"

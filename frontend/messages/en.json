@@ -1042,7 +1042,6 @@
   ],
   "task_leg_from": "from {symbol}",
   "task_leg_to": "to {symbol}",
-  "task_total": "Total",
   "task_new_point": "New point",
   "task_between": "Between {previous} and {next}",
   "task_other_leg": "Other leg",

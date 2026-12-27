@@ -379,11 +379,11 @@ full height in portrait.
 - **Neighbors:** two points that follow each other must not be at the same place. The point thus does not
   snap to the place of the point before or after it.
 
-A bar shows the role and the name of the point, the legs beside it, and the total distance. It does not
-follow the point, so that the pilot can read it. It is at the top of the map area that the sheet does not
-cover, and at the bottom only while the point is near the top. At the place of the point before or after it,
-the bar tells this instead of the name. The buttons, the hint, and the messages on
-the map are hidden during the drag, because they could cover the point.
+A bar shows the role and the name of the point, the legs beside it, the [shape](#shape), and the total
+distance. It does not follow the point, so that the pilot can read it. It is at the top of the map area that
+the sheet does not cover, and at the bottom only while the point is near the top. At the place of the point
+before or after it, the bar tells this instead of the name. The buttons, the hint, and the messages on the map
+are hidden during the drag, because they could cover the point.
 
 The map moves while the finger is near an edge of its free area. At the top, the point counts and not the
 finger.
@@ -543,7 +543,8 @@ number format of the language. A distance of 10 or more in this unit has no deci
 
 From the second point on, the header shows the shape of the task below the total distance, instead of the
 title "Task". Updraft finds the shape from the points, and the pilot does not select it. In a replay, the
-title stays, for example "Replay task · Triangle".
+title stays, for example "Replay task · Triangle". The bar of a [drag](#drag-on-the-map) also shows the shape,
+so that the pilot sees each change of it.
 
 | Shape | Task |
 | --- | --- |

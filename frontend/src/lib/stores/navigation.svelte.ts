@@ -26,6 +26,7 @@ export class NavigationStore {
     target: null,
     progress: { reached: 0, start: null, finish: null },
     zones: { start: NO_ZONE, turnpoint: NO_ZONE, finish: NO_ZONE },
+    atTakeoff: null,
   });
   /** The tasks that are not open, in any order. */
   otherTasks = $state.raw<OtherTask[]>([]);

@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::Manager as _;
 use updraft_core::{
-    ChangeTask, CopyTask, GetTasks, OpenNewTask, OpenTask, RemoveTask, RenameTask, RestoreTasks,
-    Task, TaskCommand, TaskId, TaskName, Tasks, UndoTaskRemoval,
+    ChangeTask, CopyTask, CopyTaskAtTakeoff, GetTasks, OpenNewTask, OpenTask, RemoveTask,
+    RenameTask, RestoreTasks, Task, TaskCommand, TaskId, TaskName, Tasks, UndoTaskRemoval,
 };
 use uuid::Uuid;
 
@@ -30,12 +30,16 @@ pub fn set_up<R: tauri::Runtime>(
 }
 
 /// The content of the task file.
-#[derive(Deserialize, Serialize)]
+#[derive(Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct StoredTasks {
     /// The open task, or `None` when the file has no valid one.
     open: Option<Task>,
     #[serde(default)]
     others: Vec<Task>,
+    /// See [`PublishedTask::at_takeoff`](updraft_core::PublishedTask::at_takeoff).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    at_takeoff: Option<Task>,
 }
 
 pub struct TaskFile {
@@ -55,13 +59,21 @@ impl TaskFile {
     ///
     /// Without a stored open task, this creates an empty one.
     pub fn load(&self) -> Tasks {
-        let stored = json_file::load_or_rename::<StoredTasks>(&self.path, "tasks");
-        let (open, others) = stored.map(|it| (it.open, it.others)).unwrap_or_default();
+        let stored = json_file::load_or_rename(&self.path, "tasks");
+        let StoredTasks {
+            open,
+            others,
+            at_takeoff,
+        } = stored.unwrap_or_default();
         let open = open.unwrap_or_else(|| Task {
             id: new_id(),
             ..Default::default()
         });
-        Tasks { open, others }
+        Tasks {
+            open,
+            others,
+            at_takeoff,
+        }
     }
 
     pub fn start(
@@ -92,9 +104,12 @@ impl TaskFile {
 
     pub async fn save(&self, handle: &DriverHandle) -> Result<bool, String> {
         let tasks = handle.send(GetTasks).await;
-        let Tasks { open, others } = tasks.map_err(|error| error.to_string())?;
-        let open = Some(open);
-        let tasks = StoredTasks { open, others };
+        let tasks = tasks.map_err(|error| error.to_string())?;
+        let tasks = StoredTasks {
+            open: Some(tasks.open),
+            others: tasks.others,
+            at_takeoff: tasks.at_takeoff,
+        };
         let path = self.path.clone();
         match tauri::async_runtime::spawn_blocking(move || {
             crate::navigation::save_target_file(path, &tasks)
@@ -181,6 +196,22 @@ pub async fn copy_task(
         copy_id: new_id(),
     };
     let copied = mode.driver.send(copy).await;
+    copied.map_err(|error| error.to_string())??;
+    persist(&file, &navigation, &mode.driver).await
+}
+
+/// Opens a copy of the task at takeoff. Returns `false` when the app could not save this.
+///
+/// # Errors
+///
+/// Returns an error in a replay, when there is no task at takeoff, or when the driver stopped.
+#[tauri::command]
+pub async fn copy_task_at_takeoff(
+    mode: NormalMode,
+    file: tauri::State<'_, Arc<TaskFile>>,
+    navigation: tauri::State<'_, crate::navigation::NavigationFile>,
+) -> Result<bool, String> {
+    let copied = mode.driver.send(CopyTaskAtTakeoff(new_id())).await;
     copied.map_err(|error| error.to_string())??;
     persist(&file, &navigation, &mode.driver).await
 }
@@ -286,10 +317,14 @@ async fn persist(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::driver::{Callbacks, Driver, StoredState, tests::flown_samples};
+    use crate::flight_recording::StoredRecording;
     use crate::test_support::{invoke, spawn_driver};
     use claims::{assert_ok, assert_ok_eq, assert_some};
     use serde_json::json;
+    use std::time::Duration;
     use tauri::Manager;
+    use updraft_core::UtcInstant;
 
     /// Returns an app with the commands for tasks. It saves the tasks and the targets in `directory`.
     fn task_app(directory: &Path, driver: &DriverHandle) -> tauri::App<tauri::test::MockRuntime> {
@@ -303,6 +338,7 @@ mod tests {
                 open_task,
                 open_new_task,
                 copy_task,
+                copy_task_at_takeoff,
                 remove_task,
                 undo_task_removal,
                 rename_task,
@@ -510,7 +546,7 @@ mod tests {
         let app = task_app(directory.path(), &driver);
         let rename = |id, name| invoke(&app, "rename_task", json!({"taskId":id,"name":name}));
         let names = || {
-            let Tasks { open, others } = file.load();
+            let Tasks { open, others, .. } = file.load();
             json!([open.name, others[0].name])
         };
 
@@ -524,6 +560,43 @@ mod tests {
         claims::assert_err!(rename(ids[0], json!(" ")));
         claims::assert_err!(rename(new_id(), json!("Unknown")));
         assert_eq!(names(), json!(["Task A", null]));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_change_in_flight_keeps_the_stored_task_at_takeoff_and_a_command_opens_a_copy() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let file = TaskFile::new(directory.path().to_owned());
+        let point = json!({"id":0,"target":{"type":"mapPosition","latitudeDegrees":50.,"longitudeDegrees":6.}});
+        let task = json!({"id":TaskId::default(),"points":[point],"nextId":1});
+        let stored = json!({"open":task,"atTakeoff":task});
+        assert_ok!(std::fs::write(&file.path, stored.to_string()));
+        let at_takeoff = assert_some!(file.load().at_takeoff);
+        let recording = StoredRecording {
+            samples: flown_samples(&[(60, 28., 0., 0)]),
+            stored_utc: Some(UtcInstant::from_offset_date_time(
+                time::OffsetDateTime::now_utc(),
+            )),
+        };
+        let state = StoredState {
+            recording,
+            ..Default::default()
+        };
+        let driver = Driver::spawn(state, Callbacks::default(), Duration::from_secs(60));
+        assert_ok!(driver.send(RestoreTasks(file.load())).await);
+        let app = task_app(directory.path(), &driver);
+
+        let edit = json!({"type":"edit","points":[],"rules":{"ruleSet":"racing"}});
+        let change = json!({"taskId":TaskId::default(),"command":edit});
+        assert_ok_eq!(invoke(&app, "change_task", change), json!(true));
+        let tasks = file.load();
+        assert_eq!(tasks.open.points, []);
+        claims::assert_some_eq!(tasks.at_takeoff, at_takeoff.clone());
+
+        let copied = invoke(&app, "copy_task_at_takeoff", json!({}));
+        assert_ok_eq!(copied, json!(true));
+        let tasks = file.load();
+        assert_ne!(tasks.open.id, at_takeoff.id);
+        assert_eq!(tasks.open.points, at_takeoff.points);
     }
 
     #[test]
@@ -547,13 +620,14 @@ mod tests {
         let directory = assert_ok!(tempfile::tempdir());
         let file = TaskFile::new(directory.path().to_owned());
         let id = |id| TaskId(Uuid::from_u128(id));
-        let stored = json!({"open":{"id":5},"others":[{"id":id(1)},{"points":[]},{"id":id(2)}]});
+        let stored = json!({"open":{"id":5},"others":[{"id":id(1)},{"points":[]},{"id":id(2)}],"atTakeoff":{"id":5}});
         assert_ok!(std::fs::write(&file.path, stored.to_string()));
         let tasks = file.load();
         let others: Vec<_> = tasks.others.iter().map(|task| task.id).collect();
         assert_eq!(others, [id(1), id(2)]);
         assert_eq!(tasks.open.points, []);
-        for location in ["open.id", "open", "others[1]"] {
+        claims::assert_none!(tasks.at_takeoff);
+        for location in ["open.id", "open", "others[1]", "atTakeoff"] {
             let warning = format!("Ignored an invalid value in tasks location={location} ");
             assert!(logs_contain(&warning), "{location}");
         }

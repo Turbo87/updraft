@@ -459,6 +459,7 @@ pub fn run() {
             task::open_task,
             task::open_new_task,
             task::copy_task,
+            task::copy_task_at_takeoff,
             task::remove_task,
             task::undo_task_removal,
             task::rename_task,

@@ -113,6 +113,13 @@ impl Core {
         self.flight_state.as_ref().map(|it| it.state())
     }
 
+    /// See [`FlightStateDetection::is_in_flight()`](crate::flight_state::FlightStateDetection::is_in_flight).
+    pub(super) fn is_in_flight(&self) -> bool {
+        self.flight_state
+            .as_ref()
+            .is_some_and(|it| it.is_in_flight())
+    }
+
     /// Returns the confirmed engine runs of the flight recording in time order.
     ///
     /// The list is empty when the active aircraft has no engine, because other noise, such as open
@@ -157,7 +164,13 @@ impl Input for RecordedSample {
             core.trail = None;
             core.flight_state = None;
         }
+        let was_in_flight = core.is_in_flight();
         core.observe_sample(&self.stored);
+        if !core.is_in_flight() {
+            core.task.forget_takeoff();
+        } else if !was_in_flight {
+            core.task.take_off();
+        }
         let mut effects = vec![Effect::emit(Topic::Trail(core.trail))];
         let flight_state = core.flight_state();
         if flight_state != before {

@@ -125,6 +125,27 @@ impl Input for CopyTask {
     }
 }
 
+/// Opens a copy with this new ID of the [task at takeoff](crate::PublishedTask::at_takeoff). The input fails
+/// when there is no such task.
+///
+/// This has the same effect as [`CopyTask`]. The task at takeoff stays, and so does the task that was open.
+#[derive(Clone, Copy, Debug)]
+pub struct CopyTaskAtTakeoff(pub crate::TaskId);
+
+impl Sealed for CopyTaskAtTakeoff {}
+
+impl Input for CopyTaskAtTakeoff {
+    type Response = Result<(), &'static str>;
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
+        let utc = core.device_utc_at(at);
+        let result = core.task.copy_at_takeoff(self.0, utc);
+        if result.is_ok() {
+            core.navigate_to_opened_task();
+        }
+        core.stored_tasks_update(result)
+    }
+}
+
 /// Changes or removes the name of a task, which can be the open one. The input fails when there is no
 /// task with this ID.
 #[derive(Clone, Debug)]
@@ -227,6 +248,10 @@ impl Input for ChangeTask {
     }
 }
 
+/// Replaces all tasks with the stored ones.
+///
+/// Send this after [`RestoreRecording`](crate::RestoreRecording). The stored task at the takeoff stays
+/// only when the restored recording ends in flight.
 #[derive(Clone, Debug)]
 pub struct RestoreTasks(pub crate::Tasks);
 
@@ -236,6 +261,9 @@ impl Input for RestoreTasks {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         core.task.restore(self.0);
+        if !core.is_in_flight() {
+            core.task.forget_takeoff();
+        }
         core.stop_task_navigation_below_two_points();
         Update {
             response: (),

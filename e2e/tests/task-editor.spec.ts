@@ -1363,6 +1363,25 @@ test('opens a task from an empty one and ends the add mode', async ({ page, app 
   await expect(taskSheet(page).getByRole('button', { name: 'Rules' })).toBeInViewport();
 });
 
+test('opens the task at takeoff from an empty one without other tasks', async ({ page, app }) => {
+  await openAddMode(page, app);
+  let common = { rules: RACING_RULES, zones: RACING_ZONES, nextId: 9 };
+  let atTakeoff = { id: TASK_ID, points: REGIONAL_TASK, ...common };
+  await emitTask(app, [], { atTakeoff });
+  await taskSheet(page).getByRole('button', { name: 'Tasks' }).click();
+  await taskListSheet(page)
+    .getByRole('button', { name: /^Task at takeoff/ })
+    .click();
+  expect(await app.navigationCommands()).toEqual([['copyTaskAtTakeoff']]);
+
+  await emitTask(app, REGIONAL_TASK, { id: 'copy', atTakeoff });
+  await expect(taskListSheet(page)).toHaveCount(0);
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
+  await taskSheet(page).getByRole('button', { name: 'Tasks' }).click();
+  await expect(taskListSheet(page).getByRole('listitem')).toHaveCount(1);
+  await expect(taskListSheet(page).getByText('Task at takeoff')).toHaveCount(0);
+});
+
 test('names and copies the open task, and shows the points of the copy', async ({ page, app }) => {
   await openEditor(page, app, REGIONAL_TASK);
   await page.waitForTimeout(600);

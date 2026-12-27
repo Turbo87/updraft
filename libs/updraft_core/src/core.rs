@@ -1010,6 +1010,7 @@ impl Core {
         copy.task.restore(crate::Tasks {
             open: self.task.route().clone(),
             others: Vec::new(),
+            at_takeoff: None,
         });
         copy.navigation_target = self.navigation_target.clone();
         copy.stop_task_navigation_below_two_points();

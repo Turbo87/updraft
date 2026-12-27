@@ -23,6 +23,7 @@ mod recording;
 mod settings;
 mod solar;
 mod support;
+mod task_at_takeoff;
 mod terrain;
 mod traffic;
 mod traffic_records;

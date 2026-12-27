@@ -585,7 +585,7 @@ async fn restored_contest_result(samples: &[StoredSample]) -> ContestResult {
 
 /// Flies to the north. Each part has a duration in seconds, a speed and a climb rate in m/s, and an
 /// engine noise level.
-fn flown_samples(parts: &[(usize, f64, f64, u16)]) -> Vec<StoredSample> {
+pub fn flown_samples(parts: &[(usize, f64, f64, u16)]) -> Vec<StoredSample> {
     let mut samples = Vec::new();
     let (mut utc, mut north, mut altitude) = (0, 0., 500.);
     for &(seconds, speed, climb, engine_noise_level) in parts {

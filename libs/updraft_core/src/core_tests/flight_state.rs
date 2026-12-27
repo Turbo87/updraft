@@ -9,7 +9,7 @@ use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_units::EllipsoidAltitude;
 
 /// 2026-01-01T12:00:00Z
-const UTC: i64 = 1_767_268_800_000;
+pub const UTC: i64 = 1_767_268_800_000;
 
 /// The seconds, the ground speed in m/s, the climb in m/s, and the turn rate in degrees per second
 /// of each part of two flights. The first flight has a pause that looks like a landing. The second
@@ -70,7 +70,7 @@ fn scored_flight(core: &mut Core) -> ScoredFlight {
 }
 
 /// Applies a fix and its recorded sample, like the shell does.
-fn record(
+pub fn record(
     core: &mut Core,
     utc: i64,
     (north, east): (f64, f64),

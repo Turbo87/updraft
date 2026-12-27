@@ -200,6 +200,13 @@ impl FlightStateDetection {
         }
     }
 
+    /// Returns whether the glider is in the air, also when the takeoff is provisional. A provisional
+    /// landing can be a hover, so the glider is then still in the air.
+    pub fn is_in_flight(&self) -> bool {
+        let phases = [self.provisional, self.confirmed];
+        phases.iter().flatten().any(|phase| phase.airborne)
+    }
+
     /// Returns all confirmed engine runs of the recording in time order.
     pub fn engine_runs(&self) -> &[EngineRun] {
         self.engine.confirmed_runs()

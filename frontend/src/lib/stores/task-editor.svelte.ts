@@ -1,5 +1,6 @@
 import type { UpdraftClient } from '#lib/client/index.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
+import type { OtherTask } from '#lib/protocol/generated/OtherTask.js';
 import type { RuleSet } from '#lib/protocol/generated/RuleSet.js';
 import type { Task } from '#lib/protocol/generated/Task.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
@@ -11,9 +12,9 @@ import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { Zone } from '#lib/protocol/generated/Zone.js';
 import type { NavigationStore } from './navigation.svelte';
 
-import { targetsMatch } from '#lib/navigation-target.js';
+import { contentMatches } from '#lib/task/content.js';
 import { isClosed } from '#lib/task/points.js';
-import { withRoleZones, zonesMatch } from '#lib/task/zones.js';
+import { withRoleZones } from '#lib/task/zones.js';
 
 export type TaskChange =
   | 'add'
@@ -47,6 +48,7 @@ type ListCommand =
   | { type: 'openTask'; id: TaskId }
   | { type: 'openNewTask' }
   | { type: 'copyTask'; id: TaskId }
+  | { type: 'copyTaskAtTakeoff' }
   | { type: 'removeTask'; id: TaskId }
   | { type: 'undoTaskRemoval'; id: TaskId }
   | { type: 'rename'; id: TaskId; name: TaskName | null };
@@ -116,6 +118,7 @@ export class TaskEditor {
       | 'openTask'
       | 'openNewTask'
       | 'copyTask'
+      | 'copyTaskAtTakeoff'
       | 'removeTask'
       | 'undoTaskRemoval'
       | 'renameTask'
@@ -134,11 +137,20 @@ export class TaskEditor {
   }
 
   /**
-   * Whether the core has not opened another task yet after `openTask()`, `openNewTask()`, `copyTask()`, or the
-   * removal of the open task. All other calls are then without effect.
+   * Whether the core has not opened another task yet after `openTask()`, `openNewTask()`, `copyTask()`,
+   * `copyTaskAtTakeoff()`, or the removal of the open task. All other calls are then without effect.
    */
   get switching(): boolean {
     return this.#switching;
+  }
+
+  /**
+   * The task at takeoff, or `null` on the ground and while the open task has the same rules, points, and zones.
+   * A preview does not count.
+   */
+  get taskAtTakeoff(): OtherTask | null {
+    let { atTakeoff } = this.navigation.task;
+    return atTakeoff && !contentMatches(atTakeoff, this.#task) ? atTakeoff : null;
   }
 
   /** Whether `points` contains a preview. */
@@ -195,6 +207,11 @@ export class TaskEditor {
   /** Opens a copy of a task, which can be the open one, in the same way as `openTask()`. */
   copyTask(id: TaskId): void {
     this.#switchTask({ type: 'copyTask', id });
+  }
+
+  /** Opens a copy of the task at takeoff in the same way as `openTask()`. */
+  copyTaskAtTakeoff(): void {
+    this.#switchTask({ type: 'copyTaskAtTakeoff' });
   }
 
   /**
@@ -486,6 +503,8 @@ export class TaskEditor {
         return this.client.openNewTask();
       case 'copyTask':
         return this.client.copyTask(command.id);
+      case 'copyTaskAtTakeoff':
+        return this.client.copyTaskAtTakeoff();
       case 'removeTask':
         return this.client.removeTask(command.id);
       case 'undoTaskRemoval':
@@ -511,19 +530,11 @@ export class TaskEditor {
 
   #isPublished(sent: QueuedCommand): boolean {
     let { command } = sent;
-    let { points, rules } = this.navigation.task;
+    let { task } = this.navigation;
     if (sent.switches) return this.#isSwitched(sent);
     if (command.type !== 'edit') return true;
-    let { ruleSet, minimumMinutes } = command.rules;
-    if (ruleSet !== rules.ruleSet || minimumMinutes !== rules.minimumMinutes) return false;
-    if (command.points.length !== points.length) return false;
-    // `targetsMatch()` has a tolerance. A coordinate can get a rounding error on its way through the
-    // core, and an exact comparison would then stop the queue.
-    return command.points.every(
-      ({ id, target, zone }, index) =>
-        id === points[index].id &&
-        targetsMatch(target, points[index].target) &&
-        zonesMatch(zone, points[index].zone),
-    );
+    // An exact comparison would stop the queue after a rounding error.
+    if (!contentMatches(command, task)) return false;
+    return command.points.every(({ id }, index) => id === task.points[index].id);
   }
 }

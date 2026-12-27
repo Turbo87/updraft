@@ -440,8 +440,12 @@ fn restore_route(core: &mut Core, route: &[(&str, f64)]) {
         points,
         ..Default::default()
     };
-    let others = Vec::new();
-    core.apply(RestoreTasks(Tasks { open, others }), at(0));
+    let tasks = Tasks {
+        open,
+        others: Vec::new(),
+        at_takeoff: None,
+    };
+    core.apply(RestoreTasks(tasks), at(0));
 }
 
 #[test]

@@ -302,6 +302,9 @@ _Avoid_: total mass, gross mass
 **Task**:
 an ordered list of task points with its rules. Updraft stores several tasks, and one of them is the active task.
 
+**Task at takeoff**:
+a copy of the active task from the moment of the takeoff. Updraft keeps it until the landing.
+
 **Task point**:
 one place of a task: the start, a turnpoint, or the finish. It is a waypoint or a free point.
 

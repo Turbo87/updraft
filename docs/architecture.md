@@ -129,6 +129,11 @@ the navigation target. A shell worker saves them and the
 primary target when the task changes, because the core clears the primary target at the
 finish without a command.
 
+The core derives from the flight state when the glider takes off, and then keeps a copy of the open task. The
+`task` topic also has this copy, so the shell saves it without a command. The shell sends the stored tasks after
+the flight recording, because the core uses the stored copy only when the restored recording ends in
+flight.
+
 See [Goto navigation](product/navigation.md),
 [Pinned targets](product/pinned-targets.md), and [Ordered tasks](product/tasks.md).
 

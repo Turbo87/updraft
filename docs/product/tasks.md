@@ -379,11 +379,11 @@ full height in portrait.
 - **Neighbors:** two points that follow each other must not be at the same place. The point thus does not
   snap to the place of the point before or after it.
 
-A bar shows the role and the name of the point, the legs beside it, and the total distance. It does not
-follow the point, so that the pilot can read it. It is at the top of the map area that the sheet does not
-cover, and at the bottom only while the point is near the top. At the place of the point before or after it,
-the bar tells this instead of the name. The buttons, the hint, and the messages on
-the map are hidden during the drag, because they could cover the point.
+A bar shows the role and the name of the point, the legs beside it, the [shape](#shape), and the total
+distance. It does not follow the point, so that the pilot can read it. It is at the top of the map area that
+the sheet does not cover, and at the bottom only while the point is near the top. At the place of the point
+before or after it, the bar tells this instead of the name. The buttons, the hint, and the messages on the map
+are hidden during the drag, because they could cover the point.
 
 The map moves while the finger is near an edge of its free area. At the top, the point counts and not the
 finger.
@@ -538,6 +538,48 @@ The total is the sum of the legs between the centers of the points. It is not a 
 The editor calculates these values itself, so that each edit shows at once. It uses the WGS84
 ellipsoid, as the core does. The distances use the selected [unit](settings.md#display-units) and the
 number format of the language. A distance of 10 or more in this unit has no decimal.
+
+### Shape
+
+From the second point on, the header shows the shape of the task below the total distance, instead of the
+title "Task". Updraft finds the shape from the points, and the pilot does not select it. In a replay, the
+title stays, for example "Replay task · Triangle". The bar of a [drag](#drag-on-the-map) also shows the shape,
+so that the pilot sees each change of it.
+
+| Shape | Task |
+| --- | --- |
+| Goal flight | Only a start and a finish |
+| Out and return | Closed, with one turnpoint |
+| Triangle, DMSt triangle, or FAI triangle | Closed, with two turnpoints. Some tasks with three turnpoints are also triangles. |
+| Quadrilateral | Closed, with three turnpoints. The route turns to the same side at the start and at each turnpoint. |
+| Number of turnpoints, for example "4 turnpoints" | All other tasks, such as an open task with turnpoints or several laps |
+
+An AAT shows the number of its areas instead, for example "2 areas", because its rules know no shapes. Points at
+the same place that follow each other count as one corner.
+
+The name of a triangle tells which rule its legs meet. It does not depend on the [rule set](#rules) of the task:
+
+- **FAI triangle:** the shortest leg has at least 28 % of the distance of the triangle. From 750 km, it is
+  sufficient that the shortest leg has at least 25 % and the longest at most 45 %. This is the rule for records
+  of the FAI Sporting Code. Each FAI triangle also meets the rule of the DMSt.
+- **DMSt triangle:** the triangle has from 500 km to less than 750 km and meets only the rule with 25 % and
+  45 %. The DMSt uses this rule from 500 km on.
+- **Triangle:** the legs meet neither rule.
+
+In a closed task with three turnpoints, the start can be beside a triangle, which the turnpoints then make alone.
+Both rules use only the three legs between the turnpoints and do not limit the place of the start. The total
+distance still has all legs. Updraft uses the first of these shapes that applies:
+
+1. A triangle, when the start is on the leg from the last to the first turnpoint. The way through the start can
+   be up to 3 % longer than this leg. For a leg of 150 km, the start can be 18 km beside its middle.
+2. A quadrilateral.
+3. An FAI triangle or a DMSt triangle between the turnpoints.
+4. "3 turnpoints".
+
+A quadrilateral has no corner that points inwards, and its route does not cross itself. A task with the zones of
+the DMSt has one exception, because the rules of the DMSt define the quadrilateral as two triangles that share a
+leg. The triangles must not cover each other, and both must meet the 28 % rule, or both the rule for triangles
+from 500 km. One corner can then point inwards.
 
 ### Camera
 

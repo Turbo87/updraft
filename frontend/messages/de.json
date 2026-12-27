@@ -1017,9 +1017,31 @@
   "task_no_waypoint_at_dot": "Hier ist kein Wegpunkt, ziehe den weißen Kreis",
   "task_previous_is_here": "Hier ist der vorherige Punkt",
   "task_next_is_here": "Hier ist der nächste Punkt",
+  "task_goal_flight": "Zielflug",
+  "task_out_and_return": "Zielrückkehr",
+  "task_triangle": "Dreieck",
+  "task_dmst_triangle": "DMSt-Dreieck",
+  "task_fai_triangle": "FAI-Dreieck",
+  "task_quadrilateral": "Viereck",
+  "task_turnpoints": [
+    {
+      "match": {
+        "count=1": "1 Wendepunkt",
+        "count=*": "{count} Wendepunkte"
+      }
+    }
+  ],
+  "task_areas": [
+    {
+      "match": {
+        "count=0": "Keine Wendegebiete",
+        "count=1": "1 Wendegebiet",
+        "count=*": "{count} Wendegebiete"
+      }
+    }
+  ],
   "task_leg_from": "von {symbol}",
   "task_leg_to": "nach {symbol}",
-  "task_total": "Gesamt",
   "task_new_point": "Neuer Punkt",
   "task_between": "Zwischen {previous} und {next}",
   "task_other_leg": "Anderer Schenkel",

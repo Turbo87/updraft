@@ -108,7 +108,7 @@ function previewSheet(page: Page) {
 
 /** The bar with the values of a dragged point. */
 function dragBar(page: Page) {
-  return page.locator('.bar').filter({ hasText: 'Total' });
+  return page.locator('.bar').filter({ has: page.locator('.legs') });
 }
 
 function searchSheet(page: Page) {

@@ -53,6 +53,29 @@ it('shows the legs between the points and the total distance', async () => {
   await expect.element(rows.nth(3)).toHaveTextContent('205 km · 43 % · 243°');
 });
 
+it('shows the shape instead of the title from the second point on', async () => {
+  let heading = sheet.getByRole('heading', { level: 1 });
+  let { taskEditor } = taskFixture([AACHEN]);
+  await renderSheet({ taskEditor });
+  await expect.element(heading).toHaveTextContent(/^Task$/);
+
+  taskEditor.add(MARBURG);
+  await expect.element(heading).toHaveTextContent(/^Goal flight$/);
+  taskEditor.add(PADERBORN);
+  await expect.element(heading).toHaveTextContent(/^1 turnpoint$/);
+  taskEditor.setRuleSet('aat');
+  await expect.element(heading).toHaveTextContent(/^1 area$/);
+});
+
+it('shows the title and the shape in a replay', async () => {
+  let heading = page.getByRole('heading', { level: 1 });
+  await renderSheet({ replaying: true });
+  await expect.element(heading).toHaveTextContent(/^Replay task · Triangle$/);
+  await cleanup();
+  await renderSheet({ ...taskFixture([AACHEN]), replaying: true });
+  await expect.element(heading).toHaveTextContent(/^Replay task$/);
+});
+
 it('shows where a free point is', async () => {
   await renderSheet(taskFixture([AACHEN, FREE_POINT, AACHEN]));
 
@@ -448,7 +471,7 @@ it('has no button below an empty task', async () => {
 
 it('keeps the height of the header when the distance appears', async () => {
   let height = () =>
-    sheet.getByRole('heading', { name: 'Task' }).element().closest('header')!.clientHeight;
+    sheet.getByRole('heading', { level: 1 }).element().closest('header')!.clientHeight;
   let { taskEditor } = taskFixture([AACHEN]);
   await renderSheet({ taskEditor });
   let before = height();

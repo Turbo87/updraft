@@ -6,6 +6,7 @@ The bar is at the bottom only while the point is near the top, so that it never 
 
 <script lang="ts">
   import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
+  import type { RuleSet } from '#lib/protocol/generated/RuleSet.js';
   import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
   import type { WaypointFeature } from '#lib/waypoints.js';
 
@@ -14,6 +15,7 @@ The bar is at the bottom only while the point is near the top, so that it never 
   import { m } from '#lib/paraglide/messages.js';
   import { formatLegLength, taskLegs, totalDistance } from '#lib/task/legs.js';
   import { pointSymbol } from '#lib/task/points.js';
+  import { shapeText } from '#lib/task/shape.js';
   import { formatDistance } from '#lib/units.js';
   import { freePointPlace, pointName } from './free-point';
   import PointBadge from './PointBadge.svelte';
@@ -21,6 +23,8 @@ The bar is at the bottom only while the point is near the top, so that it never 
   type Props = {
     /** The points of the task with the dragged point at its new place. */
     points: TaskPoint[];
+    /** The rule set of the task, which the shape needs. */
+    ruleSet: RuleSet;
     /** The ID of the dragged point. */
     id: number;
     /** The distance from the top of the screen to the dragged point, in CSS pixels. */
@@ -37,7 +41,7 @@ The bar is at the bottom only while the point is near the top, so that it never 
     distanceUnit: DistanceUnit;
   };
 
-  let { points, id, y, problem, waypoints, covered, distanceUnit }: Props = $props();
+  let { points, ruleSet, id, y, problem, waypoints, covered, distanceUnit }: Props = $props();
 
   /** The space between the bar and the middle of the point, in CSS pixels. The point has a ring. */
   const GAP = 32;
@@ -90,7 +94,7 @@ The bar is at the bottom only while the point is near the top, so that it never 
         {/each}
       </div>
       <p class="total">
-        <span>{m.task_total()}</span>
+        <span>{shapeText(points, ruleSet)}</span>
         <b>{formatDistance(total, distanceUnit)}&nbsp;{distanceUnit}</b>
       </p>
     {/if}

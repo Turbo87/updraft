@@ -1017,9 +1017,31 @@
   "task_no_waypoint_at_dot": "No waypoint here, drag the dot",
   "task_previous_is_here": "The previous point is here",
   "task_next_is_here": "The next point is here",
+  "task_goal_flight": "Goal flight",
+  "task_out_and_return": "Out and return",
+  "task_triangle": "Triangle",
+  "task_dmst_triangle": "DMSt triangle",
+  "task_fai_triangle": "FAI triangle",
+  "task_quadrilateral": "Quadrilateral",
+  "task_turnpoints": [
+    {
+      "match": {
+        "count=1": "1 turnpoint",
+        "count=*": "{count} turnpoints"
+      }
+    }
+  ],
+  "task_areas": [
+    {
+      "match": {
+        "count=0": "No areas",
+        "count=1": "1 area",
+        "count=*": "{count} areas"
+      }
+    }
+  ],
   "task_leg_from": "from {symbol}",
   "task_leg_to": "to {symbol}",
-  "task_total": "Total",
   "task_new_point": "New point",
   "task_between": "Between {previous} and {next}",
   "task_other_leg": "Other leg",

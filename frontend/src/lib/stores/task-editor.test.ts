@@ -497,13 +497,12 @@ it('keeps the rules when the pilot removes all points or edits them', () => {
   let { editor } = setup(0, 1);
 
   editor.setRuleSet('fai');
-  editor.stop();
+  editor.remove(point(0));
+  editor.remove(point(1));
   expect(editor.rules.ruleSet).toBe('fai');
   editor.add(point(2).target);
   expect(editor.rules.ruleSet).toBe('fai');
-  editor.undo();
-  editor.undo();
-  editor.undo();
+  for (let step = 0; step < 4; step++) editor.undo();
   expect(editor.rules.ruleSet).toBe('racing');
 });
 
@@ -538,10 +537,10 @@ it('selects a new point after the core has it', async () => {
   expect(sent()).toEqual([[0, 1, 2], { type: 'select', id: 2 }]);
 });
 
-it('gives new IDs to the points after a stop', async () => {
-  let { editor, publish, reply, sent, shown } = setup(0, 1);
+it('gives a new ID to a point after the removal of the last one', async () => {
+  let { editor, publish, reply, sent, shown } = setup(1);
 
-  editor.stop();
+  editor.remove(point(1));
   expect(shown()).toEqual([]);
   editor.add(point(2).target);
   publish();
@@ -597,12 +596,19 @@ it('undoes and redoes each type of edit as one step', () => {
     () => editor.move(point(3), 0),
     () => editor.remove(point(1)),
     () => editor.reverse(),
-    () => editor.stop(),
+    () => editor.remove(point(2)),
   ]) {
     edit();
     states.push(shown());
   }
-  expect(states).toEqual([[0, 1, 2], [0, 1, 2, 3], [3, 0, 1, 2], [3, 0, 2], [2, 0, 3], []]);
+  expect(states).toEqual([
+    [0, 1, 2],
+    [0, 1, 2, 3],
+    [3, 0, 1, 2],
+    [3, 0, 2],
+    [2, 0, 3],
+    [0, 3],
+  ]);
   expect(editor.canRedo).toBe(false);
 
   for (let state of states.toReversed().slice(1)) {
@@ -619,7 +625,7 @@ it('undoes and redoes each type of edit as one step', () => {
   }
   expect(editor.canRedo).toBe(false);
   editor.redo();
-  expect(shown()).toEqual([]);
+  expect(shown()).toEqual([0, 3]);
   // The other commands wait for the first one.
   expect(sent()).toEqual([[0, 1, 2, 3]]);
 });

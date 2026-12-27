@@ -24,7 +24,6 @@ export type TaskChange =
   | 'reverse'
   | 'close'
   | 'open'
-  | 'stop'
   | 'zone'
   | 'ruleSet'
   | 'minimumTime';
@@ -273,11 +272,6 @@ export class TaskEditor {
   /** Changes the minimum time of an AAT. The core accepts 15 to 720 minutes. */
   setMinimumMinutes(minimumMinutes: number): void {
     this.#edit('minimumTime', { rules: { ...this.#task.rules, minimumMinutes } });
-  }
-
-  /** Removes all points. The rules stay. */
-  stop(): void {
-    this.#edit('stop', { points: [] });
   }
 
   /** Ends the preview, or takes back the last change when there is no preview. */

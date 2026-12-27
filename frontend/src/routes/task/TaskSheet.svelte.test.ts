@@ -38,7 +38,7 @@ async function renderSheet(props: Partial<ComponentProps<typeof TaskSheet>> = {}
     onTasks: () => {},
     onRules: () => {},
     onSelect: () => {},
-    onStop: () => {},
+    onNew: () => {},
     onClose: () => {},
     ...props,
   });
@@ -467,12 +467,12 @@ it('opens the search with a button below the last point', async () => {
   expect(onAdd).toHaveBeenCalledOnce();
 });
 
-it('stops the task with a button below the points', async () => {
-  let onStop = vi.fn<() => void>();
-  await renderSheet({ onStop });
+it('opens a new task with a button below the points', async () => {
+  let onNew = vi.fn<() => void>();
+  await renderSheet({ onNew });
 
-  await sheet.getByRole('button', { name: 'Stop task' }).click();
-  expect(onStop).toHaveBeenCalledOnce();
+  await sheet.getByRole('button', { name: 'New task' }).click();
+  expect(onNew).toHaveBeenCalledOnce();
 });
 
 it('opens the list of tasks with a button in the header', async () => {
@@ -498,11 +498,21 @@ it('shows the distance range of an AAT in one line next to undo and redo', async
   });
 });
 
+it('has no button for other tasks in a replay', async () => {
+  await renderSheet({ replaying: true });
+
+  let replay = page.getByRole('region', { name: 'Replay task', exact: true });
+  await expect.element(replay.getByRole('button', { name: 'Reverse' })).toBeVisible();
+  for (let name of ['Tasks', 'New task']) {
+    await expect.element(replay.getByRole('button', { name })).not.toBeInTheDocument();
+  }
+});
+
 it('has no button below an empty task', async () => {
   await renderSheet(taskFixture([]));
 
   await expect.element(sheet).toBeVisible();
-  await expect.element(sheet.getByRole('button', { name: 'Stop task' })).not.toBeInTheDocument();
+  await expect.element(sheet.getByRole('button', { name: 'New task' })).not.toBeInTheDocument();
 });
 
 it('keeps the height of the header when the distance appears', async () => {
@@ -517,10 +527,10 @@ it('keeps the height of the header when the distance appears', async () => {
   expect(height()).toBe(before);
 });
 
-it('has only "Stop task" below a task with one point', async () => {
+it('has only "New task" below a task with one point', async () => {
   await renderSheet(taskFixture([AACHEN]));
 
-  await expect.element(sheet.getByRole('button', { name: 'Stop task' })).toBeVisible();
+  await expect.element(sheet.getByRole('button', { name: 'New task' })).toBeVisible();
   for (let name of ['Add by name', 'Reverse']) {
     await expect.element(sheet.getByRole('button', { name })).not.toBeInTheDocument();
   }

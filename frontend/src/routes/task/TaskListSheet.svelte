@@ -1,6 +1,7 @@
 <!--
 @component
-The sheet with all tasks of the pilot. A tap on a task opens it. It replaces `TaskSheet` while it is open.
+The sheet with all tasks of the pilot. A tap on a task opens it, and a button opens a new one. It replaces
+`TaskSheet` while it is open.
 -->
 
 <script lang="ts">
@@ -13,6 +14,7 @@ The sheet with all tasks of the pilot. A tap on a task opens it. It replaces `Ta
   import type { TaskEditor } from '#lib/stores/task-editor.svelte.js';
   import type { ListedTask } from './task-list';
 
+  import Button from '#lib/Button.svelte';
   import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
@@ -40,6 +42,8 @@ The sheet with all tasks of the pilot. A tap on a task opens it. It replaces `Ta
     onCoveredArea: ComponentProps<typeof MapSheet>['onCoveredArea'];
     /** Receives the ID of the task that the pilot tapped. This can be the open task. */
     onOpen: (id: TaskId) => void;
+    /** Opens a new empty task. */
+    onNew: () => void;
     /** Returns to the list of the points. */
     onBack: () => void;
     onClose: () => void;
@@ -56,6 +60,7 @@ The sheet with all tasks of the pilot. A tap on a task opens it. It replaces `Ta
     size = $bindable(),
     onCoveredArea,
     onOpen,
+    onNew,
     onBack,
     onClose,
   }: Props = $props();
@@ -96,6 +101,15 @@ The sheet with all tasks of the pilot. A tap on a task opens it. It replaces `Ta
     <SheetHeader {compact} back={{ label: m.back(), onclick: onBack }} {onClose}>
       <h1>{m.task_list()}</h1>
     </SheetHeader>
+  {/snippet}
+
+  {#snippet actions()}
+    <div class="actions">
+      <Button onclick={onNew}>
+        <span class="i-mdi-plus" aria-hidden="true"></span>
+        {m.task_new()}
+      </Button>
+    </div>
   {/snippet}
 
   <FailureNotice rejected={taskEditor.failed} {onSave} {saving} />
@@ -180,5 +194,13 @@ The sheet with all tasks of the pilot. A tap on a task opens it. It replaces `Ta
   strong span {
     display: inline-block;
     vertical-align: -0.125em;
+  }
+
+  .actions {
+    display: grid;
+  }
+
+  .actions span {
+    font-size: 1.5rem;
   }
 </style>

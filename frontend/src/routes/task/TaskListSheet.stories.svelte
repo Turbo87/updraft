@@ -42,6 +42,7 @@
       size: 'full',
       onCoveredArea: () => {},
       onOpen: () => {},
+      onNew: () => {},
       onBack: () => {},
       onClose: () => {},
     },

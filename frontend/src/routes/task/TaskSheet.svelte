@@ -1,7 +1,7 @@
 <!--
 @component
 The sheet of the task editor with the rules and the points of the task, and with buttons that add a
-point, reverse the order, and stop the task.
+point, reverse the order, and open other tasks.
 -->
 
 <script lang="ts">
@@ -62,7 +62,8 @@ point, reverse the order, and stop the task.
     onRules: () => void;
     /** Opens the details of the point with this ID. */
     onSelect: (id: number) => void;
-    onStop: () => void;
+    /** Opens a new empty task. A replay has no button for it. */
+    onNew: () => void;
     onClose: () => void;
   };
 
@@ -85,7 +86,7 @@ point, reverse the order, and stop the task.
     onTasks,
     onRules,
     onSelect,
-    onStop,
+    onNew,
     onClose,
   }: Props = $props();
 
@@ -172,7 +173,12 @@ point, reverse the order, and stop the task.
           {m.task_reverse()}
         </Button>
       {/if}
-      <Button variant="destructive-outline" onclick={onStop}>{m.task_stop()}</Button>
+      {#if !replaying}
+        <Button variant="secondary" onclick={onNew}>
+          <span class="i-mdi-plus" aria-hidden="true"></span>
+          {m.task_new()}
+        </Button>
+      {/if}
     </div>
   {/if}
 </MapSheet>

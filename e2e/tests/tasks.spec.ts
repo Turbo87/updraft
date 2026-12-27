@@ -98,17 +98,15 @@ for (let viewport of [
     if (viewport.height > viewport.width) {
       await page.getByRole('button', { name: 'Resize panel' }).click();
     }
-    await page.getByRole('button', { name: 'Stop task' }).click();
-    let dialog = page.getByRole('alertdialog', { name: 'Stop the task?' });
-    await dialog.getByRole('button', { name: 'Stop task' }).click();
-    await app.emit({ topic: 'task', value: task([]) });
-    await expect(dialog).toBeHidden();
+    await page.getByRole('button', { name: 'New task' }).click();
+    await app.emit({ topic: 'task', value: { ...task([]), id: 'new' } });
+    await expect(page.getByRole('status')).toHaveText('Tap where you start');
     await expect(rows).toHaveCount(0);
     expect((await app.navigationCommands()).slice(3)).toEqual([
       edit(points([0, 2, 1])),
       ['changeTask', TASK_ID, { type: 'select', id: 2 }],
       ['pinTarget', { type: 'task' }],
-      edit([]),
+      ['openNewTask'],
     ]);
   });
 }

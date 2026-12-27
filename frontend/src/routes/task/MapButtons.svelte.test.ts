@@ -82,16 +82,15 @@ it('names each change, each undo, and each redo for 3 seconds', async () => {
     [() => taskEditor.move(taskEditor.points[0], 1), 'Order changed'],
     [() => taskEditor.reverse(), 'Direction reversed'],
     [() => taskEditor.remove(taskEditor.points[0]), 'Point removed'],
-    [() => taskEditor.stop(), 'All points removed'],
-    [() => taskEditor.undo(), 'Undone: All points removed'],
-    [() => taskEditor.redo(), 'Redone: All points removed'],
+    [() => taskEditor.undo(), 'Undone: Point removed'],
+    [() => taskEditor.redo(), 'Redone: Point removed'],
   ] as const) {
     change();
     await expect.element(message).toHaveTextContent(text);
     vi.advanceTimersByTime(2000);
   }
   await tick();
-  expect(message.element()).toHaveTextContent('Redone: All points removed');
+  expect(message.element()).toHaveTextContent('Redone: Point removed');
   vi.advanceTimersByTime(1000);
   await tick();
   expect(message.element()).toHaveTextContent('');

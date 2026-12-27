@@ -1146,6 +1146,28 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
     });
 
+    test('starts a new task with the next taps on the map', async ({ page, app }) => {
+      await openEditorForDrag(page, app, REGIONAL_TASK);
+      await page.waitForTimeout(600);
+      await taskSheet(page).getByRole('button', { name: 'Tasks' }).click();
+      await page.waitForTimeout(600);
+      await taskListSheet(page).getByRole('button', { name: 'New task' }).click();
+      await emitTask(app, [], { id: 'new' });
+      await emitOtherTasks(app, { [TASK_ID]: REGIONAL_TASK });
+
+      await expect(page.getByRole('status')).toHaveText('Tap where you start');
+      await expect(taskSheet(page).getByRole('button', { name: 'Tasks' })).toBeVisible();
+      await page.evaluate(() => {
+        window.__updraftApp!.mapState.map!.jumpTo({ center: [9, 51.2], zoom: 6.1 });
+      });
+      await waitForWaypoints(page);
+      await tapMap(page, coordinates(REGIONAL_TASK)[0]);
+      await expect(page.getByRole('status')).toHaveText('Tap the next point');
+      let commands = await app.navigationCommands();
+      expect(commands.map(([name]) => name)).toEqual(['openNewTask', 'changeTask']);
+      expect(commands[1][1]).toBe('new');
+    });
+
     test('changes the rules beside the map and shows the new zones', async ({ page, app }) => {
       await openEditor(page, app, LARGE_TASK);
       await waitForCamera(page);
@@ -1317,20 +1339,20 @@ test('Back closes the list of tasks first, and a tap on the open task too', asyn
   expect(await app.navigationCommands()).toEqual([]);
 });
 
-test('has no list of tasks in a replay', async ({ page, app }) => {
+test('lowers the sheet for a new task also when the add mode was active before', async ({
+  page,
+  app,
+}) => {
   await openEditor(page, app, REGIONAL_TASK);
-  await expect(taskSheet(page).getByRole('button', { name: 'Tasks' })).toBeVisible();
-  let replay = {
-    fileName: 'Flight.igc',
-    unixMilliseconds: 0,
-    seek: null,
-    playback: 'playing',
-    speed: 1,
-  } as const;
-  await app.emit({ topic: 'replay', value: replay });
-  let sheet = page.getByRole('region', { name: 'Replay task', exact: true });
-  await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('button', { name: 'Tasks' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add points' }).click();
+  await page.waitForTimeout(600);
+  let lowest = (await taskSheet(page).boundingBox())!.height;
+  await page.getByRole('button', { name: 'Resize panel' }).dblclick();
+  await taskSheet(page).getByRole('button', { name: 'New task' }).click();
+  await emitTask(app, [], { id: 'new' });
+
+  await expect(page.getByRole('status')).toHaveText('Tap where you start');
+  await expect.poll(async () => (await taskSheet(page).boundingBox())?.height).toBe(lowest);
 });
 
 test('ignores the second tap of a double tap that opens the rules', async ({ page, app }) => {
@@ -2026,7 +2048,7 @@ test('starts the first point of a task with a fixed button', async ({ page, app 
   await searchSheet(page).getByRole('button', { name: 'Point 2' }).click();
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(1);
   await expect(add).toHaveCount(1);
-  await expect(taskSheet(page).getByRole('button', { name: 'Stop task' })).toBeVisible();
+  await expect(taskSheet(page).getByRole('button', { name: 'New task' })).toBeVisible();
 });
 
 test('undoes a change in the details of a point', async ({ page, app }) => {

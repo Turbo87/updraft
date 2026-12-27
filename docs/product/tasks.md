@@ -190,6 +190,15 @@ A tap on a row opens the task at once and without a question, also in flight:
 A tap on the open task only closes the page. The back button and the system Back do the same. The list has no
 limit for the number of tasks.
 
+### New task
+
+**New task** opens an empty task with the [rules](#rules) of the open one. It has no question, because the earlier
+task stays in the [list](#list-of-tasks). The button is below the points and at the bottom of the list. In a
+[replay](replay.md), there is no such button.
+
+While the empty task is open, Updraft flies without a task. This stops the task navigation, but a goto stays. The
+[add mode](#add-mode) starts, and the task gets its place in the list with its first point.
+
 ### Add mode
 
 In the add mode, each tap on a waypoint on the map adds it to the task without a question. A task with
@@ -224,7 +233,6 @@ of another point.
 **Close task** also ends the mode, and so does a [drag](#drag-on-the-map) that closes the task. While the
 editor stays open, the undo of a close that ended the mode starts it again, so that the pilot can continue
 after a tap on the start by mistake. The redo ends it.
-The undo of **Stop task** ends the mode when it brings back at least two points.
 
 In a task with at least two points, the system Back ends the mode, and the next Back closes the editor.
 With fewer points, Back closes the editor at once. This loses no point, because each tap already changed
@@ -286,7 +294,7 @@ points, **Add by name** takes this place.
 
 The other buttons are below the last point. In a task with at least two points, **Add by name** opens the
 [search](#search) for a new point, and **Reverse** reverses the order of the points. From the first point
-on, **Stop task** [removes all points](#stopping-and-storage).
+on, **New task** opens a [new empty task](#new-task).
 
 A tap on a row opens the details of the point in the sheet, at the same height. A tap on the
 [circle](#labels-on-the-map) of a point on the map also opens them, and at the lowest height, the sheet
@@ -531,7 +539,7 @@ effect for 600 ms.
 ### Undo and redo
 
 The pilot can undo and redo each change of the points: an added, inserted, replaced, moved, or removed
-point, a new order, **Reverse**, **Close task**, an opened task, and **Stop task**. The steps also include each
+point, a new order, **Reverse**, **Close task**, and the removal of the finish with **Closed**. The steps also include each
 change of a [zone](#zone-page), of the [rule set](#rules), and of the minimum time. A complete drag is one
 step. A canceled drag and a drop at the old place are no steps. A new change removes the steps that the
 pilot can redo. **Fly here** does not change the task, so it has no step.
@@ -739,10 +747,7 @@ A route change that leaves fewer than two points clears primary navigation only
 when primary navigation follows the task. A task pin stays. It has no guidance until the
 task has two points again.
 
-## Stopping and storage
-
-**Stop task** asks for a confirmation. It then removes all points and the
-progress. The [rules](#rules) stay for the next task. It clears primary navigation only when that follows the task.
+## Storage
 
 A free point has no elevation of its own. When the [offline terrain](terrain.md) covers its place,
 Updraft stores this elevation with the point. Otherwise, Updraft adds it as soon as such terrain data is

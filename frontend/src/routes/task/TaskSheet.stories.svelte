@@ -30,7 +30,7 @@
       onTasks: () => {},
       onRules: () => {},
       onSelect: () => {},
-      onStop: () => {},
+      onNew: () => {},
       onClose: () => {},
       actions: createRawSnippet(() => ({ render: () => '<span>Actions</span>' })),
     },

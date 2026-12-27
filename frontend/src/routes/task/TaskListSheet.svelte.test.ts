@@ -31,6 +31,7 @@ async function renderSheet(props: Partial<ComponentProps<typeof TaskListSheet>> 
     size: 'full',
     onCoveredArea: () => {},
     onOpen: () => {},
+    onNew: () => {},
     onBack: () => {},
     onClose: () => {},
     ...props,
@@ -67,6 +68,14 @@ it('gives the ID of the tapped task', async () => {
   await rows.nth(2).getByRole('button').click();
   await rows.nth(0).getByRole('button').click();
   expect(onOpen.mock.calls).toEqual([['old'], [TASK_ID]]);
+});
+
+it('opens a new task with the fixed button', async () => {
+  let onNew = vi.fn<() => void>();
+  await renderSheet({ onNew, size: 'peek' });
+
+  await sheet.getByRole('button', { name: 'New task' }).click();
+  expect(onNew).toHaveBeenCalledOnce();
 });
 
 it('does not show an empty task', async () => {

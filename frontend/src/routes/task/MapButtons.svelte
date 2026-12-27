@@ -51,7 +51,6 @@ and a hint shows while there is no message.
     reverse: m.task_reversed,
     close: m.task_was_closed,
     open: m.task_was_opened,
-    stop: m.task_all_points_removed,
     zone: m.task_zone_changed,
     ruleSet: m.task_rules_changed,
     minimumTime: m.task_minimum_time_changed,

@@ -15,7 +15,6 @@
   import { getAppContext } from '#lib/app-context.js';
   import Button from '#lib/Button.svelte';
   import { closeOnBack } from '#lib/close-on-back.svelte.js';
-  import ConfirmDialog from '#lib/ConfirmDialog.svelte';
   import { closeControlSheet, recordMapOrigin } from '#lib/control-sheet-history.js';
   import { closestLongitude } from '#lib/geographic-position.js';
   import { mapPadding } from '#lib/map-padding.js';
@@ -54,7 +53,6 @@
   const points = $derived(taskEditor.points);
   const onSave = $derived(navigation.taskSaveFailed ? save : undefined);
   let saving = $state(false);
-  let confirmingStop = $state(false);
   /** The waypoints of the map, or `null` until they are loaded. */
   let loadedWaypoints = $state.raw<WaypointFeature[] | null>(null);
   let loadError = $state(false);
@@ -564,6 +562,12 @@
     else taskEditor.openTask(id);
   }
 
+  function openNewTask() {
+    // The list also has the button while an empty task is open.
+    if (points.length === 0) closePage();
+    else taskEditor.openNewTask();
+  }
+
   /** Shows the points of a task that just opened, and the complete task on the map. */
   function showOpenedTask() {
     // Another task can have points with the same IDs.
@@ -652,10 +656,6 @@
     if (source && data) void source.setData(data);
     retryCount++;
   }
-  function stop() {
-    taskEditor.stop();
-    confirmingStop = false;
-  }
   async function save() {
     saving = true;
     try {
@@ -710,6 +710,7 @@
     bind:size={pageSize}
     onCoveredArea={setCoveredArea}
     onOpen={openTask}
+    onNew={openNewTask}
     onBack={closePage}
     onClose={closeEditor}
   />
@@ -804,7 +805,7 @@
     onTasks={openTasks}
     onRules={openRules}
     onSelect={(id) => (selectedId = id)}
-    onStop={() => (confirmingStop = true)}
+    onNew={openNewTask}
     onClose={closeControlSheet}
   >
     {#snippet actions()}
@@ -852,16 +853,6 @@
     {/snippet}
   </TaskSheet>
 {/if}
-
-<ConfirmDialog
-  bind:open={confirmingStop}
-  title={m.task_stop_confirm_title()}
-  description={m.task_stop_hint()}
-  cancelLabel={m.cancel()}
-  confirmLabel={m.task_stop()}
-  onCancel={() => (confirmingStop = false)}
-  onConfirm={stop}
-/>
 
 <style>
   .actions {

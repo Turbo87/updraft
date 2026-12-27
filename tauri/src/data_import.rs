@@ -11,14 +11,14 @@ use tokio::sync::{Mutex, MutexGuard};
 #[derive(Default)]
 pub struct DataImportState {
     selection: Mutex<Option<Selection>>,
+    /// The ID of the next selection. Changes only while `selection` is locked.
     next_id: AtomicU64,
 }
 
 impl DataImportState {
     /// Locks the selection for one command.
     ///
-    /// Fails while another command has the lock. [`select_data_file()`] keeps it while the file
-    /// picker is open.
+    /// Fails while another command has the lock. [`import_data_file()`] keeps it during the import.
     fn lock_selection(&self) -> Result<MutexGuard<'_, Option<Selection>>, DataImportError> {
         self.selection.try_lock().map_err(|_| {
             tracing::warn!("Rejected a data file command because another one is active");
@@ -60,13 +60,27 @@ pub enum DataImportError {
     Waypoints(#[from] WaypointCommandError),
 }
 
+/// Lets the pilot select a file, and keeps it for [`import_data_file()`].
+///
+/// Returns `None` when the pilot selected no file, or when a newer call replaced this one.
+///
+/// A new call does not wait for an earlier one, because the file picker does not always give a
+/// result. On Android, it gives none when the pilot swipes the app away.
+///
+/// # Errors
+///
+/// Returns an error during an import, when Updraft cannot read the file, or when the name of the
+/// file is missing or has an unsupported extension.
 #[tauri::command]
 pub async fn select_data_file(
     state: tauri::State<'_, DataImportState>,
     picker: tauri::State<'_, FileBytesPickerState>,
 ) -> Result<Option<SelectedDataFile>, DataImportError> {
-    let mut selection = state.lock_selection()?;
-    *selection = None;
+    let id = {
+        let mut selection = state.lock_selection()?;
+        *selection = None;
+        state.next_id.fetch_add(1, Ordering::Relaxed)
+    };
     let Some(file) = picker
         .pick_file_bytes(Box::new(|_| {}))
         .await
@@ -78,6 +92,12 @@ pub async fn select_data_file(
     else {
         return Ok(None);
     };
+    // This does not use `lock_selection()`, because a short discard must not lose the file.
+    let mut selection = state.selection.lock().await;
+    if state.next_id.load(Ordering::Relaxed) != id + 1 {
+        tracing::info!("Ignored a data file because a newer selection replaced it");
+        return Ok(None);
+    }
     let name = file
         .display_name
         .as_deref()
@@ -98,7 +118,7 @@ pub async fn select_data_file(
         }
     };
     let info = SelectedDataFile {
-        selection_id: state.next_id.fetch_add(1, Ordering::Relaxed).to_string(),
+        selection_id: id.to_string(),
         source_name: name.to_owned(),
         data_type,
     };

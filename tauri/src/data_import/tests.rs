@@ -10,16 +10,37 @@ use crate::{
 };
 use claims::{assert_none, assert_ok, assert_some};
 use serde_json::{Value, json};
+use std::pin::pin;
 use std::sync::{Arc, Mutex};
+use std::task::{Context, Waker};
 use tauri::{Manager, test::MockRuntime};
 use updraft_core::{AirspaceState, GetWaypointCatalog, SettingsSnapshot};
 
+/// Gives its result to one selection. Later selections get no file.
 #[derive(Clone)]
-struct Picker(Arc<Mutex<Result<Option<PickedFileBytes>, FileBytesPickerError>>>);
+struct Picker(Arc<Mutex<FileBytesPickerFuture>>);
+
+fn no_file() -> FileBytesPickerFuture {
+    Box::pin(async { Ok(None) })
+}
+
+impl Picker {
+    fn set(&self, result: FileBytesPickerFuture) {
+        *self.0.lock().unwrap() = result;
+    }
+
+    fn set_file(&self, name: &str, bytes: &[u8]) {
+        let file = PickedFileBytes {
+            display_name: Some(name.into()),
+            bytes: bytes.to_vec(),
+        };
+        self.set(Box::pin(async { Ok(Some(file)) }));
+    }
+}
+
 impl FileBytesPicker for Picker {
     fn pick_file_bytes(&self, _: crate::file_picker::OnRead) -> FileBytesPickerFuture {
-        let selected = std::mem::replace(&mut *self.0.lock().unwrap(), Ok(None));
-        Box::pin(async move { selected })
+        std::mem::replace(&mut *self.0.lock().unwrap(), no_file())
     }
 }
 
@@ -38,10 +59,8 @@ fn assert_logged(message: &str) {
 }
 
 fn app(directory: &std::path::Path, name: &str, handle: DriverHandle) -> tauri::App<MockRuntime> {
-    let picker = Picker(Arc::new(Mutex::new(Ok(Some(PickedFileBytes {
-        display_name: Some(name.into()),
-        bytes: b"invalid file".to_vec(),
-    })))));
+    let picker = Picker(Arc::new(Mutex::new(no_file())));
+    picker.set_file(name, b"invalid file");
     tauri::test::mock_builder()
         .manage(DataImportState::default())
         .manage(AirspaceCommandState::new(AirspaceStorage::new(directory)))
@@ -92,10 +111,7 @@ async fn stale_requests_cannot_import_or_discard_a_new_selection() {
     let dir = assert_ok!(tempfile::tempdir());
     let app = app(dir.path(), "old.cup", driver());
     let old = assert_ok!(invoke(&app, "select_data_file", json!({})));
-    *app.state::<Picker>().0.lock().unwrap() = Ok(Some(PickedFileBytes {
-        display_name: Some("new.txt".into()),
-        bytes: vec![],
-    }));
+    app.state::<Picker>().set_file("new.txt", b"");
     let new = assert_ok!(invoke(&app, "select_data_file", json!({})));
     assert_ne!(old["selectionId"], new["selectionId"]);
     let old = json!({"selectionId":old["selectionId"]});
@@ -118,6 +134,33 @@ async fn stale_requests_cannot_import_or_discard_a_new_selection() {
     assert_logged("Rejected an import because the selected data file is gone");
 }
 
+/// On Android, the file picker gives no result when the pilot swipes the app away.
+#[tokio::test(flavor = "multi_thread")]
+async fn new_selection_replaces_a_waiting_one() {
+    let dir = assert_ok!(tempfile::tempdir());
+    let app = app(dir.path(), "new.cup", driver());
+    let (give_old_file, old_file) = tokio::sync::oneshot::channel();
+    app.state::<Picker>()
+        .set(Box::pin(async { Ok(old_file.await.ok()) }));
+    let mut waiting = pin!(select_data_file(app.state(), app.state()));
+    let mut context = Context::from_waker(Waker::noop());
+    assert!(waiting.as_mut().poll(&mut context).is_pending());
+
+    app.state::<Picker>().set_file("new.cup", b"");
+    let new = assert_ok!(invoke(&app, "select_data_file", json!({})));
+    assert_eq!(new["sourceName"], "new.cup");
+
+    // A late file of the old selection must not replace the new one.
+    let old_file = PickedFileBytes {
+        display_name: Some("old.txt".into()),
+        bytes: vec![],
+    };
+    assert!(give_old_file.send(old_file).is_ok());
+    assert!(assert_ok!(waiting.await).is_none());
+    let body = json!({"selectionId":new["selectionId"]});
+    assert_eq!(assert_ok!(invoke(&app, "import_data_file", body)), new);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn import_routes_the_selected_bytes_and_consumes_the_selection() {
     use updraft_core::GetAirspaceSnapshot;
@@ -137,10 +180,7 @@ async fn import_routes_the_selected_bytes_and_consumes_the_selection() {
     for (name, data_type, bytes) in cases {
         let dir = assert_ok!(tempfile::tempdir());
         let app = app(dir.path(), name, driver());
-        *app.state::<Picker>().0.lock().unwrap() = Ok(Some(PickedFileBytes {
-            display_name: Some(name.into()),
-            bytes: bytes.to_vec(),
-        }));
+        app.state::<Picker>().set_file(name, bytes);
         let selected = assert_ok!(invoke(&app, "select_data_file", json!({})));
         assert_eq!(selected["dataType"], data_type);
         let body = json!({"selectionId":selected["selectionId"]});
@@ -226,10 +266,11 @@ async fn read_failure_discards_the_selection_and_preserves_installed_data() {
     let original = assert_ok!(storage.load());
     let app = app(dir.path(), "local.txt", driver());
     let selected = assert_ok!(invoke(&app, "select_data_file", json!({})));
-    *app.state::<Picker>().0.lock().unwrap() = Err(FileBytesPickerError::Read {
+    let failure = FileBytesPickerError::Read {
         display_name: Some("local.txt".into()),
         source: anyhow::anyhow!("test read failure"),
-    });
+    };
+    app.state::<Picker>().set(Box::pin(async { Err(failure) }));
     assert_eq!(
         invoke(&app, "select_data_file", json!({})),
         Err(json!({"kind":"readFailed"}))

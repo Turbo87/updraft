@@ -378,6 +378,8 @@ The action appears in the footer through 544px and in the header above it.
 The library confirms replacement of an existing filename in the same dataset
 type. Cancel keeps the installed file. Import enables the selected file even
 when parsing fails. The library shows parsing errors in the row and details.
+A new selection replaces one that still waits for its file. On Android, this
+happens after the pilot swipes the app away while the file picker is open.
 
 After import, the library scrolls only as far as needed to reveal the file.
 It stays open and does not open details automatically. A visible file does not

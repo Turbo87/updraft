@@ -32,3 +32,11 @@ export const RACING_ZONES: RuleSetZones = {
   turnpoint: DAEC_KEYHOLE,
   finish: zoneFixture({ r1Meters: 5_000 }),
 };
+
+export const AAT_RULES: TaskRules = { ruleSet: 'aat', minimumMinutes: 180 };
+
+/** The zones of an AAT, as the core publishes them. */
+export const AAT_ZONES: RuleSetZones = {
+  ...RACING_ZONES,
+  turnpoint: zoneFixture({ r1Meters: 20_000 }),
+};

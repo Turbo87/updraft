@@ -2,15 +2,18 @@ import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { Zone } from '#lib/protocol/generated/Zone.js';
 
 import { Geodesic } from 'geographiclib-geodesic';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import { distanceRange } from './distance-range';
+import { applyLocaleSetting } from '#lib/i18n.svelte.js';
+import { distanceRange, distanceText } from './distance-range';
 import { legBetween, taskLegs, totalDistance } from './legs';
-import { RACING_ZONES, zoneFixture } from './zones.fixture';
+import { AAT_ZONES, RACING_ZONES, zoneFixture } from './zones.fixture';
 
 type Place = { latitudeDegrees: number; longitudeDegrees: number };
 
 const HOME = { latitudeDegrees: 50, longitudeDegrees: 7 };
+
+afterEach(() => applyLocaleSetting('en'));
 
 /** Returns the place at a distance in kilometers and a true bearing from another one. */
 function placeFrom({ latitudeDegrees, longitudeDegrees }: Place, km: number, bearing: number) {
@@ -25,7 +28,7 @@ function distance(from: Place, to: Place): number {
 }
 
 /** Returns a task from a start over areas to a finish. */
-function task(start: Place, areas: [place: Place, zone: Zone][], finish: Place): TaskPoint[] {
+function task(start: Place, areas: [place: Place, zone?: Zone][], finish: Place): TaskPoint[] {
   let points: [place: Place, zone?: Zone][] = [[start], ...areas, [finish]];
   return points.map(([place, zone], id) => ({
     id,
@@ -36,7 +39,7 @@ function task(start: Place, areas: [place: Place, zone: Zone][], finish: Place):
 
 /** Returns the range in kilometers with a precision of 10 m. */
 function range(points: TaskPoint[]): [shortest: number, longest: number] {
-  let { shortestMeters, longestMeters } = distanceRange(points, RACING_ZONES);
+  let { shortestMeters, longestMeters } = distanceRange(points, AAT_ZONES);
   let km = (meters: number) => Math.round(meters / 10) / 100;
   return [km(shortestMeters), km(longestMeters)];
 }
@@ -144,5 +147,25 @@ describe('distanceRange()', () => {
   it('is empty before the second point', () => {
     expect(range([])).toEqual([0, 0]);
     expect(range(task(HOME, [], HOME).slice(0, 1))).toEqual([0, 0]);
+  });
+});
+
+describe('distanceText()', () => {
+  let turnpoint = placeFrom(HOME, 100, 0);
+  let points = task(HOME, [[turnpoint]], HOME);
+
+  it('shows the range of an AAT', () => {
+    expect(distanceText(points, 'aat', AAT_ZONES, 'km')).toBe('160–240\u00a0km');
+    expect(distanceText(points, 'aat', AAT_ZONES, 'nm')).toBe('86–130\u00a0nm');
+
+    applyLocaleSetting('de');
+    let atHome = task(HOME, [[HOME]], HOME);
+    expect(distanceText(atHome, 'aat', AAT_ZONES, 'km')).toBe('0,0–40\u00a0km');
+  });
+
+  it('shows one distance for a racing task and for an AAT without an area', () => {
+    expect(distanceText(points, 'racing', RACING_ZONES, 'km')).toBe('200\u00a0km');
+    let goalFlight = task(HOME, [], turnpoint);
+    expect(distanceText(goalFlight, 'aat', AAT_ZONES, 'km')).toBe('100\u00a0km');
   });
 });

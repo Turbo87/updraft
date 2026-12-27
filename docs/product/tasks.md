@@ -535,6 +535,21 @@ The header shows the total distance of a task with at least two points. Each leg
 part of the total distance, and the true direction at its start, for example "185 km · 39 % · 087°".
 The total is the sum of the legs between the centers of the points. It is not a scored distance.
 
+For an AAT, the header shows the distance range instead, for example "331–411 km". These are the lengths of the
+shortest and of the longest route. Each route starts at the center of the start, goes through one place of each
+area, and ends at the center of the finish.
+
+- The range is not a scored distance. A task sheet often subtracts the radius of the finish cylinder, so its
+  values can be smaller, for example by 5 km for the finish of the [rules](#rules).
+- A place inside of an area counts too. When the start and the finish are inside of the only area, the shortest
+  distance is thus the direct way between them.
+- An AAT shows only one distance when both ends of the range have the same text, for example without an area.
+- An area without an outer limit counts only with its center. The [zone page](#zone-page) prevents such an area,
+  but a stored task can have one.
+
+The legs of an AAT still go through the centers of the areas. Their parts refer to the total of these legs,
+which the header does not show.
+
 The editor calculates these values itself, so that each edit shows at once. It uses the WGS84
 ellipsoid, as the core does. The distances use the selected [unit](settings.md#display-units) and the
 number format of the language. A distance of 10 or more in this unit has no decimal.

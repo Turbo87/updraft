@@ -105,6 +105,10 @@ a connected instrument (GPS, vario, FLARM). Never a phone/tablet running the app
 the circles at fixed distances around the ownship on the map.
 _Avoid_: range circles, range rings, because the range is how far the glider can glide
 
+**Distance range**:
+the lengths of the shortest and of the longest route through the areas of an AAT, from the center of the start to the center of the finish.
+_Avoid_: range without another word, because the range is how far the glider can glide
+
 **Empty mass**:
 the mass from the weighing report of an aircraft, without removable equipment and trim ballast. A preset has only a typical empty mass.
 

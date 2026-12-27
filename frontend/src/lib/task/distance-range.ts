@@ -1,11 +1,14 @@
 import type { Position } from 'geojson';
+import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
+import type { RuleSet } from '#lib/protocol/generated/RuleSet.js';
 import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { Zone } from '#lib/protocol/generated/Zone.js';
 
 import { routeCoordinates } from '#lib/map/task-route.js';
 import { zoneAxis, zoneOutline } from '#lib/map/task-zones.js';
-import { legBetween } from './legs.js';
+import { formatDistance } from '#lib/units.js';
+import { legBetween, taskLegs, totalDistance } from './legs.js';
 import { zoneOf } from './zones.js';
 
 const EARTH_RADIUS = 6_371_000;
@@ -61,6 +64,25 @@ export function distanceRange(points: TaskPoint[], zones: RuleSetZones): Distanc
   }
   let { shortestMeters, longestMeters } = extendRoutes(ends, route.at(-1)!);
   return { shortestMeters, longestMeters };
+}
+
+/**
+ * Returns the total distance of a racing task, such as `480 km`, or the range of an AAT, such as
+ * `331–411 km`. When both ends of a range have the same text, it returns only one of them.
+ */
+export function distanceText(
+  points: TaskPoint[],
+  ruleSet: RuleSet,
+  zones: RuleSetZones,
+  unit: DistanceUnit,
+): string {
+  let ends = [totalDistance(taskLegs(points))];
+  if (ruleSet === 'aat') {
+    let { shortestMeters, longestMeters } = distanceRange(points, zones);
+    ends = [shortestMeters, longestMeters];
+  }
+  let texts = new Set(ends.map((meters) => formatDistance(meters, unit)));
+  return `${[...texts].join('–')}\u00a0${unit}`;
 }
 
 /** Extends the shortest and the longest of all routes to another place. */

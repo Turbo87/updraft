@@ -8,7 +8,7 @@ import { page, userEvent } from 'vitest/browser';
 import '../../app.css';
 
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
-import { zoneFixture } from '#lib/task/zones.fixture.js';
+import { AAT_RULES, AAT_ZONES, zoneFixture } from '#lib/task/zones.fixture.js';
 import { withViewport } from '#lib/viewport.fixture.js';
 import {
   AACHEN,
@@ -51,6 +51,18 @@ it('shows the legs between the points and the total distance', async () => {
   await expect.element(rows.nth(1)).toHaveTextContent('185 km · 39 % · 087°');
   await expect.element(rows.nth(2)).toHaveTextContent('90 km · 19 % · 358°');
   await expect.element(rows.nth(3)).toHaveTextContent('205 km · 43 % · 243°');
+});
+
+it('shows the range of an AAT, which follows each edit', async () => {
+  let fixture = taskFixture([AACHEN, MARBURG, AACHEN], { rules: AAT_RULES, zones: AAT_ZONES });
+  await renderSheet(fixture);
+  await expect.element(sheet.getByText('331–411 km', { exact: true })).toBeVisible();
+  // The legs go through the center of the area.
+  await expect.element(rows.nth(1)).toHaveTextContent('185 km · 50 % · 087°');
+
+  let { taskEditor } = fixture;
+  taskEditor.setZone(taskEditor.points[1], zoneFixture({ r1Meters: 10_000 }));
+  await expect.element(sheet.getByText('351–391 km', { exact: true })).toBeVisible();
 });
 
 it('shows the shape instead of the title from the second point on', async () => {
@@ -166,7 +178,7 @@ it('tells that Updraft does not use the zones yet', async () => {
   await expect.element(note).toBeVisible();
 
   await cleanup();
-  await renderSheet(taskFixture([AACHEN], { rules: { ruleSet: 'aat', minimumMinutes: 180 } }));
+  await renderSheet(taskFixture([AACHEN], { rules: AAT_RULES }));
   let aatText = `${text} Updraft also calculates no areas and times in flight yet.`;
   await expect.element(sheet.getByText(aatText, { exact: true })).toBeVisible();
 

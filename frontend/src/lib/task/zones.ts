@@ -6,7 +6,7 @@ import { m } from '#lib/paraglide/messages.js';
 import { formatDisplayNumber } from '#lib/quantity.js';
 
 /** Returns the role of the point with this index in a task with `count` points. */
-function zoneRole(index: number, count: number): keyof RuleSetZones {
+export function zoneRole(index: number, count: number): keyof RuleSetZones {
   if (index === 0) return 'start';
   return index === count - 1 ? 'finish' : 'turnpoint';
 }
@@ -82,7 +82,7 @@ export function zoneText(zone: Zone): string {
 }
 
 /** Returns a length in m or km, because the contest rules do not use the units of the settings. */
-function zoneLength(meters: number): string {
+export function zoneLength(meters: number): string {
   if (meters < 1000) return `${formatDisplayNumber(meters, { min: 0, max: 0 })}\u00a0m`;
   return `${formatDisplayNumber(meters / 1000, { min: 0, max: 2 })}\u00a0km`;
 }

@@ -11,7 +11,7 @@ sheet of the task editor.
   import SavedTextField from '#lib/SavedTextField.svelte';
   import StepperRow from '#lib/StepperRow.svelte';
 
-  type Props = Pick<ComponentProps<typeof StepperRow>, 'label' | 'step'> &
+  type Props = Pick<ComponentProps<typeof StepperRow>, 'label' | 'detail' | 'step'> &
     Pick<
       ComponentProps<typeof SavedTextField>,
       'value' | 'unit' | 'inputmode' | 'normalize' | 'validate'
@@ -26,7 +26,7 @@ sheet of the task editor.
       onFocus: () => void;
     };
 
-  let { label, step, onDecrease, onIncrease, onSave, onFocus, ...field }: Props = $props();
+  let { label, detail, step, onDecrease, onIncrease, onSave, onFocus, ...field }: Props = $props();
 
   let element = $state<HTMLElement>();
 
@@ -43,6 +43,7 @@ sheet of the task editor.
 
 <StepperRow
   {label}
+  {detail}
   {step}
   atMin={!onDecrease}
   atMax={!onIncrease}

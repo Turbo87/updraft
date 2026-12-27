@@ -59,7 +59,7 @@ is its radius.
 - **Grand Prix** has the values of the FAI Sailplane Grand Prix. Another contest can use other values.
 
 For DAeC SWO, AAT, and Grand Prix, the pilot must compare the values with the task sheet of the contest. The app
-does not tell this, and the pilot cannot change the zones yet.
+does not tell this. The pilot can change the [zone of each point](#zone-page).
 
 The list and the details of a point name the zone:
 
@@ -82,7 +82,8 @@ note above the list of the points tells this. For an AAT, the note also tells th
 and times in flight yet. The Flight View shows the zones without a note. An AAT guides to the center of each
 area.
 
-The legs give the direction of a zone. A drag of a point thus also turns the zones of its neighbors:
+The legs give the direction of a zone, unless it has a [fixed direction](#zone-page). A drag of a point thus
+also turns the zones of its neighbors:
 
 - The start line is at a right angle to the first leg.
 - A keyhole points away from both legs. When both legs are in a straight line, the rules give no side, and
@@ -103,7 +104,7 @@ kilometers, the circles of the points cover the sectors until the pilot zooms in
 ### Zone of a point
 
 A point can have a zone of its own, which replaces the zone of the rule set for this point. The map, the
-list, and the details show it. The task file stores it. The pilot cannot set such a zone yet.
+list, and the details show it. The task file stores it. The pilot changes it on the [zone page](#zone-page).
 
 A point keeps its zone after a drag, after **Replace**, and in a new order. The zone of the rule set comes
 back when the point becomes a start, a turnpoint, or a finish and was not one before. For example, a new
@@ -261,6 +262,7 @@ search. The details have these buttons:
   editor open. It is disabled while Updraft flies to this point, and in a task with one point.
 - **Replace** opens the [search](#search) and gives the point another waypoint. The point keeps its place
   in the order, and it stays the navigation target if the pilot selected it.
+- **Zone** opens the [zone page](#zone-page) of the point.
 - **Remove** removes the point without a question and returns to the list.
 - Two buttons move the point earlier or later in the task.
 
@@ -273,6 +275,60 @@ The time of the tap counts, also when a slow phone handles the tap later.
 
 The back button and the system Back return to the list, which keeps its scroll position. The close
 button closes the editor.
+
+### Zone page
+
+**Zone** in the details of a [point](#points) opens a page of the sheet that changes the [zone](#zones) of this
+point. The page opens at half height, so that the map shows each change at once. It has a button for each type
+of a zone and the values of this type:
+
+| Type | Values |
+| --- | --- |
+| Cylinder | Radius |
+| Line | Complete length. The page also shows the length to each side. |
+| Keyhole | Outer limit (yes or no), radius, and radius of the inner cylinder |
+| Sector | Radius, angle, and direction. It is only for an area of an AAT. |
+| Custom | Outer limit, outer radius, outer angle, inner radius, inner angle, and direction |
+
+- **Keyhole** always has a sector of 90°, and the legs give its direction, as in the contest rules.
+- **Custom** can be each valid zone. For example, an inner angle of 0° gives a sector with a minimum distance
+  from the point. The inner angle shows only when the inner radius is not 0.
+- **Area of an AAT:** a turnpoint of an AAT has the types Cylinder, Sector, and Custom. It has no choice of the
+  outer limit, because an area always has one. The start and the finish of an AAT have the same types as in a
+  racing task.
+
+The page finds the type from the values, because a zone stores no type. A custom zone with the values of a
+keyhole is thus a keyhole when the page opens again. While the page is open, Custom stays selected.
+
+A new type starts with the zone of the rules, if they give this type to the point. For example, a line at the
+start of a DAeC SWO task has 20 km. Otherwise, a cylinder starts with 500 m, a line with 1 km, and a keyhole with
+the 10 km Keyhole. In an area, a cylinder and a sector keep the radius, or start with 20 km. A sector starts with
+90° from the legs. Custom keeps the values of the zone. After a line, it starts with the 10 km Keyhole.
+
+**Direction** is "Legs" or "Fixed". A fixed direction is the true bearing from the point to the middle of the zone.
+It starts with the direction that the zone has, in full degrees. For a sector between two bearings of a task sheet,
+the pilot enters the angle between them and the bearing in their middle.
+
+The buttons next to a value go to the next usual value, for example from 5 km to 10 km. The buttons for the bearing
+go to the next multiple of 10°. The pilot can also type each value within these limits:
+
+- **Radius:** 0.1 to 200 km, and larger than the inner radius
+- **Length:** 0.1 to 100 km
+- **Inner radius:** 0 to 50 km, and for the inner cylinder of a keyhole at least 0.1 km
+- **Inner angle:** 0° to 360°
+- **Angle and outer angle:** 1° to 360°. A sector and a zone without an outer limit have at most 359°, because a
+  full circle without a limit would be the whole Earth. For this reason, a full circle becomes a sector of 90°
+  when the pilot removes the limit.
+
+The fields are always in km, also for 500 m. An invalid value shows an error, and Updraft does not save it. The page
+opens at full height when the pilot taps a field, so that the on-screen keyboard does not cover it.
+
+Each tap on a button and each typed value is a step for [undo and redo](#undo-and-redo). **Use zone of the rules**
+brings back the zone of the [rule set](#rules). It shows only while the zone differs from it. Neither the list nor
+the details mark a zone that differs from the rules.
+
+The legs have no dots while the page is open, and a drag on the map moves no point. The back button and the system
+Back return to the details. A tap on the map closes the page and also has its normal effect.
 
 ### Labels on the map
 
@@ -433,7 +489,7 @@ effect for 600 ms.
 
 The pilot can undo and redo each change of the points: an added, inserted, replaced, moved, or removed
 point, a new order, **Reverse**, **Close task**, an opened task, and **Stop task**. The steps also include each
-change of the [rule set](#rules) and of the minimum time. A complete drag is one
+change of a [zone](#zone-page), of the [rule set](#rules), and of the minimum time. A complete drag is one
 step. A canceled drag and a drop at the old place are no steps. A new change removes the steps that the
 pilot can redo. **Fly here** does not change the task, so it has no step.
 
@@ -447,9 +503,9 @@ The lowest height of the sheet does not depend on the number of points, so an un
 buttons only when it ends a preview, or when it starts or ends the [add mode](#add-mode).
 
 At full height in portrait, the sheet covers the map, and the buttons are in the header of the list and of
-the page for the [rules](#rules). In
-the details of a point, they are below the order, because the header has no space for them next to a long
-name. The details close when an undo removes their point.
+the page for the [rules](#rules). In the details of a point, they are below the order, and on the
+[zone page](#zone-page), they are at the bottom of the sheet, because the header has no space for them next to a
+long name. The details close when an undo removes their point.
 
 A short message on the map names each change, each undo, and each redo for 3 seconds, for example
 "Undone: Point removed". In the [add mode](#add-mode), a new point has no message, because the hint shows

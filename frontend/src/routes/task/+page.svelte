@@ -38,6 +38,7 @@
   import { snapPoint } from './snap';
   import TaskSheet from './TaskSheet.svelte';
   import WaypointSearchSheet from './WaypointSearchSheet.svelte';
+  import ZoneSheet from './ZoneSheet.svelte';
 
   const app = getAppContext();
   const { client, instruments, navigation, mapState, replay, settings, taskEditor, waypoints } =
@@ -61,8 +62,11 @@
   let selectedId = $state<number | null>(null);
   const selected = $derived(points.find(({ id }) => id === selectedId));
 
-  /** The page that replaces the list or the details, or `null` without one. */
-  let sheetPage = $state<'search' | 'rules' | null>(null);
+  /**
+   * The page that replaces the list or the details, or `null` without one. The page for the zone belongs
+   * to the selected point.
+   */
+  let sheetPage = $state<'search' | 'rules' | 'zone' | null>(null);
   let pageSize = $state<SheetSize>('full');
 
   /** The preview of a new point. It starts with a waypoint that the pilot tapped. */
@@ -102,8 +106,8 @@
   const mapDrag = new MapDrag({
     taskEditor,
     insertion,
-    // A drag must not change the point that the search replaces. The page for the rules shows the zones
-    // without the dots.
+    // A drag must not change the point that the search replaces. The pages for the rules and for a zone
+    // show the zones without the dots.
     covered: () => (sheetPage || mapCovered ? null : covered),
     selectedId: () => selectedId,
     dots: () => showsDots,
@@ -528,6 +532,28 @@
     lockTapPlace();
   }
 
+  function openZone() {
+    sheetPage = 'zone';
+    // The map shows each change of the zone.
+    pageSize = 'half';
+    lockTapPlace();
+  }
+
+  /** Makes space for a field above the on-screen keyboard. A lower page does not scroll. */
+  function raisePage() {
+    if (pageSize === 'full') return;
+    pageSize = 'full';
+    // Another button can now be below the finger. The field gets the focus before the `click` event of the
+    // tap, which would end the lock.
+    setTimeout(lockTapPlace);
+  }
+
+  function resetZone() {
+    if (selected) taskEditor.setZone(selected, undefined);
+    // The button goes away, and the second tap of a double tap would change a value of the other zone.
+    lockTapPlace();
+  }
+
   function closePage() {
     sheetPage = null;
     lockTapPlace();
@@ -632,6 +658,21 @@
     onBack={closePage}
     onClose={closeEditor}
   />
+{:else if sheetPage === 'zone' && selected}
+  <ZoneSheet
+    id={selected.id}
+    zones={task.zones}
+    {taskEditor}
+    {onSave}
+    {saving}
+    bind:size={pageSize}
+    showsHistory={mapCovered}
+    onCoveredArea={setCoveredArea}
+    onFocus={raisePage}
+    onReset={resetZone}
+    onBack={closePage}
+    onClose={closeEditor}
+  />
 {:else if selected}
   <PointSheet
     point={selected}
@@ -645,6 +686,7 @@
     bind:size
     showsHistory={mapCovered}
     onCoveredArea={setCoveredArea}
+    onZone={openZone}
     onReplace={openSearch}
     onBack={closeDetails}
     onClose={closeEditor}

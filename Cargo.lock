@@ -5899,6 +5899,7 @@ dependencies = [
  "updraft_flarmnet",
  "updraft_geo",
  "updraft_nmea",
+ "updraft_obs_zone",
  "updraft_polar",
  "updraft_sun",
  "updraft_units",

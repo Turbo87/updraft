@@ -122,10 +122,12 @@ primary target use separate storage files.
 The core also owns the ordered tasks. One of them is open, and only this one has progress. The `task`
 topic has the open task, and the `otherTasks` topic has all other ones. Primary navigation
 can refer to the task without copying its current point. The core publishes the observation zones of the
-rule set by the role of a point. A point can also have a zone of its own. The frontend selects the zone of
-each point and calculates its direction, because the zones follow a drag before the core knows the new
-place. The shell creates the ID of each task. It saves all tasks in one file, without the progress and
-the navigation target. A shell worker saves them and the
+rule set by the role of a point. A point can also have a zone of its own. The core and the frontend both
+select the zone of each point and calculate its direction. The core needs them for the progress. The frontend
+has its own calculation, because the zones follow a drag before the core knows the new place. The tests of both
+use the same reference values. The `updraft_obs_zone` crate detects how a track enters, leaves, or crosses a
+zone, and has no knowledge of tasks. The shell creates the ID of each task. It saves all tasks in one file,
+without the progress and the navigation target. A shell worker saves them and the
 primary target when the task changes, because the core clears the primary target at the
 finish without a command.
 

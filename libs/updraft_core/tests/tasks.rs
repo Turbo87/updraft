@@ -65,12 +65,15 @@ fn edit(points: Vec<TaskPoint>) -> TaskCommand {
     TaskCommand::Edit { points, rules }
 }
 
-/// Adds `target` as the last point of the task.
+/// Adds `target` as the last point of the task, with a cylinder of 500 m as its zone.
 fn add(core: &mut Core, target: NavigationTarget) {
     let route = task(core).route;
     let mut points = route.points;
-    let id = route.next_id;
-    points.push(TaskPoint::new(id, target));
+    let zone = Some(RuleSet::GrandPrix.zones().turnpoint);
+    points.push(TaskPoint {
+        zone,
+        ..TaskPoint::new(route.next_id, target)
+    });
     change(core, edit(points));
 }
 
@@ -87,7 +90,8 @@ fn set_points(core: &mut Core, ids: &[u32]) {
     change(core, edit(points));
 }
 
-/// Returns a core with a task through the given latitudes and longitudes.
+/// Returns a core with a task through the given latitudes and longitudes. Each point has a cylinder of
+/// 500 m.
 fn route_through(points: &[(f64, f64)]) -> Core {
     let mut core = Core::new(SettingsSnapshot::default());
     for &(latitude_degrees, longitude_degrees) in points {
@@ -96,7 +100,7 @@ fn route_through(points: &[(f64, f64)]) -> Core {
     core
 }
 
-/// A start, a turnpoint, and a finish 2.2 km apart along the equator.
+/// A start, a turnpoint, and a finish 2.2 km apart along the equator, each with a cylinder of 500 m.
 fn route() -> Core {
     route_through(&[(0., 0.), (0., 0.02), (0., 0.04)])
 }
@@ -723,7 +727,7 @@ fn change_without_a_device_clock_removes_the_old_time() {
 }
 
 #[test]
-fn a_change_of_only_the_zones_or_the_rules_keeps_the_time_the_progress_and_the_target() {
+fn a_change_of_only_the_minimum_time_keeps_the_declaration_the_progress_and_the_target() {
     let mut core = Core::new(SettingsSnapshot::default());
     let route = Task {
         declared_at: Some(UtcInstant::from_unix_milliseconds(500)),
@@ -740,12 +744,9 @@ fn a_change_of_only_the_zones_or_the_rules_keeps_the_time_the_progress_and_the_t
     assert_eq!(before.progress.reached, 1);
     assert_none!(before.target);
 
-    let mut with_zone = before.clone();
-    with_zone.route.points[1].zone = Some(RuleSet::Racing.zones().finish);
-    let mut with_rules = before.clone();
-    with_rules.route.rules.rule_set = RuleSet::Aat;
-    with_rules.zones = RuleSet::Aat.zones();
-    for expected in [with_zone, with_rules, before] {
+    let mut with_time = before.clone();
+    with_time.route.rules.minimum_minutes = assert_ok!(serde_json::from_str("90"));
+    for expected in [with_time, before] {
         let Task { points, rules, .. } = expected.route.clone();
         let command = ChangeTask::new(TaskId::default(), TaskCommand::Edit { points, rules });
         let update = core.apply(command, Timestamp::from_millis(5000));
@@ -1455,4 +1456,189 @@ fn an_unknown_and_an_empty_task_cannot_be_removed() {
         assert_err!(core.apply(remove, Timestamp::default()).response);
     }
     assert_eq!((task(&mut core), others(&core)), before);
+}
+
+/// Returns a core with a task through the given latitudes and longitudes that uses the zones of a rule
+/// set.
+fn zone_route(rule_set: RuleSet, places: &[(f64, f64)]) -> Core {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let points = (0..).zip(places);
+    let points = points
+        .map(|(id, &(latitude, longitude))| TaskPoint::new(id, waypoint_at(latitude, longitude)));
+    let points = points.collect();
+    let rules = TaskRules {
+        rule_set,
+        ..Default::default()
+    };
+    change(&mut core, TaskCommand::Edit { points, rules });
+    core
+}
+
+/// Flies through the given latitudes and longitudes with one fix each second. The first one is at `second`.
+fn fly(core: &mut Core, second: u64, track: &[(f64, f64)]) {
+    for (second, &(latitude, longitude)) in (second..).zip(track) {
+        position_fix(core, latitude, longitude, 1000 * second);
+    }
+}
+
+/// A start, a turnpoint 111 km to the east, and a finish 111 km to the north of it.
+const RIGHT_ANGLE: [(f64, f64); 3] = [(0., 0.), (0., 1.), (1., 1.)];
+
+#[test]
+fn a_racing_task_counts_with_the_zones_of_its_points() {
+    let mut core = zone_route(RuleSet::Racing, &RIGHT_ANGLE);
+    // The start line goes 10 km to the north and to the south. The glider crosses it at 9 km.
+    fly(&mut core, 1, &[(0.08, -0.001), (0.08, 0.001)]);
+    assert_some_eq!(task(&mut core).target, 1);
+    // The keyhole opens to the south-east. Only the track between the two fixes goes through it.
+    fly(&mut core, 3, &[(-0.02, 0.99), (0.01, 1.02)]);
+    assert_eq!(task(&mut core).progress.reached, 2);
+    assert_some_eq!(task(&mut core).target, 2);
+    // The finish cylinder starts 5 km before the finish.
+    fly(&mut core, 5, &[(0.95, 1.), (0.96, 1.)]);
+    let task = task(&mut core);
+    assert_none!(task.target);
+    let expected = TaskProgress {
+        reached: 3,
+        start: time(1500),
+        finish: time(5478),
+    };
+    assert_eq!(task.progress, expected);
+}
+
+#[test]
+fn a_start_line_counts_only_forward_and_not_beside_its_ends() {
+    let mut core = zone_route(RuleSet::Racing, &RIGHT_ANGLE);
+    fly(&mut core, 1, &[(0., 0.001), (0., -0.001)]);
+    fly(&mut core, 3, &[(0.1, -0.001), (0.1, 0.001)]);
+    assert_eq!(task(&mut core).progress, TaskProgress::default());
+    assert_some_eq!(task(&mut core).target, 0);
+}
+
+#[test]
+fn a_finish_line_counts_only_forward() {
+    let mut core = zone_route(RuleSet::Fai, &RIGHT_ANGLE);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.)]);
+    fly(&mut core, 4, &[(1.001, 1.01), (1.001, 1.), (0.999, 1.)]);
+    assert_eq!(task(&mut core).progress.reached, 2);
+    assert_some_eq!(task(&mut core).target, 2);
+    fly(&mut core, 7, &[(1.001, 1.)]);
+    assert_eq!(task(&mut core).progress.finish, time(6500));
+    assert_none!(task(&mut core).target);
+}
+
+#[test]
+fn a_glider_that_is_already_in_the_next_zones_reaches_them_at_the_same_moment() {
+    // The second turnpoint and the finish are 330 m and 660 m behind the first turnpoint.
+    let places = [(0., 0.), (0., 0.02), (0., 0.017), (0., 0.014)];
+    let mut core = route_through(&places);
+    fly(&mut core, 1, &[(0., 0.), (0., 0.006), (0., 0.016)]);
+    let task = task(&mut core);
+    assert_eq!(task.progress.reached, 4);
+    // The first turnpoint starts at 0.0155°.
+    assert_eq!(task.progress.finish, time(2951));
+    assert_none!(task.target);
+}
+
+#[test]
+fn an_area_does_not_advance_the_target() {
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (0.5, 1.), (1., 1.)]);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.9)]);
+    let in_area = task(&mut core);
+    assert_eq!(in_area.progress.reached, 2);
+    assert_some_eq!(in_area.target, 1);
+
+    // An edit does not advance it either.
+    let mut points = in_area.route.points;
+    points[3].target = waypoint_at(1.1, 1.);
+    let rules = in_area.route.rules;
+    change(&mut core, TaskCommand::Edit { points, rules });
+    assert_some_eq!(task(&mut core).target, 1);
+
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 4, &[(0.5, 1.)]);
+    assert_eq!(task(&mut core).progress.reached, 3);
+    assert_some_eq!(task(&mut core).target, 2);
+    change(&mut core, TaskCommand::Select { id: 3 });
+    fly(&mut core, 5, &[(1.1, 1.)]);
+    assert_some!(task(&mut core).progress.finish);
+    assert_none!(task(&mut core).target);
+}
+
+#[test]
+fn a_new_recording_does_not_target_an_area_of_the_earlier_one() {
+    let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
+    set_clock(&mut core, 0);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.9)]);
+    assert_some_eq!(task(&mut core).target, 1);
+    // A gap of more than 3 hours starts a new recording.
+    fly(&mut core, 4 * 3600, &[(0., -0.001)]);
+    assert_eq!(task(&mut core).progress, TaskProgress::default());
+    assert_some_eq!(task(&mut core).target, 0);
+}
+
+#[test]
+fn a_change_of_a_zone_or_of_the_rule_set_derives_the_progress_again() {
+    let mut core = zone_route(RuleSet::GrandPrix, &RIGHT_ANGLE);
+    set_clock(&mut core, 5000);
+    let declared_at = task(&mut core).route.declared_at;
+    // The glider passes the turnpoint at 1.6 km. This is outside of the cylinder and inside of the keyhole.
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (-0.01, 1.01)]);
+    let Task { points, rules, .. } = task(&mut core).route;
+    let keyhole = RuleSet::Racing.zones().turnpoint;
+    let mut with_keyhole = points.clone();
+    with_keyhole[1].zone = Some(keyhole);
+    let racing = TaskRules {
+        rule_set: RuleSet::Racing,
+        ..rules
+    };
+
+    for (points, rules, reached) in [
+        (points.clone(), rules, 1),
+        (with_keyhole, rules, 2),
+        (points.clone(), rules, 1),
+        (points, racing, 2),
+    ] {
+        change(&mut core, TaskCommand::Edit { points, rules });
+        let task = task(&mut core);
+        assert_eq!(task.progress.reached, reached);
+        assert_some_eq!(task.target, reached as u32);
+        assert_eq!(task.route.declared_at, declared_at);
+    }
+}
+
+#[test]
+fn the_exit_from_the_start_does_not_reach_a_turnpoint_at_the_same_place() {
+    let mut core = route_through(&[(0., 0.), (0., 0.), (0., 0.02)]);
+    fly(&mut core, 1, &[(0., 0.), (0.001, 0.006)]);
+    assert_eq!(task(&mut core).progress.reached, 1);
+    fly(&mut core, 3, &[(0., 0.)]);
+    assert_eq!(task(&mut core).progress.reached, 2);
+}
+
+#[test]
+fn a_reached_area_stays_the_target_only_while_it_is_one() {
+    let places = [(0., 0.), (0., 1.), (1., 1.), (2., 1.)];
+    let aat = TaskRules {
+        rule_set: RuleSet::Aat,
+        ..Default::default()
+    };
+    let racing = TaskRules::default();
+    let inserted = TaskPoint::new(4, waypoint_at(0.5, 0.5));
+    for (ids, rules, target) in [
+        (&[0, 1, 2, 3][..], racing, Some(2)),
+        (&[0, 1, 2, 3], aat, Some(1)),
+        (&[0, 1], aat, None),
+        (&[0, 4, 1, 2, 3], aat, Some(4)),
+        (&[0, 1, 4, 2, 3], aat, Some(1)),
+    ] {
+        let mut core = zone_route(RuleSet::Aat, &places);
+        fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.)]);
+        let before = task(&mut core);
+        assert_some_eq!(before.target, 1);
+        let available = [before.route.points, vec![inserted.clone()]].concat();
+        let points = ids.iter().map(|id| available[*id].clone()).collect();
+        change(&mut core, TaskCommand::Edit { points, rules });
+        assert_eq!(task(&mut core).target, target, "{ids:?}");
+    }
 }

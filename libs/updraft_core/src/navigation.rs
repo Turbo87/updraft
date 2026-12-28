@@ -38,12 +38,22 @@ pub enum NavigationTarget {
 impl NavigationTarget {
     pub fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Task, Self::Task) => return true,
-            (Self::Traffic { id }, Self::Traffic { id: other }) => return id == other,
-            (Self::Waypoint { name, .. }, Self::Waypoint { name: other, .. }) if name == other => {}
-            (Self::MapPosition { .. }, Self::MapPosition { .. }) => {}
-            _ => return false,
+            (Self::Task, Self::Task) => true,
+            (Self::Traffic { id }, Self::Traffic { id: other }) => id == other,
+            (
+                Self::Waypoint { name, .. },
+                Self::Waypoint {
+                    name: other_name, ..
+                },
+            ) => name == other_name && self.is_at_same_place(other),
+            (Self::MapPosition { .. }, Self::MapPosition { .. }) => self.is_at_same_place(other),
+            _ => false,
         }
+    }
+
+    /// Returns whether two targets have the same position, with a tolerance of 0.0001°, which is up to
+    /// 11 m. Only waypoints and map positions can be at the same place.
+    pub fn is_at_same_place(&self, other: &Self) -> bool {
         let Some((a, b)) = self.position().zip(other.position()) else {
             return false;
         };

@@ -1,10 +1,11 @@
 use crate::{NavigationTarget, Sample, TaskPointElevation, UtcInstant};
 use updraft_geo::LatLon;
-mod cylinder;
 mod name;
+mod placed_zone;
 mod rules;
 mod zone;
 pub use name::TaskName;
+use placed_zone::PlacedZone;
 pub use rules::{MinimumMinutes, RuleSet, TaskRules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -47,13 +48,13 @@ impl TaskPoint {
         }
     }
 
-    /// Returns all values except the zone, which has no effect on the progress and the target.
+    /// Returns all values except the zone, which the declaration in the IGC file does not have.
     fn place(&self) -> (u32, &NavigationTarget, Option<f64>) {
         (self.id, &self.target, self.elevation_meters)
     }
 
     fn has_line(&self) -> bool {
-        self.zone.is_some_and(|zone| zone.is_line())
+        self.zone.is_some_and(|zone| zone.line)
     }
 
     fn is_free(&self) -> bool {
@@ -262,6 +263,8 @@ pub struct TaskState {
     at_takeoff: Option<Task>,
     /// The recorded fixes of the current recording.
     fixes: Vec<PositionReport>,
+    /// The zones of [`Self::route`], from the last [`Self::derive_progress()`].
+    zones: Vec<Option<PlacedZone>>,
     progress: TaskProgress,
     target: Option<u32>,
     /// The terrain at the waypoints that need it, by the ID of the point.
@@ -559,11 +562,11 @@ impl TaskState {
                 }
                 let places = route.points.iter().map(TaskPoint::place);
                 if places.eq(self.route.points.iter().map(TaskPoint::place)) {
-                    let declared_at = self.route.declared_at;
-                    self.route = Task {
-                        declared_at,
-                        ..route
-                    };
+                    route.declared_at = self.route.declared_at;
+                }
+                let has_same_rule_set = route.rules.rule_set == self.route.rules.rule_set;
+                if has_same_rule_set && route.points == self.route.points {
+                    self.route = route;
                 } else {
                     self.replace_route(route);
                 }
@@ -579,21 +582,37 @@ impl TaskState {
         Ok(())
     }
 
-    /// Replaces the route and derives the progress. A target that the pilot selected stays.
+    /// Replaces the route and derives the progress. A target that the pilot selected stays. An area of an
+    /// AAT that the glider reached stays the target only while it is one after the edit.
     fn replace_route(&mut self, route: Task) {
         let selected = self.selected();
+        let was_reached_area = selected.is_some_and(|id| self.is_reached_area(id));
         let before = std::mem::replace(&mut self.route, route).points;
         self.derive_progress();
-        if let Some(id) = selected.and_then(|id| self.selected_after_edit(id, &before)) {
+        let selected = selected.and_then(|id| self.selected_after_edit(id, &before));
+        let stays = |id: &u32| !was_reached_area || self.is_reached_area(*id);
+        if let Some(id) = selected.filter(stays) {
             self.target = Some(id);
         }
+    }
+
+    /// Returns whether the point is an area of an AAT that counts as reached.
+    fn is_reached_area(&self, id: u32) -> bool {
+        let index = self.index(id);
+        index.is_ok_and(|index| self.is_area(index) && index < self.progress.reached)
+    }
+
+    /// Returns whether the point at `index` is a turnpoint of an AAT.
+    fn is_area(&self, index: usize) -> bool {
+        let is_turnpoint = index > 0 && index + 1 < self.route.points.len();
+        self.route.rules.rule_set == RuleSet::Aat && is_turnpoint
     }
 
     /// Returns the target after an edit of the points `before`, or `None` when it is the first
     /// unreached point.
     ///
-    /// `selected` is the ID of the point that the pilot had selected. It stays the target. When the
-    /// edit removed it after the start, the following unreached point takes its place.
+    /// `selected` is the target from before the edit, from [`Self::selected()`]. It stays the target. When
+    /// the edit removed it after the start, the following unreached point takes its place.
     fn selected_after_edit(&self, selected: u32, before: &[TaskPoint]) -> Option<u32> {
         let points = &self.route.points;
         if points.len() < 2 {
@@ -622,28 +641,26 @@ impl TaskState {
     /// Derives the progress from all recorded fixes and targets the first
     /// unreached point.
     fn derive_progress(&mut self) {
+        self.zones = PlacedZone::of_task(&self.route);
         self.progress = TaskProgress::default();
         for segment in self.fixes.windows(2) {
-            self.progress
-                .advance(&self.route.points, segment[0], segment[1]);
+            self.progress.advance(&self.zones, segment[0], segment[1]);
         }
         self.target = self.first_unreached();
     }
 
     /// Returns the ID of the first unreached point, or `None` with fewer than two points or when all
     /// points are reached.
-    ///
-    /// This point is the target until the pilot selects another one.
     fn first_unreached(&self) -> Option<u32> {
         let points = &self.route.points;
         let point = points.get(self.progress.reached);
         point.filter(|_| points.len() >= 2).map(|point| point.id)
     }
 
-    /// Returns the ID of the target when it comes from a selection of the pilot.
+    /// Returns the ID of the target when it is not the first unreached point.
     ///
-    /// Without a selection, the target is always the first unreached point. A selection of this point
-    /// thus does not count as one.
+    /// The target then comes from a selection of the pilot, or it is an area of an AAT that the glider
+    /// reached.
     fn selected(&self) -> Option<u32> {
         let first_unreached = self.first_unreached();
         self.target.filter(|_| self.target != first_unreached)
@@ -681,9 +698,9 @@ impl TaskState {
     }
 
     /// Starts a new recording without fixes and progress. The start becomes the target, unless the
-    /// pilot selected another point.
+    /// pilot selected another point. An area of an AAT that the glider reached does not stay the target.
     pub fn start_recording(&mut self) {
-        let selected = self.selected();
+        let selected = self.selected().filter(|id| !self.is_reached_area(*id));
         self.fixes.clear();
         self.progress = TaskProgress::default();
         self.target = selected.or_else(|| self.first_unreached());
@@ -698,53 +715,60 @@ impl TaskState {
         let Some(previous) = previous else {
             return false;
         };
-        self.progress.advance(&self.route.points, previous, fix);
+        self.progress.advance(&self.zones, previous, fix);
         self.advance_target(previous, fix)
     }
 
+    /// Moves the target to the following point for each point that the glider reaches between two fixes.
+    /// Returns whether it reached the finish.
+    ///
+    /// An area of an AAT stays the target, because the pilot decides how far to fly into it.
     fn advance_target(&mut self, from: PositionReport, to: PositionReport) -> bool {
         let points = &self.route.points;
-        let mut cursor = -1.;
-        loop {
-            let Some(index) = points
-                .iter()
-                .position(|point| Some(point.id) == self.target)
-            else {
+        let mut reached_at = None;
+        while let Some(target) = self.target
+            && let Some(index) = points.iter().position(|point| point.id == target)
+        {
+            if self.is_area(index) {
                 return false;
-            };
-            let Some(fraction) = crossing(&points[index], from, to, index == 0, cursor) else {
-                return false;
-            };
-            cursor = fraction;
-            self.target = points.get(index + 1).map(|point| point.id);
-            if self.target.is_none() {
-                return true;
             }
+            let zone = self.zones[index].as_ref();
+            let (from, to) = (from.position, to.position);
+            let event = zone.and_then(|zone| match index {
+                0 => zone.start(from, to, reached_at),
+                _ => zone.arrival(from, to, reached_at),
+            });
+            if event.is_none() {
+                return false;
+            }
+            reached_at = event;
+            self.target = points.get(index + 1).map(|point| point.id);
         }
+        reached_at.is_some()
     }
 }
 
 impl TaskProgress {
-    fn advance(&mut self, points: &[TaskPoint], from: PositionReport, to: PositionReport) {
-        if points.len() < 2 {
+    /// Adds the points that the glider reaches between two fixes. `zones` are those of the route.
+    fn advance(&mut self, zones: &[Option<PlacedZone>], from: PositionReport, to: PositionReport) {
+        let [Some(start_zone), _, ..] = zones else {
             return;
-        }
+        };
         let gap = (to.utc.unix_milliseconds() - from.utc.unix_milliseconds()) as f64;
-        let mut cursor = -1.;
-        while self.reached < points.len() {
+        let mut after = None;
+        while self.reached < zones.len() {
             let start = (self.reached <= 1)
-                .then(|| crossing(&points[0], from, to, true, cursor))
+                .then(|| start_zone.start(from.position, to.position, after))
                 .flatten();
-            let entry = (self.reached >= 1)
-                .then(|| crossing(&points[self.reached], from, to, false, cursor))
-                .flatten();
-            let (fraction, starts) = match (start, entry) {
-                (Some(start), Some(entry)) if start < entry => (start, true),
-                (_, Some(entry)) => (entry, false),
+            let next = zones[self.reached].as_ref().filter(|_| self.reached >= 1);
+            let arrival = next.and_then(|zone| zone.arrival(from.position, to.position, after));
+            let (fraction, starts) = match (start, arrival) {
+                (Some(start), Some(arrival)) if start < arrival => (start, true),
+                (_, Some(arrival)) => (arrival, false),
                 (Some(start), None) => (start, true),
                 (None, None) => return,
             };
-            cursor = fraction;
+            after = Some(fraction);
             let time = TaskTime {
                 unix_milliseconds: from.utc.unix_milliseconds() + (fraction * gap).round() as i64,
             };
@@ -753,25 +777,10 @@ impl TaskProgress {
                 self.start = Some(time);
             } else {
                 self.reached += 1;
-                if self.reached == points.len() {
+                if self.reached == zones.len() {
                     self.finish = Some(time);
                 }
             }
         }
     }
-}
-
-/// Returns the fraction along the segment where it exits or enters the
-/// cylinder of `point`, when the crossing is after `cursor`.
-fn crossing(
-    point: &TaskPoint,
-    from: PositionReport,
-    to: PositionReport,
-    exit: bool,
-    cursor: f64,
-) -> Option<f64> {
-    let center = point.target.position()?;
-    let center = LatLon::from_degrees(center.latitude_degrees, center.longitude_degrees);
-    let (entry, leave) = cylinder::crossings(from.position, to.position, center);
-    (if exit { leave } else { entry }).filter(|fraction| *fraction > cursor + 1e-9)
 }

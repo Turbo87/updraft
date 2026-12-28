@@ -306,14 +306,14 @@ fn new_flight_resets_task_progress() {
         add_task_point(&mut core, waypoint(name, latitude_degrees), at(0));
     }
     change_task(&mut core, TaskCommand::Select { id: 0 }, at(0));
-    core.apply(utc_fix(UTC, 50.0), at(0));
+    core.apply(utc_fix(UTC, 49.99), at(0));
     core.apply(utc_fix(UTC + 1_000, 50.01), at(1_000));
     let started = core.task.snapshot();
     assert_some_eq!(started.target, 1);
     assert_some_eq!(
         started.progress.start,
         TaskTime {
-            unix_milliseconds: UTC + 450
+            unix_milliseconds: UTC + 500
         }
     );
 
@@ -417,9 +417,9 @@ fn live_fix_after_restore_appends_to_the_recording() {
     insta::assert_debug_snapshot!(round_wind(record(&mut core, UTC + 1_000, 1_000)));
 }
 
-/// Restores a recording that exits the start and enters `TP1`.
+/// Restores a recording that crosses the start line and enters `TP1`.
 fn restore_flight(core: &mut Core) {
-    let samples = [(0, 50.0), (1_000, 50.01), (60_000, 50.095), (61_000, 50.1)]
+    let samples = [(0, 49.99), (1_000, 50.01), (60_000, 50.095), (61_000, 50.1)]
         .map(|(offset, latitude_degrees)| restored_sample(UTC + offset, latitude_degrees));
     let input = RestoreRecording {
         samples: samples.into(),

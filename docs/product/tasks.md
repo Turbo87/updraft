@@ -7,8 +7,8 @@ along it, and the [IGC file](igc-log.md#task) declares it. A task is an ordered 
 the snapshot of a waypoint, or a free point, which has only coordinates. The first point is the start, the
 last is the finish, and intermediate points are turnpoints. A task is closed when it has at least three points
 and its start and finish are at the same place. Each point has an [observation zone](#zones) that comes from
-the rules of the task, but Updraft does not detect the zones yet. It counts a point when the glider is within
-500 m of its center. A task with fewer than two points has no progress and no navigation target.
+the rules of the task. The zone tells when Updraft [counts](#progress) the point. A task with fewer than two
+points has no progress and no navigation target.
 
 ## Planning and navigation
 
@@ -76,12 +76,9 @@ The list and the details of a point name the zone:
 The sizes are always in m or km, also with another distance unit in the
 [settings](settings.md#display-units), because the rules use these units.
 
-The zones have no effect in flight. The [progress](#progress) and the
-[navigation target](#navigation-target) use a cylinder of 500 m around each point. A pilot who crosses the
-start line 5 km beside the point, or turns in the outer part of a keyhole, thus does not get this point. A
-note above the list of the points tells this. For an AAT, the note also tells that Updraft calculates no areas
-and times in flight yet. The Flight View shows the zones without a note. An AAT guides to the center of each
-area.
+In flight, the [progress](#progress) and the [navigation target](#navigation-target) use the zones that the
+map shows. The guidance goes to the center of each point, also in an AAT. For an AAT, a note above the list of
+the points tells that Updraft calculates no areas and distances in flight yet.
 
 The legs give the direction of a zone, unless it has a [fixed direction](#zone-page). A drag of a point thus
 also turns the zones of its neighbors:
@@ -328,7 +325,9 @@ these parts:
 
 A selection applies at once, and the page stays open. A new rule set gives all points its zones, also the points
 with a [zone of their own](#zone-of-a-point). The minimum time stays when the pilot selects Racing and then AAT
-again. The rules have no effect in flight, and the IGC file does not contain them.
+again. In flight, the rule set gives the zones, and an area of an AAT does not
+[advance the next point](#navigation-target). The minimum time has no effect in flight yet. The IGC file does
+not contain the rules.
 
 While the page is open, the legs have no dots, and a drag on the map moves no point. The back button, the
 system Back, and a tap on the map close the page. The tap also has its normal effect, for example a new point
@@ -336,10 +335,10 @@ in the [add mode](#add-mode).
 
 ### Points
 
-Above the points, a note tells that Updraft does not use the [zones](#zones) yet. An empty task does not have
-it. The list has one row for each point, with the leg to this point above it. The row shows the name and
-the [zone](#zones). A circle shows the role: S for the start, the number of a turnpoint, and F for the
-finish. The mark "Next" shows the navigation target of the task, also while the primary navigation
+Above the points of an AAT, a note tells that Updraft calculates no areas and distances in flight yet. An
+empty task does not have it. The list has one row for each point, with the leg to this point above it. The
+row shows the name and the [zone](#zones). A circle shows the role: S for the start, the number of a turnpoint,
+and F for the finish. The mark "Next" shows the navigation target of the task, also while the primary navigation
 target is another one. The rows of the start and the finish show the UTC at which Updraft detected
 them.
 
@@ -762,41 +761,60 @@ The navigation target and manual selection do not change it.
 
 Progress uses only the recorded fixes, in order. A fix without UTC, or a fix
 that the recorder drops, does not count. A new recording resets progress. The
-detector checks the geodesic segment between two consecutive recorded fixes,
-including a complete cylinder passage between them. A segment has no maximum
-length, and a source change does not interrupt it. A numerical tolerance of one
-micrometer applies when a reported position lies on a cylinder boundary.
+detector checks the straight track between two consecutive recorded fixes, so a
+point also counts when only this track touches its zone. A track has no maximum
+length, and a source change does not interrupt it. The limits of a zone belong to
+the zone.
 
-Each point counts with a cylinder that has a radius of 500 m. The [zones](#zones) have no effect yet.
-The start is the last exit from the 500 m cylinder of the start before the pilot reaches the
-second point. Later start exits do not count. For a two-point task, the second
-point is the finish. Turnpoints count in route order. An entry counts for a
-point only when the start and all earlier points are reached. The finish is the
-first entry into the 500 m cylinder of the finish after the last turnpoint is reached.
-Nothing changes after the finish.
+Each point counts with its [zone](#zones):
 
-Crossing times interpolate along the segment from the UTC of its fixes. The
+- **Start:** the glider crosses a start line in the direction of the first leg, or
+  leaves another start zone. The last start before the glider reaches the second
+  point counts. Later starts do not count.
+- **Turnpoint and area:** the glider enters the zone. When it reaches the previous
+  point while it is already in the zone, both count at the same moment.
+- **Finish:** the glider crosses a finish line in the direction of the last leg. Each
+  other finish zone counts in the same way as a turnpoint.
+
+The points count in route order, so a point counts only when the start and all
+earlier points are reached. For a two-point task, the second point is the finish.
+Nothing changes after the finish. A glider that misses a zone by a small distance
+does not reach the point.
+
+The leg tells the forward direction of a line, also when the line has a fixed
+direction. When all points are at the same place, a line does not count, and a sector
+counts only with a fixed direction.
+
+The times interpolate along the track from the UTC of its fixes. The
 [task editor](#points) displays the start and finish times in UTC.
 
 Each route change derives progress again from all recorded fixes of the current
-recording. These include the samples that the core restored at startup. Restarts
-after the second point and competition start gates wait for competition rules.
+recording. A change of a zone is also a route change. The fixes include the samples
+that the core restored at startup. Restarts after the second point and competition
+start gates wait for competition rules.
 
 ## Navigation target
 
 The navigation target is the first unreached point until the pilot selects
 another one. With nothing reached, that is the start. A restart of the app loses
-the selection. While the start is the target, a start exit moves the target to the
-second point. Entry into the 500 m cylinder of the target moves the target to the
-following point, also when the entry does not count for progress. For example, the
-pilot skips the second point and selects the third point. Entry into the third
-point moves the target to the fourth point, and the second point stays unreached.
+the selection. While the start is the target, a start moves the target to the
+second point. When the glider reaches the zone of the target, the following point
+becomes the target, also when the point does not count for progress. For example, the
+pilot skips the second point and selects the third point. Entry into the zone of the
+third point moves the target to the fourth point, and the second point stays unreached.
 
-Entry into the 500 m cylinder of the finish while the finish is the target removes the
+In an AAT, an area stays the target after the glider reaches it, because the pilot
+decides how far to fly into the area. The pilot selects the next area and the finish
+with [**Fly here**](#points). A route change also keeps the area as the target while it is
+a reached area of the new route. After a restart of the app, or when the pilot opens the
+task again, the target is the first unreached point.
+
+When the glider reaches the finish while the finish is the target, Updraft removes the
 target. This clears primary navigation only when primary navigation follows the
 task. A separate goto remains unchanged. A manual selection holds until one of
-these rules moves the target. Selecting a point while inside its cylinder
-requires leaving and re-entering.
+these rules moves the target. When the pilot selects a turnpoint of a racing task or the
+finish while the glider is in its zone, the target moves only after the glider leaves the
+zone and enters it again.
 
 A route change keeps a target that the pilot selected. When the pilot removes this
 point after the start, the following unreached point becomes the target. Before the
@@ -811,7 +829,7 @@ point that the pilot inserts behind the glider also becomes the target.
 
 **New flight** resets progress and targets the start at once, also after a
 selection. A recording that starts without this action, or after it, keeps a target
-that the pilot selected.
+that the pilot selected. It does not keep a reached area of an AAT.
 
 The task becomes the primary navigation target when a route change takes it from fewer than two
 points to two or more, for example when the pilot adds the second point. An undo or a redo can also
@@ -870,5 +888,5 @@ task editor then has the title "Replay task" and a note. Changes do not reach th
 task file does not change. Each replay has [undo steps](#undo-and-redo) of its own. After the replay, the
 steps of normal mode are there again.
 
-The detection of the observation zones, task import, and record validation require later slices. Physical Android
+Task import and record validation require later slices. Physical Android
 lifecycle and in-flight readability checks remain open.

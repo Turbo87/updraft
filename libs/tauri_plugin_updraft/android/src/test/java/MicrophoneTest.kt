@@ -3,8 +3,8 @@ package aero.updraft.mobile
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,13 +22,13 @@ class MicrophoneTest {
         override fun close() = closed.countDown()
     }
 
-    private class TestListener(private val end: (frame: Long) -> String? = { null }) : MicrophoneListener {
+    private class TestListener(private val end: (sound: Sound) -> String? = { null }) : MicrophoneListener {
         val frames = LinkedBlockingQueue<Long>()
         val ends = LinkedBlockingQueue<String>()
 
         override fun onSound(sound: Sound): String? {
             if (frames.size < 100) frames += sound.firstFrame
-            return end(sound.firstFrame)
+            return end(sound)
         }
 
         override fun onEnd(state: String) {
@@ -69,7 +69,7 @@ class MicrophoneTest {
     @Test
     fun `a listener can end alone`() {
         val microphone = microphone()
-        val full = TestListener { frame -> "budget".takeIf { frame >= 4 } }
+        val full = TestListener { sound -> "budget".takeIf { sound.firstFrame >= 4 } }
         val other = TestListener()
         microphone.add(other)
         other.awaitSound()
@@ -85,19 +85,52 @@ class MicrophoneTest {
     }
 
     @Test
-    fun `a problem ends all listeners and a new listener opens the microphone again`() {
+    fun `each listener decides if it ends while Android withholds the sound`() {
         val microphone = microphone()
+        val recording = TestListener { sound -> sound.problem }
+        val problems = LinkedBlockingQueue<String>()
+        val other = TestListener { sound ->
+            sound.problem?.let(problems::add)
+            null
+        }
+        listOf(recording, other).forEach(microphone::add)
+
+        val input = checkNotNull(inputs.poll(5, TimeUnit.SECONDS))
+        input.problem = "permission"
+
+        assertEquals("permission", recording.awaitEnd())
+        assertEquals("permission", problems.poll(5, TimeUnit.SECONDS))
+        input.problem = null
+        while (problems.poll(100, TimeUnit.MILLISECONDS) != null) continue
+        other.frames.clear()
+        other.awaitSound()
+        assertTrue(other.ends.isEmpty())
+        microphone.stop(other)
+        assertEquals("stopped", other.awaitEnd())
+    }
+
+    @Test
+    fun `a refusal ends all listeners and a new listener opens the microphone again`() {
+        val isRefused = AtomicBoolean()
+        val microphone = microphone {
+            object : TestInput() {
+                override fun read(samples: ByteArray): Int {
+                    if (isRefused.get()) throw SecurityException()
+                    return 4
+                }
+            }
+        }
         val listeners = List(2) { TestListener() }
         listeners.forEach(microphone::add)
         listeners.forEach { it.awaitSound() }
 
-        inputs.remove().problem = "permission"
+        isRefused.set(true)
 
         assertEquals(listOf("permission", "permission"), listeners.map { it.awaitEnd() })
+        isRefused.set(false)
         val next = TestListener()
         microphone.add(next)
         assertEquals(0L, next.awaitSound())
-        assertNotNull(inputs.poll())
         microphone.stop(next)
         assertEquals("stopped", next.awaitEnd())
     }

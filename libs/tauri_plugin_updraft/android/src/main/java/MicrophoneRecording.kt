@@ -66,6 +66,7 @@ internal class MicrophoneRecording(
     )
 
     override fun onSound(sound: Sound): String? {
+        sound.problem?.let { return it }
         val remaining = try {
             remaining(FINISH_RESERVE + sound.size)
         } catch (limit: AudioLimit) {

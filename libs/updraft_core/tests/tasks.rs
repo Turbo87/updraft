@@ -1808,6 +1808,15 @@ fn an_entry_into_the_finish_before_the_start_does_not_count() {
 }
 
 #[test]
+fn the_start_is_not_also_the_finish_on_the_same_line() {
+    // The first and the last leg go to the east.
+    let mut core = zone_route(RuleSet::Fai, &[(0., 0.), (0., 1.), (0., -1.), (0., 0.)]);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001)]);
+    change(&mut core, TaskCommand::Select { id: 3 });
+    assert_eq!(times(&mut core), [Some(1_500_000), None, None, None]);
+}
+
+#[test]
 fn a_finish_counts_at_the_last_reached_point_when_the_glider_was_in_its_zone_already() {
     // The first turnpoint is in the finish cylinder.
     let places = [(0., 0.), (0., 0.1), (0.1, 0.2), (0., 0.1)];
@@ -1960,4 +1969,58 @@ fn a_return_to_an_earlier_area_removes_the_finish() {
     change(&mut core, TaskCommand::Select { id: 2 });
     fly(&mut core, 8, &[(1., 1.)]);
     assert_some_eq!(finish_time(&mut core), 7_949_757);
+}
+
+#[test]
+fn an_area_that_the_pilot_selects_in_it_counts_at_once() {
+    let mut core = zone_route(RuleSet::Aat, &OVERLAPPING_AREAS);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.15)]);
+    let [start, first, None, None] = times(&mut core)[..] else {
+        panic!("The glider should reach only the first area");
+    };
+    change(&mut core, TaskCommand::Select { id: 2 });
+    assert_eq!(times(&mut core), [start, first, Some(3_000_000), None]);
+    assert_some_eq!(task(&mut core).target, 2);
+
+    // The pilot selected the second area too early. The first one then counts again.
+    fly(&mut core, 4, &[(0., 1.14)]);
+    change(&mut core, TaskCommand::Select { id: 1 });
+    assert_eq!(times(&mut core), [start, Some(4_000_000), None, None]);
+
+    // Another selection of a reached area does not change its time.
+    change(&mut core, TaskCommand::Select { id: 3 });
+    fly(&mut core, 5, &[(0., 1.13)]);
+    change(&mut core, TaskCommand::Select { id: 1 });
+    assert_eq!(times(&mut core), [start, Some(4_000_000), None, None]);
+}
+
+#[test]
+fn a_start_in_the_first_area_reaches_it_again() {
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 0.1), (1., 1.)]);
+    fly(&mut core, 1, &[(0., -0.01)]);
+    change(&mut core, TaskCommand::Select { id: 1 });
+    assert_eq!(times(&mut core), [None, Some(1_000_000), None]);
+    fly(&mut core, 2, &[(0., 0.01)]);
+    assert_eq!(times(&mut core), [Some(1_500_000), Some(1_500_000), None]);
+}
+
+#[test]
+fn a_finish_counts_after_the_selection_of_the_last_area_in_the_finish_zone() {
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (0., 1.3), (0., 1.1)]);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.12)]);
+    fly(&mut core, 4, &[(0., 1.13)]);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    change(&mut core, TaskCommand::Select { id: 3 });
+    assert_eq!(times(&mut core)[2..], [Some(4_000_000), Some(4_000_000)]);
+}
+
+#[test]
+fn a_selection_during_a_position_jump_counts_at_the_new_position() {
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (1., 1.), (2., 1.)]);
+    fly_each_second(&mut core, 1, &[(0., -0.001), (0., 0.001), (1., 1.)]);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    assert_eq!(times(&mut core), [Some(1500), None, None, None]);
+    // These fixes confirm the jump.
+    fly_each_second(&mut core, 4, &[(1., 1.), (1., 1.), (1., 1.)]);
+    assert_eq!(times(&mut core), [Some(1500), None, Some(3000), None]);
 }

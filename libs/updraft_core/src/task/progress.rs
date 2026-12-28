@@ -95,12 +95,21 @@ impl Progress {
     /// Makes the point at `index` the next one after these fixes. A task with fewer than two points has no
     /// next point.
     ///
-    /// The glider can have reached the finish before the pilot selects it, see [`Self::late_finish()`].
-    /// Otherwise, this does not change the reached points.
+    /// The glider can have reached the finish before the pilot selects it, see [`Self::late_finish()`]. It
+    /// reaches an area at once when it is in it, because nothing else advances the next point from the
+    /// previous area. Otherwise, this does not change the reached points.
     pub fn select(&mut self, index: usize, course: &Course, fixes: &Fixes) {
         self.next = (self.reached.len() >= 2).then_some(index);
         if course.is_finish(index) && self.reached[index].is_none() {
             self.reached[index] = self.late_finish(course, fixes);
+        }
+        if course.is_area(index)
+            && !self.keeps_time(course, index)
+            && let (Some(zone), Some(last)) = (&course.zones[index], fixes.last())
+            && zone.contains(last.fix.position)
+        {
+            let unix_milliseconds = last.fix.utc.unix_milliseconds();
+            self.reach(course, index, TaskTime { unix_milliseconds });
         }
     }
 

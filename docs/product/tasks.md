@@ -832,9 +832,13 @@ point that the pilot inserts behind the glider also becomes the next one.
 
 ### Selections
 
-The pilot can skip ahead or return to an earlier point with [**Fly here**](#points). A selection does not change
-the points that are already reached. When the pilot selects a turnpoint while the glider is in its zone, the glider
+The pilot can skip ahead or return to an earlier point with [**Fly here**](#points). Except for an area, a selection does not
+change the points that are already reached. When the pilot selects a turnpoint while the glider is in its zone, the glider
 must leave the zone and enter it again to reach the point.
+
+An area of an AAT counts at once when the glider is in it, because the areas can overlap. It has the time of the last
+fix, and the later points are no longer reached. If the area is already the last reached point, its time does not
+change.
 
 The pilot can select the finish too late, for example after a missed turnpoint. The finish then counts at once
 if the glider is in its zone or already crossed its line. The time is that of the last entry or crossing. It must

@@ -940,8 +940,8 @@ impl Core {
 ///
 /// The setup is everything that the pilot chose or installed: the settings, the aircraft, the
 /// pilots, the traffic records, the values of the day, the installed data, the open task, and the
-/// targets. The new core has no external devices, and its time starts at zero. A running water
-/// dump continues.
+/// targets. The selections of the next task point belong to the flight. The new core has no external
+/// devices, and its time starts at zero. A running water dump continues.
 ///
 /// Both cores give the installed airspace and waypoints the same generations.
 #[derive(Clone, Debug)]
@@ -961,9 +961,11 @@ impl Input for CopySetup {
 /// Returns a new core for another run from time zero, with the choices that this core has received.
 ///
 /// Send it to a core that receives the inputs of the pilot, but no flight data. In contrast to
-/// [`CopySetup`], the new core keeps the external devices and the task point that the pilot
-/// selected. A water dump continues only if it has run since time zero. A later dump ends, and the
-/// water is the amount from before it.
+/// [`CopySetup`], the new core keeps the external devices. A water dump continues only if it has run
+/// since time zero. A later dump ends, and the water is the amount from before it.
+///
+/// The next point of the task is its start. [`RestoreTaskSelections`]
+/// brings the selections of the pilot back after the run.
 #[derive(Clone, Debug)]
 pub struct RestartWithSetup;
 
@@ -976,10 +978,6 @@ impl Input for RestartWithSetup {
         copy.water_dumped_until = core
             .water_dumped_until
             .filter(|since| *since == Timestamp::default());
-        if let Some(id) = core.task.snapshot().target {
-            let selected = copy.task.change(crate::TaskCommand::Select { id }, None);
-            selected.expect("the target of a task should be one of its points");
-        }
         Update::empty().with_response(copy)
     }
 }
@@ -1013,7 +1011,7 @@ impl Core {
             at_takeoff: None,
         });
         copy.navigation_target = self.navigation_target.clone();
-        copy.stop_task_navigation_below_two_points();
+        copy.stop_task_navigation_without_next_point();
         copy
     }
 }

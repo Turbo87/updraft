@@ -279,6 +279,9 @@ a full-screen destination opened from Main Menu, such as Devices or Flight Revie
 the person in the second seat, such as a guest, a student, or an instructor.
 _Avoid_: passenger, copilot
 
+**Selection**:
+the choice of another next point by the pilot, with **Fly here**. Updraft remembers it with the UTC of the last recorded fix until the next flight recording.
+
 **Signed IGC file**:
 an IGC file with a signature and a certificate chain in its `G` records. They show that the file is unchanged, and that an official Updraft app wrote it on a phone with a locked bootloader and unchanged Android software.
 
@@ -309,7 +312,7 @@ a copy of the active task from the moment of the takeoff. Updraft keeps it until
 one place of a task: the start, a turnpoint, or the finish. It is a waypoint or a free point.
 
 **Task progress**:
-the reached task points and the start and finish times, derived from the flight recording and the route, independent of the navigation target.
+the reached task points and their times, derived from the flight recording, the route, and the selections of the next point. Only the next point can be reached. A goto does not change the progress.
 
 **Task shape**:
 the form of the route of a racing task, such as an out and return or a triangle. Updraft finds it from the places of the task points. An AAT has none.

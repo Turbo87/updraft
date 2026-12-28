@@ -186,31 +186,34 @@ fn restart_keeps_the_choices_of_the_pilot() {
             at(0),
         )
         .response;
-    change_task(&mut setup, TaskCommand::Select { id: 1 }, at(5_000));
     assert_ok!(setup.apply(UnpinTarget(1), at(5_000)).response);
 
     let mut restarted = setup.apply(RestartWithSetup, at(6_000)).response;
 
     assert_eq!(restarted.topics(), setup.topics());
-    assert_some_eq!(restarted.task.snapshot().target, 1);
     assert_eq!(pin_ids(&mut restarted), pin_ids(&mut setup));
     restarted.apply(Bytes::new(device, RMC), at(0));
     assert_some!(instruments(&restarted).gps);
 }
 
 #[test]
-fn restart_after_the_removal_of_the_selected_point_targets_the_start() {
-    let mut setup = core_in_flight().apply(CopySetup, at(0)).response;
-    add_task_point(&mut setup, waypoint("Added", 52.), at(0));
-    change_task(&mut setup, TaskCommand::Select { id: 1 }, at(0));
-    let mut points = setup.task.route().points.clone();
-    points.remove(1);
-    let rules = TaskRules::default();
-    for (points, target) in [(points, Some(0)), (Vec::new(), None)] {
-        change_task(&mut setup, TaskCommand::Edit { points, rules }, at(0));
-        let restarted = setup.apply(RestartWithSetup, at(0)).response;
-        assert_eq!(restarted.task.snapshot().target, target);
+fn a_copy_and_a_restart_target_the_start() {
+    let (mut core, device) = core_with_external_device();
+    for (name, latitude_degrees) in [("Start", 50.), ("Finish", 51.)] {
+        add_task_point(&mut core, waypoint(name, latitude_degrees), at(0));
     }
+    core.apply(Bytes::new(device, RMC), at(1_000));
+    let select = TaskCommand::Select { id: 1 };
+    change_task(&mut core, select.clone(), at(1_000));
+    assert_some_eq!(core.task.snapshot().target, 1);
+
+    let mut copy = core.apply(CopySetup, at(2_000)).response;
+    assert_some_eq!(copy.task.snapshot().target, 0);
+    assert_eq!(copy.task.route().selections, []);
+
+    change_task(&mut copy, select, at(0));
+    let restarted = copy.apply(RestartWithSetup, at(0)).response;
+    assert_some_eq!(restarted.task.snapshot().target, 0);
 }
 
 #[test]

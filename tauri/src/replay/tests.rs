@@ -1200,7 +1200,7 @@ fn flight_to_the_north() -> String {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn backward_seek_applies_the_selected_task_point_from_the_start() {
+async fn backward_seek_keeps_the_selections_before_the_new_time() {
     let app = TestApp::new(Terrain::default());
     let zone = json!({ "style": "symmetrical", "r1Meters": 500., "a1Degrees": 180., "r2Meters": 0., "a2Degrees": 0., "a12Degrees": 0., "line": false });
     let point = |id: u32| {
@@ -1227,11 +1227,20 @@ async fn backward_seek_applies_the_selected_task_point_from_the_start() {
     // The glider is at a point every 100 seconds.
     assert_eq!(seek(60), (json!(1), vec![0], json!("task")));
     select(2);
-    assert_eq!(seek(290), (json!(3), vec![0, 1, 2], json!("task")));
+    let skipped = (json!(3), vec![0, 2], json!("task"));
+    assert_eq!(seek(290), skipped);
     select(1);
-    assert_eq!(seek(250), (json!(3), vec![0, 1, 2], json!("task")));
-    assert_eq!(seek(290), (json!(3), vec![0, 1, 2], json!("task")));
+    assert_eq!(seek(250), skipped);
+    assert_eq!(seek(290), skipped);
     assert_eq!(seek(30), (json!(1), vec![0], json!("task")));
+
+    // The finish ends the task navigation, and a later selection starts it again.
+    let all = vec![0, 1, 2, 3];
+    assert_eq!(seek(310), (json!(null), all.clone(), json!(null)));
+    select(1);
+    assert_eq!(seek(350), (json!(1), all.clone(), json!("task")));
+    assert_eq!(seek(330), (json!(1), all.clone(), json!("task")));
+    assert_eq!(seek(300), (json!(null), all, json!(null)));
 }
 
 /// Returns the ID of the next point, the indexes of the reached points, and the type of the navigation

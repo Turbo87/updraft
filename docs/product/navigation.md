@@ -3,7 +3,7 @@
 Status: Current behavior
 
 Goto has one primary target. [Ordered tasks](tasks.md) can also supply primary
-guidance while task progress remains independent. A pilot can select a waypoint, a map position,
+guidance. A goto does not change the task progress. A pilot can select a waypoint, a map position,
 or a traffic aircraft. A new selection replaces the current target.
 Navigation continues until the pilot selects another target or uses **Stop
 navigation**. Passing a target does not stop navigation. [Task

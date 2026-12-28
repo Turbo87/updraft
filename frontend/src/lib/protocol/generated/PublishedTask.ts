@@ -6,6 +6,7 @@ import type { TaskName } from "./TaskName";
 import type { TaskPoint } from "./TaskPoint";
 import type { TaskProgress } from "./TaskProgress";
 import type { TaskRules } from "./TaskRules";
+import type { TaskSelection } from "./TaskSelection";
 
 /**
  * The route of the task with its derived state.
@@ -50,4 +51,8 @@ editedAt?: number,
  *
  * `None` when it is not known.
  */
-declaredAt?: number, };
+declaredAt?: number, 
+/**
+ * The selections of the next point in the present flight recording, in their order.
+ */
+selections?: Array<TaskSelection>, };

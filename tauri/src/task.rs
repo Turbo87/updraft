@@ -716,6 +716,55 @@ mod tests {
         }
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_command_saves_the_selected_point_with_the_time_of_the_last_fix() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let file = TaskFile::new(directory.path().to_owned());
+        let point = |id| json!({"id":id,"target":{"type":"mapPosition","latitudeDegrees":10. * f64::from(id),"longitudeDegrees":100.}});
+        let stored =
+            json!({"open":{"id":TaskId::default(),"points":[point(0), point(1), point(2)]}});
+        assert_ok!(std::fs::write(&file.path, stored.to_string()));
+        let samples = flown_samples(&[(60, 28., 0., 0)]);
+        let last_fix = assert_some!(samples.last()).sample.utc;
+        let recording = StoredRecording {
+            samples,
+            stored_utc: Some(UtcInstant::from_offset_date_time(
+                time::OffsetDateTime::now_utc(),
+            )),
+        };
+        let state = StoredState {
+            recording,
+            ..Default::default()
+        };
+        let driver = Driver::spawn(state, Callbacks::default(), Duration::from_secs(60));
+        assert_ok!(driver.send(RestoreTasks(file.load())).await);
+        let app = task_app(directory.path(), &driver);
+
+        let select = json!({"taskId":TaskId::default(),"command":{"type":"select","id":2}});
+        assert_ok_eq!(invoke(&app, "change_task", select), json!(true));
+        let saved = assert_ok!(std::fs::read_to_string(&file.path));
+        let saved: serde_json::Value = assert_ok!(serde_json::from_str(&saved));
+        let expected = json!([{"points":[2],"utc":last_fix.unix_milliseconds()}]);
+        assert_eq!(saved["open"]["selections"], expected);
+        assert_eq!(json!(file.load().open.selections), expected);
+    }
+
+    #[test]
+    #[tracing_test::traced_test]
+    fn an_invalid_selection_is_left_out_and_the_others_stay() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let file = TaskFile::new(directory.path().to_owned());
+        let valid = json!({"points":[2, 3],"utc":1_000});
+        let selections = json!([valid, {"points":[2]}, {"points":["2"],"utc":1_000}]);
+        let stored = json!({"open":{"id":TaskId::default(),"selections":selections}});
+        assert_ok!(std::fs::write(&file.path, stored.to_string()));
+        let selections = json!(file.load().open.selections);
+        // An ID that is not valid does not remove the time of the selection.
+        assert_eq!(selections, json!([valid, {"points":[],"utc":1_000}]));
+        let warning = "Ignored an invalid value in tasks location=open.selections[1]";
+        assert!(logs_contain(warning));
+    }
+
     #[test]
     #[tracing_test::traced_test]
     fn an_invalid_rule_gets_its_default_and_the_points_stay() {

@@ -1,0 +1,15 @@
+---
+source: libs/updraft_engine_noise/tests/levels.rs
+expression: table
+---
+one level per second
+silence                0   0   0   0   0   0   0   0   0   0   0   0
+noise                  0   0   0   0   0   0   0   0   0   0   0   0
+engine, full power     2 445 980 984 984 984 984 984 984 984 984 984
+engine, low power      1  11 150 572 641 638 635 634 635 634 641 639
+engine, power change   2 445 980 984 984 984 979 983 984 984 984 984
+engine, very quiet     0   0   0   0   0   0   0   0   0   0   0   0
+vario, zero            0   1   1   1   1   1   1   1   1   1   1   1
+vario, climb           0   1   1   1   1   1   1   1   1   1   1   1
+turbine                1  82 583 619 619 619 620 620 620 620 620 620
+electronics            1  79  51  41  36  33  30  28  25  23  21  19

@@ -401,7 +401,7 @@ of a zone and the values of this type:
 | Type | Values |
 | --- | --- |
 | Cylinder | Radius |
-| Line | Complete length. The page also shows the length to each side. |
+| Line | Complete length. The page also shows the length to each side. A line is only for the start and the finish. |
 | Keyhole | Outer limit (yes or no), radius, and radius of the inner cylinder |
 | Sector | Radius, angle, and direction. It is only for an area of an AAT. |
 | Custom | Outer limit, outer radius, outer angle, inner radius, inner angle, and direction |

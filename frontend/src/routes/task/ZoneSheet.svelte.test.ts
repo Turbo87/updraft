@@ -84,7 +84,7 @@ it('starts each type with a usual zone and keeps the values in "Custom"', async 
 
   await expect.element(heading).toHaveTextContent('Marburg Schönstadt');
   await expect.element(page.getByText('10 km Keyhole')).toBeVisible();
-  expect(types()).toEqual(['cylinder', 'line', 'keyhole', 'custom']);
+  expect(types()).toEqual(['cylinder', 'keyhole', 'custom']);
   await expect.element(radio('Keyhole')).toBeChecked();
   expect(fields()).toEqual([
     ['Radius', '10'],
@@ -96,11 +96,8 @@ it('starts each type with a usual zone and keeps the values in "Custom"', async 
   await expect.element(page.getByText('Cylinder 500 m')).toBeVisible();
   expect(fields()).toEqual([['Radius', '0.5']]);
 
-  await select('Line');
-  expect(ownZone()).toEqual(zoneFixture({ line: true }));
-  expect(fields()).toEqual([['Length', '1']]);
-  await expect.element(page.getByText('500 m to each side')).toBeVisible();
-
+  await select('Keyhole');
+  expect(ownZone()).toEqual(DAEC_KEYHOLE);
   await select('Custom');
   expect(ownZone()).toEqual(DAEC_KEYHOLE);
   // The values are those of a keyhole, but the pilot wants to change all of them.
@@ -274,9 +271,16 @@ it('has a sector for an area of an AAT, always with an outer limit', async () =>
   await expect.element(page.getByRole('group', { name: 'Outer limit' })).not.toBeInTheDocument();
 });
 
-it('has all types for the start and the finish of an AAT', async () => {
-  await renderZone({ index: 3, ruleSet: 'aat' });
+it('has a line only for the start and the finish', async () => {
+  let { ownZone } = await renderZone({ index: 3, ruleSet: 'aat' });
   expect(types()).toEqual(['cylinder', 'line', 'keyhole', 'custom']);
+
+  await select('Line');
+  expect(ownZone()).toEqual(zoneFixture({ line: true }));
+  expect(fields()).toEqual([['Length', '1']]);
+  await expect.element(page.getByText('500 m to each side')).toBeVisible();
+  await select('Custom');
+  expect(ownZone()).toEqual(DAEC_KEYHOLE);
 });
 
 it('brings back the zone of the rules', async () => {

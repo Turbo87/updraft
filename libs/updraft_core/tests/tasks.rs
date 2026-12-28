@@ -1645,3 +1645,104 @@ fn a_reached_area_stays_the_target_only_while_it_is_one() {
         assert_eq!(task(&mut core).target, target, "{ids:?}");
     }
 }
+
+/// Flies through the given latitudes and longitudes with one fix each second, and returns the number of
+/// reached points and the next point after each fix. The first fix is at `second`.
+fn fly_each_second(
+    core: &mut Core,
+    second: u64,
+    track: &[(f64, f64)],
+) -> Vec<(usize, Option<u32>)> {
+    let fixes = (second..).zip(track);
+    let states = fixes.map(|(second, &(latitude, longitude))| {
+        position_fix(core, latitude, longitude, 1000 * second);
+        let task = task(core);
+        (task.progress.reached, task.target)
+    });
+    states.collect()
+}
+
+#[test]
+fn a_single_wrong_position_reaches_points() {
+    let mut core = zone_route(RuleSet::Racing, &RIGHT_ANGLE);
+    // The second fix and the fifth fix are at the turnpoint. The glider crosses the start line after the
+    // third fix.
+    let track = [
+        (0., -0.002),
+        (0., 1.),
+        (0., -0.001),
+        (0., 0.001),
+        (0., 1.),
+        (0., 0.002),
+    ];
+    assert_eq!(
+        fly_each_second(&mut core, 1000, &track),
+        [
+            (0, Some(0)),
+            (2, Some(2)),
+            (2, Some(2)),
+            (2, Some(2)),
+            (2, Some(2)),
+            (2, Some(2)),
+        ]
+    );
+
+    let mut core = zone_route(RuleSet::Racing, &RIGHT_ANGLE);
+    fly(&mut core, 0, &[(0., -0.001), (0., 0.001), (0., 1.)]);
+    // The first fix is at the finish.
+    assert_eq!(
+        fly_each_second(&mut core, 2001, &[(1., 1.), (0.001, 1.)]),
+        [(3, None), (3, None)]
+    );
+    assert_none!(navigation_target(&mut core));
+}
+
+#[test]
+fn a_confirmed_position_jump_counts_at_once() {
+    let mut core = route_through(&[(0., 0.), (0., 1.)]);
+    // The finish cylinder starts at 0.9955°.
+    let track = [
+        (0., 0.),
+        (0., 0.006),
+        (0., 0.98),
+        (0., 0.99),
+        (0., 1.),
+        (0., 1.01),
+    ];
+    assert_eq!(
+        fly_each_second(&mut core, 1, &track),
+        [
+            (0, Some(0)),
+            (1, Some(1)),
+            (1, Some(1)),
+            (1, Some(1)),
+            (2, None),
+            (2, None),
+        ]
+    );
+    assert_eq!(task(&mut core).progress.finish, time(4551));
+    assert_none!(navigation_target(&mut core));
+}
+
+#[test]
+fn the_track_over_a_confirmed_position_jump_counts() {
+    // The first fix is 111 km in front of the start line, and the other ones are behind it.
+    let mut core = zone_route(RuleSet::Racing, &RIGHT_ANGLE);
+    let track = [
+        (0., -1.),
+        (0., 0.001),
+        (0., 0.002),
+        (0., 0.003),
+        (0., 0.004),
+        (0., 0.005),
+    ];
+    let states = fly_each_second(&mut core, 1, &track);
+    assert_eq!(states[0], (0, Some(0)));
+    assert_eq!(states[1..], [(1, Some(1)); 5]);
+
+    // An edit derives the progress again.
+    let mut points = points(&mut core, &[0, 1, 2]);
+    points[2].target = waypoint_at(1., 0.9);
+    change(&mut core, edit(points));
+    assert_eq!(task(&mut core).progress.reached, 1);
+}

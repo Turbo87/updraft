@@ -42,6 +42,8 @@
     taskPoints?: TaskPoint[];
     /** The zones of the rule set by the role of a point. */
     taskZones?: RuleSetZones;
+    /** The ID of the next point of the task, or `null` without one. */
+    nextTaskPointId?: number | null;
     taskId: TaskId;
     taskSaveFailed?: boolean;
     /** The start that the pilot can accept or ignore. */
@@ -81,6 +83,7 @@
   let {
     taskPoints,
     taskZones,
+    nextTaskPointId,
     taskId,
     taskSaveFailed = false,
     detectedStart = null,
@@ -167,6 +170,7 @@
       <Map
         {taskPoints}
         {taskZones}
+        {nextTaskPointId}
         showTaskLabels={taskEditorOpen}
         {navigation}
         {client}

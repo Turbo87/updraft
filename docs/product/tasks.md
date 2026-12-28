@@ -95,6 +95,10 @@ outlines use the WGS84 ellipsoid. While the [details](#points) of a point are op
 line, and a cylinder and a keyhole have a stronger fill. In a closed task, this tells the start line and the
 finish cylinder apart.
 
+Outside of the task editor, the zone of the [next point](#navigation-target) has the thicker line, but the light
+fill. The map thus stays readable in a large zone. This also applies while the pilot flies to another target.
+Without a next point, for example after the finish, no zone has a thicker line.
+
 A sector without an outer limit, such as the Open Keyhole, fades out over 10 km beyond its cylinder. It has
 no outer line, because the zone does not end there. On a map that shows a task of several hundred
 kilometers, the circles of the points cover the sectors until the pilot zooms in.

@@ -25,12 +25,22 @@ const FADE_LENGTH = 10_000;
 /** The number of bands of a fade. With fewer bands, their edges are visible in the zone of a selected point. */
 const FADE_BANDS = 24;
 
+/** The points whose zones stand out on the map. */
+type ZoneMarks = {
+  /** The ID of the point with the open details, or `null` without such a point. */
+  selectedId: number | null;
+  /** The ID of the next point, or `null` when its zone does not stand out. */
+  nextId: number | null;
+};
+
 /** A part of a zone on the map. */
 type ZoneFeature = Feature<
   LineString | MultiLineString | Polygon,
   {
     /** Whether the zone belongs to the point with the open details. */
     selected: boolean;
+    /** Whether the zone belongs to the next point. */
+    next: boolean;
     /** Whether a polygon has a line at its edge. */
     outlined: boolean;
     /** The part of the normal opacity, from 0 to 1. */
@@ -75,23 +85,23 @@ export function zoneAxis(
 }
 
 /**
- * Returns the zone of each task point. `zones` are those of the rule set, and `selectedId` is the ID of
- * the point with the open details.
+ * Returns the zone of each task point. `zones` are those of the rule set.
  *
  * Without a direction, a line has no feature, and another zone has only its full circles.
  */
 export function zoneFeatures(
   points: TaskPoint[],
   zones: RuleSetZones,
-  selectedId: number | null,
+  { selectedId, nextId }: ZoneMarks,
 ): FeatureCollection<ZoneFeature['geometry'], ZoneFeature['properties']> {
   let features = routeCoordinates(points).flatMap((center, index): ZoneFeature[] => {
     let zone = zoneOf(points[index], index, points.length, zones);
     let axis = zoneAxis(points, index, zone);
-    let selected = points[index].id === selectedId;
-    if (zone.r1Meters === null && axis !== null) return fadingSector(zone, center, axis, selected);
+    let { id } = points[index];
+    let marks = { selected: id === selectedId, next: id === nextId };
+    if (zone.r1Meters === null && axis !== null) return fadingSector(zone, center, axis, marks);
     let geometry = zoneOutline(zone, center, axis);
-    let properties = { selected, outlined: true, opacity: 1 };
+    let properties = { ...marks, outlined: true, opacity: 1 };
     return geometry ? [{ type: 'Feature', geometry, properties }] : [];
   });
   return { type: 'FeatureCollection', features };
@@ -157,7 +167,7 @@ function fadingSector(
   zone: Zone,
   center: Position,
   axis: number,
-  selected: boolean,
+  marks: Pick<ZoneFeature['properties'], 'selected' | 'next'>,
 ): ZoneFeature[] {
   let { a1Degrees: a1, r2Meters: r2 } = zone;
   let inner = innerEdge(zone, center, axis);
@@ -171,14 +181,14 @@ function fadingSector(
       [near[0], far[0]],
       [near.at(-1)!, far.at(-1)!],
     ];
-    let properties = { selected, outlined: false, opacity: 1 - index / FADE_BANDS };
+    let properties = { ...marks, outlined: false, opacity: 1 - index / FADE_BANDS };
     return [
       { type: 'Feature', geometry: band, properties },
       { type: 'Feature', geometry: { type: 'MultiLineString', coordinates: sides }, properties },
     ];
   });
   if (r2 === 0) return bands;
-  let properties = { selected, outlined: false, opacity: 1 };
+  let properties = { ...marks, outlined: false, opacity: 1 };
   let geometry = { type: 'LineString' as const, coordinates: inner };
   return [{ type: 'Feature', geometry, properties }, ...bands];
 }

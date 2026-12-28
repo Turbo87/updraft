@@ -82,9 +82,11 @@
   type Props = {
     taskPoints?: TaskPoint[];
     taskZones?: RuleSetZones;
+    /** The ID of the next point, or `null` without one. Its zone has a thicker line. */
+    nextTaskPointId?: number | null;
     /**
      * Shows the roles and the names of the task points, and the lengths of the legs. Hides the distance
-     * circles.
+     * circles and the mark of the next zone.
      */
     showTaskLabels?: boolean;
     navigation?: NavigationState | null;
@@ -116,6 +118,7 @@
   let {
     taskPoints = [],
     taskZones,
+    nextTaskPointId = null,
     showTaskLabels = false,
     navigation = null,
     client,
@@ -393,6 +396,7 @@
             points={taskPoints}
             zones={taskZones}
             selectedId={mapState.selectedPointId}
+            nextId={showTaskLabels ? null : nextTaskPointId}
             previewedId={mapState.previewedPointId}
             beforeId={NAVIGATION_ANCHOR}
           />

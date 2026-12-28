@@ -105,6 +105,7 @@
     detectedStart={navigation.detectedStart}
     taskPoints={taskEditor.points}
     taskZones={navigation.task.zones}
+    nextTaskPointId={navigation.task.target}
     navigation={navigation.current}
     pins={navigation.pins}
     {client}

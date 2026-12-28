@@ -1,4 +1,4 @@
-import type { Position } from 'geojson';
+import type { FeatureCollection, Position } from 'geojson';
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import type { UpdraftClient } from '#lib/client/index.js';
 import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
@@ -2098,7 +2098,24 @@ it('draws the zones of the task', async () => {
   await view.rerender({ taskPoints, taskZones: RACING_ZONES });
 
   let source = await vi.waitUntil(() => map.getSource<GeoJSONSource>('task-zones'));
-  expect(await source.getData()).toEqual(zoneFeatures(taskPoints, RACING_ZONES, null));
+  let marks = { selectedId: null, nextId: null };
+  expect(await source.getData()).toEqual(zoneFeatures(taskPoints, RACING_ZONES, marks));
+});
+
+it('marks the zone of the next point outside of the task editor', async () => {
+  let { map, view } = await renderLoadedMap();
+  let { target } = waypointNavigation('Aachen');
+  let taskPoints = [0, 1, 2].map((id) => ({ id, target: { ...target, latitudeDegrees: 50 + id } }));
+  await view.rerender({ taskPoints, taskZones: RACING_ZONES, nextTaskPointId: 1 });
+  let source = await vi.waitUntil(() => map.getSource<GeoJSONSource>('task-zones'));
+  let marked = async () => {
+    let { features } = (await source.getData()) as FeatureCollection;
+    return features.map(({ properties }) => properties!.next);
+  };
+  await vi.waitFor(async () => expect(await marked()).toEqual([false, true, false]));
+
+  await view.rerender({ showTaskLabels: true });
+  await vi.waitFor(async () => expect(await marked()).toEqual([false, false, false]));
 });
 
 it('reports the visible area only in normal mode', async () => {

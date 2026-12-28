@@ -42,6 +42,6 @@ a2Degrees: number,
 a12Degrees: number, 
 /**
  * Whether the zone is a line through the point, at a right angle to the center line. A line
- * ignores A1, R2, and A2.
+ * ignores A1, R2, and A2. Only the start and the finish can have one.
  */
 line: boolean, };

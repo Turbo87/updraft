@@ -3,8 +3,8 @@ import type { Zone } from '#lib/protocol/generated/Zone.js';
 import { isCylinder, isKeyhole } from './zones.js';
 
 /**
- * The type of a zone on the page that edits it. A sector is only for an area of an AAT. A custom zone can
- * have all valid values.
+ * The type of a zone on the page that edits it. A line is only for the start and the finish, and a sector
+ * only for an area of an AAT. A custom zone can have all valid values.
  */
 export type ZoneType = 'cylinder' | 'line' | 'keyhole' | 'sector' | 'custom';
 
@@ -56,7 +56,7 @@ export function zoneOfType(
   if (type === 'custom') return zone.line ? KEYHOLE : zone;
   if (zoneType(zone, { isArea }) === type) return zone;
   if (isArea) {
-    let radius = (!zone.line && zone.r1Meters) || AREA_RADIUS;
+    let radius = zone.r1Meters ?? AREA_RADIUS;
     return { ...CYLINDER, r1Meters: radius, a1Degrees: type === 'sector' ? 45 : 180 };
   }
   if (zoneType(ruleZone, { isArea }) === type) return ruleZone;

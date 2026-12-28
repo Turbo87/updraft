@@ -107,12 +107,10 @@ is open.
   const type = $derived(isCustom && !zone.line ? 'custom' : zoneType(zone, { isArea }));
   const types = $derived<{ value: ZoneType; label: string }[]>([
     { value: 'cylinder', label: m.task_zone_cylinder() },
-    ...(isArea
-      ? [{ value: 'sector' as const, label: m.task_zone_sector() }]
-      : [
-          { value: 'line' as const, label: m.task_zone_line() },
-          { value: 'keyhole' as const, label: m.task_zone_keyhole() },
-        ]),
+    ...(role === 'turnpoint' ? [] : [{ value: 'line' as const, label: m.task_zone_line() }]),
+    isArea
+      ? { value: 'sector', label: m.task_zone_sector() }
+      : { value: 'keyhole', label: m.task_zone_keyhole() },
     { value: 'custom', label: m.task_zone_custom() },
   ]);
   const outerLimits = $derived([

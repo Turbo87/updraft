@@ -219,7 +219,7 @@ the live flight computer, which always runs.
 _Avoid_: live mode
 
 **Observation zone**:
-the area at a task point that the glider must reach or cross, such as a line, a cylinder, or a keyhole. Also called zone.
+the area at a task point that the glider must reach or cross, such as a line, a cylinder, or a keyhole. Only the start and the finish can have a line. Also called zone.
 
 **OGN**:
 Open Glider Network, crowd-sourced ground-station network for glider position tracking via FLARM. It is one of the sources of WeGlide Live.

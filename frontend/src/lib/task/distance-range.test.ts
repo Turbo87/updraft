@@ -125,11 +125,10 @@ describe('distanceRange()', () => {
     }
   });
 
-  it('counts only the center of an area without an outer limit and of a line', () => {
+  it('counts only the center of an area without an outer limit', () => {
     expect(outAndReturn({ r1Meters: null, a1Degrees: 45, r2Meters: 500, a2Degrees: 180 })).toEqual([
       200, 200,
     ]);
-    expect(outAndReturn({ r1Meters: 10_000, line: true })).toEqual([200, 200]);
   });
 
   it('is the total distance without an area', () => {

@@ -779,6 +779,44 @@ fn a_new_order_keeps_the_zones_of_the_points() {
     assert_eq!(task(&mut core).route.points, points);
 }
 
+/// Returns the points of [`route()`], each with a line as its own zone.
+fn points_with_lines() -> Vec<TaskPoint> {
+    let mut points = points(&mut route(), &[0, 1, 2]);
+    for point in &mut points {
+        point.zone = Some(RuleSet::Racing.zones().start);
+    }
+    points
+}
+
+#[test]
+fn an_edit_can_have_a_line_only_at_the_start_and_the_finish() {
+    let mut core = route();
+    let mut points = points_with_lines();
+    let before = task(&mut core);
+    let command = ChangeTask::new(TaskId::default(), edit(points.clone()));
+    assert_err!(core.apply(command, Timestamp::default()).response);
+    assert_eq!(task(&mut core), before);
+
+    points[1].zone = None;
+    change(&mut core, edit(points.clone()));
+    assert_eq!(task(&mut core).route.points, points);
+}
+
+#[test]
+fn a_stored_line_stays_only_at_the_start_and_the_finish() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let mut points = points_with_lines();
+    // Without this invalid point, the point after it is the start.
+    let invalid = TaskPoint::new(3, NavigationTarget::Task);
+    let route = Task {
+        points: [vec![invalid], points.clone()].concat(),
+        ..Default::default()
+    };
+    restore(&mut core, route);
+    points[1].zone = None;
+    assert_eq!(task(&mut core).route.points, points);
+}
+
 #[test]
 fn restoring_a_route_targets_its_start() {
     let route = task(&mut route()).route;

@@ -11,36 +11,25 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import app.tauri.plugin.Invoke
 
 /** The microphone can stop independently of the navigation service. */
 class MicrophoneService : Service() {
-    private var running: Capture? = null
-
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val capture = current
-        if (capture == null || intent == null) {
+        val start = pendingStart
+        pendingStart = null
+        if (start == null || intent == null) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
         try {
             promote()
-            running = capture
-            capture.thread = Thread({
-                val result = capture.recording.record()
-                // A stop command can arrive before Rust receives the final event.
-                lastResult = result
-                current = null
-                stopSelf(startId)
-                capture.args.events.sendObject(result)
-            }, "updraft-microphone").apply { start() }
-            capture.start.resolve()
+            microphone?.add(start.listener)
+            start.onStarted(null)
         } catch (error: Exception) {
-            current = null
             stopSelf(startId)
-            capture.start.reject("Could not start microphone service", error)
+            start.onStarted(error)
         }
         return START_NOT_STICKY
     }
@@ -63,80 +52,42 @@ class MicrophoneService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        SessionService.onAppRemoved(applicationContext, isForeground = running != null)
+        SessionService.onAppRemoved(applicationContext, isForeground = microphone?.isRunning == true)
     }
 
     override fun onDestroy() {
-        running?.recording?.apply {
-            interrupted = true
-            stopping = true
-        }
+        microphone?.interrupt()
         super.onDestroy()
     }
 
-    private class Capture(context: Context, val args: StartAudioArgs, val start: Invoke) {
-        val recording = MicrophoneRecording(context, args)
-        var thread: Thread? = null
-
-        fun stop(onComplete: (timedOut: Boolean) -> Unit) {
-            recording.stopping = true
-            val worker = thread
-            Thread({
-                worker?.join(1500)
-                onComplete(worker?.isAlive == true)
-            }, "updraft-stop-microphone").start()
-        }
-    }
+    private class PendingStart(val listener: MicrophoneListener, val onStarted: (Exception?) -> Unit)
 
     companion object {
-        @Volatile private var current: Capture? = null
-        private var lastResult: Map<String, Any?>? = null
+        @Volatile private var microphone: Microphone? = null
+        @Volatile private var pendingStart: PendingStart? = null
 
-        /** The recorder serializes starts and waits for each stop before it opens a new file. */
-        internal fun start(context: Context, args: StartAudioArgs, invoke: Invoke) {
-            if (!context.hasMicrophoneAccess()) {
-                invoke.resolveObject(MicrophoneRecording(context, args).event("permission"))
-                return
-            }
-            if (current != null) {
-                invoke.reject("A microphone recording is still open")
-                return
-            }
-            lastResult = null
-            current = Capture(context, args, invoke)
+        /** Calls [onStarted] with null when [listener] gets the sound, or with the reason why not. */
+        internal fun start(
+            context: Context,
+            listener: MicrophoneListener,
+            onStarted: (Exception?) -> Unit
+        ) {
+            microphone = microphone ?: Microphone { PhoneMicrophone(context) }
+            pendingStart = PendingStart(listener, onStarted)
             try {
-                val service = Intent(context, MicrophoneService::class.java)
-                ContextCompat.startForegroundService(context, service)
+                ContextCompat.startForegroundService(context, Intent(context, MicrophoneService::class.java))
             } catch (error: Exception) {
-                current = null
-                invoke.reject("Could not start microphone service", error)
+                pendingStart = null
+                onStarted(error)
             }
         }
 
-        /** The notification can request shutdown after Android destroys the activity. */
-        internal fun stopForQuit(onStopped: () -> Unit) {
-            val capture = current
-            if (capture == null) {
-                onStopped()
-                return
-            }
-            capture.stop { onStopped() }
+        internal fun stopListener(listener: MicrophoneListener) {
+            microphone?.stop(listener)
         }
 
-        internal fun stop(invoke: Invoke) {
-            val capture = current
-            if (capture == null) {
-                val result = lastResult
-                if (result == null) invoke.resolve() else invoke.resolveObject(result)
-                return
-            }
-            capture.stop { timedOut ->
-                if (timedOut) {
-                    invoke.reject("The microphone did not stop in time")
-                } else {
-                    invoke.resolveObject(checkNotNull(lastResult))
-                }
-            }
+        internal fun stop(context: Context) {
+            context.stopService(Intent(context, MicrophoneService::class.java))
         }
     }
 }

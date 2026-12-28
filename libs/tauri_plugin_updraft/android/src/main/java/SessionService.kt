@@ -59,7 +59,7 @@ internal fun endsWithTask(isForeground: Boolean, fixes: Channel?): Boolean =
 internal fun requestQuit(
     quitRequests: Channel?,
     quit: () -> Unit,
-    stopAudio: (() -> Unit) -> Unit = MicrophoneService::stopForQuit,
+    stopAudio: (() -> Unit) -> Unit = MicrophoneRecordings::stopForQuit,
     scheduleFallback: (() -> Unit) -> Unit
 ) {
     if (quitRequests != null) scheduleFallback(quit)

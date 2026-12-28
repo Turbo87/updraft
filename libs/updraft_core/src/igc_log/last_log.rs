@@ -115,8 +115,12 @@ mod tests {
     }
 
     fn fixes() -> [LogFix; 4] {
+        let with_engine = LogFix {
+            engine_noise_level: Some(62),
+            ..fix(0, None, Some(-20.))
+        };
         [
-            fix(0, None, Some(-20.)),
+            with_engine,
             fix(1, Some(200.), None).with_accuracy(Length::from_meters(5.)),
             fix(3, Some(210.), Some(100.)),
             fix(600, Some(-430.), Some(110.)),

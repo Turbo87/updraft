@@ -8,8 +8,8 @@ use crate::flight_state::FlightStateDetection;
 use crate::ownship::{Selected, Timed};
 use crate::time::Timestamp;
 use crate::{
-    FlightStateStatus, InternalGps, Locale, PressureSample, Sample, SourceId, StoredSample, Task,
-    UtcInstant,
+    EngineNoiseSample, FlightStateStatus, InternalGps, Locale, PressureSample, Sample, SourceId,
+    StoredSample, Task, UtcInstant,
 };
 use file::{LogFix, comment, declaration, time_of_day, unix_seconds};
 use held_fix::{HOLD_TIME, HeldFix, HeldFixes, MeasuredAltitude};
@@ -57,9 +57,12 @@ const SATELLITES_INTERVAL: i64 = 5 * 60;
 const FIX_INTERVAL: Duration = Duration::from_secs(1);
 /// GNSS counts as lost when the next fix is later than this.
 const MAX_FIX_DELAY: Duration = Duration::from_millis(500);
-/// The time that a pressure altitude stays available after its arrival. It is longer than the delay of
-/// an internal fix, and than the time that a record without a fix waits for a late fix.
-const PRESSURE_ALTITUDE_AGE: Duration = Duration::from_secs(5);
+/// The time that a pressure altitude and an engine noise level stay available after their arrival. It
+/// is longer than the delay of an internal fix, and than the time that a record without a fix waits
+/// for a late fix.
+const SENSOR_VALUE_AGE: Duration = Duration::from_secs(5);
+/// The longest time between the measurement of a record and the measurement of its engine noise level.
+const MAX_ENGINE_NOISE_OFFSET: Duration = Duration::from_secs(1);
 
 /// A change of the IGC files that the shell stores.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -86,8 +89,10 @@ pub struct IgcLogger {
     /// air.
     task: Task,
     held: HeldFixes,
-    /// The pressure altitudes of the last [`PRESSURE_ALTITUDE_AGE`].
+    /// The pressure altitudes of the last [`SENSOR_VALUE_AGE`].
     pressure_altitudes: VecDeque<MeasuredAltitude>,
+    /// The engine noise levels of the last [`SENSOR_VALUE_AGE`].
+    engine_noise: VecDeque<Timed<EngineNoiseSample>>,
     /// The time when the next fix should arrive. While GNSS is lost, this is the time of the next
     /// record without a fix.
     next_fix_due: Timestamp,
@@ -138,6 +143,7 @@ impl IgcLogger {
             task: Task::default(),
             held: HeldFixes::default(),
             pressure_altitudes: VecDeque::new(),
+            engine_noise: VecDeque::new(),
             next_fix_due: Timestamp::default(),
             next_measurement: Duration::ZERO,
             last: None,
@@ -233,6 +239,12 @@ impl IgcLogger {
         }
     }
 
+    /// Adds engine noise levels from the internal microphone.
+    pub fn observe_engine_noise(&mut self, samples: &[EngineNoiseSample], at: Timestamp) {
+        let samples = samples.iter().map(|sample| Timed::new(*sample, at));
+        self.engine_noise.extend(samples);
+    }
+
     /// Whether the files have the fixes of the sources that navigation selects.
     pub fn uses_navigation_sources(&self) -> bool {
         self.recorder.source == IgcSource::Navigation
@@ -285,8 +297,10 @@ impl IgcLogger {
             }
         }
         let age = |it: &MeasuredAltitude| at.saturating_since(it.altitude.ingested_at);
-        let is_old = |it: &mut MeasuredAltitude| age(it) > PRESSURE_ALTITUDE_AGE;
+        let is_old = |it: &mut MeasuredAltitude| age(it) > SENSOR_VALUE_AGE;
         while self.pressure_altitudes.pop_front_if(is_old).is_some() {}
+        let is_old = |it: &mut Timed<_>| at.saturating_since(it.ingested_at) > SENSOR_VALUE_AGE;
+        while self.engine_noise.pop_front_if(is_old).is_some() {}
         std::mem::take(&mut self.writes)
     }
 
@@ -381,7 +395,9 @@ impl IgcLogger {
 
         let pressure_altitude = self.pressure_altitude_at(measured_at);
         let record = pressure_altitude.and_then(|it| last.value.gnss_lost(utc, it));
-        if let Some(record) = record.filter(|it| self.is_next(it) && self.end_at(utc).is_none()) {
+        let is_due = |it: &LogFix| self.is_next(it) && self.end_at(utc).is_none();
+        if let Some(mut record) = record.filter(is_due) {
+            record.engine_noise_level = self.engine_noise_level_at(measured_at);
             self.record(record);
         }
         true
@@ -402,6 +418,15 @@ impl IgcLogger {
         nearest.map(|it| it.altitude)
     }
 
+    /// Returns the engine noise level that was measured nearest to `time`.
+    fn engine_noise_level_at(&self, time: Duration) -> Option<u16> {
+        let offset = |it: &EngineNoiseSample| it.measured_at.abs_diff(time);
+        let samples = self.engine_noise.iter().map(|it| it.value);
+        let nearest = samples.min_by_key(offset);
+        let nearest = nearest.filter(|it| offset(it) <= MAX_ENGINE_NOISE_OFFSET);
+        nearest.map(|it| it.level)
+    }
+
     /// Returns the values of a held fix, or `None` when it is not a fix of the selected source.
     fn complete(&self, held: &HeldFix) -> Option<Timed<LogFix>> {
         let is_known = self.open_file.is_some() && !self.is_restored;
@@ -410,9 +435,10 @@ impl IgcLogger {
     }
 
     fn release(&mut self, held: &HeldFix) {
-        let Some(fix) = self.complete(held) else {
+        let Some(mut fix) = self.complete(held) else {
             return;
         };
+        fix.value.engine_noise_level = self.engine_noise_level_at(held.measured_at);
         // GNSS works, also when the time of this fix is wrong.
         self.next_fix_due = held.arrived_at.saturating_add(FIX_INTERVAL);
         self.next_measurement = held.measured_at.saturating_add(FIX_INTERVAL);

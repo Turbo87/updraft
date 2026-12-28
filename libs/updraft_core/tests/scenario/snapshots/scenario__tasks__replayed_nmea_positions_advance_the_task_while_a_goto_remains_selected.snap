@@ -5,33 +5,43 @@ expression: progress
 [
   {
     "progress": {
-      "finish": null,
-      "reached": 1,
-      "start": {
-        "unixMilliseconds": 1789905601749
-      }
+      "reached": [
+        {
+          "unixMilliseconds": 1789905601749
+        },
+        null,
+        null
+      ]
     },
     "target": 1
   },
   {
     "progress": {
-      "finish": null,
-      "reached": 2,
-      "start": {
-        "unixMilliseconds": 1789905601749
-      }
+      "reached": [
+        {
+          "unixMilliseconds": 1789905601749
+        },
+        {
+          "unixMilliseconds": 1789905603126
+        },
+        null
+      ]
     },
     "target": 2
   },
   {
     "progress": {
-      "finish": {
-        "unixMilliseconds": 1789905604679
-      },
-      "reached": 3,
-      "start": {
-        "unixMilliseconds": 1789905601749
-      }
+      "reached": [
+        {
+          "unixMilliseconds": 1789905601749
+        },
+        {
+          "unixMilliseconds": 1789905603126
+        },
+        {
+          "unixMilliseconds": 1789905604679
+        }
+      ]
     },
     "target": null
   }

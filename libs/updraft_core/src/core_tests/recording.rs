@@ -2,8 +2,8 @@ use super::super::*;
 use super::support::*;
 use crate::{
     ContinueFlight, FlightBoundaryQuestion, NavigationTarget, RestoreRecording, RestoreTasks,
-    Sample, StartNewFlight, StoredSample, Task, TaskCommand, TaskPoint, TaskRules, TaskTime, Tasks,
-    Velocity,
+    RuleSet, Sample, StartNewFlight, StoredSample, Task, TaskCommand, TaskPoint, TaskRules,
+    TaskTime, Tasks, Velocity,
 };
 use claims::{assert_none, assert_some, assert_some_eq};
 use updraft_geo::LatLon;
@@ -311,7 +311,7 @@ fn new_flight_resets_task_progress() {
     let started = core.task.snapshot();
     assert_some_eq!(started.target, 1);
     assert_some_eq!(
-        started.progress.start,
+        started.progress.reached[0],
         TaskTime {
             unix_milliseconds: UTC + 500
         }
@@ -489,42 +489,95 @@ fn position_errors_give_the_same_task_live_after_a_restart_and_after_an_edit() {
         let task = core.task.snapshot();
         (task.target, task.progress)
     };
-    // Returns the state after each fix.
-    let fly = |core: &mut Core, fixes: &[(i64, f64)]| {
-        let states = fixes.iter().map(|&(second, latitude_degrees)| {
+    // Flies through the fixes from `first` on, and selects a point after one of them. Returns the state after
+    // each fix.
+    let fly = |core: &mut Core, first: usize, selection: Option<(usize, u32)>| {
+        let states = (first..track.len()).map(|index| {
+            let (second, latitude_degrees) = track[index];
             let fix = utc_fix(UTC + second * 1_000, latitude_degrees);
             core.apply(fix, at(second as u64 * 1_000));
+            if let Some((_, id)) = selection.filter(|(after, _)| *after == index) {
+                change_task(core, TaskCommand::Select { id }, at(0));
+            }
             state(core)
         });
         states.collect::<Vec<_>>()
     };
     let route = [("Start", 50.0), ("TP1", 50.1), ("Finish", 50.2)];
+    let last = track.len() - 1;
 
-    let mut live = Core::new(SettingsSnapshot::default());
-    restore_route(&mut live, &route);
-    let live = fly(&mut live, &track);
-    assert_some!(live[track.len() - 1].1.finish);
-
-    for count in 1..=track.len() {
-        let stored_utc = samples[count - 1].sample.utc;
-        let restore = RestoreRecording {
-            samples: samples[..count].into(),
-            stored_utc: Some(stored_utc),
-            utc: stored_utc,
+    let selections = (0..track.len()).flat_map(|index| [0, 1, 2].map(|id| (index, id)));
+    let selections = selections.map(Some).chain([None]);
+    let cases = selections.flat_map(|it| [(RuleSet::Racing, it), (RuleSet::Aat, it)]);
+    for (rule_set, selection) in cases {
+        let mut live = Core::new(SettingsSnapshot::default());
+        restore_route(&mut live, &route);
+        let points = live.task.route().points.clone();
+        let rules = TaskRules {
+            rule_set,
+            ..Default::default()
         };
-        let mut core = Core::new(SettingsSnapshot::default());
-        core.apply(restore, at(0));
-        restore_route(&mut core, &route);
-        assert_eq!(state(&core), live[count - 1], "restart after {count} fixes");
-        assert_eq!(fly(&mut core, &track[count..]), live[count..]);
+        change_task(&mut live, TaskCommand::Edit { points, rules }, at(0));
+        let states = fly(&mut live, 0, selection);
+        if selection.is_none() && rule_set == RuleSet::Racing {
+            assert_some!(states[last].1.reached[2]);
+        }
 
-        // A new name of a point derives the progress again.
-        let mut points = core.task.route().points.clone();
-        points[1].target = waypoint("Renamed", 50.1);
-        let rules = TaskRules::default();
-        change_task(&mut core, TaskCommand::Edit { points, rules }, at(0));
-        assert_eq!(state(&core), live[track.len() - 1]);
+        for index in selection.map_or(0, |(index, _)| index)..track.len() {
+            let mut core = restart(&live, &samples[..=index]);
+            let case = format!("{rule_set:?}, selection {selection:?}, restart after {index}");
+            assert_eq!(state(&core), states[index], "{case}");
+            assert_eq!(
+                fly(&mut core, index + 1, None),
+                states[index + 1..],
+                "{case}"
+            );
+
+            // A new name of a point derives the progress again.
+            let mut points = core.task.route().points.clone();
+            points[1].target = waypoint("Renamed", 50.1);
+            change_task(&mut core, TaskCommand::Edit { points, rules }, at(0));
+            assert_eq!(state(&core), states[last], "{case}");
+        }
     }
+}
+
+/// Returns the core after a restart of the app that restores these samples and the tasks of `core`.
+fn restart(core: &Core, samples: &[StoredSample]) -> Core {
+    let stored_utc = samples.last().map(|it| it.sample.utc);
+    let mut restarted = Core::new(SettingsSnapshot::default());
+    let recording = RestoreRecording {
+        samples: samples.into(),
+        stored_utc,
+        utc: assert_some!(stored_utc),
+    };
+    restarted.apply(recording, at(0));
+    restarted.apply(RestoreTasks(core.task.tasks()), at(0));
+    restarted
+}
+
+#[test]
+fn a_restart_keeps_the_selected_point() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let route = [
+        ("Start", 50.0),
+        ("TP1", 50.1),
+        ("TP2", 50.2),
+        ("Finish", 50.3),
+    ];
+    restore_route(&mut core, &route);
+    let track = [(0, 49.995), (1_000, 50.005)];
+    let samples = track.map(|(offset, latitude)| restored_sample(UTC + offset, latitude));
+    for (offset, latitude) in track {
+        core.apply(utc_fix(UTC + offset, latitude), at(offset as u64));
+    }
+    change_task(&mut core, TaskCommand::Select { id: 2 }, at(1_000));
+    let target = |samples| restart(&core, samples).task.snapshot().target;
+    assert_some_eq!(target(&samples), 2);
+    // A crash can lose the last sample.
+    assert_some_eq!(target(&samples[..1]), 2);
+    // The selection belongs to an earlier recording.
+    assert_some_eq!(target(&[restored_sample(UTC + 2_000, 49.995)]), 0);
 }
 
 /// Restores the recording before the route, in the order of the shell

@@ -3,11 +3,14 @@ use crate::{NavigationTarget, Sample, TaskPointElevation, UtcInstant};
 use updraft_geo::LatLon;
 mod name;
 mod placed_zone;
+mod progress;
 mod rules;
+mod selection;
 mod zone;
 pub use name::TaskName;
-use placed_zone::PlacedZone;
+use progress::{Course, PositionReport, Progress};
 pub use rules::{MinimumMinutes, RuleSet, TaskRules};
+pub use selection::TaskSelection;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 pub use zone::{RuleSetZones, Zone, ZoneStyle};
@@ -71,7 +74,8 @@ impl TaskPoint {
     }
 }
 
-/// A task as the pilot planned it. The task file stores only the fields of this type.
+/// A task as the pilot planned it, with the selections of the pilot in flight. The task file stores only
+/// the fields of this type.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -102,6 +106,9 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional, type = "number"))]
     pub declared_at: Option<UtcInstant>,
+    /// The selections of the next point in the present flight recording, in their order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub selections: Vec<TaskSelection>,
 }
 
 impl Task {
@@ -184,19 +191,17 @@ impl From<&Task> for OtherTask {
     }
 }
 
-/// The reached task points and the start and finish times.
+/// The reached points of a task.
 ///
-/// Progress is derived from the route and the recorded fixes. The
-/// navigation target of the task does not change it.
+/// Progress is derived from the route, the recorded fixes, and the selections of the pilot. Only the next
+/// point can be reached.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TaskProgress {
-    /// The number of reached points. Points are reached in route order.
-    #[cfg_attr(feature = "ts", ts(type = "number"))]
-    pub reached: usize,
-    pub start: Option<TaskTime>,
-    pub finish: Option<TaskTime>,
+    /// The time at which the glider reached each point, in route order. For the start, this is the time
+    /// at which the task started. `None` for a point that is not reached.
+    pub reached: Vec<Option<TaskTime>>,
 }
 
 /// The route of the task with its derived state.
@@ -229,12 +234,6 @@ pub struct TaskTime {
     pub unix_milliseconds: i64,
 }
 
-#[derive(Clone, Copy, Debug)]
-struct PositionReport {
-    position: LatLon,
-    utc: UtcInstant,
-}
-
 #[derive(Clone, Debug, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -265,10 +264,11 @@ pub struct TaskState {
     held_back: HeldBackFixes<PositionReport>,
     /// The recorded fixes of the current recording with an accepted position.
     fixes: Vec<AcceptedFix<PositionReport>>,
-    /// The zones of [`Self::route`], from the last [`Self::derive_progress()`].
-    zones: Vec<Option<PlacedZone>>,
-    progress: TaskProgress,
-    target: Option<u32>,
+    /// The UTC of the last recorded fix, which can still be held back.
+    last_fix: Option<UtcInstant>,
+    /// The values of [`Self::route`], from the last [`Self::derive_progress()`].
+    course: Course,
+    progress: Progress,
     /// The terrain at the waypoints that need it, by the ID of the point.
     ///
     /// An entry can be from an earlier place of the point or from an earlier open task, so it has the
@@ -284,8 +284,10 @@ impl TaskState {
     pub fn snapshot(&self) -> PublishedTask {
         PublishedTask {
             route: self.route.clone(),
-            target: self.target,
-            progress: self.progress.clone(),
+            target: self.target().map(|point| point.id),
+            progress: TaskProgress {
+                reached: self.progress.reached.clone(),
+            },
             zones: self.route.rules.rule_set.zones(),
             at_takeoff: self.at_takeoff.as_ref().map(|task| Box::new(task.into())),
         }
@@ -303,8 +305,8 @@ impl TaskState {
             at_takeoff,
         } = published;
         self.route == *route
-            && self.target == *target
-            && self.progress == *progress
+            && self.target().map(|point| point.id) == *target
+            && self.progress.reached == progress.reached
             && *zones == self.route.rules.rule_set.zones()
             && self.at_takeoff.as_ref() == at_takeoff.as_ref().map(|it| &it.task)
     }
@@ -326,8 +328,7 @@ impl TaskState {
     }
 
     pub fn target(&self) -> Option<&TaskPoint> {
-        let mut points = self.route.points.iter();
-        points.find(|point| Some(point.id) == self.target)
+        self.route.points.get(self.progress.next?)
     }
 
     /// Returns the elevation that a point of the route has at the same place.
@@ -370,6 +371,9 @@ impl TaskState {
 
     /// Replaces all tasks with stored ones. This leaves out invalid points, lines at turnpoints, and each
     /// other task that has no point or the ID of an earlier task.
+    ///
+    /// It also leaves out the selections from before the current recording. Call this after
+    /// [`Self::restore_recording()`].
     pub fn restore(&mut self, tasks: Tasks) {
         let Tasks {
             open,
@@ -389,13 +393,33 @@ impl TaskState {
                 self.others.push(task);
             }
         }
+        // The last fixes before a crash can be lost, so a selection can be later than the last fix.
+        let recording_start = self.fixes.first().map(|first| first.fix.utc);
+        let is_current = |utc| recording_start.is_some_and(|start| utc >= start);
+        for task in self.all_tasks_mut() {
+            task.selections
+                .retain(|selection| is_current(selection.utc));
+        }
         self.derive_progress();
     }
 
-    /// Opens another task.
+    /// Replaces the selections of the open task with those of `selections` that are not later than the last
+    /// fix.
+    pub fn restore_selections(&mut self, mut selections: Vec<TaskSelection>) {
+        selections.retain(|selection| Some(selection.utc) <= self.last_fix);
+        self.route.selections = selections;
+        self.derive_progress();
+    }
+
+    fn all_tasks_mut(&mut self) -> impl Iterator<Item = &mut Task> {
+        let open = std::iter::once(&mut self.route);
+        let closed = self.others.iter_mut().chain(&mut self.removed);
+        open.chain(closed).chain(&mut self.at_takeoff)
+    }
+
+    /// Opens another task. It continues with its own selections.
     ///
-    /// The next point becomes the first unreached one of the new route. `utc` is the UTC of the device
-    /// clock, or `None` when it is not known.
+    /// `utc` is the UTC of the device clock, or `None` when it is not known.
     ///
     /// # Errors
     ///
@@ -421,8 +445,8 @@ impl TaskState {
 
     /// Opens a copy with the ID `copy_id` of a task, which can be the open one.
     ///
-    /// The copy has the name of [`TaskName::of_copy()`]. `utc` is the time of its last edit and of its
-    /// declaration. The next point becomes the first unreached one.
+    /// The copy has the name of [`TaskName::of_copy()`] and the selections of the original. `utc` is the time
+    /// of its last edit and of its declaration.
     ///
     /// # Errors
     ///
@@ -530,7 +554,10 @@ impl TaskState {
     }
 
     /// Applies a command of the pilot. `utc` is the UTC of the device clock, or `None` when it is
-    /// not known.
+    /// not known. A selection gets the UTC of the last recorded fix instead.
+    ///
+    /// Without a recorded fix, a selection is not remembered. It lasts until the first fix, the next edit of
+    /// the points, the zones, or the rule set, or a restart.
     ///
     /// # Errors
     ///
@@ -552,6 +579,7 @@ impl TaskState {
                     next_id: self.route.next_id,
                     edited_at: utc,
                     declared_at: utc,
+                    selections: self.route.selections.clone(),
                 };
                 for mut point in points {
                     if point.needs_elevation() {
@@ -566,109 +594,38 @@ impl TaskState {
                 if places.eq(self.route.points.iter().map(TaskPoint::place)) {
                     route.declared_at = self.route.declared_at;
                 }
+                for selection in &mut route.selections {
+                    selection.follow_edit(&self.route.points, &route.points);
+                }
                 let has_same_rule_set = route.rules.rule_set == self.route.rules.rule_set;
-                if has_same_rule_set && route.points == self.route.points {
-                    self.route = route;
-                } else {
-                    self.replace_route(route);
+                let is_same_course = has_same_rule_set && route.points == self.route.points;
+                self.route = route;
+                if !is_same_course {
+                    self.derive_progress();
                 }
             }
             TaskCommand::Select { id } => {
-                self.index(id)?;
+                let index = self.route.points.iter().position(|point| point.id == id);
+                let index = index.ok_or("Unknown task point")?;
                 if self.route.points.len() < 2 {
                     return Err("A task needs two points");
                 }
-                self.target = Some(id);
+                // A selection of the next point changes nothing. A point that the pilot inserts before it
+                // later thus becomes the next one.
+                if self.progress.next != Some(index) {
+                    let selection = self.last_fix.map(|utc| TaskSelection::new(id, utc));
+                    self.route.selections.extend(selection);
+                    self.progress.select(index, &self.course, &self.fixes);
+                }
             }
         }
         Ok(())
     }
 
-    /// Replaces the route and derives the progress. A target that the pilot selected stays. An area of an
-    /// AAT that the glider reached stays the target only while it is one after the edit.
-    fn replace_route(&mut self, route: Task) {
-        let selected = self.selected();
-        let was_reached_area = selected.is_some_and(|id| self.is_reached_area(id));
-        let before = std::mem::replace(&mut self.route, route).points;
-        self.derive_progress();
-        let selected = selected.and_then(|id| self.selected_after_edit(id, &before));
-        let stays = |id: &u32| !was_reached_area || self.is_reached_area(*id);
-        if let Some(id) = selected.filter(stays) {
-            self.target = Some(id);
-        }
-    }
-
-    /// Returns whether the point is an area of an AAT that counts as reached.
-    fn is_reached_area(&self, id: u32) -> bool {
-        let index = self.index(id);
-        index.is_ok_and(|index| self.is_area(index) && index < self.progress.reached)
-    }
-
-    /// Returns whether the point at `index` is a turnpoint of an AAT.
-    fn is_area(&self, index: usize) -> bool {
-        let is_turnpoint = index > 0 && index + 1 < self.route.points.len();
-        self.route.rules.rule_set == RuleSet::Aat && is_turnpoint
-    }
-
-    /// Returns the target after an edit of the points `before`, or `None` when it is the first
-    /// unreached point.
-    ///
-    /// `selected` is the target from before the edit, from [`Self::selected()`]. It stays the target. When
-    /// the edit removed it after the start, the following unreached point takes its place.
-    fn selected_after_edit(&self, selected: u32, before: &[TaskPoint]) -> Option<u32> {
-        let points = &self.route.points;
-        if points.len() < 2 {
-            return None;
-        }
-        if self.index(selected).is_ok() {
-            return Some(selected);
-        }
-        if self.progress.reached == 0 {
-            return None;
-        }
-        let unreached = &points[self.progress.reached..];
-        let following = before.iter().skip_while(|point| point.id != selected);
-        let mut following = following.map(|point| point.id);
-        following.find(|id| unreached.iter().any(|point| point.id == *id))
-    }
-
-    fn index(&self, id: u32) -> Result<usize, &'static str> {
-        self.route
-            .points
-            .iter()
-            .position(|point| point.id == id)
-            .ok_or("Unknown task point")
-    }
-
-    /// Derives the progress from [`Self::fixes`] and targets the first
-    /// unreached point.
+    /// Derives the next point and the reached points from [`Self::fixes`] and the selections of the pilot.
     fn derive_progress(&mut self) {
-        self.zones = PlacedZone::of_task(&self.route);
-        self.progress = TaskProgress::default();
-        for track in self.fixes.windows(2) {
-            if !track[1].follows_jump {
-                self.progress
-                    .advance(&self.zones, track[0].fix, track[1].fix);
-            }
-        }
-        self.target = self.first_unreached();
-    }
-
-    /// Returns the ID of the first unreached point, or `None` with fewer than two points or when all
-    /// points are reached.
-    fn first_unreached(&self) -> Option<u32> {
-        let points = &self.route.points;
-        let point = points.get(self.progress.reached);
-        point.filter(|_| points.len() >= 2).map(|point| point.id)
-    }
-
-    /// Returns the ID of the target when it is not the first unreached point.
-    ///
-    /// The target then comes from a selection of the pilot, or it is an area of an AAT that the glider
-    /// reached.
-    fn selected(&self) -> Option<u32> {
-        let first_unreached = self.first_unreached();
-        self.target.filter(|_| self.target != first_unreached)
+        self.course = Course::of_task(&self.route);
+        self.progress = Progress::derive(&self.course, &self.route, &self.fixes);
     }
 
     /// Replaces the fixes with the samples of the restored recording and
@@ -676,8 +633,7 @@ impl TaskState {
     pub fn restore_recording<'a>(&mut self, samples: impl IntoIterator<Item = &'a Sample>) {
         self.forget_fixes();
         for &Sample { position, utc, .. } in samples {
-            let fix = PositionReport { position, utc };
-            let accepted = self.held_back.observe(utc, position, fix);
+            let accepted = self.accept_fixes(position, utc);
             self.fixes.extend(accepted);
         }
         self.derive_progress();
@@ -694,108 +650,60 @@ impl TaskState {
         self.at_takeoff = None;
     }
 
-    /// Removes the fixes, the progress, and the task at the takeoff of the flight, and targets the start.
+    /// Starts a new recording as [`Self::start_recording()`], and removes the task at the takeoff.
     pub fn start_new_flight(&mut self) {
         self.forget_takeoff();
+        self.start_recording();
+    }
+
+    /// Starts a new recording without fixes and without selections in any task. The start becomes the next
+    /// point.
+    pub fn start_recording(&mut self) {
         self.forget_fixes();
-        self.derive_progress();
+        for task in self.all_tasks_mut() {
+            task.selections.clear();
+        }
+        self.progress = Progress::new(self.route.points.len());
     }
 
     fn forget_fixes(&mut self) {
         self.held_back = HeldBackFixes::default();
         self.fixes.clear();
+        self.last_fix = None;
     }
 
-    /// Starts a new recording without fixes and progress. The start becomes the target, unless the
-    /// pilot selected another point. An area of an AAT that the glider reached does not stay the target.
-    pub fn start_recording(&mut self) {
-        let selected = self.selected().filter(|id| !self.is_reached_area(*id));
-        self.forget_fixes();
-        self.progress = TaskProgress::default();
-        self.target = selected.or_else(|| self.first_unreached());
+    /// Passes a recorded fix to [`Self::held_back`] and returns the fixes that are accepted now.
+    fn accept_fixes(
+        &mut self,
+        position: LatLon,
+        utc: UtcInstant,
+    ) -> Vec<AcceptedFix<PositionReport>> {
+        self.last_fix = Some(utc);
+        let fix = PositionReport { position, utc };
+        self.held_back.observe(utc, position, fix)
     }
 
-    /// Observes a fix that the flight recorder records. Returns whether the glider reached the finish
-    /// while the finish was the target.
+    /// Observes a fix that the flight recorder records.
     ///
     /// A fix that can be a wrong position has no effect until the next fixes confirm it. The track over
     /// a confirmed position jump does not count.
-    pub fn observe(&mut self, position: LatLon, utc: UtcInstant) -> bool {
-        let fix = PositionReport { position, utc };
-        let mut reached_finish = false;
-        for accepted in self.held_back.observe(utc, position, fix) {
+    pub fn observe(&mut self, position: LatLon, utc: UtcInstant) {
+        let accepted = self.accept_fixes(position, utc);
+        // The pilot can select a point while fixes are held back. These fixes come before the selection.
+        let last_selection = self.route.selections.last();
+        let follows_selections = accepted
+            .first()
+            .zip(last_selection)
+            .is_none_or(|(first, selection)| first.fix.utc > selection.utc);
+        for accepted in accepted {
             let previous = self.fixes.last().map(|previous| previous.fix);
             self.fixes.push(accepted);
             if let Some(previous) = previous.filter(|_| !accepted.follows_jump) {
-                self.progress.advance(&self.zones, previous, accepted.fix);
-                reached_finish |= self.advance_target(previous, accepted.fix);
+                self.progress.advance(&self.course, previous, accepted.fix);
             }
         }
-        reached_finish
-    }
-
-    /// Moves the target to the following point for each point that the glider reaches between two fixes.
-    /// Returns whether it reached the finish.
-    ///
-    /// An area of an AAT stays the target, because the pilot decides how far to fly into it.
-    fn advance_target(&mut self, from: PositionReport, to: PositionReport) -> bool {
-        let points = &self.route.points;
-        let mut reached_at = None;
-        while let Some(target) = self.target
-            && let Some(index) = points.iter().position(|point| point.id == target)
-        {
-            if self.is_area(index) {
-                return false;
-            }
-            let zone = self.zones[index].as_ref();
-            let (from, to) = (from.position, to.position);
-            let event = zone.and_then(|zone| match index {
-                0 => zone.start(from, to, reached_at),
-                _ => zone.arrival(from, to, reached_at),
-            });
-            if event.is_none() {
-                return false;
-            }
-            reached_at = event;
-            self.target = points.get(index + 1).map(|point| point.id);
-        }
-        reached_at.is_some()
-    }
-}
-
-impl TaskProgress {
-    /// Adds the points that the glider reaches between two fixes. `zones` are those of the route.
-    fn advance(&mut self, zones: &[Option<PlacedZone>], from: PositionReport, to: PositionReport) {
-        let [Some(start_zone), _, ..] = zones else {
-            return;
-        };
-        let gap = (to.utc.unix_milliseconds() - from.utc.unix_milliseconds()) as f64;
-        let mut after = None;
-        while self.reached < zones.len() {
-            let start = (self.reached <= 1)
-                .then(|| start_zone.start(from.position, to.position, after))
-                .flatten();
-            let next = zones[self.reached].as_ref().filter(|_| self.reached >= 1);
-            let arrival = next.and_then(|zone| zone.arrival(from.position, to.position, after));
-            let (fraction, starts) = match (start, arrival) {
-                (Some(start), Some(arrival)) if start < arrival => (start, true),
-                (_, Some(arrival)) => (arrival, false),
-                (Some(start), None) => (start, true),
-                (None, None) => return,
-            };
-            after = Some(fraction);
-            let time = TaskTime {
-                unix_milliseconds: from.utc.unix_milliseconds() + (fraction * gap).round() as i64,
-            };
-            if starts {
-                self.reached = 1;
-                self.start = Some(time);
-            } else {
-                self.reached += 1;
-                if self.reached == zones.len() {
-                    self.finish = Some(time);
-                }
-            }
+        if !follows_selections {
+            self.derive_progress();
         }
     }
 }

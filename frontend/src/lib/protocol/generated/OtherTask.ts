@@ -4,6 +4,7 @@ import type { TaskId } from "./TaskId";
 import type { TaskName } from "./TaskName";
 import type { TaskPoint } from "./TaskPoint";
 import type { TaskRules } from "./TaskRules";
+import type { TaskSelection } from "./TaskSelection";
 
 /**
  * A task that is not open. It has no progress and no navigation target.
@@ -34,4 +35,8 @@ editedAt?: number,
  *
  * `None` when it is not known.
  */
-declaredAt?: number, };
+declaredAt?: number, 
+/**
+ * The selections of the next point in the present flight recording, in their order.
+ */
+selections?: Array<TaskSelection>, };

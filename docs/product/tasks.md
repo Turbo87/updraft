@@ -183,8 +183,8 @@ A tap on a row opens the task at once and without a question, also in flight:
 - The [add mode](#add-mode) starts for a task with fewer than two points and ends for all others.
 - The [undo steps](#undo-and-redo) end.
 - The [progress](#progress) comes from the complete flight recording. The points that this flight already
-  reached thus count. The next point is the first unreached one, also when the pilot selected another point
-  before.
+  reached thus count. A task that was open before in this flight continues with its own
+  [selections](#selections).
 - Without another navigation target, Updraft navigates to the task. A goto stays, so that the pilot can look at
   another task without losing it. [**Fly here**](#points) then starts the task navigation.
 - An empty task is lost when another task opens, together with its name and its rules.
@@ -211,9 +211,9 @@ the task there.
 ### Copy of a task
 
 **Copy** on the [page of a task](#name-of-a-task) opens a copy of this task at once. The copy has the same points,
-[zones](#zones), and [rules](#rules), and the original stays in the list. The copy opens like
-[another task from the list](#list-of-tasks): the undo steps end, the next point is the first unreached one, and
-a goto stays.
+[zones](#zones), [rules](#rules), and [selections](#selections), and the original stays in the list. The copy
+opens like [another task from the list](#list-of-tasks): the undo steps end, and a goto stays. The next point is
+the same as in the original.
 
 - **Name:** the copy has the name with the lowest number from 2 on that no other task has. A copy of "Task A" is
   "Task A (2)", and a copy of "Task A (2)" is "Task A (3)". The number can make the name longer than 50
@@ -255,7 +255,8 @@ not count.
 
 A tap on the row opens a [copy](#copy-of-a-task) of this task, for example "Task A (2)". A copy loses nothing: the
 task from before the tap stays in the list with its changes. The row then disappears, because the open task has the
-same content again. It shows again after the next change.
+same content again. It shows again after the next change. The copy has only the [selections](#selections) from
+before the takeoff.
 
 Without a task at the takeoff, there is no such row. The [storage](#storage) section tells which moment counts and
 when Updraft removes the task. A [replay](replay.md) has no list and thus no such row.
@@ -376,7 +377,8 @@ and a tap on a waypoint also shows its [preview](#preview-of-a-waypoint). A tap 
 search. The details have these buttons:
 
 - **Fly here** makes the task the primary navigation target again, for example after a goto. It keeps the
-  editor open. It is disabled while Updraft flies to this point, and in a task with one point.
+  editor open. It is disabled while Updraft flies to this point, and in a task with one point. Updraft
+  remembers a [selection](#selections) of another point than the next one.
 - **Replace** opens the [search](#search) and gives the point another waypoint. The point keeps its place
   in the order, and it stays the navigation target if the pilot selected it.
 - **Zone** opens the [zone page](#zone-page) of the point.
@@ -614,7 +616,7 @@ The pilot can undo and redo each change of the points: an added, inserted, repla
 point, a new order, **Reverse**, **Close task**, and the removal of the finish with **Closed**. The steps also include each
 change of a [zone](#zone-page), of the [rule set](#rules), and of the minimum time. A complete drag is one
 step. A canceled drag and a drop at the old place are no steps. A new change removes the steps that the
-pilot can redo. **Fly here** does not change the task, so it has no step. A new [name](#name-of-a-task) has no step
+pilot can redo. **Fly here** does not change the points, so it has no step. A new [name](#name-of-a-task) has no step
 either.
 
 The buttons **Undo** and **Redo** are on the map, at the right above the sheet. They show from the first
@@ -643,13 +645,9 @@ open task, and when Updraft restarts, and also when Android loads the page again
 example after a change of the system font size. After a rejected change, the steps are those from after the
 last change that the core accepted. A failed save keeps all steps.
 
-An undo brings back the rules and the points with their [zones](#zone-of-a-point), and the core then applies the rules for the
-[navigation target](#navigation-target). The result can differ from the target before the change:
-
-- When a new order or a removal makes a selected point the first unreached point, the selection ends. The
-  undo does not bring it back.
-- When the pilot removes a selected point, another point becomes the target, and the undo does not select
-  the removed point again. After the start, this other point stays the target after the undo.
+An undo brings back the rules and the points with their [zones](#zone-of-a-point). The core then derives the
+[progress](#progress) and the [next point](#navigation-target) again. An undo of the removal of a point also
+brings the [selection](#selections) of this point back.
 
 ### Distances
 
@@ -755,9 +753,13 @@ The close button then opens the Flight View. The history keeps no entry of a clo
 
 ## Progress
 
-Task progress is the set of reached task points and the start and finish times.
-It is a function of the route and the fixes that the flight recorder records.
-The navigation target and manual selection do not change it.
+Task progress is the set of reached task points and their times. Progress and the
+[next point](#navigation-target) are a function of the route, the fixes that the flight recorder records, and
+the [selections](#selections) of the pilot. The result is the same in flight, after an edit, after a restart
+of the app, and in a [replay](replay.md).
+
+Only the next point can be reached. A start is an exception, because it can count again while the
+glider flies to a later point.
 
 Progress uses only the recorded fixes, in order. A fix without UTC, or a fix
 that the recorder drops, does not count. A new recording resets progress. The
@@ -767,7 +769,7 @@ length, and a source change does not interrupt it. The limits of a zone belong t
 the zone.
 
 A fix that is a candidate for a [position jump](flight-data.md#position-jumps) has no
-effect on progress and on the navigation target until the next fixes confirm it. If
+effect on progress and on the next point until the next fixes confirm it. If
 the candidate was wrong, the task never uses it, and the track goes from the last accepted
 fix to the next one. After the confirmation, the candidate and the fixes after it count with
 their own times. The track over the jump does not count, so the glider does not reach a point
@@ -777,17 +779,27 @@ leave the zone and enter it again. Smaller position errors still count.
 Each point counts with its [zone](#zones):
 
 - **Start:** the glider crosses a start line in the direction of the first leg, or
-  leaves another start zone. The last start before the glider reaches the second
-  point counts. Later starts do not count.
-- **Turnpoint and area:** the glider enters the zone. When it reaches the previous
-  point while it is already in the zone, both count at the same moment.
+  leaves another start zone.
+- **Turnpoint and area:** the glider enters the zone. When the glider reaches the previous point while it is
+  already in the zone, both count at the same moment.
 - **Finish:** the glider crosses a finish line in the direction of the last leg. Each
   other finish zone counts in the same way as a turnpoint.
 
-The points count in route order, so a point counts only when the start and all
-earlier points are reached. For a two-point task, the second point is the finish.
-Nothing changes after the finish. A glider that misses a zone by a small distance
+When the glider reaches a point, the later points are no longer reached. A point that the pilot skips with
+a selection stays unreached, and the points after it count. A glider that misses a zone by a small distance
 does not reach the point.
+
+A start counts in these cases:
+
+- **The start is the next point.** The task then begins again without reached points. The pilot can thus start
+  again when they select the start.
+- **The glider reached no other point.** The last start before the first other point counts, also when the pilot
+  already selected a later point.
+- **The task has no start yet,** also when the glider reached a point. This start removes the points that the
+  glider reached before it. After the finish, it does not count any more.
+
+All other starts are chance crossings on a later leg and have no effect. A start does not change the next point
+if this is not the start.
 
 The leg tells the forward direction of a line, also when the line has a fixed
 direction. When all points are at the same place, a line does not count, and a sector
@@ -798,52 +810,67 @@ The times interpolate along the track from the UTC of its fixes. The
 
 Each route change derives progress again from the fixes of the current
 recording, with the same rules. A change of a zone is also a route change. The fixes include the samples
-that the core restored at startup. Restarts after the second point and competition
-start gates wait for competition rules.
+that the core restored at startup. Competition start gates wait for competition rules.
 
 ## Navigation target
 
-The navigation target is the first unreached point until the pilot selects
-another one. With nothing reached, that is the start. A restart of the app loses
-the selection. While the start is the target, a start moves the target to the
-second point. When the glider reaches the zone of the target, the following point
-becomes the target, also when the point does not count for progress. For example, the
-pilot skips the second point and selects the third point. Entry into the zone of the
-third point moves the target to the fourth point, and the second point stays unreached.
+The navigation target of the task is its next point. At first, this is the start. When the glider starts or
+reaches the next point, the following point becomes the next one. After the finish, there is no next point.
+This clears primary navigation when it follows the task, also when a route change makes the finish count. A
+separate goto remains unchanged.
 
-In an AAT, an area stays the target after the glider reaches it, because the pilot
+In an AAT, an area stays the next point after the glider reaches it, because the pilot
 decides how far to fly into the area. The pilot selects the next area and the finish
-with [**Fly here**](#points). A route change also keeps the area as the target while it is
-a reached area of the new route. After a restart of the app, or when the pilot opens the
-task again, the target is the first unreached point.
+with [**Fly here**](#points). The time of the area stays while the glider flies out of it and into it again.
+When the pilot returns to an area from a later point, a new entry counts, and the later points are no longer
+reached.
 
-When the glider reaches the finish while the finish is the target, Updraft removes the
-target. This clears primary navigation only when primary navigation follows the
-task. A separate goto remains unchanged. A manual selection holds until one of
-these rules moves the target. When the pilot selects a turnpoint of a racing task or the
-finish while the glider is in its zone, the target moves only after the glider leaves the
-zone and enters it again.
-
-A route change keeps a target that the pilot selected. When the pilot removes this
-point after the start, the following unreached point becomes the target. Before the
-start, or without a following point, it is the first unreached point. A selection
-ends when the selected point becomes the first unreached point.
-
-Without a selection, a route change targets the first unreached point of the new
-route. For example, the pilot flies to the second point and inserts a point before
-it. The inserted point becomes the target. If the second point stayed the target,
+A route change derives the next point again. For example, the pilot flies to the second point and inserts a
+point before it. The inserted point becomes the next one. If the second point stayed the next one,
 the pilot could miss the inserted point, and Updraft would not detect the finish. A
-point that the pilot inserts behind the glider also becomes the target.
+point that the pilot inserts behind the glider also becomes the next one.
 
-**New flight** resets progress and targets the start at once, also after a
-selection. A recording that starts without this action, or after it, keeps a target
-that the pilot selected. It does not keep a reached area of an AAT.
+### Selections
+
+The pilot can skip ahead or return to an earlier point with [**Fly here**](#points). Except for an area, a selection does not
+change the points that are already reached. When the pilot selects a turnpoint while the glider is in its zone, the glider
+must leave the zone and enter it again to reach the point.
+
+An area of an AAT counts at once when the glider is in it, because the areas can overlap. It has the time of the last
+fix, and the later points are no longer reached. If the area is already the last reached point, its time does not
+change.
+
+The pilot can select the finish too late, for example after a missed turnpoint. The finish then counts at once
+if the glider is in its zone or already crossed its line. The time is that of the last entry or crossing. It must
+be after the start and not before the last reached point. If the glider was already in the finish zone at the last
+reached turnpoint or area and did not leave it, the finish has the time of this point. Without a reached point, the
+finish does not count at once.
+
+After the finish, the pilot can select the finish again, for example for the guidance from the edge of its zone
+to the airfield. The finish then keeps its time. In this case, and when the finish counts at once, it stays the
+next point until the pilot selects another one.
+
+Updraft remembers each selection with its time. This is the UTC of the last recorded fix. A selection of the
+point that is already the next one is not remembered. After a route change, the selections apply again:
+
+- A selected point stays the next one, also when the pilot inserts a point before it or changes the order.
+- When the pilot removes the selected point, the selection applies to the following point. If the glider already
+  reached this point, or if no point follows, the selection has no effect.
+
+Each task has its own selections, and a [copy](#copy-of-a-task) also gets them. Only the selections from the
+current flight recording apply. After **New flight**, and when a new recording starts by itself, the next point of
+each task is thus the start.
+
+Without a flight recording, a selection is not remembered. For example, this applies after **New flight** or
+before the first GPS position. The first recorded fix makes the start the next point. A route change also does this.
+
+### Primary navigation
 
 The task becomes the primary navigation target when a route change takes it from fewer than two
 points to two or more, for example when the pilot adds the second point. An undo or a redo can also
 do this. An opened task with a next point also becomes the target. Another navigation target stays, so the pilot can plan a task during a goto. If the pilot
 stopped the navigation, an edit of a task with at least two points does not start it again. A task
-whose points are all reached does not become the target.
+without a next point does not become the target.
 
 A route change that leaves fewer than two points clears primary navigation only
 when primary navigation follows the task. A task pin stays. It has no guidance until the
@@ -860,8 +887,8 @@ terrain data instead.
 
 The core owns all tasks, and the progress and the navigation target of the open one. The rules of a task are
 the rule set and the minimum time of an assigned area task. The file `tasks.json` stores all tasks and which one
-is open. A stored task has an ID, the route, the rules, two times in UTC of the device clock, and a name if the
-pilot gave it one:
+is open. A stored task has an ID, the route, the rules, the [selections](#selections), two times in UTC of the
+device clock, and a name if the pilot gave it one:
 
 - **Last edit:** the time of the last change of the points, the zones, or the rules, or the time of the
   [copy](#copy-of-a-task).
@@ -869,14 +896,15 @@ pilot gave it one:
   [IGC file](igc-log.md#task) contains it. A change of only the rules or a [zone](#zone-of-a-point) does not
   change it, because the IGC file does not contain them.
 
-A new name, a selected navigation target, a restart, and a retry after a failed save change neither of them.
+A new name, a selection of the next point, a restart, and a retry after a failed save change neither of them.
 Different tasks can have the same name. Invalid points are left out, and the other points stay. A point with an
 invalid zone also stays, and it gets the zone of the rule set. An invalid rule set becomes Racing with the zones
 of DAeC SWO, and an invalid minimum time becomes 3 hours. A task with an invalid name has no name. Another task
-that is not open is left out when it has no ID or no valid point. Updraft logs a warning for each invalid value,
+that is not open is left out when it has no ID or no valid point. An invalid selection is left out. Updraft logs a warning for each invalid value,
 and the app shows no message. When Updraft cannot read the file at all, it renames the file to `tasks.json.broken`
 and starts with one empty task. The task file `task.json` of an earlier version is not used. After a restart, the
-core derives progress from the restored flight recording. A failed save retains live state and exposes a retry
+core derives progress from the restored flight recording and the stored selections. The next point, the start,
+and the reached points are the same as before. A failed save retains live state and exposes a retry
 action that saves the current route without repeating an edit.
 
 The file also stores the [task at takeoff](#task-at-takeoff) while the glider is in the air. This is a copy of the
@@ -891,7 +919,8 @@ provisional. An empty task gives no copy.
 - The IGC log has its own rule for the [task that it declares](igc-log.md#task). The two can differ after a takeoff
   that disappears.
 
-A [replay](replay.md) starts with a copy of the open task and has its own progress. It has no other tasks. The
+A [replay](replay.md) starts with a copy of the open task without its selections, and it has its own progress. It
+has no other tasks. The
 task editor then has the title "Replay task" and a note. Changes do not reach the task of normal mode, and the
 task file does not change. Each replay has [undo steps](#undo-and-redo) of its own. After the replay, the
 steps of normal mode are there again.

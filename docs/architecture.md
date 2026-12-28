@@ -72,7 +72,8 @@ discards a recording when the shell stored its last sample more than 3 hours
 before the current shell UTC. The fix UTC does not affect this rule. Otherwise it continues the recording rules from the last
 sample, calculates the maximum altitudes again from all samples, and seeds the
 wind estimate from its wind. It keeps the UTC and the
-position of each sample and derives task progress from them. Restore emits no
+position of each sample. The stored tasks arrive later, and the core then derives task progress
+from these samples and the selections of the pilot in the task file. Restore emits no
 per-sample effects. See [Flight recording](product/flight-recording.md).
 
 The core folds the same completed samples into the flight state. Live operation,
@@ -130,7 +131,8 @@ select the zone of each point and calculate its direction. The core needs them f
 has its own calculation, because the zones follow a drag before the core knows the new place. The tests of both
 use the same reference values. The `updraft_obs_zone` crate detects how a track enters, leaves, or crosses a
 zone, and has no knowledge of tasks. The shell creates the ID of each task. It saves all tasks in one file,
-without the progress and the navigation target. A shell worker saves them and the
+with the selections of the pilot, but without the progress and the next point, because the core derives them.
+See [ADR 0013](adr/0013-the-task-file-stores-the-selections-of-the-pilot.md). A shell worker saves them and the
 primary target when the task changes, because the core clears the primary target at the
 finish without a command.
 
@@ -179,7 +181,9 @@ in this time, and then the full state in one message. Inputs wait until the end 
 new seek replaces the running one. To go back, the driver replaces its core and plays the file again
 from the start. The new core comes from a second core, which receives each input of the pilot and no
 data of the file. `RestartWithSetup` returns it. When the terrain files change in the meantime, the
-driver starts again, because one result must not use two versions of the terrain.
+driver starts again, because one result must not use two versions of the terrain. At the end of the
+seek, `RestoreTaskSelections` gives the new core the selections of the next task point from the
+replaced core, and the new core drops the later ones.
 
 The callbacks of this driver save nothing. It has its own terrain reader and its own
 contest thread, and its trail exists only in memory.

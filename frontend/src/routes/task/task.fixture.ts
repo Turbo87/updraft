@@ -63,7 +63,7 @@ export function taskFixture(
     points,
     nextId: points.length,
     target: points[1]?.id ?? null,
-    progress: { reached: 1, start: points.length ? start : null, finish: null },
+    progress: { reached: points.map((_, index) => (index === 0 ? start : null)) },
     ...task,
   });
   let accept = async () => true;

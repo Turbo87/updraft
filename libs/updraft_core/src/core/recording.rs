@@ -63,11 +63,8 @@ impl Core {
             self.flight_boundary_question = None;
             self.task.start_recording();
         }
-        if self.task.observe(fix.value.position, utc)
-            && self.navigation_target == Some(crate::NavigationTarget::Task)
-        {
-            self.navigation_target = None;
-        }
+        self.task.observe(fix.value.position, utc);
+        self.stop_task_navigation_without_next_point();
     }
 
     /// The fix UTC, or the device UTC without a fix time. A fix time of day

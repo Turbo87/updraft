@@ -9,10 +9,11 @@ use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 use updraft_core::{
     AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, EnableIgcLog, ExternalDeviceId,
-    IgcLogWrite, Input, NavigationElevation, Pilots, PinnedTargetElevation, RecordedSample,
-    ReplayStatus, RestartWithSetup, RestoreRecording, RestoreValuesOfTheDay, Sample,
-    SettingsSnapshot, StoredSample, TaskPointElevation, TerrainElevation, Timestamp, Topic,
-    TrafficRecords, Update, UtcInstant, UtcTick, ValuesOfTheDay,
+    GetNavigationTarget, GetTasks, IgcLogWrite, Input, NavigationElevation, NavigationTarget,
+    Pilots, PinnedTargetElevation, RecordedSample, ReplayStatus, RestartWithSetup,
+    RestoreNavigationTarget, RestoreRecording, RestoreTaskSelections, RestoreValuesOfTheDay,
+    Sample, SettingsSnapshot, StoredSample, TaskPointElevation, TaskSelection, TerrainElevation,
+    Timestamp, Topic, TrafficRecords, Update, UtcInstant, UtcTick, ValuesOfTheDay,
 };
 
 /// Receives every emitted topic. Returns `false` once its consumer is
@@ -299,6 +300,8 @@ impl DriverState {
         let mut waiting = Vec::new();
         // The terrain files of a core that started again, see `ElevationLookups::file_changes()`.
         let mut files = None;
+        // The selections of the core from before the first rewind.
+        let mut selections = None;
         self.seeking = true;
         loop {
             while let Ok(message) = receiver.try_recv() {
@@ -313,6 +316,8 @@ impl DriverState {
             if player.must_rewind() || self.terrain_changed_since(files) {
                 files = Some(self.callbacks.elevations.file_changes());
                 player.rewind();
+                let tasks = self.core.apply(GetTasks, player.now()).response;
+                selections.get_or_insert(tasks.open.selections);
                 self.restart();
             }
             let steps = std::iter::from_fn(|| player.next_seek_step());
@@ -320,6 +325,9 @@ impl DriverState {
             if steps.count() < SEEK_STEPS && !self.terrain_changed_since(files) {
                 break;
             }
+        }
+        if let Some(selections) = selections {
+            self.restore_selections(selections, player.now());
         }
         self.seeking = false;
         let topics = self.topics(Some(player.finish_seek()));
@@ -342,6 +350,20 @@ impl DriverState {
         for topic in self.core.topics() {
             self.callbacks.elevations.observe(&topic);
             self.publish(&topic);
+        }
+    }
+
+    /// Brings the selections of the next task point back after the core of a replay started again.
+    ///
+    /// Without the selections, the core can end the task navigation at another time, so this also brings
+    /// the task navigation back.
+    fn restore_selections(&mut self, selections: Vec<TaskSelection>, at: Timestamp) {
+        self.apply(RestoreTaskSelections(selections), at);
+        let setup = self.setup.as_mut().expect("only a replay goes back");
+        let target = setup.apply(GetNavigationTarget, at).response;
+        if target == Some(NavigationTarget::Task) {
+            let restored = self.apply(RestoreNavigationTarget(target), at);
+            restored.expect("the task should be a valid target");
         }
     }
 

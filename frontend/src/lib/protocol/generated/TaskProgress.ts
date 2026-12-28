@@ -2,13 +2,14 @@
 import type { TaskTime } from "./TaskTime";
 
 /**
- * The reached task points and the start and finish times.
+ * The reached points of a task.
  *
- * Progress is derived from the route and the recorded fixes. The
- * navigation target of the task does not change it.
+ * Progress is derived from the route, the recorded fixes, and the selections of the pilot. Only the next
+ * point can be reached.
  */
 export type TaskProgress = { 
 /**
- * The number of reached points. Points are reached in route order.
+ * The time at which the glider reached each point, in route order. For the start, this is the time
+ * at which the task started. `None` for a point that is not reached.
  */
-reached: number, start: TaskTime | null, finish: TaskTime | null, };
+reached: Array<TaskTime | null>, };

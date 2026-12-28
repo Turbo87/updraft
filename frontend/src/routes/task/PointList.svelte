@@ -62,14 +62,14 @@ handle changes the order.
    * that became the start or the finish with the last edit has no time yet.
    */
   function detectionTime(index: number): string | null {
-    let { start, finish } = task.progress;
+    let { reached } = task.progress;
     let time =
       index === 0 && points[index].id === task.points[0]?.id
-        ? start
+        ? reached[0]
         : index === points.length - 1 && points[index].id === task.points.at(-1)?.id
-          ? finish
+          ? reached.at(-1)
           : null;
-    return time && `${new Date(time.unixMilliseconds).toISOString().slice(11, 19)} UTC`;
+    return time ? `${new Date(time.unixMilliseconds).toISOString().slice(11, 19)} UTC` : null;
   }
 </script>
 

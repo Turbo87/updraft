@@ -8,11 +8,11 @@ use crate::time::Timestamp;
 use crate::topic::Topic;
 
 impl Core {
-    /// Clears the navigation target when it is the task and the route has
-    /// fewer than two points. Other navigation targets stay.
-    pub(super) fn stop_task_navigation_below_two_points(&mut self) {
+    /// Clears the navigation target when it is the task and the task has no next point. This is so with fewer
+    /// than two points and after the finish. Other navigation targets stay.
+    pub(super) fn stop_task_navigation_without_next_point(&mut self) {
         let follows_task = self.navigation_target == Some(crate::NavigationTarget::Task);
-        if follows_task && self.task.route().points.len() < 2 {
+        if follows_task && self.task.target().is_none() {
             self.navigation_target = None;
         }
     }
@@ -238,12 +238,12 @@ impl Input for ChangeTask {
         if let Err(error) = core.task.change(self.command, utc) {
             return Update::empty().with_response(Err(error));
         }
-        // The task has a target only with at least two points, and only until all are reached.
+        // The task has a target only with at least two points, and not after the finish.
         let is_new = !had_two_points && core.task.target().is_some();
         if select || (is_new && core.navigation_target.is_none()) {
             core.navigation_target = Some(crate::NavigationTarget::Task);
         }
-        core.stop_task_navigation_below_two_points();
+        core.stop_task_navigation_without_next_point();
         Update::empty().with_response(Ok(()))
     }
 }
@@ -264,11 +264,28 @@ impl Input for RestoreTasks {
         if !core.is_in_flight() {
             core.task.forget_takeoff();
         }
-        core.stop_task_navigation_below_two_points();
+        core.stop_task_navigation_without_next_point();
         Update {
             response: (),
             effects: vec![core.other_tasks_topic()],
         }
+    }
+}
+
+/// Replaces the selections of the open task after a replay went back and played the flight again.
+///
+/// `selections` are those from before this. The ones after the last recorded fix are dropped, because the
+/// pilot made them later in the flight.
+#[derive(Clone, Debug)]
+pub struct RestoreTaskSelections(pub Vec<crate::TaskSelection>);
+
+impl Sealed for RestoreTaskSelections {}
+
+impl Input for RestoreTaskSelections {
+    type Response = ();
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        core.task.restore_selections(self.0);
+        Update::empty()
     }
 }
 

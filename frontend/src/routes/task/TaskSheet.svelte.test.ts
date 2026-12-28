@@ -165,9 +165,11 @@ it('shows no share of the total when all points are at the same place', async ()
 
 it('marks the next point and shows when the start and the finish were detected', async () => {
   let progress = {
-    reached: 2,
-    start: { unixMilliseconds: Date.UTC(2026, 5, 20, 10, 15, 7) },
-    finish: { unixMilliseconds: Date.UTC(2026, 5, 20, 14, 2, 30) },
+    reached: [
+      { unixMilliseconds: Date.UTC(2026, 5, 20, 10, 15, 7) },
+      null,
+      { unixMilliseconds: Date.UTC(2026, 5, 20, 14, 2, 30) },
+    ],
   };
   await renderSheet(taskFixture([AACHEN, MARBURG, PADERBORN], { target: 1, progress }));
 

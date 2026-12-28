@@ -3,9 +3,11 @@ import type { TaskId } from "./TaskId";
 import type { TaskName } from "./TaskName";
 import type { TaskPoint } from "./TaskPoint";
 import type { TaskRules } from "./TaskRules";
+import type { TaskSelection } from "./TaskSelection";
 
 /**
- * A task as the pilot planned it. The task file stores only the fields of this type.
+ * A task as the pilot planned it, with the selections of the pilot in flight. The task file stores only
+ * the fields of this type.
  */
 export type Task = { id: TaskId, 
 /**
@@ -29,4 +31,8 @@ editedAt?: number,
  *
  * `None` when it is not known.
  */
-declaredAt?: number, };
+declaredAt?: number, 
+/**
+ * The selections of the next point in the present flight recording, in their order.
+ */
+selections?: Array<TaskSelection>, };

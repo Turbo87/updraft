@@ -113,6 +113,8 @@ finish makes a turnpoint of the old one. The map shows this already during a dra
 zone back. **Close task** gives the new finish the zone of the rule set, also when the start has a zone of
 its own. A new [rule set](#rules) removes the own zones of all points.
 
+Only the start and the finish can have a line. The core rejects an edit that gives a turnpoint a line.
+
 The zone has the values of an `ObsZone` line in a
 [SeeYou CUP file](https://github.com/naviter/seeyou_file_formats/blob/main/CUP_file_format.md). The zones of
 the rule sets use the same values. They describe a center line through the point, an outer sector between R2
@@ -137,7 +139,7 @@ of each leg, so its center line can differ by more than 1° for a long leg. A st
 such as "to the start point" for the start, uses the legs like the symmetrical style.
 
 A zone with a missing value or with a value outside of its limits is invalid. Updraft does not use a part of
-it, because a sector without its radius would have no limit.
+it, because a sector without its radius would have no limit. A line at a turnpoint is also invalid.
 
 ## Task editor
 

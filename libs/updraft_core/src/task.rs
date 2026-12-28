@@ -29,7 +29,8 @@ pub struct TaskPoint {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub elevation_meters: Option<f64>,
-    /// The zone that belongs only to this point, or `None` for the zone of the rule set.
+    /// The zone that belongs only to this point, or `None` for the zone of the rule set. It is a line
+    /// only at the start and at the finish.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub zone: Option<Zone>,
@@ -49,6 +50,10 @@ impl TaskPoint {
     /// Returns all values except the zone, which has no effect on the progress and the target.
     fn place(&self) -> (u32, &NavigationTarget, Option<f64>) {
         (self.id, &self.target, self.elevation_meters)
+    }
+
+    fn has_line(&self) -> bool {
+        self.zone.is_some_and(|zone| zone.is_line())
     }
 
     fn is_free(&self) -> bool {
@@ -98,8 +103,9 @@ pub struct Task {
 }
 
 impl Task {
-    /// Returns the task without the points that [`Self::push()`] rejects.
-    fn without_invalid_points(self) -> Self {
+    /// Returns the task without the points that [`Self::push()`] rejects. A turnpoint with a line gets the
+    /// zone of the rule set.
+    fn without_invalid_values(self) -> Self {
         let mut valid = Self {
             points: Vec::with_capacity(self.points.len()),
             ..self
@@ -110,7 +116,22 @@ impl Task {
                 tracing::warn!(id, error, "Ignored an invalid task point");
             }
         }
+        // An invalid point must not count for the role of the others.
+        for point in valid.turnpoints_mut() {
+            if point.has_line() {
+                tracing::warn!(id = point.id, "Ignored a line at a turnpoint");
+                point.zone = None;
+            }
+        }
         valid
+    }
+
+    /// Returns the points between the start and the finish.
+    fn turnpoints_mut(&mut self) -> &mut [TaskPoint] {
+        match &mut self.points[..] {
+            [_, turnpoints @ .., _] => turnpoints,
+            _ => &mut [],
+        }
     }
 
     /// Adds `point` as the last point. [`Self::next_id`] becomes higher than its ID.
@@ -342,19 +363,19 @@ impl TaskState {
         }
     }
 
-    /// Replaces all tasks with stored ones. This leaves out invalid points, and each other task that
-    /// has no point or the ID of an earlier task.
+    /// Replaces all tasks with stored ones. This leaves out invalid points, lines at turnpoints, and each
+    /// other task that has no point or the ID of an earlier task.
     pub fn restore(&mut self, tasks: Tasks) {
         let Tasks {
             open,
             others,
             at_takeoff,
         } = tasks;
-        self.route = open.without_invalid_points();
-        let at_takeoff = at_takeoff.map(Task::without_invalid_points);
+        self.route = open.without_invalid_values();
+        let at_takeoff = at_takeoff.map(Task::without_invalid_values);
         self.at_takeoff = at_takeoff.filter(|task| !task.points.is_empty());
         self.others.clear();
-        for task in others.into_iter().map(Task::without_invalid_points) {
+        for task in others.into_iter().map(Task::without_invalid_values) {
             let mut ids = self.others.iter().map(|other| other.id);
             let is_used = task.id == self.route.id || ids.any(|id| id == task.id);
             if is_used || task.points.is_empty() {
@@ -508,9 +529,9 @@ impl TaskState {
     ///
     /// # Errors
     ///
-    /// Returns an error when [`Task::push()`] rejects a point, when the selected point does not exist,
-    /// or when the pilot selects a point of a task with fewer than two points. The task then does not
-    /// change.
+    /// Returns an error when [`Task::push()`] rejects a point, when a turnpoint has a line, when the
+    /// selected point does not exist, or when the pilot selects a point of a task with fewer than two
+    /// points. The task then does not change.
     pub fn change(
         &mut self,
         command: TaskCommand,
@@ -532,6 +553,9 @@ impl TaskState {
                         point.elevation_meters = self.known_elevation(&point);
                     }
                     route.push(point)?;
+                }
+                if route.turnpoints_mut().iter().any(TaskPoint::has_line) {
+                    return Err("A turnpoint cannot have a line");
                 }
                 let places = route.points.iter().map(TaskPoint::place);
                 if places.eq(self.route.points.iter().map(TaskPoint::place)) {

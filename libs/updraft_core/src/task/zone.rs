@@ -35,7 +35,7 @@ pub struct Zone {
     /// It points from the zone to the point, so the zone is on the opposite side of the point.
     a12_degrees: f64,
     /// Whether the zone is a line through the point, at a right angle to the center line. A line
-    /// ignores A1, R2, and A2.
+    /// ignores A1, R2, and A2. Only the start and the finish can have one.
     line: bool,
 }
 
@@ -78,6 +78,10 @@ impl Zone {
             return Err("Invalid angle of a zone");
         }
         Ok(())
+    }
+
+    pub(super) fn is_line(&self) -> bool {
+        self.line
     }
 
     /// The turnpoint zone of the German contest rules: a sector of 90° with a radius of 10 km,

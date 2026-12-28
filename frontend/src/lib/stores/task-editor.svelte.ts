@@ -324,7 +324,7 @@ export class TaskEditor {
 
   /**
    * Gives a point a zone of its own, or the zone of the rule set when `zone` is `undefined`. The core
-   * rejects a zone with a value outside of its limits.
+   * rejects a zone with a value outside of its limits, and a line at a turnpoint.
    */
   setZone({ id }: TaskPoint, zone: Zone | undefined): void {
     let points = this.#task.points.map((point) => (point.id === id ? { ...point, zone } : point));

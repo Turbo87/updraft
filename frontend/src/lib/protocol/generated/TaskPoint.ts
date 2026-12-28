@@ -15,6 +15,7 @@ target: NavigationTarget,
  */
 elevationMeters?: number, 
 /**
- * The zone that belongs only to this point, or `None` for the zone of the rule set.
+ * The zone that belongs only to this point, or `None` for the zone of the rule set. It is a line
+ * only at the start and at the finish.
  */
 zone?: Zone, };

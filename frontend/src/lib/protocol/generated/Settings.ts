@@ -75,4 +75,9 @@ debugRecording: boolean,
 /**
  * Whether the shell plays the tone of the audio vario. The core doesn't use this value.
  */
-audioVario: boolean, locale: Locale | null, arrivalReserve: ArrivalReserve, units: UnitSettings, };
+audioVario: boolean, 
+/**
+ * Whether the shell measures the engine noise for the IGC log with the microphone of the
+ * phone. The core doesn't use this value.
+ */
+microphoneEngineNoise: boolean, locale: Locale | null, arrivalReserve: ArrivalReserve, units: UnitSettings, };

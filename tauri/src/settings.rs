@@ -276,6 +276,7 @@ mod tests {
                 continuous_redraw: true,
                 debug_recording: true,
                 audio_vario: true,
+                microphone_engine_noise: false,
                 flarm_position_correction: false,
                 climb_average_method: updraft_core::ClimbAverageMethod::Average30s,
                 energy_compensation: false,

@@ -862,6 +862,7 @@ mod tests {
             "continuousRedraw": false,
             "debugRecording": false,
             "audioVario": false,
+            "microphoneEngineNoise": true,
             "locale": "de",
             "arrivalReserve": 200.0,
             "units": {

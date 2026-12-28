@@ -39,6 +39,7 @@ export function defaultSettings(): Settings {
     continuousRedraw: false,
     debugRecording: false,
     audioVario: false,
+    microphoneEngineNoise: true,
     units: { ...metricUnits },
   };
 }

@@ -749,6 +749,20 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn microphone_engine_noise_command_accepts_only_booleans() {
+        let app = app();
+        let command = "change_setting";
+        let body =
+            |enabled| json!({ "change": { "type": "microphoneEngineNoise", "enabled": enabled } });
+        for enabled in [json!(true), json!(false)] {
+            claims::assert_ok_eq!(invoke(&app, command, body(enabled)), Value::Null);
+        }
+        for enabled in [json!(null), json!(1), json!("true")] {
+            claims::assert_err!(invoke(&app, command, body(enabled)));
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn distance_circles_command_accepts_only_booleans() {
         let app = app();
         let command = "change_setting";

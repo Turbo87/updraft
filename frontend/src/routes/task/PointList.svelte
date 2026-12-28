@@ -13,6 +13,7 @@ handle changes the order.
 
   import { formatLeg, totalDistance } from '#lib/task/legs.js';
   import { pointRole } from '#lib/task/points.js';
+  import { taskTimeText } from '#lib/task/progress.js';
   import { zoneOf, zoneText } from '#lib/task/zones.js';
   import { freePointPlace, pointName } from './free-point';
   import NextMark from './NextMark.svelte';
@@ -58,7 +59,7 @@ handle changes the order.
   const total = $derived(totalDistance(legs));
 
   /**
-   * Returns the time when the task started or finished, such as `12:39:32 UTC`. A point that
+   * Returns the time when the task started or finished, such as `12:39:32`. A point that
    * became the start or the finish with the last edit has no time yet.
    */
   function detectionTime(index: number): string | null {
@@ -69,7 +70,7 @@ handle changes the order.
         : index === points.length - 1 && points[index].id === task.points.at(-1)?.id
           ? reached.at(-1)
           : null;
-    return time ? `${new Date(time.unixMilliseconds).toISOString().slice(11, 19)} UTC` : null;
+    return time ? taskTimeText(time) : null;
   }
 </script>
 

@@ -6,7 +6,7 @@ import type { WaypointFeature } from '#lib/waypoints.js';
 
 import { NavigationStore } from '#lib/stores/navigation.svelte.js';
 import { TaskEditor } from '#lib/stores/task-editor.svelte.js';
-import { publishedTaskFixture } from '#lib/task/task.fixture.js';
+import { localTime, publishedTaskFixture } from '#lib/task/task.fixture.js';
 import { RACING_RULES, RACING_ZONES } from '#lib/task/zones.fixture.js';
 import { WAYPOINT_KIND } from '#lib/waypoints.js';
 
@@ -57,7 +57,7 @@ export function taskFixture(
   task: Partial<PublishedTask> = {},
 ): { task: PublishedTask; taskEditor: TaskEditor } {
   let points = targets.map((target, id) => ({ id, target }));
-  let start = { unixMilliseconds: Date.UTC(2026, 5, 20, 10, 15) };
+  let start = localTime(12, 15);
   let navigation = new NavigationStore();
   navigation.task = publishedTaskFixture({
     points,

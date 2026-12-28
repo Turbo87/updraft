@@ -8,6 +8,7 @@ import { page, userEvent } from 'vitest/browser';
 import '../../app.css';
 
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
+import { localTime } from '#lib/task/task.fixture.js';
 import { AAT_RULES, AAT_ZONES, zoneFixture } from '#lib/task/zones.fixture.js';
 import { withViewport } from '#lib/viewport.fixture.js';
 import {
@@ -165,23 +166,19 @@ it('shows no share of the total when all points are at the same place', async ()
 
 it('marks the next point and shows when the start and the finish were detected', async () => {
   let progress = {
-    reached: [
-      { unixMilliseconds: Date.UTC(2026, 5, 20, 10, 15, 7) },
-      null,
-      { unixMilliseconds: Date.UTC(2026, 5, 20, 14, 2, 30) },
-    ],
+    reached: [localTime(12, 15, 7), null, localTime(16, 2, 30)],
   };
   await renderSheet(taskFixture([AACHEN, MARBURG, PADERBORN], { target: 1, progress }));
 
   await expect
     .element(rows.nth(0))
-    .toHaveTextContent('Start Aachen Merzbrück Line 20 km · 10:15:07 UTC');
+    .toHaveTextContent('Start Aachen Merzbrück Line 20 km · 12:15:07 PM');
   await expect
     .element(rows.nth(1))
     .toHaveTextContent('Turnpoint 1 Marburg Schönstadt Next · 10 km Keyhole');
   await expect
     .element(rows.nth(2))
-    .toHaveTextContent('Finish Paderborn Haxterberg Cylinder 5 km · 14:02:30 UTC');
+    .toHaveTextContent('Finish Paderborn Haxterberg Cylinder 5 km · 4:02:30 PM');
   await expect.element(sheet.getByText('Next')).toHaveLength(1);
 });
 
@@ -471,12 +468,12 @@ describe('drag of a handle', () => {
 
   it('shows the time of the start only at the point where Updraft detected it', async () => {
     await renderTask(async ({ ids }) => {
-      await expect.element(rows.nth(0)).toHaveTextContent('10:15:00 UTC');
+      await expect.element(rows.nth(0)).toHaveTextContent('12:15:00 PM');
       let { handle, y } = handleAt(1);
       pointer('pointerdown', handle, y);
       pointer('pointermove', window, y - 80);
       await expect.poll(ids).toEqual([1, 0, 2]);
-      await expect.element(sheet).not.toHaveTextContent('UTC');
+      await expect.element(sheet).not.toHaveTextContent('PM');
     });
   });
 });

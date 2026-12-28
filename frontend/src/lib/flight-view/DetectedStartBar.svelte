@@ -12,7 +12,7 @@ the tap counts, also when a slow phone handles the tap later.
 
   import Button from '#lib/Button.svelte';
   import { m } from '#lib/paraglide/messages.js';
-  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { taskTimeText } from '#lib/task/progress.js';
 
   type Props = {
     start: TaskTime;
@@ -33,9 +33,7 @@ the tap counts, also when a slow phone handles the tap later.
   let failed = $state(false);
 
   const milliseconds = $derived(start.unixMilliseconds);
-  const time = $derived(
-    new Intl.DateTimeFormat(getLocale(), { timeStyle: 'medium' }).format(milliseconds),
-  );
+  const time = $derived(taskTimeText(start));
 
   function lock() {
     lockedUntil = performance.now() + TAP_LOCK_MS;

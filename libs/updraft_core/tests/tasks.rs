@@ -232,32 +232,32 @@ fn task_advances_through_a_cylinder_between_reports_while_goto_remains_primary()
 #[test]
 fn the_start_is_the_last_start_exit_before_the_second_point() {
     let mut core = route();
-    fix(&mut core, 0., 1000);
-    fix(&mut core, 0.006, 2000);
-    fix(&mut core, 0., 3000);
-    fix(&mut core, 0.006, 4000);
-    assert_eq!(task(&mut core).progress.start, time(3749));
-    fix(&mut core, 0.02, 5000);
-    fix(&mut core, 0., 6000);
-    fix(&mut core, -0.006, 7000);
+    fix(&mut core, 0., 50_000);
+    fix(&mut core, 0.006, 100_000);
+    fix(&mut core, 0., 150_000);
+    fix(&mut core, 0.006, 200_000);
+    assert_eq!(task(&mut core).progress.start, time(187_430));
+    fix(&mut core, 0.02, 250_000);
+    fix(&mut core, 0., 300_000);
+    fix(&mut core, -0.006, 350_000);
     let progress = task(&mut core).progress;
     assert_eq!(progress.reached, 2);
-    assert_eq!(progress.start, time(3749));
+    assert_eq!(progress.start, time(187_430));
 }
 
 #[test]
 fn the_second_point_of_a_two_point_task_is_the_finish() {
     let mut core = route_through(&[(0., 0.), (0., 0.02)]);
-    fix(&mut core, 0., 1000);
-    fix(&mut core, 0.02, 2000);
-    fix(&mut core, 0., 3000);
-    fix(&mut core, -0.006, 4000);
+    fix(&mut core, 0., 50_000);
+    fix(&mut core, 0.02, 100_000);
+    fix(&mut core, 0., 150_000);
+    fix(&mut core, -0.006, 200_000);
     assert_eq!(
         task(&mut core).progress,
         TaskProgress {
             reached: 2,
-            start: time(1225),
-            finish: time(1775),
+            start: time(61_229),
+            finish: time(88_771),
         }
     );
 }
@@ -265,23 +265,23 @@ fn the_second_point_of_a_two_point_task_is_the_finish() {
 #[test]
 fn points_count_only_in_route_order_and_the_first_finish_entry_counts() {
     let mut core = route_through(&[(0., 0.), (0.02, 0.02), (0., 0.04)]);
-    position_fix(&mut core, 0., 0.04, 1000);
-    position_fix(&mut core, 0., 0., 2000);
-    position_fix(&mut core, 0., 0.006, 3000);
-    position_fix(&mut core, 0., 0.04, 4000);
+    position_fix(&mut core, 0., 0.04, 50_000);
+    position_fix(&mut core, 0., 0., 100_000);
+    position_fix(&mut core, 0., 0.006, 150_000);
+    position_fix(&mut core, 0., 0.04, 200_000);
     let progress = task(&mut core).progress;
     assert_eq!(progress.reached, 1);
     assert_none!(progress.finish);
-    position_fix(&mut core, 0.02, 0.02, 5000);
-    position_fix(&mut core, 0., 0.04, 6000);
-    position_fix(&mut core, 0., 0.03, 7000);
-    position_fix(&mut core, 0., 0.04, 8000);
+    position_fix(&mut core, 0.02, 0.02, 250_000);
+    position_fix(&mut core, 0., 0.04, 300_000);
+    position_fix(&mut core, 0., 0.03, 350_000);
+    position_fix(&mut core, 0., 0.04, 400_000);
     assert_eq!(
         task(&mut core).progress,
         TaskProgress {
             reached: 3,
-            start: time(2749),
-            finish: time(5841),
+            start: time(137_430),
+            finish: time(292_033),
         }
     );
 }
@@ -309,15 +309,15 @@ fn fixes_that_the_recorder_does_not_record_do_not_count() {
 #[test]
 fn manual_selection_does_not_change_progress() {
     let mut core = route();
-    fix(&mut core, 0., 1000);
-    fix(&mut core, 0.006, 2000);
-    fix(&mut core, 0.02, 3000);
+    fix(&mut core, 0., 50_000);
+    fix(&mut core, 0.006, 100_000);
+    fix(&mut core, 0.02, 150_000);
     let progress = task(&mut core).progress;
     let select = ChangeTask::new(TaskId::default(), TaskCommand::Select { id: 0 });
-    assert_ok!(core.apply(select, Timestamp::from_millis(3000)).response);
+    assert_ok!(core.apply(select, Timestamp::from_millis(150_000)).response);
     assert_eq!(task(&mut core).progress, progress);
-    fix(&mut core, 0., 4000);
-    fix(&mut core, 0.006, 5000);
+    fix(&mut core, 0., 200_000);
+    fix(&mut core, 0.006, 250_000);
     let task = task(&mut core);
     assert_some_eq!(task.target, 1);
     assert_eq!(task.progress, progress);
@@ -339,10 +339,10 @@ fn a_selected_target_needs_a_new_entry() {
 #[test]
 fn a_start_exit_moves_the_target_from_the_start_to_the_second_point() {
     let mut core = route();
-    fix(&mut core, 0.02, 1000);
-    fix(&mut core, 0., 2000);
+    fix(&mut core, 0.02, 50_000);
+    fix(&mut core, 0., 100_000);
     assert_some_eq!(task(&mut core).target, 0);
-    fix(&mut core, -0.006, 3000);
+    fix(&mut core, -0.006, 150_000);
     assert_some_eq!(task(&mut core).target, 1);
 }
 
@@ -373,22 +373,22 @@ fn a_free_point_counts_and_is_restored_like_a_waypoint() {
 #[test]
 fn the_target_follows_a_skipped_point_and_clears_task_navigation_at_the_finish() {
     let mut core = route_through(&[(0., 0.), (0.02, 0.02), (0., 0.04), (0., 0.06)]);
-    fix(&mut core, 0., 1000);
-    fix(&mut core, 0.006, 2000);
+    fix(&mut core, 0., 50_000);
+    fix(&mut core, 0.006, 100_000);
     assert_some_eq!(task(&mut core).target, 1);
     let select = ChangeTask::new(TaskId::default(), TaskCommand::Select { id: 2 });
-    assert_ok!(core.apply(select, Timestamp::from_millis(2000)).response);
-    fix(&mut core, 0.04, 3000);
+    assert_ok!(core.apply(select, Timestamp::from_millis(100_000)).response);
+    fix(&mut core, 0.04, 150_000);
     let task_at_tp3 = task(&mut core);
     assert_some_eq!(task_at_tp3.target, 3);
     assert_eq!(task_at_tp3.progress.reached, 1);
-    fix(&mut core, 0.06, 4000);
+    fix(&mut core, 0.06, 200_000);
     let finished = task(&mut core);
     assert_none!(finished.target);
     assert_eq!(finished.progress.reached, 1);
     assert_none!(finished.progress.finish);
     assert_none!(
-        core.apply(GetNavigationTarget, Timestamp::from_millis(4000))
+        core.apply(GetNavigationTarget, Timestamp::from_millis(200_000))
             .response
     );
 }
@@ -396,9 +396,9 @@ fn the_target_follows_a_skipped_point_and_clears_task_navigation_at_the_finish()
 #[test]
 fn a_route_edit_derives_progress_again_from_the_recorded_fixes() {
     let mut core = route_through(&[(0., 0.), (0., 0.04)]);
-    fix(&mut core, 0., 1000);
-    fix(&mut core, 0.006, 2000);
-    fix(&mut core, 0.026, 3000);
+    fix(&mut core, 0., 50_000);
+    fix(&mut core, 0.006, 100_000);
+    fix(&mut core, 0.026, 150_000);
     add(&mut core, waypoint_at(0., 0.02));
     set_points(&mut core, &[0, 2, 1]);
     let task = task(&mut core);
@@ -407,7 +407,7 @@ fn a_route_edit_derives_progress_again_from_the_recorded_fixes() {
         task.progress,
         TaskProgress {
             reached: 2,
-            start: time(1749),
+            start: time(87_430),
             finish: None,
         }
     );
@@ -487,10 +487,10 @@ fn removing_a_selected_point_after_the_start_targets_the_following_one() {
 #[test]
 fn removing_a_missed_point_does_not_target_a_point_that_then_counts() {
     let mut core = route_through(&[(0., 0.), (0.02, 0.02), (0., 0.04), (0., 0.06)]);
-    fix(&mut core, 0., 1000);
-    fix(&mut core, 0.006, 2000);
-    fix(&mut core, 0.04, 3000);
-    fix(&mut core, 0.05, 4000);
+    fix(&mut core, 0., 50_000);
+    fix(&mut core, 0.006, 100_000);
+    fix(&mut core, 0.04, 150_000);
+    fix(&mut core, 0.05, 200_000);
     assert_some_eq!(task(&mut core).target, 1);
     set_points(&mut core, &[0, 2, 3]);
     let task = task(&mut core);
@@ -501,10 +501,10 @@ fn removing_a_missed_point_does_not_target_a_point_that_then_counts() {
 #[test]
 fn removing_a_selected_point_skips_a_following_point_that_then_counts() {
     let mut core = route_through(&[(0., 0.), (0.02, 0.02), (0., 0.04), (0., 0.06)]);
-    fix(&mut core, 0., 1000);
-    fix(&mut core, 0.006, 2000);
-    fix(&mut core, 0.04, 3000);
-    position_fix(&mut core, 0.02, 0.02, 4000);
+    fix(&mut core, 0., 50_000);
+    fix(&mut core, 0.006, 100_000);
+    fix(&mut core, 0.04, 150_000);
+    position_fix(&mut core, 0.02, 0.02, 200_000);
     assert_eq!(task(&mut core).progress.reached, 2);
     change(&mut core, TaskCommand::Select { id: 1 });
     set_points(&mut core, &[0, 2, 3]);
@@ -516,8 +516,8 @@ fn removing_a_selected_point_skips_a_following_point_that_then_counts() {
 #[test]
 fn a_point_that_the_pilot_adds_after_the_finish_is_the_target() {
     let mut core = started_route();
-    fix(&mut core, 0.02, 3000);
-    fix(&mut core, 0.04, 4000);
+    fix(&mut core, 0.02, 150_000);
+    fix(&mut core, 0.04, 200_000);
     assert_none!(task(&mut core).target);
     add(&mut core, waypoint_at(0., 0.06));
     let task = task(&mut core);
@@ -539,26 +539,26 @@ fn an_edit_that_leaves_one_point_clears_the_target() {
 #[test]
 fn a_new_flight_after_the_finish_targets_the_start() {
     let mut core = started_route();
-    fix(&mut core, 0.02, 3000);
-    fix(&mut core, 0.04, 4000);
-    core.apply(StartNewFlight, Timestamp::from_millis(5000));
-    fix(&mut core, 0., 6000);
+    fix(&mut core, 0.02, 150_000);
+    fix(&mut core, 0.04, 200_000);
+    core.apply(StartNewFlight, Timestamp::from_millis(250_000));
+    fix(&mut core, 0., 300_000);
     assert_some_eq!(task(&mut core).target, 0);
 }
 
 #[test]
 fn a_new_flight_after_a_skipped_point_targets_the_start() {
     let mut core = route_through(&[(0., 0.), (0.02, 0.02), (0., 0.04), (0., 0.06)]);
-    fix(&mut core, 0., 1000);
-    fix(&mut core, 0.006, 2000);
+    fix(&mut core, 0., 50_000);
+    fix(&mut core, 0.006, 100_000);
     change(&mut core, TaskCommand::Select { id: 2 });
-    fix(&mut core, 0.04, 3000);
+    fix(&mut core, 0.04, 150_000);
     assert_some_eq!(task(&mut core).target, 3);
-    core.apply(StartNewFlight, Timestamp::from_millis(4000));
+    core.apply(StartNewFlight, Timestamp::from_millis(200_000));
     let task_before_the_fix = task(&mut core);
     assert_some_eq!(task_before_the_fix.target, 0);
     assert_eq!(task_before_the_fix.progress, TaskProgress::default());
-    fix(&mut core, 0., 5000);
+    fix(&mut core, 0., 250_000);
     assert_some_eq!(task(&mut core).target, 0);
 }
 
@@ -734,12 +734,12 @@ fn a_change_of_only_the_minimum_time_keeps_the_declaration_the_progress_and_the_
         ..task(&mut route()).route
     };
     restore(&mut core, route);
-    fix(&mut core, 0., 1000);
-    fix(&mut core, 0.006, 2000);
+    fix(&mut core, 0., 50_000);
+    fix(&mut core, 0.006, 100_000);
     // The pilot skips the turnpoint. The entry into the finish then removes the target.
     change(&mut core, TaskCommand::Select { id: 2 });
-    position_fix(&mut core, 0.01, 0.02, 3000);
-    fix(&mut core, 0.04, 4000);
+    position_fix(&mut core, 0.01, 0.02, 150_000);
+    fix(&mut core, 0.04, 200_000);
     let before = task(&mut core);
     assert_eq!(before.progress.reached, 1);
     assert_none!(before.target);
@@ -749,11 +749,13 @@ fn a_change_of_only_the_minimum_time_keeps_the_declaration_the_progress_and_the_
     for expected in [with_time, before] {
         let Task { points, rules, .. } = expected.route.clone();
         let command = ChangeTask::new(TaskId::default(), TaskCommand::Edit { points, rules });
-        let update = core.apply(command, Timestamp::from_millis(5000));
+        let update = core.apply(command, Timestamp::from_millis(250_000));
         assert_ok!(update.response);
         assert_some_eq!(emitted_task(update), expected);
         // Without a change, the core does not publish the task again.
-        assert_none!(emitted_task(core.apply(Tick, Timestamp::from_millis(5000))));
+        assert_none!(emitted_task(
+            core.apply(Tick, Timestamp::from_millis(250_000))
+        ));
     }
 }
 
@@ -975,7 +977,7 @@ fn an_undo_that_brings_back_all_points_starts_task_navigation() {
 fn points_that_are_all_reached_do_not_start_task_navigation() {
     let mut core = route();
     for (index, longitude) in [0., 0.006, 0.02, 0.04].into_iter().enumerate() {
-        fix(&mut core, longitude, 1000 * (index as u64 + 1));
+        fix(&mut core, longitude, 50_000 * (index as u64 + 1));
     }
     let points = task(&mut core).route.points;
     set_points(&mut core, &[]);
@@ -1474,10 +1476,11 @@ fn zone_route(rule_set: RuleSet, places: &[(f64, f64)]) -> Core {
     core
 }
 
-/// Flies through the given latitudes and longitudes with one fix each second. The first one is at `second`.
-fn fly(core: &mut Core, second: u64, track: &[(f64, f64)]) {
-    for (second, &(latitude, longitude)) in (second..).zip(track) {
-        position_fix(core, latitude, longitude, 1000 * second);
+/// Flies through the given latitudes and longitudes with one fix every 1000 seconds, so that the glider
+/// can fly more than 100 km between two fixes. `index` is the number of the first fix.
+fn fly(core: &mut Core, index: u64, track: &[(f64, f64)]) {
+    for (index, &(latitude, longitude)) in (index..).zip(track) {
+        position_fix(core, latitude, longitude, 1_000_000 * index);
     }
 }
 
@@ -1500,8 +1503,8 @@ fn a_racing_task_counts_with_the_zones_of_its_points() {
     assert_none!(task.target);
     let expected = TaskProgress {
         reached: 3,
-        start: time(1500),
-        finish: time(5478),
+        start: time(1_500_000),
+        finish: time(5_478_166),
     };
     assert_eq!(task.progress, expected);
 }
@@ -1523,7 +1526,7 @@ fn a_finish_line_counts_only_forward() {
     assert_eq!(task(&mut core).progress.reached, 2);
     assert_some_eq!(task(&mut core).target, 2);
     fly(&mut core, 7, &[(1.001, 1.)]);
-    assert_eq!(task(&mut core).progress.finish, time(6500));
+    assert_eq!(task(&mut core).progress.finish, time(6_500_000));
     assert_none!(task(&mut core).target);
 }
 
@@ -1536,7 +1539,7 @@ fn a_glider_that_is_already_in_the_next_zones_reaches_them_at_the_same_moment() 
     let task = task(&mut core);
     assert_eq!(task.progress.reached, 4);
     // The first turnpoint starts at 0.0155°.
-    assert_eq!(task.progress.finish, time(2951));
+    assert_eq!(task.progress.finish, time(2_950_842));
     assert_none!(task.target);
 }
 
@@ -1572,7 +1575,7 @@ fn a_new_recording_does_not_target_an_area_of_the_earlier_one() {
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.9)]);
     assert_some_eq!(task(&mut core).target, 1);
     // A gap of more than 3 hours starts a new recording.
-    fly(&mut core, 4 * 3600, &[(0., -0.001)]);
+    fly(&mut core, 20, &[(0., -0.001)]);
     assert_eq!(task(&mut core).progress, TaskProgress::default());
     assert_some_eq!(task(&mut core).target, 0);
 }

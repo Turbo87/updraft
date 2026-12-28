@@ -306,8 +306,8 @@ fn new_flight_resets_task_progress() {
         add_task_point(&mut core, waypoint(name, latitude_degrees), at(0));
     }
     change_task(&mut core, TaskCommand::Select { id: 0 }, at(0));
-    core.apply(utc_fix(UTC, 49.99), at(0));
-    core.apply(utc_fix(UTC + 1_000, 50.01), at(1_000));
+    core.apply(utc_fix(UTC, 49.995), at(0));
+    core.apply(utc_fix(UTC + 1_000, 50.005), at(1_000));
     let started = core.task.snapshot();
     assert_some_eq!(started.target, 1);
     assert_some_eq!(
@@ -419,11 +419,16 @@ fn live_fix_after_restore_appends_to_the_recording() {
 
 /// Restores a recording that crosses the start line and enters `TP1`.
 fn restore_flight(core: &mut Core) {
-    let samples = [(0, 49.99), (1_000, 50.01), (60_000, 50.095), (61_000, 50.1)]
-        .map(|(offset, latitude_degrees)| restored_sample(UTC + offset, latitude_degrees));
+    let samples = [
+        (0, 49.995),
+        (1_000, 50.005),
+        (120_000, 50.095),
+        (121_000, 50.1),
+    ]
+    .map(|(offset, latitude_degrees)| restored_sample(UTC + offset, latitude_degrees));
     let input = RestoreRecording {
         samples: samples.into(),
-        stored_utc: Some(UtcInstant::from_unix_milliseconds(UTC + 61_000)),
+        stored_utc: Some(UtcInstant::from_unix_milliseconds(UTC + 121_000)),
         utc: UtcInstant::from_unix_milliseconds(UTC + HOURS),
     };
     core.apply(input, at(0));
@@ -473,8 +478,8 @@ fn route_change_after_restore_derives_task_progress_from_restored_and_live_sampl
         ("Finish", 50.3),
     ];
     restore_route(&mut core, &route);
-    core.apply(utc_fix(UTC + 120_000, 50.195), at(1_000));
-    core.apply(utc_fix(UTC + 121_000, 50.2), at(2_000));
+    core.apply(utc_fix(UTC + 240_000, 50.195), at(1_000));
+    core.apply(utc_fix(UTC + 241_000, 50.2), at(2_000));
     let mut points = core.task.route().points.clone();
     points.remove(1);
     let rules = TaskRules::default();

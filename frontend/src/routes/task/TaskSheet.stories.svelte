@@ -3,6 +3,7 @@
 
   import { createRawSnippet } from 'svelte';
 
+  import { localTime } from '#lib/task/task.fixture.js';
   import { AAT_RULES, AAT_ZONES } from '#lib/task/zones.fixture.js';
   import preview from '../../../.storybook/preview';
   import {
@@ -62,6 +63,13 @@
   args={taskFixture([AACHEN, MARBURG, PADERBORN], {
     rules: AAT_RULES,
     zones: AAT_ZONES,
+  })}
+/>
+<Story
+  name="Reached and skipped points"
+  args={taskFixture([AACHEN, MARBURG, PADERBORN, AACHEN], {
+    target: 3,
+    progress: { reached: [localTime(12, 15, 7), null, localTime(14, 2, 30), null] },
   })}
 />
 <Story name="Undo and redo" args={{ ...changedTask(), showsHistory: true }} />

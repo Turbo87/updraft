@@ -311,6 +311,9 @@ the last crossing of the start line or exit from the start zone while the start 
 **Accepted start**:
 a detected start from which the task begins. The pilot accepts it with a tap or with the selection of another point.
 
+**Skipped point**:
+a task point without a time that comes before the next point or before a reached one. The next point itself is not skipped. The list of the points shows "Not reached" for it, or "No start" for the start.
+
 **Task at takeoff**:
 a copy of the active task from the moment of the takeoff. Updraft keeps it until the landing.
 

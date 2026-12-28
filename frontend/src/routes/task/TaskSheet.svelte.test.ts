@@ -164,21 +164,24 @@ it('shows no share of the total when all points are at the same place', async ()
   await expect.element(rows.nth(1)).toHaveTextContent('0.0 km · 0 %');
 });
 
-it('marks the next point and shows when the start and the finish were detected', async () => {
+it('marks the next point and shows which points the glider reached', async () => {
   let progress = {
-    reached: [localTime(12, 15, 7), null, localTime(16, 2, 30)],
+    reached: [localTime(12, 15, 7), null, localTime(14, 2, 30), null],
   };
-  await renderSheet(taskFixture([AACHEN, MARBURG, PADERBORN], { target: 1, progress }));
+  await renderSheet(taskFixture([AACHEN, MARBURG, PADERBORN, AACHEN], { target: 3, progress }));
 
   await expect
     .element(rows.nth(0))
     .toHaveTextContent('Start Aachen Merzbrück Line 20 km · 12:15:07 PM');
   await expect
     .element(rows.nth(1))
-    .toHaveTextContent('Turnpoint 1 Marburg Schönstadt Next · 10 km Keyhole');
+    .toHaveTextContent('Turnpoint 1 Marburg Schönstadt 10 km Keyhole · Not reached');
   await expect
     .element(rows.nth(2))
-    .toHaveTextContent('Finish Paderborn Haxterberg Cylinder 5 km · 4:02:30 PM');
+    .toHaveTextContent('Turnpoint 2 Paderborn Haxterberg 10 km Keyhole · 2:02:30 PM');
+  await expect
+    .element(rows.nth(3))
+    .toHaveTextContent(/Finish Aachen Merzbrück Next · Cylinder 5 km$/);
   await expect.element(sheet.getByText('Next')).toHaveLength(1);
 });
 

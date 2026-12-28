@@ -183,6 +183,13 @@ impl DriverHandle {
         response.await.map_err(|_| DriverStopped)
     }
 
+    /// Queues an input without waiting for its effects. A driver that stopped ignores it.
+    pub fn post<I: Input>(&self, input: I) {
+        let (reply, _) = oneshot::channel();
+        let request = Box::new(Request { input, reply });
+        let _ = self.messages.send(Message::Input(request));
+    }
+
     /// Returns `false` after the driver has stopped.
     pub fn is_running(&self) -> bool {
         !self.messages.is_closed()

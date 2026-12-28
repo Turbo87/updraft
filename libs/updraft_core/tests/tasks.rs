@@ -1541,6 +1541,43 @@ fn a_glider_that_is_already_in_the_next_zones_reaches_them_at_the_same_moment() 
 }
 
 #[test]
+fn an_area_does_not_advance_the_target() {
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (0.5, 1.), (1., 1.)]);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.9)]);
+    let in_area = task(&mut core);
+    assert_eq!(in_area.progress.reached, 2);
+    assert_some_eq!(in_area.target, 1);
+
+    // An edit does not advance it either.
+    let mut points = in_area.route.points;
+    points[3].target = waypoint_at(1.1, 1.);
+    let rules = in_area.route.rules;
+    change(&mut core, TaskCommand::Edit { points, rules });
+    assert_some_eq!(task(&mut core).target, 1);
+
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 4, &[(0.5, 1.)]);
+    assert_eq!(task(&mut core).progress.reached, 3);
+    assert_some_eq!(task(&mut core).target, 2);
+    change(&mut core, TaskCommand::Select { id: 3 });
+    fly(&mut core, 5, &[(1.1, 1.)]);
+    assert_some!(task(&mut core).progress.finish);
+    assert_none!(task(&mut core).target);
+}
+
+#[test]
+fn a_new_recording_does_not_target_an_area_of_the_earlier_one() {
+    let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
+    set_clock(&mut core, 0);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.9)]);
+    assert_some_eq!(task(&mut core).target, 1);
+    // A gap of more than 3 hours starts a new recording.
+    fly(&mut core, 4 * 3600, &[(0., -0.001)]);
+    assert_eq!(task(&mut core).progress, TaskProgress::default());
+    assert_some_eq!(task(&mut core).target, 0);
+}
+
+#[test]
 fn a_change_of_a_zone_or_of_the_rule_set_derives_the_progress_again() {
     let mut core = zone_route(RuleSet::GrandPrix, &RIGHT_ANGLE);
     set_clock(&mut core, 5000);
@@ -1577,4 +1614,31 @@ fn the_exit_from_the_start_does_not_reach_a_turnpoint_at_the_same_place() {
     assert_eq!(task(&mut core).progress.reached, 1);
     fly(&mut core, 3, &[(0., 0.)]);
     assert_eq!(task(&mut core).progress.reached, 2);
+}
+
+#[test]
+fn a_reached_area_stays_the_target_only_while_it_is_one() {
+    let places = [(0., 0.), (0., 1.), (1., 1.), (2., 1.)];
+    let aat = TaskRules {
+        rule_set: RuleSet::Aat,
+        ..Default::default()
+    };
+    let racing = TaskRules::default();
+    let inserted = TaskPoint::new(4, waypoint_at(0.5, 0.5));
+    for (ids, rules, target) in [
+        (&[0, 1, 2, 3][..], racing, Some(2)),
+        (&[0, 1, 2, 3], aat, Some(1)),
+        (&[0, 1], aat, None),
+        (&[0, 4, 1, 2, 3], aat, Some(4)),
+        (&[0, 1, 4, 2, 3], aat, Some(1)),
+    ] {
+        let mut core = zone_route(RuleSet::Aat, &places);
+        fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.)]);
+        let before = task(&mut core);
+        assert_some_eq!(before.target, 1);
+        let available = [before.route.points, vec![inserted.clone()]].concat();
+        let points = ids.iter().map(|id| available[*id].clone()).collect();
+        change(&mut core, TaskCommand::Edit { points, rules });
+        assert_eq!(task(&mut core).target, target, "{ids:?}");
+    }
 }

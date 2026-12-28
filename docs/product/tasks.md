@@ -325,7 +325,8 @@ these parts:
 
 A selection applies at once, and the page stays open. A new rule set gives all points its zones, also the points
 with a [zone of their own](#zone-of-a-point). The minimum time stays when the pilot selects Racing and then AAT
-again. In flight, the rule set gives the zones. The minimum time has no effect in flight yet. The IGC file does
+again. In flight, the rule set gives the zones, and an area of an AAT does not
+[advance the next point](#navigation-target). The minimum time has no effect in flight yet. The IGC file does
 not contain the rules.
 
 While the page is open, the legs have no dots, and a drag on the map moves no point. The back button, the
@@ -802,10 +803,16 @@ becomes the target, also when the point does not count for progress. For example
 pilot skips the second point and selects the third point. Entry into the zone of the
 third point moves the target to the fourth point, and the second point stays unreached.
 
+In an AAT, an area stays the target after the glider reaches it, because the pilot
+decides how far to fly into the area. The pilot selects the next area and the finish
+with [**Fly here**](#points). A route change also keeps the area as the target while it is
+a reached area of the new route. After a restart of the app, or when the pilot opens the
+task again, the target is the first unreached point.
+
 When the glider reaches the finish while the finish is the target, Updraft removes the
 target. This clears primary navigation only when primary navigation follows the
 task. A separate goto remains unchanged. A manual selection holds until one of
-these rules moves the target. When the pilot selects a turnpoint or the
+these rules moves the target. When the pilot selects a turnpoint of a racing task or the
 finish while the glider is in its zone, the target moves only after the glider leaves the
 zone and enters it again.
 
@@ -822,7 +829,7 @@ point that the pilot inserts behind the glider also becomes the target.
 
 **New flight** resets progress and targets the start at once, also after a
 selection. A recording that starts without this action, or after it, keeps a target
-that the pilot selected.
+that the pilot selected. It does not keep a reached area of an AAT.
 
 The task becomes the primary navigation target when a route change takes it from fewer than two
 points to two or more, for example when the pilot adds the second point. An undo or a redo can also

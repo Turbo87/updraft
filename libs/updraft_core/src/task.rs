@@ -582,21 +582,37 @@ impl TaskState {
         Ok(())
     }
 
-    /// Replaces the route and derives the progress. A target that the pilot selected stays.
+    /// Replaces the route and derives the progress. A target that the pilot selected stays. An area of an
+    /// AAT that the glider reached stays the target only while it is one after the edit.
     fn replace_route(&mut self, route: Task) {
         let selected = self.selected();
+        let was_reached_area = selected.is_some_and(|id| self.is_reached_area(id));
         let before = std::mem::replace(&mut self.route, route).points;
         self.derive_progress();
-        if let Some(id) = selected.and_then(|id| self.selected_after_edit(id, &before)) {
+        let selected = selected.and_then(|id| self.selected_after_edit(id, &before));
+        let stays = |id: &u32| !was_reached_area || self.is_reached_area(*id);
+        if let Some(id) = selected.filter(stays) {
             self.target = Some(id);
         }
+    }
+
+    /// Returns whether the point is an area of an AAT that counts as reached.
+    fn is_reached_area(&self, id: u32) -> bool {
+        let index = self.index(id);
+        index.is_ok_and(|index| self.is_area(index) && index < self.progress.reached)
+    }
+
+    /// Returns whether the point at `index` is a turnpoint of an AAT.
+    fn is_area(&self, index: usize) -> bool {
+        let is_turnpoint = index > 0 && index + 1 < self.route.points.len();
+        self.route.rules.rule_set == RuleSet::Aat && is_turnpoint
     }
 
     /// Returns the target after an edit of the points `before`, or `None` when it is the first
     /// unreached point.
     ///
-    /// `selected` is the ID of the point that the pilot had selected. It stays the target. When the
-    /// edit removed it after the start, the following unreached point takes its place.
+    /// `selected` is the target from before the edit, from [`Self::selected()`]. It stays the target. When
+    /// the edit removed it after the start, the following unreached point takes its place.
     fn selected_after_edit(&self, selected: u32, before: &[TaskPoint]) -> Option<u32> {
         let points = &self.route.points;
         if points.len() < 2 {
@@ -635,18 +651,16 @@ impl TaskState {
 
     /// Returns the ID of the first unreached point, or `None` with fewer than two points or when all
     /// points are reached.
-    ///
-    /// This point is the target until the pilot selects another one.
     fn first_unreached(&self) -> Option<u32> {
         let points = &self.route.points;
         let point = points.get(self.progress.reached);
         point.filter(|_| points.len() >= 2).map(|point| point.id)
     }
 
-    /// Returns the ID of the target when it comes from a selection of the pilot.
+    /// Returns the ID of the target when it is not the first unreached point.
     ///
-    /// Without a selection, the target is always the first unreached point. A selection of this point
-    /// thus does not count as one.
+    /// The target then comes from a selection of the pilot, or it is an area of an AAT that the glider
+    /// reached.
     fn selected(&self) -> Option<u32> {
         let first_unreached = self.first_unreached();
         self.target.filter(|_| self.target != first_unreached)
@@ -684,9 +698,9 @@ impl TaskState {
     }
 
     /// Starts a new recording without fixes and progress. The start becomes the target, unless the
-    /// pilot selected another point.
+    /// pilot selected another point. An area of an AAT that the glider reached does not stay the target.
     pub fn start_recording(&mut self) {
-        let selected = self.selected();
+        let selected = self.selected().filter(|id| !self.is_reached_area(*id));
         self.fixes.clear();
         self.progress = TaskProgress::default();
         self.target = selected.or_else(|| self.first_unreached());
@@ -707,12 +721,17 @@ impl TaskState {
 
     /// Moves the target to the following point for each point that the glider reaches between two fixes.
     /// Returns whether it reached the finish.
+    ///
+    /// An area of an AAT stays the target, because the pilot decides how far to fly into it.
     fn advance_target(&mut self, from: PositionReport, to: PositionReport) -> bool {
         let points = &self.route.points;
         let mut reached_at = None;
         while let Some(target) = self.target
             && let Some(index) = points.iter().position(|point| point.id == target)
         {
+            if self.is_area(index) {
+                return false;
+            }
             let zone = self.zones[index].as_ref();
             let (from, to) = (from.position, to.position);
             let event = zone.and_then(|zone| match index {

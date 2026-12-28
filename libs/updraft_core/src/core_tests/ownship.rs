@@ -529,6 +529,7 @@ fn internal_gps_altitude_is_converted_to_msl() {
         Topic::Task(_),
         Topic::OtherTasks(_),
         Topic::TaskSaveFailed(_),
+        Topic::DetectedStart(_),
         Topic::FlightBoundaryQuestion(_),
         Topic::Qnh(_),
         Topic::Load(_),

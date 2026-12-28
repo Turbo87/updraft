@@ -744,24 +744,33 @@ mod tests {
         assert_ok_eq!(invoke(&app, "change_task", select), json!(true));
         let saved = assert_ok!(std::fs::read_to_string(&file.path));
         let saved: serde_json::Value = assert_ok!(serde_json::from_str(&saved));
-        let expected = json!([{"points":[2],"utc":last_fix.unix_milliseconds()}]);
-        assert_eq!(saved["open"]["selections"], expected);
-        assert_eq!(json!(file.load().open.selections), expected);
+        let expected = json!([{"type":"select","points":[2],"utc":last_fix.unix_milliseconds()}]);
+        assert_eq!(saved["open"]["actions"], expected);
+        assert_eq!(json!(file.load().open.actions), expected);
     }
 
     #[test]
     #[tracing_test::traced_test]
-    fn an_invalid_selection_is_left_out_and_the_others_stay() {
+    fn an_invalid_action_is_left_out_and_the_others_stay() {
         let directory = assert_ok!(tempfile::tempdir());
         let file = TaskFile::new(directory.path().to_owned());
-        let valid = json!({"points":[2, 3],"utc":1_000});
-        let selections = json!([valid, {"points":[2]}, {"points":["2"],"utc":1_000}]);
-        let stored = json!({"open":{"id":TaskId::default(),"selections":selections}});
+        let select = json!({"type":"select","points":[2, 3],"utc":1_000});
+        let accept_start = json!({"type":"acceptStart","utc":1_000});
+        let actions = json!([
+            {"type":"select","points":[2]},
+            {"type":"select","points":["2"],"utc":1_000},
+            {"type":"unknown","utc":1_000},
+            {"type":"acceptStart"},
+            select,
+            accept_start,
+        ]);
+        let stored = json!({"open":{"id":TaskId::default(),"actions":actions}});
         assert_ok!(std::fs::write(&file.path, stored.to_string()));
-        let selections = json!(file.load().open.selections);
-        // An ID that is not valid does not remove the time of the selection.
-        assert_eq!(selections, json!([valid, {"points":[],"utc":1_000}]));
-        let warning = "Ignored an invalid value in tasks location=open.selections[1]";
+        assert_eq!(
+            json!(file.load().open.actions),
+            json!([select, accept_start])
+        );
+        let warning = "Ignored an invalid value in tasks location=open.actions[0]";
         assert!(logs_contain(warning));
     }
 

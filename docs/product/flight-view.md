@@ -175,6 +175,24 @@ The map inspector, the [task editor](tasks.md#task-editor), and the
 [control sheets](#control-sheets) hide the control, because they cover this part of the map.
 The dump continues. The performance sheet has its own Stop button.
 
+## Detected start
+
+When Updraft detects a [start of the task](tasks.md#start), a bar at the bottom of the map shows "Start detected",
+the time of the start in local time, and the buttons **Ignore** and **Accept**. The bar stays until the pilot
+answers, the glider can start again, or one of the conditions for the bar ends. There is no timeout. It covers
+neither the target bar nor the infoboxes, and the map around it still takes taps and drags.
+
+- In a [replay](replay.md), the bar is above the replay bar.
+- Beside the Return to position control, the bar is narrower.
+- During a water dump, the bar is above the control for the dump.
+- The map inspector, the weather view, the task editor, and the control sheets hide the bar. It shows again after
+  that.
+
+The bar ignores taps for 600 ms after it opens, after each tap, and after each new start. A tap for the earlier
+start then does not accept the new one. During a
+[seek](replay.md#seek) in a replay, the buttons have no effect, because the last start can change. A failed change
+shows an error in the bar.
+
 ## Debug panel
 
 The debug panel shows developers the values that no infobox shows directly:

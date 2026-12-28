@@ -2,6 +2,7 @@
 
 use super::Core;
 use crate::effect::Effect;
+use crate::fix::UtcInstant;
 use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::time::Timestamp;
@@ -24,6 +25,18 @@ impl Core {
         if self.navigation_target.as_ref().is_none_or(|it| *it == task) {
             self.navigation_target = self.task.target().map(|_| task);
         }
+    }
+
+    /// Returns the start that the app asks the pilot about, or `None` when it must not ask.
+    ///
+    /// The app asks only in flight and with the task as the target. A start during the launch is probably no
+    /// start of the task. The pilot can still accept it with a selection of another point.
+    pub(super) fn detected_start(&self) -> Option<crate::TaskTime> {
+        let start = self.task.detected_start()?;
+        let follows_task = self.navigation_target == Some(crate::NavigationTarget::Task);
+        let utc = UtcInstant::from_unix_milliseconds(start.unix_milliseconds);
+        let flight = self.flight_state.as_ref()?;
+        (follows_task && flight.is_in_free_flight_since(utc)).then_some(start)
     }
 
     fn other_tasks_topic(&self) -> Effect {
@@ -272,19 +285,20 @@ impl Input for RestoreTasks {
     }
 }
 
-/// Replaces the selections of the open task after a replay went back and played the flight again.
+/// Replaces the actions of the pilot in the open task after a replay went back and played the flight
+/// again.
 ///
-/// `selections` are those from before this. The ones after the last recorded fix are dropped, because the
-/// pilot made them later in the flight.
+/// `actions` are those from before this. The ones after the last recorded fix are dropped, because they
+/// belong to a later part of the flight.
 #[derive(Clone, Debug)]
-pub struct RestoreTaskSelections(pub Vec<crate::TaskSelection>);
+pub struct RestoreTaskActions(pub Vec<crate::TaskAction>);
 
-impl Sealed for RestoreTaskSelections {}
+impl Sealed for RestoreTaskActions {}
 
-impl Input for RestoreTaskSelections {
+impl Input for RestoreTaskActions {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        core.task.restore_selections(self.0);
+        core.task.restore_actions(self.0);
         Update::empty()
     }
 }

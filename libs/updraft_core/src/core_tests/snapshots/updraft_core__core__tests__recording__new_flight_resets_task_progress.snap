@@ -41,7 +41,7 @@ PublishedTask {
         next_id: 2,
         edited_at: None,
         declared_at: None,
-        selections: [],
+        actions: [],
     },
     target: Some(
         0,

@@ -123,6 +123,7 @@ struct PublishedValues {
     navigation: Option<crate::Navigation>,
     pinned_targets: Vec<crate::PinnedTarget>,
     task: crate::PublishedTask,
+    detected_start: Option<crate::TaskTime>,
 }
 
 impl Core {
@@ -216,6 +217,7 @@ impl Core {
             navigation: self.navigation(),
             pinned_targets: self.pinned_targets(),
             task: self.task.snapshot(),
+            detected_start: self.detected_start(),
         });
         let before_recents = self.recent_targets.clone();
         let before_question = self.flight_boundary_question;
@@ -258,6 +260,11 @@ impl Core {
             update.effects.push(Effect::Emit(Topic::Task(task.clone())));
             task
         };
+        let detected_start = self.detected_start();
+        if before.detected_start != detected_start {
+            let topic = Topic::DetectedStart(detected_start);
+            update.effects.push(Effect::Emit(topic));
+        }
         let pinned_targets = self.pinned_targets();
         if before.pinned_targets != pinned_targets {
             let topic = Topic::PinnedTargets(pinned_targets.clone());
@@ -275,6 +282,7 @@ impl Core {
             navigation,
             pinned_targets,
             task,
+            detected_start,
         });
         update
     }
@@ -403,6 +411,7 @@ impl Core {
             Topic::Task(self.task.snapshot()),
             Topic::OtherTasks(self.task.others()),
             Topic::TaskSaveFailed(self.task_save_failed),
+            Topic::DetectedStart(self.detected_start()),
             Topic::FlightBoundaryQuestion(self.flight_boundary_question),
             Topic::Qnh(self.qnh),
             self.load_topic(),
@@ -940,7 +949,7 @@ impl Core {
 ///
 /// The setup is everything that the pilot chose or installed: the settings, the aircraft, the
 /// pilots, the traffic records, the values of the day, the installed data, the open task, and the
-/// targets. The selections of the next task point belong to the flight. The new core has no external
+/// targets. The actions of the pilot in the task belong to the flight. The new core has no external
 /// devices, and its time starts at zero. A running water dump continues.
 ///
 /// Both cores give the installed airspace and waypoints the same generations.
@@ -964,8 +973,8 @@ impl Input for CopySetup {
 /// [`CopySetup`], the new core keeps the external devices. A water dump continues only if it has run
 /// since time zero. A later dump ends, and the water is the amount from before it.
 ///
-/// The next point of the task is its start. [`RestoreTaskSelections`]
-/// brings the selections of the pilot back after the run.
+/// The next point of the task is its start. [`RestoreTaskActions`] brings the actions of the pilot back
+/// after the run.
 #[derive(Clone, Debug)]
 pub struct RestartWithSetup;
 

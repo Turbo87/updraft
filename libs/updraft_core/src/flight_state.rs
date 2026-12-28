@@ -213,22 +213,38 @@ impl FlightStateDetection {
     }
 
     /// Returns the latest flight for the contest scores.
-    ///
-    /// The score starts at the confirmed release, because a provisional one can disappear again.
-    /// When the release stays unknown, the score starts at the takeoff, so no free flight is lost.
     pub fn scored_flight(&self) -> ScoredFlight {
+        ScoredFlight {
+            takeoff: self.takeoff,
+            start: self.free_flight_start(),
+            engine_runs: self.engine.confirmed_runs().to_vec(),
+        }
+    }
+
+    /// Returns where the latest flight continues without the launch.
+    ///
+    /// This is the confirmed release, because a provisional one can disappear again. When the release stays
+    /// unknown, it is the takeoff, so no free flight is lost.
+    fn free_flight_start(&self) -> ScoreStart {
         let release = self.launch.and_then(|launch| launch.release());
-        let start = match (self.takeoff, release) {
+        match (self.takeoff, release) {
             (None, _) => ScoreStart::FirstFix,
             (_, Some(release)) => ScoreStart::At(release),
             (Some(_), None) if self.launch_in_progress().is_some() => ScoreStart::NewestFix,
             (Some(takeoff), None) => ScoreStart::At(takeoff.utc),
-        };
-        ScoredFlight {
-            takeoff: self.takeoff,
-            start,
-            engine_runs: self.engine.confirmed_runs().to_vec(),
         }
+    }
+
+    /// Returns whether the glider is confirmed as airborne and `utc` is not before the
+    /// [free flight](Self::free_flight_start). A provisional landing can be a hover, so it changes nothing.
+    pub fn is_in_free_flight_since(&self, utc: UtcInstant) -> bool {
+        let is_airborne = self.confirmed.is_some_and(|phase| phase.airborne);
+        is_airborne
+            && match self.free_flight_start() {
+                ScoreStart::FirstFix => true,
+                ScoreStart::At(start) => start <= utc,
+                ScoreStart::NewestFix => false,
+            }
     }
 
     /// Returns the turn value while the glider is confirmed as airborne. A provisional landing can be

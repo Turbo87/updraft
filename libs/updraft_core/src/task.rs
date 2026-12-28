@@ -1,16 +1,16 @@
 use crate::position_jump::{AcceptedFix, HeldBackFixes};
 use crate::{NavigationTarget, Sample, TaskPointElevation, UtcInstant};
 use updraft_geo::LatLon;
+mod action;
 mod name;
 mod placed_zone;
 mod progress;
 mod rules;
-mod selection;
 mod zone;
+pub use action::{TaskAction, TaskSelection};
 pub use name::TaskName;
-use progress::{Course, PositionReport, Progress};
+use progress::{Course, DetectedStart, PositionReport, Progress};
 pub use rules::{MinimumMinutes, RuleSet, TaskRules};
-pub use selection::TaskSelection;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 pub use zone::{RuleSetZones, Zone, ZoneStyle};
@@ -74,7 +74,7 @@ impl TaskPoint {
     }
 }
 
-/// A task as the pilot planned it, with the selections of the pilot in flight. The task file stores only
+/// A task as the pilot planned it, with the actions of the pilot in flight. The task file stores only
 /// the fields of this type.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -106,9 +106,9 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional, type = "number"))]
     pub declared_at: Option<UtcInstant>,
-    /// The selections of the next point in the present flight recording, in their order.
+    /// The actions of the pilot in the present flight recording, in their order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub selections: Vec<TaskSelection>,
+    pub actions: Vec<TaskAction>,
 }
 
 impl Task {
@@ -193,8 +193,9 @@ impl From<&Task> for OtherTask {
 
 /// The reached points of a task.
 ///
-/// Progress is derived from the route, the recorded fixes, and the selections of the pilot. Only the next
-/// point can be reached.
+/// Progress is derived from the route, the recorded fixes, and the actions of the pilot. Only the next
+/// point can be reached. While the start is the next point, a start counts only when the pilot accepts
+/// it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -249,6 +250,10 @@ pub enum TaskCommand {
     Select {
         id: u32,
     },
+    /// Makes the first point after the start the next one, from the time of the last start.
+    AcceptStart,
+    /// Hides the last start until the next one. A selection of another point still accepts it.
+    IgnoreStart,
 }
 
 #[derive(Debug, Default)]
@@ -269,6 +274,9 @@ pub struct TaskState {
     /// The values of [`Self::route`], from the last [`Self::derive_progress()`].
     course: Course,
     progress: Progress,
+    /// The UTC of the last accepted fix when the pilot ignored a start. This hides each start up to this time,
+    /// because an edit can change the time of the ignored one. The task file does not have it.
+    ignored_until: Option<UtcInstant>,
     /// The terrain at the waypoints that need it, by the ID of the point.
     ///
     /// An entry can be from an earlier place of the point or from an earlier open task, so it has the
@@ -286,7 +294,7 @@ impl TaskState {
             route: self.route.clone(),
             target: self.target().map(|point| point.id),
             progress: TaskProgress {
-                reached: self.progress.reached.clone(),
+                reached: self.progress.reached().to_vec(),
             },
             zones: self.route.rules.rule_set.zones(),
             at_takeoff: self.at_takeoff.as_ref().map(|task| Box::new(task.into())),
@@ -306,7 +314,7 @@ impl TaskState {
         } = published;
         self.route == *route
             && self.target().map(|point| point.id) == *target
-            && self.progress.reached == progress.reached
+            && self.progress.reached() == progress.reached
             && *zones == self.route.rules.rule_set.zones()
             && self.at_takeoff.as_ref() == at_takeoff.as_ref().map(|it| &it.task)
     }
@@ -328,7 +336,17 @@ impl TaskState {
     }
 
     pub fn target(&self) -> Option<&TaskPoint> {
-        self.route.points.get(self.progress.next?)
+        self.route.points.get(self.progress.next()?)
+    }
+
+    /// Returns the time of the start that the pilot can accept.
+    ///
+    /// `None` when the pilot ignored this start, and when the glider can start again because it is back in
+    /// front of the line or in the start zone.
+    pub fn detected_start(&self) -> Option<TaskTime> {
+        let start = self.progress.detected_start()?;
+        let is_ignored = Some(start.utc()) <= self.ignored_until;
+        (!start.is_undone && !is_ignored).then(|| start.time())
     }
 
     /// Returns the elevation that a point of the route has at the same place.
@@ -372,7 +390,7 @@ impl TaskState {
     /// Replaces all tasks with stored ones. This leaves out invalid points, lines at turnpoints, and each
     /// other task that has no point or the ID of an earlier task.
     ///
-    /// It also leaves out the selections from before the current recording. Call this after
+    /// It also leaves out the actions from before the current recording. Call this after
     /// [`Self::restore_recording()`].
     pub fn restore(&mut self, tasks: Tasks) {
         let Tasks {
@@ -393,21 +411,19 @@ impl TaskState {
                 self.others.push(task);
             }
         }
-        // The last fixes before a crash can be lost, so a selection can be later than the last fix.
+        // The last fixes before a crash can be lost, so an action can be later than the last fix.
         let recording_start = self.fixes.first().map(|first| first.fix.utc);
         let is_current = |utc| recording_start.is_some_and(|start| utc >= start);
         for task in self.all_tasks_mut() {
-            task.selections
-                .retain(|selection| is_current(selection.utc));
+            task.actions.retain(|action| is_current(action.utc()));
         }
         self.derive_progress();
     }
 
-    /// Replaces the selections of the open task with those of `selections` that are not later than the last
-    /// fix.
-    pub fn restore_selections(&mut self, mut selections: Vec<TaskSelection>) {
-        selections.retain(|selection| Some(selection.utc) <= self.last_fix);
-        self.route.selections = selections;
+    /// Replaces the actions of the open task with those of `actions` that are not later than the last fix.
+    pub fn restore_actions(&mut self, mut actions: Vec<TaskAction>) {
+        actions.retain(|action| Some(action.utc()) <= self.last_fix);
+        self.route.actions = actions;
         self.derive_progress();
     }
 
@@ -417,7 +433,7 @@ impl TaskState {
         open.chain(closed).chain(&mut self.at_takeoff)
     }
 
-    /// Opens another task. It continues with its own selections.
+    /// Opens another task. It continues with its own actions of the pilot.
     ///
     /// `utc` is the UTC of the device clock, or `None` when it is not known.
     ///
@@ -445,8 +461,8 @@ impl TaskState {
 
     /// Opens a copy with the ID `copy_id` of a task, which can be the open one.
     ///
-    /// The copy has the name of [`TaskName::of_copy()`] and the selections of the original. `utc` is the time
-    /// of its last edit and of its declaration.
+    /// The copy has the name of [`TaskName::of_copy()`] and the actions of the original. `utc` is the time of
+    /// its last edit and of its declaration.
     ///
     /// # Errors
     ///
@@ -498,6 +514,7 @@ impl TaskState {
         if !earlier.points.is_empty() {
             self.others.push(earlier);
         }
+        self.ignored_until = None;
         self.derive_progress();
     }
 
@@ -562,8 +579,8 @@ impl TaskState {
     /// # Errors
     ///
     /// Returns an error when [`Task::push()`] rejects a point, when a turnpoint has a line, when the
-    /// selected point does not exist, or when the pilot selects a point of a task with fewer than two
-    /// points. The task then does not change.
+    /// selected point does not exist, when the pilot selects a point of a task with fewer than two points,
+    /// or when there is no start to accept or to ignore. The task then does not change.
     pub fn change(
         &mut self,
         command: TaskCommand,
@@ -579,7 +596,7 @@ impl TaskState {
                     next_id: self.route.next_id,
                     edited_at: utc,
                     declared_at: utc,
-                    selections: self.route.selections.clone(),
+                    actions: self.route.actions.clone(),
                 };
                 for mut point in points {
                     if point.needs_elevation() {
@@ -594,8 +611,10 @@ impl TaskState {
                 if places.eq(self.route.points.iter().map(TaskPoint::place)) {
                     route.declared_at = self.route.declared_at;
                 }
-                for selection in &mut route.selections {
-                    selection.follow_edit(&self.route.points, &route.points);
+                for action in &mut route.actions {
+                    if let TaskAction::Select(selection) = action {
+                        selection.follow_edit(&self.route.points, &route.points);
+                    }
                 }
                 let has_same_rule_set = route.rules.rule_set == self.route.rules.rule_set;
                 let is_same_course = has_same_rule_set && route.points == self.route.points;
@@ -612,17 +631,31 @@ impl TaskState {
                 }
                 // A selection of the next point changes nothing. A point that the pilot inserts before it
                 // later thus becomes the next one.
-                if self.progress.next != Some(index) {
+                if self.progress.next() != Some(index) {
+                    // The selection accepts the start too. Without this action, a replay that goes back to
+                    // a time between the start and the selection would lose the start.
+                    let start = self.progress.detected_start();
+                    let accept_start = start.map(DetectedStart::accept_action);
+                    self.route.actions.extend(accept_start);
                     let selection = self.last_fix.map(|utc| TaskSelection::new(id, utc));
-                    self.route.selections.extend(selection);
+                    self.route.actions.extend(selection.map(TaskAction::Select));
                     self.progress.select(index, &self.course, &self.fixes);
                 }
+            }
+            TaskCommand::AcceptStart => {
+                let start = self.progress.detected_start().ok_or("No start detected")?;
+                self.route.actions.push(start.accept_action());
+                self.progress.accept_start(&self.course, &self.fixes);
+            }
+            TaskCommand::IgnoreStart => {
+                self.progress.detected_start().ok_or("No start detected")?;
+                self.ignored_until = self.fixes.last().map(|last| last.fix.utc);
             }
         }
         Ok(())
     }
 
-    /// Derives the next point and the reached points from [`Self::fixes`] and the selections of the pilot.
+    /// Derives the next point and the reached points from [`Self::fixes`] and the actions of the pilot.
     fn derive_progress(&mut self) {
         self.course = Course::of_task(&self.route);
         self.progress = Progress::derive(&self.course, &self.route, &self.fixes);
@@ -656,12 +689,12 @@ impl TaskState {
         self.start_recording();
     }
 
-    /// Starts a new recording without fixes and without selections in any task. The start becomes the next
-    /// point.
+    /// Starts a new recording without fixes and without actions of the pilot in any task. The start becomes
+    /// the next point.
     pub fn start_recording(&mut self) {
         self.forget_fixes();
         for task in self.all_tasks_mut() {
-            task.selections.clear();
+            task.actions.clear();
         }
         self.progress = Progress::new(self.route.points.len());
     }
@@ -670,6 +703,7 @@ impl TaskState {
         self.held_back = HeldBackFixes::default();
         self.fixes.clear();
         self.last_fix = None;
+        self.ignored_until = None;
     }
 
     /// Passes a recorded fix to [`Self::held_back`] and returns the fixes that are accepted now.
@@ -690,11 +724,11 @@ impl TaskState {
     pub fn observe(&mut self, position: LatLon, utc: UtcInstant) {
         let accepted = self.accept_fixes(position, utc);
         // The pilot can select a point while fixes are held back. These fixes come before the selection.
-        let last_selection = self.route.selections.last();
-        let follows_selections = accepted
+        let last_action = self.route.actions.last();
+        let follows_actions = accepted
             .first()
-            .zip(last_selection)
-            .is_none_or(|(first, selection)| first.fix.utc > selection.utc);
+            .zip(last_action)
+            .is_none_or(|(first, action)| first.fix.utc > action.utc());
         for accepted in accepted {
             let previous = self.fixes.last().map(|previous| previous.fix);
             self.fixes.push(accepted);
@@ -702,7 +736,7 @@ impl TaskState {
                 self.progress.advance(&self.course, previous, accepted.fix);
             }
         }
-        if !follows_selections {
+        if !follows_actions {
             self.derive_progress();
         }
     }

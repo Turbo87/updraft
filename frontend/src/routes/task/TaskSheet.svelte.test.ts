@@ -212,20 +212,17 @@ it('shows the rules above the points, also in an empty task', async () => {
   }
 });
 
-it('tells that Updraft does not use the zones yet', async () => {
-  let text = 'Updraft does not use the zones yet. A point counts within 500 m.';
+it('tells only for an AAT that Updraft does not support it in flight yet', async () => {
+  let text = 'Updraft calculates no areas and distances in flight yet.';
   let note = sheet.getByText(text, { exact: true });
-  await renderSheet(taskFixture([AACHEN]));
+  await renderSheet(taskFixture([AACHEN], { rules: AAT_RULES }));
   await expect.element(note).toBeVisible();
 
-  await cleanup();
-  await renderSheet(taskFixture([AACHEN], { rules: AAT_RULES }));
-  let aatText = `${text} Updraft also calculates no areas and times in flight yet.`;
-  await expect.element(sheet.getByText(aatText, { exact: true })).toBeVisible();
-
-  await cleanup();
-  await renderSheet(taskFixture([]));
-  await expect.element(note).not.toBeInTheDocument();
+  for (let task of [taskFixture([], { rules: AAT_RULES }), taskFixture([AACHEN])]) {
+    await cleanup();
+    await renderSheet(task);
+    await expect.element(note).not.toBeInTheDocument();
+  }
 });
 
 it('selects a point with a tap on its row', async () => {

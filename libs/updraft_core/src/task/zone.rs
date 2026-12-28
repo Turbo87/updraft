@@ -12,31 +12,28 @@ use serde::{Deserialize, Deserializer, Serialize};
 ///
 /// Deserialization fails when a field is missing or outside of its limits.
 ///
-/// The zones have no effect on the [`TaskProgress`](crate::TaskProgress) yet. A point counts within
-/// 500 m.
-///
 /// [SeeYou CUP file]: https://github.com/naviter/seeyou_file_formats/blob/main/CUP_file_format.md
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Zone {
-    style: ZoneStyle,
+    pub(super) style: ZoneStyle,
     /// The outer radius, or half the length of a line. `None` is a sector without an outer limit,
     /// which a CUP file cannot have.
-    r1_meters: Option<f64>,
+    pub(super) r1_meters: Option<f64>,
     /// Half the angle of the outer sector.
-    a1_degrees: f64,
+    pub(super) a1_degrees: f64,
     /// The radius of the inner sector, or 0 without one.
-    r2_meters: f64,
+    pub(super) r2_meters: f64,
     /// Half the angle of the inner sector. With 0, the area inside R2 does not belong to the zone.
-    a2_degrees: f64,
+    pub(super) a2_degrees: f64,
     /// The true direction of the center line for [`ZoneStyle::Fixed`]. All other styles ignore it.
     ///
     /// It points from the zone to the point, so the zone is on the opposite side of the point.
-    a12_degrees: f64,
+    pub(super) a12_degrees: f64,
     /// Whether the zone is a line through the point, at a right angle to the center line. A line
     /// ignores A1, R2, and A2. Only the start and the finish can have one.
-    line: bool,
+    pub(super) line: bool,
 }
 
 /// Tells where the center line of a [`Zone`] points. The zone is on the opposite side of the point.
@@ -78,10 +75,6 @@ impl Zone {
             return Err("Invalid angle of a zone");
         }
         Ok(())
-    }
-
-    pub(super) fn is_line(&self) -> bool {
-        self.line
     }
 
     /// The turnpoint zone of the German contest rules: a sector of 90° with a radius of 10 km,

@@ -11,9 +11,6 @@ import type { ZoneStyle } from "./ZoneStyle";
  *
  * Deserialization fails when a field is missing or outside of its limits.
  *
- * The zones have no effect on the [`TaskProgress`](crate::TaskProgress) yet. A point counts within
- * 500 m.
- *
  * [SeeYou CUP file]: https://github.com/naviter/seeyou_file_formats/blob/main/CUP_file_format.md
  */
 export type Zone = { style: ZoneStyle, 

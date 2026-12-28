@@ -243,6 +243,7 @@ class SessionService : Service() {
         val destroyed = IllegalStateException("session service was destroyed")
         drained.pending.forEach { it.onStarted(destroyed) }
         generateSequence(microphoneStarts::poll).forEach { it.onStarted(destroyed) }
+        EngineNoiseSound.interrupt()
         microphone?.interrupt()
         drained.active.forEach { active ->
             active.attempt.stop()?.let { failure ->
@@ -598,6 +599,15 @@ class SessionService : Service() {
                 microphoneStarts -= start
                 onStarted(error)
             }
+        }
+
+        /**
+         * Adds [listener] to the microphone again after an interruption.
+         *
+         * The service already has the microphone type from [startMicrophone].
+         */
+        internal fun continueMicrophone(listener: MicrophoneListener) {
+            microphone?.add(listener)
         }
 
         internal fun stopMicrophone(listener: MicrophoneListener) {

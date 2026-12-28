@@ -23,6 +23,7 @@ impl<R: Runtime> UpdraftMobile<R> {
         &self,
         _fixes: Channel,
         _quit_requests: Channel,
+        _microphone: bool,
     ) -> crate::Result<crate::InternalGpsStatus> {
         Ok(crate::InternalGpsStatus::Unavailable {
             reason: "the desktop app does not use an internal GPS".to_owned(),

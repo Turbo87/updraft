@@ -118,7 +118,8 @@ get files.
 - **`FXA`:** the radius in meters that contains the true position with a probability of 95 %, at most
   `999`. Android reports a radius for 68 %, and Updraft multiplies it by 1.62. Without a radius above 0,
   and always on desktop, it is `???`.
-- **`ENL`:** always `???`.
+- **`ENL`:** the [engine noise level](#engine-noise-level) that was measured nearest to the fix, at most
+  1 s before or after it. Without such a level, it is `???`.
 
 When navigation changes one of the sources in flight, the file continues with the new source.
 
@@ -129,6 +130,23 @@ instruments. `LXUP` records are comments of Updraft. Their times are UTC:
   hexadecimal digits.
 - `LXUPTAKEOFF:<time>` for each confirmed takeoff. A start in the air has none.
 - `LXUPEND:LANDING,<time>` with the time of the landing, `LXUPEND:STOPPED`, or `LXUPEND:LONG PAUSE`.
+
+### Engine noise level
+
+On Android, Updraft calculates the engine noise level from the sound of the microphone, four times per
+second. On desktop, `ENL` is always `???`. The level of an external device never goes into the file. The
+file does not show whether the engine runs. A program that reads it decides this from the level.
+
+The measurement runs while the app runs, also on the ground and also when the active aircraft has no
+engine. Updraft does not store the sound. Only a
+[debug recording](../development/android.md#microphone-audio-in-debug-recordings) can contain it.
+
+`ENL` is `???` while Updraft gets no sound. The file is otherwise complete. This has these reasons:
+
+- The pilot did not allow the microphone.
+- Android withholds the sound, for example during a call, while another app records, or while the
+  microphone of the phone is blocked. The level returns after that without an action of the pilot.
+- The microphone had an error. Updraft then tries again every 10 s.
 
 ### Satellites
 
@@ -147,9 +165,9 @@ file then has one `B` record for each second with a new pressure altitude. Witho
 a phone without a barometer, the file has a gap.
 
 This record has the validity `V`, the last known position, the GNSS altitude `00000`, and the
-satellite count `00` in `SIU`. This count distinguishes it from a fix without an altitude. Its time is the
-time of the last fix plus the time that passed since then. Updraft writes it 1.5 s after the fix was
-due. A late fix of the same second that arrives before that replaces it.
+satellite count `00` in `SIU`. This count distinguishes it from a fix without an altitude. It also has the
+engine noise level. Its time is the time of the last fix plus the time that passed since then. Updraft
+writes it 1.5 s after the fix was due. A late fix of the same second that arrives before that replaces it.
 
 These records are not fixes. They show no landing and no movement, and the pause of 3 hours starts at the
 last fix. The file has none before the first fix, and none between a restart and the first fix.
@@ -394,6 +412,10 @@ writes or signs. On a file system without file locks, it refuses to delete all f
 - The barometer of a phone measures the pressure in the cockpit. The airspeed, the vents, and the canopy
   change this pressure, so the pressure altitude is less exact than the one of a device with a static port.
 - When Android delivers the fixes more than about 2.5 s late, records for a loss of GNSS replace them.
+- After a start or a gap of the sound, the engine noise level needs about 2 s to reach the level of a
+  running engine. The records of this time have a lower level.
+- A jet turbine often gets a low engine noise level. A sound with similar tones, such as the engine of a tow
+  plane, can get a high one.
 - When Android refuses the access to the barometer, the records have no pressure altitude, although the
   header names the barometer.
 - When the location is switched off in flight, or when another app supplies the position, the file has

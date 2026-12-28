@@ -147,6 +147,20 @@ class SessionServiceTest {
     }
 
     @Test
+    fun `asks for the microphone only when the engine noise measurement needs it`() {
+        val sources = SourcePermissions(location = true, spp = true)
+        val action = { stage: StartupStage, needsMicrophone: Boolean ->
+            startupAction(stage, sources, false, Build.VERSION_CODES.TIRAMISU, needsMicrophone)
+        }
+
+        for (stage in listOf(StartupStage.Location, StartupStage.NearbyDevices, StartupStage.Microphone)) {
+            assertEquals(StartupAction.RequestMicrophone, action(stage, true))
+            assertEquals(StartupAction.RequestNotifications, action(stage, false))
+        }
+        assertEquals(StartupAction.RequestNotifications, action(StartupStage.Notifications, true))
+    }
+
+    @Test
     fun `starts the permitted source combinations after optional notifications`() {
         assertEquals(
             StartupAction.StartService(SourcePermissions(location = true, spp = false)),

@@ -8,6 +8,7 @@ import android.provider.OpenableColumns
 import app.tauri.plugin.JSObject
 import android.os.Build
 import android.util.Base64
+import app.tauri.Logger
 import app.tauri.PermissionState
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -29,6 +30,7 @@ internal data class SourcePermissions(val location: Boolean, val spp: Boolean)
 internal enum class StartupStage {
     Location,
     NearbyDevices,
+    Microphone,
     Notifications,
     Finalize
 }
@@ -36,6 +38,7 @@ internal enum class StartupStage {
 internal sealed class StartupAction {
     object RequestLocation : StartupAction()
     object RequestNearbyDevices : StartupAction()
+    object RequestMicrophone : StartupAction()
     object RequestNotifications : StartupAction()
     data class StartService(val sources: SourcePermissions) : StartupAction()
 }
@@ -49,22 +52,47 @@ internal fun sourcePermissions(
     spp = sdkInt < Build.VERSION_CODES.S || nearbyDevicesGranted
 )
 
+/**
+ * Returns the next step of the session start from [stage].
+ *
+ * [needsMicrophone] is true if the engine noise measurement is on and has no permission yet.
+ */
 internal fun startupAction(
     stage: StartupStage,
     sources: SourcePermissions,
     notificationsGranted: Boolean,
-    sdkInt: Int
+    sdkInt: Int,
+    needsMicrophone: Boolean = false
 ): StartupAction = when (stage) {
     StartupStage.Location -> {
         if (!sources.location) {
             StartupAction.RequestLocation
         } else {
-            startupAction(StartupStage.NearbyDevices, sources, notificationsGranted, sdkInt)
+            startupAction(
+                StartupStage.NearbyDevices,
+                sources,
+                notificationsGranted,
+                sdkInt,
+                needsMicrophone
+            )
         }
     }
     StartupStage.NearbyDevices -> {
         if (!sources.spp) {
             StartupAction.RequestNearbyDevices
+        } else {
+            startupAction(
+                StartupStage.Microphone,
+                sources,
+                notificationsGranted,
+                sdkInt,
+                needsMicrophone
+            )
+        }
+    }
+    StartupStage.Microphone -> {
+        if (needsMicrophone) {
+            StartupAction.RequestMicrophone
         } else {
             startupAction(StartupStage.Notifications, sources, notificationsGranted, sdkInt)
         }
@@ -95,6 +123,12 @@ class ShareFilesArgs {
 class StartSessionArgs {
     lateinit var fixes: Channel
     lateinit var quitRequests: Channel
+    var microphone: Boolean = false
+}
+
+@InvokeArg
+class StartSoundArgs {
+    lateinit var blocks: Channel
 }
 
 @InvokeArg
@@ -226,6 +260,30 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
         }
     }
 
+    /**
+     * Sends the sound of the microphone for the engine noise level until [stopSound].
+     *
+     * Shows no permission prompt. Without the permission, the sound starts when the pilot returns to
+     * the app after granting it.
+     */
+    @Command
+    fun startSound(invoke: Invoke) {
+        val blocks = invoke.parseArgs(StartSoundArgs::class.java).blocks
+        EngineNoiseSound.start(application, blocks) { failure ->
+            if (failure == null) {
+                invoke.resolve()
+            } else {
+                invoke.reject("Could not start the microphone: $failure")
+            }
+        }
+    }
+
+    @Command
+    fun stopSound(invoke: Invoke) {
+        EngineNoiseSound.stop()
+        invoke.resolve()
+    }
+
     @Command
     fun startAudio(invoke: Invoke) {
         val args = invoke.parseArgs(StartAudioArgs::class.java)
@@ -274,13 +332,17 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     }
 
     /**
-     * Repeats the session start when the pilot returns to the app.
+     * Repeats the session start when the pilot returns to the app, and starts the sound of
+     * [startSound] if it does not run.
      *
      * Shows no permission prompts. Resolves with the [InternalGpsStatus], or
      * without a value if there was nothing to start.
      */
     @Command
     fun resumeSession(invoke: Invoke) {
+        EngineNoiseSound.resume(application) { failure ->
+            if (failure != null) Logger.error("Updraft", "Could not start the microphone", failure)
+        }
         val location = currentSourcePermissions().location
         SessionService.resume(application, location) { result ->
             result.fold(
@@ -430,11 +492,20 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     }
 
     /**
-     * Continues to the optional notification request after the Nearby Devices
-     * prompt, whether or not Android granted Bluetooth access.
+     * Continues to the microphone request after the Nearby Devices prompt,
+     * whether or not Android granted Bluetooth access.
      */
     @PermissionCallback
     fun nearbyDevicesPermissionResult(invoke: Invoke) {
+        advanceStartup(invoke, StartupStage.Microphone)
+    }
+
+    /**
+     * Continues to the optional notification request after the microphone
+     * prompt. Without the permission, the IGC files have no engine noise level.
+     */
+    @PermissionCallback
+    fun microphonePermissionResult(invoke: Invoke) {
         advanceStartup(invoke, StartupStage.Notifications)
     }
 
@@ -449,12 +520,14 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     }
 
     private fun advanceStartup(invoke: Invoke, stage: StartupStage) {
+        val args = invoke.parseArgs(StartSessionArgs::class.java)
         when (
             val action = startupAction(
                 stage,
                 currentSourcePermissions(),
                 notificationsGranted(),
-                Build.VERSION.SDK_INT
+                Build.VERSION.SDK_INT,
+                needsMicrophone = args.microphone && !application.hasMicrophoneAccess()
             )
         ) {
             StartupAction.RequestLocation ->
@@ -465,18 +538,19 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
                     invoke,
                     "nearbyDevicesPermissionResult"
                 )
+            StartupAction.RequestMicrophone ->
+                requestPermissionForAlias(MICROPHONE_ALIAS, invoke, "microphonePermissionResult")
             StartupAction.RequestNotifications ->
                 requestPermissionForAlias(
                     NOTIFICATIONS_ALIAS,
                     invoke,
                     "notificationPermissionResult"
                 )
-            is StartupAction.StartService -> startService(invoke, action.sources)
+            is StartupAction.StartService -> startService(invoke, args, action.sources)
         }
     }
 
-    private fun startService(invoke: Invoke, sources: SourcePermissions) {
-        val args = invoke.parseArgs(StartSessionArgs::class.java)
+    private fun startService(invoke: Invoke, args: StartSessionArgs, sources: SourcePermissions) {
         SessionService.start(
             application,
             args.fixes,

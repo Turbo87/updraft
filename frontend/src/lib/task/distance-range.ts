@@ -48,7 +48,7 @@ type Area = {
  * crosses it, unless it is already inside of an area at its last place. This place then counts for both
  * areas. No other places inside of an area can make a route longer or shorter.
  *
- * An area without an outer limit and a line count only with their center.
+ * An area without an outer limit counts only with its center.
  */
 export function distanceRange(points: TaskPoint[], zones: RuleSetZones): DistanceRange {
   let route = routeCoordinates(points);
@@ -109,7 +109,7 @@ function findArea(
   if (zone.r1Meters === null) return null;
   let axis = zoneAxis(points, index, zone);
   let outline = zoneOutline(zone, center, axis);
-  // A line has no edge. Without a direction, a sector has only that of its inner cylinder, or none.
+  // Without a direction, a sector has only the edge of its inner cylinder, or none.
   if (outline?.type !== 'Polygon') return null;
 
   let step = EDGE_STEP * zone.r1Meters;

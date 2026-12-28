@@ -56,7 +56,7 @@ export function zoneOfType(
   if (type === 'custom') return zone.line ? KEYHOLE : zone;
   if (zoneType(zone, { isArea }) === type) return zone;
   if (isArea) {
-    let radius = (!zone.line && zone.r1Meters) || AREA_RADIUS;
+    let radius = zone.r1Meters ?? AREA_RADIUS;
     return { ...CYLINDER, r1Meters: radius, a1Degrees: type === 'sector' ? 45 : 180 };
   }
   if (zoneType(ruleZone, { isArea }) === type) return ruleZone;

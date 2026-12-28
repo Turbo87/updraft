@@ -72,7 +72,6 @@ describe('zoneOfType()', () => {
     let sector = zoneOfType('sector', cylinder, options);
     expect(sector).toEqual({ ...SECTOR, r1Meters: 30_000 });
     expect(zoneOfType('cylinder', sector, options)).toEqual(cylinder);
-    expect(zoneOfType('cylinder', LINE, options).r1Meters).toBe(20_000);
     expect(zoneOfType('sector', OPEN_KEYHOLE, options).r1Meters).toBe(20_000);
   });
 

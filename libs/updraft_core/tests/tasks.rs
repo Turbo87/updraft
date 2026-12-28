@@ -779,6 +779,35 @@ fn a_new_order_keeps_the_zones_of_the_points() {
     assert_eq!(task(&mut core).route.points, points);
 }
 
+/// Returns the points of [`route()`], each with a line as its own zone.
+fn points_with_lines() -> Vec<TaskPoint> {
+    let mut points = points(&mut route(), &[0, 1, 2]);
+    for point in &mut points {
+        point.zone = Some(RuleSet::Racing.zones().start);
+    }
+    points
+}
+
+#[test]
+fn an_edit_can_have_a_line_at_each_point() {
+    let mut core = route();
+    let points = points_with_lines();
+    change(&mut core, edit(points.clone()));
+    assert_eq!(task(&mut core).route.points, points);
+}
+
+#[test]
+fn a_stored_line_stays_at_each_point() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let points = points_with_lines();
+    let route = Task {
+        points: points.clone(),
+        ..Default::default()
+    };
+    restore(&mut core, route);
+    assert_eq!(task(&mut core).route.points, points);
+}
+
 #[test]
 fn restoring_a_route_targets_its_start() {
     let route = task(&mut route()).route;

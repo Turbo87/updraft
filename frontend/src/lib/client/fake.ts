@@ -381,6 +381,7 @@ export class FakeClient implements UpdraftClient {
       task: publishedTaskFixture(),
       otherTasks: [],
       taskSaveFailed: false,
+      detectedStart: null,
       flightBoundaryQuestion: null,
       pinnedTargets: [],
       trailEngineRuns: [],

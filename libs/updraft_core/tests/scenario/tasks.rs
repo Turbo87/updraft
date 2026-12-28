@@ -25,6 +25,14 @@ fn set_task(core: &mut Core) {
     assert_ok!(core.apply(change, Timestamp::default()).response);
 }
 
+/// Accepts the last start and returns the effects.
+fn accept_start(core: &mut Core, at: Timestamp) -> Vec<Effect> {
+    let accept = ChangeTask::new(TaskId::default(), TaskCommand::AcceptStart);
+    let update = core.apply(accept, at);
+    assert_ok!(update.response);
+    update.effects
+}
+
 #[test]
 fn replayed_nmea_positions_advance_the_task_while_a_goto_remains_selected() {
     let (mut core, device_id) = core_with_external_device();
@@ -54,11 +62,13 @@ fn replayed_nmea_positions_advance_the_task_while_a_goto_remains_selected() {
         let sentence = format!(
             "$GPRMC,1200{seconds:02}.00,A,0000.000,N,000{longitude_minutes:06.3},E,60.0,90.0,200926,,,A\r\n"
         );
-        let update = core.apply(
-            Bytes::new(device_id, sentence.into_bytes()),
-            Timestamp::from_millis(seconds as u64 * 1000),
-        );
-        for effect in update.effects {
+        let at = Timestamp::from_millis(seconds as u64 * 1000);
+        let bytes = Bytes::new(device_id, sentence.into_bytes());
+        let mut effects = core.apply(bytes, at).effects;
+        if index == 1 {
+            effects.extend(accept_start(&mut core, at));
+        }
+        for effect in effects {
             if let Effect::Emit(Topic::Task(task)) = effect {
                 progress.push(serde_json::json!({"target":task.target,"progress":task.progress}));
             }
@@ -143,6 +153,7 @@ fn check_batched_positions(gga: bool, start_seconds: usize) {
         Bytes::new(device_id, data.into_bytes()),
         Timestamp::from_millis(5000),
     );
+    accept_start(&mut core, Timestamp::from_millis(5000));
     let is_finished = |topic: &Topic| match topic {
         Topic::Task(task) => matches!(task.progress.reached[..], [.., Some(_)]),
         _ => false,

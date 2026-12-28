@@ -1,9 +1,9 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    ContinueFlight, FlightBoundaryQuestion, NavigationTarget, RestoreRecording, RestoreTasks,
-    RuleSet, Sample, StartNewFlight, StoredSample, Task, TaskCommand, TaskPoint, TaskRules,
-    TaskTime, Tasks, Velocity,
+    ChangeTask, ContinueFlight, FlightBoundaryQuestion, NavigationTarget, RestoreRecording,
+    RestoreTasks, RuleSet, Sample, StartNewFlight, StoredSample, Task, TaskCommand, TaskId,
+    TaskPoint, TaskRules, TaskTime, Tasks, Velocity,
 };
 use claims::{assert_none, assert_some, assert_some_eq};
 use updraft_geo::LatLon;
@@ -308,6 +308,7 @@ fn new_flight_resets_task_progress() {
     change_task(&mut core, TaskCommand::Select { id: 0 }, at(0));
     core.apply(utc_fix(UTC, 49.995), at(0));
     core.apply(utc_fix(UTC + 1_000, 50.005), at(1_000));
+    change_task(&mut core, TaskCommand::AcceptStart, at(1_000));
     let started = core.task.snapshot();
     assert_some_eq!(started.target, 1);
     assert_some_eq!(
@@ -461,6 +462,7 @@ fn restore_derives_task_progress_from_the_recording() {
         &[("Start", 50.0), ("TP1", 50.1), ("Finish", 50.2)],
     );
     restore_flight(&mut core);
+    change_task(&mut core, TaskCommand::AcceptStart, at(0));
     let task = core.task.snapshot();
     insta::assert_debug_snapshot!((task.target, task.progress));
 }
@@ -487,17 +489,19 @@ fn position_errors_give_the_same_task_live_after_a_restart_and_after_an_edit() {
         .map(|(second, latitude_degrees)| restored_sample(UTC + second * 1_000, latitude_degrees));
     let state = |core: &Core| {
         let task = core.task.snapshot();
-        (task.target, task.progress)
+        (task.target, task.progress, core.task.detected_start())
     };
-    // Flies through the fixes from `first` on, and selects a point after one of them. Returns the state after
-    // each fix.
-    let fly = |core: &mut Core, first: usize, selection: Option<(usize, u32)>| {
+    // Flies through the fixes from `first` on, and applies a command after one of them. Returns the state
+    // after each fix.
+    let fly = |core: &mut Core, first: usize, command: Option<&(usize, TaskCommand)>| {
         let states = (first..track.len()).map(|index| {
             let (second, latitude_degrees) = track[index];
             let fix = utc_fix(UTC + second * 1_000, latitude_degrees);
             core.apply(fix, at(second as u64 * 1_000));
-            if let Some((_, id)) = selection.filter(|(after, _)| *after == index) {
-                change_task(core, TaskCommand::Select { id }, at(0));
+            if let Some((_, command)) = command.filter(|(after, _)| *after == index) {
+                // There can be no start to accept yet. The command then changes nothing.
+                let change = ChangeTask::new(TaskId::default(), command.clone());
+                let _ = core.apply(change, at(0)).response;
             }
             state(core)
         });
@@ -506,10 +510,13 @@ fn position_errors_give_the_same_task_live_after_a_restart_and_after_an_edit() {
     let route = [("Start", 50.0), ("TP1", 50.1), ("Finish", 50.2)];
     let last = track.len() - 1;
 
-    let selections = (0..track.len()).flat_map(|index| [0, 1, 2].map(|id| (index, id)));
-    let selections = selections.map(Some).chain([None]);
-    let cases = selections.flat_map(|it| [(RuleSet::Racing, it), (RuleSet::Aat, it)]);
-    for (rule_set, selection) in cases {
+    let commands = (0..track.len()).flat_map(|index| {
+        let selections = [0, 1, 2].map(|id| TaskCommand::Select { id });
+        let commands = selections.into_iter().chain([TaskCommand::AcceptStart]);
+        commands.map(move |command| (index, command))
+    });
+    let cases = commands.flat_map(|it| [(RuleSet::Racing, it.clone()), (RuleSet::Aat, it)]);
+    for (rule_set, command) in cases {
         let mut live = Core::new(SettingsSnapshot::default());
         restore_route(&mut live, &route);
         let points = live.task.route().points.clone();
@@ -518,14 +525,14 @@ fn position_errors_give_the_same_task_live_after_a_restart_and_after_an_edit() {
             ..Default::default()
         };
         change_task(&mut live, TaskCommand::Edit { points, rules }, at(0));
-        let states = fly(&mut live, 0, selection);
-        if selection.is_none() && rule_set == RuleSet::Racing {
+        let states = fly(&mut live, 0, Some(&command));
+        if matches!(command, (2.., TaskCommand::AcceptStart)) && rule_set == RuleSet::Racing {
             assert_some!(states[last].1.reached[2]);
         }
 
-        for index in selection.map_or(0, |(index, _)| index)..track.len() {
+        for index in command.0..track.len() {
             let mut core = restart(&live, &samples[..=index]);
-            let case = format!("{rule_set:?}, selection {selection:?}, restart after {index}");
+            let case = format!("{rule_set:?}, {command:?}, restart after {index}");
             assert_eq!(state(&core), states[index], "{case}");
             assert_eq!(
                 fly(&mut core, index + 1, None),
@@ -595,6 +602,7 @@ fn route_change_after_restore_derives_task_progress_from_restored_and_live_sampl
     restore_route(&mut core, &route);
     core.apply(utc_fix(UTC + 240_000, 50.195), at(1_000));
     core.apply(utc_fix(UTC + 241_000, 50.2), at(2_000));
+    change_task(&mut core, TaskCommand::AcceptStart, at(2_000));
     let mut points = core.task.route().points.clone();
     points.remove(1);
     let rules = TaskRules::default();

@@ -9,7 +9,7 @@ mod rules;
 mod zone;
 pub use action::{TaskAction, TaskSelection};
 pub use name::TaskName;
-use progress::{Course, PositionReport, Progress};
+use progress::{Course, DetectedStart, PositionReport, Progress};
 pub use rules::{MinimumMinutes, RuleSet, TaskRules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -194,7 +194,8 @@ impl From<&Task> for OtherTask {
 /// The reached points of a task.
 ///
 /// Progress is derived from the route, the recorded fixes, and the actions of the pilot. Only the next
-/// point can be reached.
+/// point can be reached. While the start is the next point, a start counts only when the pilot accepts
+/// it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -249,6 +250,10 @@ pub enum TaskCommand {
     Select {
         id: u32,
     },
+    /// Makes the first point after the start the next one, from the time of the last start.
+    AcceptStart,
+    /// Hides the last start until the next one. A selection of another point still accepts it.
+    IgnoreStart,
 }
 
 #[derive(Debug, Default)]
@@ -269,6 +274,9 @@ pub struct TaskState {
     /// The values of [`Self::route`], from the last [`Self::derive_progress()`].
     course: Course,
     progress: Progress,
+    /// The UTC of the last accepted fix when the pilot ignored a start. This hides each start up to this time,
+    /// because an edit can change the time of the ignored one. The task file does not have it.
+    ignored_until: Option<UtcInstant>,
     /// The terrain at the waypoints that need it, by the ID of the point.
     ///
     /// An entry can be from an earlier place of the point or from an earlier open task, so it has the
@@ -286,7 +294,7 @@ impl TaskState {
             route: self.route.clone(),
             target: self.target().map(|point| point.id),
             progress: TaskProgress {
-                reached: self.progress.reached.clone(),
+                reached: self.progress.reached().to_vec(),
             },
             zones: self.route.rules.rule_set.zones(),
             at_takeoff: self.at_takeoff.as_ref().map(|task| Box::new(task.into())),
@@ -306,7 +314,7 @@ impl TaskState {
         } = published;
         self.route == *route
             && self.target().map(|point| point.id) == *target
-            && self.progress.reached == progress.reached
+            && self.progress.reached() == progress.reached
             && *zones == self.route.rules.rule_set.zones()
             && self.at_takeoff.as_ref() == at_takeoff.as_ref().map(|it| &it.task)
     }
@@ -328,7 +336,17 @@ impl TaskState {
     }
 
     pub fn target(&self) -> Option<&TaskPoint> {
-        self.route.points.get(self.progress.next?)
+        self.route.points.get(self.progress.next()?)
+    }
+
+    /// Returns the time of the start that the pilot can accept.
+    ///
+    /// `None` when the pilot ignored this start, and when the glider can start again because it is back in
+    /// front of the line or in the start zone.
+    pub fn detected_start(&self) -> Option<TaskTime> {
+        let start = self.progress.detected_start()?;
+        let is_ignored = Some(start.utc()) <= self.ignored_until;
+        (!start.is_undone && !is_ignored).then(|| start.time())
     }
 
     /// Returns the elevation that a point of the route has at the same place.
@@ -496,6 +514,7 @@ impl TaskState {
         if !earlier.points.is_empty() {
             self.others.push(earlier);
         }
+        self.ignored_until = None;
         self.derive_progress();
     }
 
@@ -560,8 +579,8 @@ impl TaskState {
     /// # Errors
     ///
     /// Returns an error when [`Task::push()`] rejects a point, when a turnpoint has a line, when the
-    /// selected point does not exist, or when the pilot selects a point of a task with fewer than two
-    /// points. The task then does not change.
+    /// selected point does not exist, when the pilot selects a point of a task with fewer than two points,
+    /// or when there is no start to accept or to ignore. The task then does not change.
     pub fn change(
         &mut self,
         command: TaskCommand,
@@ -593,8 +612,9 @@ impl TaskState {
                     route.declared_at = self.route.declared_at;
                 }
                 for action in &mut route.actions {
-                    let TaskAction::Select(selection) = action;
-                    selection.follow_edit(&self.route.points, &route.points);
+                    if let TaskAction::Select(selection) = action {
+                        selection.follow_edit(&self.route.points, &route.points);
+                    }
                 }
                 let has_same_rule_set = route.rules.rule_set == self.route.rules.rule_set;
                 let is_same_course = has_same_rule_set && route.points == self.route.points;
@@ -611,11 +631,25 @@ impl TaskState {
                 }
                 // A selection of the next point changes nothing. A point that the pilot inserts before it
                 // later thus becomes the next one.
-                if self.progress.next != Some(index) {
+                if self.progress.next() != Some(index) {
+                    // The selection accepts the start too. Without this action, a replay that goes back to
+                    // a time between the start and the selection would lose the start.
+                    let start = self.progress.detected_start();
+                    let accept_start = start.map(DetectedStart::accept_action);
+                    self.route.actions.extend(accept_start);
                     let selection = self.last_fix.map(|utc| TaskSelection::new(id, utc));
                     self.route.actions.extend(selection.map(TaskAction::Select));
                     self.progress.select(index, &self.course, &self.fixes);
                 }
+            }
+            TaskCommand::AcceptStart => {
+                let start = self.progress.detected_start().ok_or("No start detected")?;
+                self.route.actions.push(start.accept_action());
+                self.progress.accept_start(&self.course, &self.fixes);
+            }
+            TaskCommand::IgnoreStart => {
+                self.progress.detected_start().ok_or("No start detected")?;
+                self.ignored_until = self.fixes.last().map(|last| last.fix.utc);
             }
         }
         Ok(())
@@ -669,6 +703,7 @@ impl TaskState {
         self.held_back = HeldBackFixes::default();
         self.fixes.clear();
         self.last_fix = None;
+        self.ignored_until = None;
     }
 
     /// Passes a recorded fix to [`Self::held_back`] and returns the fixes that are accepted now.

@@ -305,6 +305,12 @@ _Avoid_: total mass, gross mass
 **Task**:
 an ordered list of task points with its rules. Updraft stores several tasks, and one of them is the active task.
 
+**Detected start**:
+the last crossing of the start line or exit from the start zone while the start is the next point. The task begins when the pilot accepts it. Until then, the start stays the next point.
+
+**Accepted start**:
+a detected start from which the task begins. The pilot accepts it with a tap or with the selection of another point.
+
 **Task at takeoff**:
 a copy of the active task from the moment of the takeoff. Updraft keeps it until the landing.
 
@@ -312,7 +318,7 @@ a copy of the active task from the moment of the takeoff. Updraft keeps it until
 one place of a task: the start, a turnpoint, or the finish. It is a waypoint or a free point.
 
 **Task progress**:
-the reached task points and their times, derived from the flight recording, the route, and the selections of the next point. Only the next point can be reached. A goto does not change the progress.
+the reached task points and their times, derived from the flight recording, the route, the accepted starts, and the selections of the next point. Only the next point can be reached. A goto does not change the progress.
 
 **Task shape**:
 the form of the route of a racing task, such as an out and return or a triangle. Updraft finds it from the places of the task points. An AAT has none.

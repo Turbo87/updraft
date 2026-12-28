@@ -58,8 +58,8 @@ handle changes the order.
   const total = $derived(totalDistance(legs));
 
   /**
-   * Returns the time when Updraft detected the start or the finish, such as `12:39:32 UTC`. A point
-   * that became the start or the finish with the last edit has no time yet.
+   * Returns the time when the task started or finished, such as `12:39:32 UTC`. A point that
+   * became the start or the finish with the last edit has no time yet.
    */
   function detectionTime(index: number): string | null {
     let { reached } = task.progress;

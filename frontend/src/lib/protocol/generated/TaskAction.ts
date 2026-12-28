@@ -4,4 +4,8 @@ import type { TaskSelection } from "./TaskSelection";
 /**
  * An action of the pilot in flight that changes the progress of the task.
  */
-export type TaskAction = { "type": "select" } & TaskSelection;
+export type TaskAction = { "type": "select" } & TaskSelection | { "type": "acceptStart", 
+/**
+ * The UTC of the start, and not of the tap, in Unix milliseconds.
+ */
+utc: number, };

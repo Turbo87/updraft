@@ -8,6 +8,12 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum TaskAction {
     Select(TaskSelection),
+    /// The pilot accepted a start.
+    AcceptStart {
+        /// The UTC of the start, and not of the tap, in Unix milliseconds.
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        utc: UtcInstant,
+    },
 }
 
 impl TaskAction {
@@ -15,6 +21,17 @@ impl TaskAction {
     pub fn utc(&self) -> UtcInstant {
         match self {
             Self::Select(selection) => selection.utc,
+            Self::AcceptStart { utc } => *utc,
+        }
+    }
+
+    /// Returns whether the action applies before the track between two fixes with these times.
+    ///
+    /// The track with an accepted start comes before the action.
+    pub fn is_before_track(&self, from: UtcInstant, to: UtcInstant) -> bool {
+        match self {
+            Self::Select(selection) => selection.utc < to,
+            Self::AcceptStart { utc } => *utc < from,
         }
     }
 }

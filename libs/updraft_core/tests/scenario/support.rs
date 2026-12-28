@@ -15,6 +15,7 @@ pub fn describe(effect: &Effect) -> String {
 
     match effect {
         Effect::Emit(Topic::TaskSaveFailed(failed)) => format!("task save failed {failed}"),
+        Effect::Emit(Topic::DetectedStart(start)) => format!("detected start {start:?}"),
         Effect::Emit(Topic::Task(task)) => format!("task {task:?}"),
         Effect::Emit(Topic::OtherTasks(tasks)) => format!("other tasks {tasks:?}"),
         Effect::Emit(Topic::FlightBoundaryQuestion(question)) => {

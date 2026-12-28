@@ -5,7 +5,8 @@ use igcfile::{Policy, Reader, Record};
 use std::hint::black_box;
 use updraft_core::{
     ChangeTask, Core, Fix, InternalGps, NavigationTarget, RestoreTasks, RuleSet, SettingsSnapshot,
-    Task, TaskCommand, TaskId, TaskPoint, TaskRules, Tasks, Timestamp, Topic, UtcInstant,
+    Task, TaskAction, TaskCommand, TaskId, TaskPoint, TaskRules, Tasks, Timestamp, Topic,
+    UtcInstant,
 };
 use updraft_geo::LatLon;
 
@@ -72,7 +73,16 @@ fn replay(fixes: &[(Timestamp, Fix)], task: bool) -> Core {
     for &(at, fix) in fixes {
         black_box(core.apply(InternalGps::new(fix), at));
     }
+    if task {
+        accept_start(&mut core);
+    }
     core
+}
+
+/// Accepts the last start of the flight.
+fn accept_start(core: &mut Core) {
+    let accept = ChangeTask::new(TaskId::default(), TaskCommand::AcceptStart);
+    core.apply(accept, Timestamp::default()).response.unwrap();
 }
 
 fn is_finished(core: &Core) -> bool {
@@ -93,11 +103,19 @@ fn bench_task(c: &mut Criterion) {
 }
 
 /// The time for a task that the pilot opens or edits at the end of a long flight. The turnpoints have
-/// sectors without an outer limit.
+/// sectors without an outer limit. The pilot accepted the start, or did not accept any start yet.
 fn bench_open_sectors(c: &mut Criterion) {
-    let mut core = replay(&fixes(), false);
+    let fixes = fixes();
+    let mut core = replay(&fixes, false);
+    // The start counts from the first fix until the glider reaches the first turnpoint.
+    let utc = FLIGHT_DATE.saturating_add(fixes[0].0.since_start());
+    let accepted = vec![TaskAction::AcceptStart { utc }];
     let mut group = c.benchmark_group("open_sectors");
-    for (name, places) in [("flown", &FLOWN_TASK[..]), ("missed", &MISSED_TASK)] {
+    for (name, places, actions) in [
+        ("flown", &FLOWN_TASK[..], accepted.clone()),
+        ("missed", &MISSED_TASK, accepted),
+        ("not_accepted", &FLOWN_TASK, Vec::new()),
+    ] {
         let rules = TaskRules {
             rule_set: RuleSet::Dmst,
             ..Default::default()
@@ -105,6 +123,7 @@ fn bench_open_sectors(c: &mut Criterion) {
         let open = Task {
             points: points(places),
             rules,
+            actions,
             ..Default::default()
         };
         let tasks = Tasks {

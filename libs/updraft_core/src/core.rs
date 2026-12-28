@@ -123,6 +123,7 @@ struct PublishedValues {
     navigation: Option<crate::Navigation>,
     pinned_targets: Vec<crate::PinnedTarget>,
     task: crate::PublishedTask,
+    detected_start: Option<crate::TaskTime>,
 }
 
 impl Core {
@@ -216,6 +217,7 @@ impl Core {
             navigation: self.navigation(),
             pinned_targets: self.pinned_targets(),
             task: self.task.snapshot(),
+            detected_start: self.detected_start(),
         });
         let before_recents = self.recent_targets.clone();
         let before_question = self.flight_boundary_question;
@@ -258,6 +260,11 @@ impl Core {
             update.effects.push(Effect::Emit(Topic::Task(task.clone())));
             task
         };
+        let detected_start = self.detected_start();
+        if before.detected_start != detected_start {
+            let topic = Topic::DetectedStart(detected_start);
+            update.effects.push(Effect::Emit(topic));
+        }
         let pinned_targets = self.pinned_targets();
         if before.pinned_targets != pinned_targets {
             let topic = Topic::PinnedTargets(pinned_targets.clone());
@@ -275,6 +282,7 @@ impl Core {
             navigation,
             pinned_targets,
             task,
+            detected_start,
         });
         update
     }
@@ -403,6 +411,7 @@ impl Core {
             Topic::Task(self.task.snapshot()),
             Topic::OtherTasks(self.task.others()),
             Topic::TaskSaveFailed(self.task_save_failed),
+            Topic::DetectedStart(self.detected_start()),
             Topic::FlightBoundaryQuestion(self.flight_boundary_question),
             Topic::Qnh(self.qnh),
             self.load_topic(),

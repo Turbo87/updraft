@@ -69,7 +69,7 @@ stays available for 30 minutes without a new wind measurement. The circling wind
 vario are not restored. They fill again in about 60 seconds and 20 seconds.
 
 The core derives task progress from the restored recording, the task route, and the stored
-selections of the pilot. The next point is the same as before the restart. See
+accepted starts and selections of the pilot. The next point is the same as before the restart. See
 [Ordered tasks](tasks.md).
 
 ## Storage faults

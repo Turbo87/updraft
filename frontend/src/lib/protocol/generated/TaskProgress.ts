@@ -5,7 +5,8 @@ import type { TaskTime } from "./TaskTime";
  * The reached points of a task.
  *
  * Progress is derived from the route, the recorded fixes, and the actions of the pilot. Only the next
- * point can be reached.
+ * point can be reached. While the start is the next point, a start counts only when the pilot accepts
+ * it.
  */
 export type TaskProgress = { 
 /**

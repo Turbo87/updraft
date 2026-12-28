@@ -5,6 +5,7 @@ mod center_of_gravity;
 mod connection_status;
 mod contest;
 mod copy_setup;
+mod detected_start;
 mod engine;
 mod equipment;
 mod external_devices;

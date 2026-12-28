@@ -43,53 +43,185 @@ impl Course {
 
 /// The next point and the reached points of a task.
 ///
-/// The glider can reach only the next point. A start is an exception, see [`Self::start_counts()`].
+/// The start stays the next point until the pilot accepts it or selects another point.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Progress {
-    /// The index of the next point. `None` after the finish, and with fewer than two points.
-    pub next: Option<usize>,
-    /// See [`TaskProgress::reached`](super::TaskProgress::reached).
-    pub reached: Vec<Option<TaskTime>>,
+    attempt: Attempt,
+    /// The last start since the start became the next point. Always `None` when another point is the next
+    /// one.
+    detected_start: Option<DetectedStart>,
+}
+
+/// A start that the pilot did not accept yet.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DetectedStart {
+    /// The progress when the pilot accepts this start. The start is always reached.
+    attempt: Attempt,
+    /// Whether the glider is back in front of the line or in the start zone.
+    pub is_undone: bool,
+}
+
+impl DetectedStart {
+    fn new(count: usize, time: TaskTime) -> Self {
+        let mut attempt = Attempt::new(count);
+        attempt.reached[0] = Some(time);
+        Self {
+            attempt,
+            is_undone: false,
+        }
+    }
+
+    pub fn time(&self) -> TaskTime {
+        self.attempt.reached[0].expect("a detected start should have a time")
+    }
+
+    pub fn utc(&self) -> UtcInstant {
+        UtcInstant::from_unix_milliseconds(self.time().unix_milliseconds)
+    }
+
+    pub fn accept_action(&self) -> TaskAction {
+        TaskAction::AcceptStart { utc: self.utc() }
+    }
 }
 
 impl Progress {
     /// Returns the progress of a task with `count` points before the first fix.
     pub fn new(count: usize) -> Self {
+        let next = (count >= 2).then_some(0);
+        let attempt = Attempt {
+            next,
+            ..Attempt::new(count)
+        };
         Self {
-            next: (count >= 2).then_some(0),
-            reached: vec![None; count],
+            attempt,
+            detected_start: None,
         }
     }
 
     /// Returns the progress after these fixes and after all actions of the pilot.
     ///
-    /// A selection applies before the first track that ends after its time. The app gets the same result
-    /// when it calls [`Self::select()`] and [`Self::advance()`] at the time of each event.
+    /// The app gets the same result when it calls [`Self::accept_start()`], [`Self::select()`], and
+    /// [`Self::advance()`] at the time of each event. See [`TaskAction::is_before_track()`] for the order.
     pub fn derive(course: &Course, task: &Task, fixes: &Fixes) -> Self {
         let mut progress = Self::new(task.points.len());
-        let mut actions = task.actions.iter().peekable();
+        let mut actions = &task.actions[..];
         for (index, to) in fixes.iter().enumerate().skip(1) {
-            while let Some(action) = actions.next_if(|it| it.utc() < to.fix.utc) {
-                progress.apply(action, task, course, &fixes[..index]);
+            let from = fixes[index - 1].fix;
+            // An action never applies after a later one.
+            let is_due = |action: &TaskAction| action.is_before_track(from.utc, to.fix.utc);
+            if let Some(last) = actions.iter().rposition(is_due) {
+                let (due, later) = actions.split_at(last + 1);
+                progress.apply(due, task, course, &fixes[..index]);
+                actions = later;
             }
             if !to.follows_jump {
-                progress.advance(course, fixes[index - 1].fix, to.fix);
+                progress.advance(course, from, to.fix);
             }
         }
-        for action in actions {
-            progress.apply(action, task, course, fixes);
-        }
+        progress.apply(actions, task, course, fixes);
         progress
     }
 
-    fn apply(&mut self, action: &TaskAction, task: &Task, course: &Course, fixes: &Fixes) {
-        let TaskAction::Select(selection) = action;
-        if let Some((entry, index)) = selection.find(&task.points) {
-            // The point that follows a removed one can be behind the glider.
-            let is_behind = entry > 0 && self.reached[index].is_some();
-            if !is_behind {
-                self.select(index, course, fixes);
+    /// Returns the index of the next point. `None` after the finish, and with fewer than two points.
+    pub fn next(&self) -> Option<usize> {
+        self.attempt.next
+    }
+
+    /// See [`TaskProgress::reached`](super::TaskProgress::reached).
+    pub fn reached(&self) -> &[Option<TaskTime>] {
+        &self.attempt.reached
+    }
+
+    /// Returns the last start since the start became the next point.
+    pub fn detected_start(&self) -> Option<&DetectedStart> {
+        self.detected_start.as_ref()
+    }
+
+    fn apply(&mut self, actions: &[TaskAction], task: &Task, course: &Course, fixes: &Fixes) {
+        for action in actions {
+            match action {
+                TaskAction::AcceptStart { .. } => self.accept_start(course, fixes),
+                TaskAction::Select(selection) => {
+                    let Some((entry, index)) = selection.find(&task.points) else {
+                        continue;
+                    };
+                    // The point that follows a removed one can be behind the glider. After the removal of a
+                    // selected start, the pilot still wants to begin again at the new one.
+                    let is_behind = entry > 0 && index > 0 && self.reached()[index].is_some();
+                    if !is_behind {
+                        self.select(index, course, fixes);
+                    }
+                }
             }
+        }
+    }
+
+    /// Begins the task again with the last start, and makes the first point after the start the next one.
+    ///
+    /// After an edit, there can be no start any more. The next start then counts at once.
+    pub fn accept_start(&mut self, course: &Course, fixes: &Fixes) {
+        if self.next() != Some(0) {
+            return;
+        }
+        self.attempt = match self.detected_start.take() {
+            Some(start) => start.attempt,
+            None => {
+                let mut attempt = Attempt::new(self.reached().len());
+                attempt.select(1, course, fixes);
+                attempt
+            }
+        };
+    }
+
+    /// Makes the point at `index` the next one after these fixes, see [`Attempt::select()`].
+    ///
+    /// When the glider goes on from the start in this way, the last start counts as accepted.
+    pub fn select(&mut self, index: usize, course: &Course, fixes: &Fixes) {
+        if index > 0 && self.detected_start.is_some() {
+            self.accept_start(course, fixes);
+        }
+        self.attempt.select(index, course, fixes);
+    }
+
+    /// Adds the start or the points that the glider reaches between two fixes.
+    ///
+    /// While the start is the next point, each start replaces the earlier one, and the reached points stay.
+    pub fn advance(&mut self, course: &Course, from: PositionReport, to: PositionReport) {
+        if self.next() != Some(0) {
+            self.attempt.advance(course, from, to, None);
+            return;
+        }
+        let Some(zone) = &course.zones[0] else {
+            return;
+        };
+        let fraction = zone.last_start(from.position, to.position);
+        if let Some(fraction) = fraction {
+            let time = time_between(from, to, fraction);
+            self.detected_start = Some(DetectedStart::new(self.reached().len(), time));
+        }
+        if let Some(start) = &mut self.detected_start {
+            start.attempt.advance(course, from, to, fraction);
+            start.is_undone |= zone.undoes_start(from.position, to.position);
+        }
+    }
+}
+
+/// One attempt to fly the task, which begins with a start.
+///
+/// The glider can reach only the next point. A start is an exception, see [`Self::start_counts()`].
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Attempt {
+    next: Option<usize>,
+    reached: Vec<Option<TaskTime>>,
+}
+
+impl Attempt {
+    /// Returns an attempt without a start at a task with `count` points. The first point after the start is
+    /// the next one.
+    fn new(count: usize) -> Self {
+        Self {
+            next: (count >= 2).then_some(1),
+            reached: vec![None; count],
         }
     }
 
@@ -99,7 +231,7 @@ impl Progress {
     /// The glider can have reached the finish before the pilot selects it, see [`Self::late_finish()`]. It
     /// reaches an area at once when it is in it, because nothing else advances the next point from the
     /// previous area. Otherwise, this does not change the reached points.
-    pub fn select(&mut self, index: usize, course: &Course, fixes: &Fixes) {
+    fn select(&mut self, index: usize, course: &Course, fixes: &Fixes) {
         self.next = (self.reached.len() >= 2).then_some(index);
         if course.is_finish(index) && self.reached[index].is_none() {
             self.reached[index] = self.late_finish(course, fixes);
@@ -148,22 +280,28 @@ impl Progress {
         arrival.or((!is_line && !is_start).then_some(reached_at))
     }
 
-    /// Adds the points that the glider reaches between two fixes.
+    /// Adds the points that the glider reaches between two fixes. `start` is the place of the start that
+    /// begins this attempt on this track.
     ///
     /// When the glider reaches a point while it is already in the zone of the following one, both count at
     /// the same moment. An area counts in this way also after a start that is not directly before it.
-    pub fn advance(&mut self, course: &Course, from: PositionReport, to: PositionReport) {
+    fn advance(
+        &mut self,
+        course: &Course,
+        from: PositionReport,
+        to: PositionReport,
+        start: Option<f64>,
+    ) {
         let [start_zone, _, ..] = &course.zones[..] else {
             return;
         };
         let (from_position, to_position) = (from.position, to.position);
-        let mut after = None;
-        let mut last_index = None;
+        let mut after = start;
+        let mut last_index = start.map(|_| 0);
         loop {
             let start_zone = start_zone.as_ref().filter(|_| self.start_counts());
             let start = start_zone.and_then(|it| it.start(from_position, to_position, after));
-            let next = self.next.filter(|next| *next > 0);
-            let next = next.filter(|next| !self.keeps_time(course, *next));
+            let next = self.next.filter(|next| !self.keeps_time(course, *next));
             let arrival = next.and_then(|next| {
                 let zone = course.zones[next].as_ref()?;
                 let fraction = zone.arrival(from_position, to_position, after)?;
@@ -184,16 +322,16 @@ impl Progress {
         }
     }
 
-    /// Whether a start counts now.
+    /// Whether a new start replaces the earlier one.
     ///
-    /// This is so while the start is the next point, and until the glider reaches another point. Later
-    /// starts are chance crossings, which must not delete the progress. Without an earlier start, a start
-    /// counts until the finish, because the points before it are not valid.
+    /// This is so until the glider reaches another point. Later starts are chance crossings, which must not
+    /// delete the progress. Without an earlier start, a start counts until the finish, because the points
+    /// before it are not valid.
     fn start_counts(&self) -> bool {
         let has_other_point = self.reached[1..].iter().any(Option::is_some);
         let is_finished = matches!(self.reached[..], [.., Some(_)]);
         let is_first = self.reached[0].is_none() && !is_finished;
-        self.next == Some(0) || !has_other_point || is_first
+        !has_other_point || is_first
     }
 
     /// Whether the point at `index` is reached and a new entry does not change its time.

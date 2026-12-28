@@ -754,16 +754,22 @@ mod tests {
     fn an_invalid_action_is_left_out_and_the_others_stay() {
         let directory = assert_ok!(tempfile::tempdir());
         let file = TaskFile::new(directory.path().to_owned());
-        let valid = json!({"type":"select","points":[2, 3],"utc":1_000});
+        let select = json!({"type":"select","points":[2, 3],"utc":1_000});
+        let accept_start = json!({"type":"acceptStart","utc":1_000});
         let actions = json!([
             {"type":"select","points":[2]},
             {"type":"select","points":["2"],"utc":1_000},
             {"type":"unknown","utc":1_000},
-            valid,
+            {"type":"acceptStart"},
+            select,
+            accept_start,
         ]);
         let stored = json!({"open":{"id":TaskId::default(),"actions":actions}});
         assert_ok!(std::fs::write(&file.path, stored.to_string()));
-        assert_eq!(json!(file.load().open.actions), json!([valid]));
+        assert_eq!(
+            json!(file.load().open.actions),
+            json!([select, accept_start])
+        );
         let warning = "Ignored an invalid value in tasks location=open.actions[0]";
         assert!(logs_contain(warning));
     }

@@ -9,7 +9,9 @@
   import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
   import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
   import type { Settings } from '#lib/protocol/generated/Settings.js';
+  import type { TaskId } from '#lib/protocol/generated/TaskId.js';
   import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
+  import type { TaskTime } from '#lib/protocol/generated/TaskTime.js';
   import type { TrafficRecords } from '#lib/protocol/generated/TrafficRecords.js';
   import type { WaypointStatus } from '#lib/protocol/generated/WaypointStatus.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
@@ -27,6 +29,7 @@
   import ReplayBar from '#lib/replay/ReplayBar.svelte';
   import AudioControl from './AudioControl.svelte';
   import DebugPanel from './DebugPanel.svelte';
+  import DetectedStartBar from './DetectedStartBar.svelte';
   import { flightInfoboxes } from './infobox/fields';
   import InfoboxDock from './infobox/InfoboxDock.svelte';
   import PinnedTargets from './PinnedTargets.svelte';
@@ -39,12 +42,15 @@
     taskPoints?: TaskPoint[];
     /** The zones of the rule set by the role of a point. */
     taskZones?: RuleSetZones;
+    taskId: TaskId;
     taskSaveFailed?: boolean;
+    /** The start that the pilot can accept or ignore. */
+    detectedStart?: TaskTime | null;
     navigation?: NavigationState | null;
     client: UpdraftClient;
     audio?: AudioStatus;
     glidePerformance: PublishedGlidePerformance;
-    /** A sheet covers a part of the map, so the map has no space for the water dump. */
+    /** A sheet covers a part of the map, so the map has no space for the controls at its bottom. */
     sheetOpen?: boolean;
     /**
      * The task editor is the open sheet. The map then has the labels of the task and no distance circles,
@@ -75,7 +81,9 @@
   let {
     taskPoints,
     taskZones,
+    taskId,
     taskSaveFailed = false,
+    detectedStart = null,
     navigation = null,
     pins = [],
     client,
@@ -135,6 +143,9 @@
   const hasTarget = $derived(!mapOnly && (navigation !== null || pins.some((pin) => !pin.primary)));
   const hasReturnControl = $derived(!mapState.followMode && !mapState.followSuspension);
   const dumping = $derived(glidePerformance.dump?.running ?? false);
+  const hasCenterControl = $derived(
+    !sheetOpen && (audio !== undefined || dumping || detectedStart !== null),
+  );
   const infoboxes = $derived(flightInfoboxes(instruments, units));
 </script>
 
@@ -190,7 +201,7 @@
             {hasEngine}
             onStop={() => client.stopReplay().catch(warnReplayFailure)}
             onCoverChange={(pixels) => (replayCover = pixels)}
-            hasCenterControl={!sheetOpen && (audio !== undefined || dumping)}
+            {hasCenterControl}
           />
         {/key}
       {/if}
@@ -205,6 +216,14 @@
       {/if}
       {#if !sheetOpen}
         <div class={['controls', { 'beside-control': hasReturnControl }]}>
+          {#if detectedStart}
+            <DetectedStartBar
+              start={detectedStart}
+              disabled={replay !== null && replay.seek !== null}
+              onAccept={() => client.changeTask(taskId, { type: 'acceptStart' })}
+              onIgnore={() => client.changeTask(taskId, { type: 'ignoreStart' })}
+            />
+          {/if}
           {#if audio}
             <AudioControl
               bind:open={() => audioPanel, setAudioPanel}

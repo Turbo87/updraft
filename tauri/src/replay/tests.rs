@@ -1200,7 +1200,7 @@ fn flight_to_the_north() -> String {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn backward_seek_keeps_the_selections_before_the_new_time() {
+async fn backward_seek_keeps_the_actions_of_the_pilot_before_the_new_time() {
     let app = TestApp::new(Terrain::default());
     let zone = json!({ "style": "symmetrical", "r1Meters": 500., "a1Degrees": 180., "r2Meters": 0., "a2Degrees": 0., "a12Degrees": 0., "line": false });
     let point = |id: u32| {
@@ -1225,14 +1225,23 @@ async fn backward_seek_keeps_the_selections_before_the_new_time() {
     let select = |id: u32| change(1, json!({ "type": "select", "id": id }));
 
     // The glider is at a point every 100 seconds.
-    assert_eq!(seek(60), (json!(1), vec![0], json!("task")));
+    let not_started = (json!(0), vec![], json!("task"));
+    let started = (json!(1), vec![0], json!("task"));
+    assert_eq!(seek(60), not_started);
+    change(1, json!({ "type": "acceptStart" }));
+    // The glider left the start zone after 5 seconds. The time of the tap does not count.
+    assert_eq!(seek(30), started);
+    assert_eq!(seek(2), not_started);
+
+    // The selection also accepts the start.
+    assert_eq!(seek(60), not_started);
     select(2);
     let skipped = (json!(3), vec![0, 2], json!("task"));
     assert_eq!(seek(290), skipped);
     select(1);
     assert_eq!(seek(250), skipped);
     assert_eq!(seek(290), skipped);
-    assert_eq!(seek(30), (json!(1), vec![0], json!("task")));
+    assert_eq!(seek(30), started);
 
     // The finish ends the task navigation, and a later selection starts it again.
     let all = vec![0, 1, 2, 3];

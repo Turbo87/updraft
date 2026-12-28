@@ -90,6 +90,32 @@ impl PlacedZone {
         }
     }
 
+    /// Returns where the track between two positions starts the task for the last time, in the same way as
+    /// [`Self::start()`].
+    pub fn last_start(&self, from: LatLon, to: LatLon) -> Option<f64> {
+        match self {
+            Self::Line(line) => line.crossing(from, to),
+            Self::Sector(sector) => {
+                let visits = sector.visits(from, to).into_iter();
+                visits.rev().find_map(|visit| visit.exit)
+            }
+        }
+    }
+
+    /// Returns whether the glider is back in front of the start after the track between two positions.
+    ///
+    /// The track then crosses the line in the opposite direction, or ends in another zone.
+    pub fn undoes_start(&self, from: LatLon, to: LatLon) -> bool {
+        match self {
+            Self::Line(line) => {
+                let direction = line.direction + HALF_CIRCLE;
+                let backward = LineZone { direction, ..*line };
+                backward.crossing(from, to).is_some()
+            }
+            Self::Sector(sector) => sector.contains(to),
+        }
+    }
+
     /// Returns where the track between two positions reaches a turnpoint or the finish, as a fraction of the
     /// way from the first position (0) to the second one (1).
     ///

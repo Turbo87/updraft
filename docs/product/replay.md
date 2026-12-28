@@ -130,8 +130,9 @@ To go back, Updraft calculates the flight again from the start of the file. It u
 settings, the installed data, and the choices of the pilot:
 
 - The task, the navigation target, and the pinned targets apply from the start of the file.
-- The [selections of the next task point](tasks.md#selections) before the new time stay, and the later
-  ones are deleted. Updraft derives the next point and the reached points again.
+- The [selections of the next task point](tasks.md#selections) and the accepted [starts](tasks.md#start) before
+  the new time stay, and the later ones are deleted. The time of the start counts, so a start stays also when the
+  pilot accepted it after the new time. Updraft derives the next point and the reached points again.
 - The QNH, MC, bugs, and the load keep their current values.
 - A water dump that started during the replay ends. The water is the amount that the pilot last
   entered.
@@ -167,8 +168,8 @@ on the screen. Updraft never skips data of the file.
 
 A replay saves none of its own values. The next replay starts with a new copy.
 
-The copy of the task has no selections of the next point, so a replay begins with the start as the next
-point.
+The copy of the task has no selections of the next point and no accepted start, so a replay begins with the
+start as the next point.
 
 The pilot can add, change, and remove aircraft in a replay. An aircraft that the pilot
 adds and flies becomes active in both modes. Updraft refuses to remove an aircraft or a
@@ -190,7 +191,8 @@ exist only until the replay ends.
 A replay never asks about a [new flight](flight-recording.md), and the Main Menu does
 not offer it. After a position jump or a time jump, the recording of the replay
 continues. A gap of more than 3 hours in the file starts a new recording. This ends the
-[selections of the next task point](tasks.md#selections), also after a seek back.
+[selections of the next task point](tasks.md#selections) and the accepted [starts](tasks.md#start), also after a
+seek back.
 
 While a replay is active, the pilot sees no alert and no question of normal mode. An open
 question of normal mode appears after the replay.

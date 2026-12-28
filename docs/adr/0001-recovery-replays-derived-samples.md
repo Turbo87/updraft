@@ -24,8 +24,8 @@ a later polar, ballast, or bugs change.
 - Recovery does not rebuild the estimator state. It seeds the wind filter from
   the wind of the last sample. The circling wind and the 20-second average vario
   fill again in about 60 s and 20 s.
-- Task progress is derived from the samples, the active route, and the selections
-  of the pilot. The task file stores the selections, see
-  [ADR 0013](0013-the-task-file-stores-the-selections-of-the-pilot.md). Takeoff
+- Task progress is derived from the samples, the active route, and the actions of
+  the pilot. The task file stores these actions, see
+  [ADR 0013](0013-the-task-file-stores-the-actions-of-the-pilot.md). Takeoff
   and landing are derived from the samples and their terrain elevations. The
   recording contains no user action.

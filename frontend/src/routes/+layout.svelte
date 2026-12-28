@@ -100,7 +100,9 @@
 
 <div class="app">
   <FlightView
+    taskId={navigation.task.id}
     taskSaveFailed={navigation.taskSaveFailed}
+    detectedStart={navigation.detectedStart}
     taskPoints={taskEditor.points}
     taskZones={navigation.task.zones}
     navigation={navigation.current}

@@ -136,6 +136,18 @@ fn change(core: &mut Core, command: TaskCommand) {
     );
 }
 
+/// Accepts the last start. A late accept gives the same result as an early one.
+fn accept(core: &mut Core) {
+    change(core, TaskCommand::AcceptStart);
+}
+
+/// Expects that there is no start to accept.
+#[track_caller]
+fn assert_no_start(core: &mut Core) {
+    let accept = ChangeTask::new(TaskId::default(), TaskCommand::AcceptStart);
+    assert_err!(core.apply(accept, Timestamp::default()).response);
+}
+
 fn navigation_target(core: &mut Core) -> Option<NavigationTarget> {
     let at = Timestamp::default();
     core.apply(GetNavigationTarget, at).response
@@ -195,7 +207,10 @@ fn the_task_topic_follows_only_changes_of_the_task() {
     let mut core = route();
     fix(&mut core, 0., 1000);
     let start_exit = emitted_task(fix_with_utc(&mut core, 0., 0.006, Some(2000), 2000));
-    assert_some_eq!(start_exit, task(&mut core));
+    assert_none!(start_exit);
+    let accept = ChangeTask::new(TaskId::default(), TaskCommand::AcceptStart);
+    let accepted = emitted_task(core.apply(accept, Timestamp::from_millis(2100)));
+    assert_some_eq!(accepted, task(&mut core));
     assert_some_eq!(task(&mut core).target, 1);
     let same_leg = emitted_task(fix_with_utc(&mut core, 0., 0.007, Some(3000), 3000));
     assert_none!(same_leg);
@@ -210,6 +225,7 @@ fn task_advances_through_a_cylinder_between_reports_while_goto_remains_primary()
     let mut core = route();
     fix(&mut core, 0., 1000);
     fix(&mut core, 0.006, 2000);
+    accept(&mut core);
     assert_some_eq!(task(&mut core).target, 1);
     assert_ok!(
         core.apply(
@@ -237,6 +253,7 @@ fn the_start_is_the_last_start_exit_before_the_second_point() {
     let mut core = route();
     fix(&mut core, 0., 50_000);
     fix(&mut core, 0.006, 100_000);
+    accept(&mut core);
     fix(&mut core, 0., 150_000);
     fix(&mut core, 0.006, 200_000);
     assert_some_eq!(times(&mut core)[0], 187_430);
@@ -252,6 +269,7 @@ fn the_second_point_of_a_two_point_task_is_the_finish() {
     let mut core = route_through(&[(0., 0.), (0., 0.02)]);
     fix(&mut core, 0., 50_000);
     fix(&mut core, 0.02, 100_000);
+    accept(&mut core);
     fix(&mut core, 0., 150_000);
     fix(&mut core, -0.006, 200_000);
     assert_eq!(times(&mut core), [Some(61_229), Some(88_771)]);
@@ -263,6 +281,7 @@ fn points_count_only_in_route_order_and_the_first_finish_entry_counts() {
     position_fix(&mut core, 0., 0.04, 50_000);
     position_fix(&mut core, 0., 0., 100_000);
     position_fix(&mut core, 0., 0.006, 150_000);
+    accept(&mut core);
     position_fix(&mut core, 0., 0.04, 200_000);
     assert_eq!(reached_count(&mut core), 1);
     position_fix(&mut core, 0.02, 0.02, 250_000);
@@ -280,6 +299,7 @@ fn a_crossing_counts_after_a_gap_longer_than_10_seconds() {
     let mut core = route();
     fix(&mut core, 0., 1000);
     fix(&mut core, 0.006, 61_000);
+    accept(&mut core);
     assert_some_eq!(times(&mut core)[0], 45_916);
 }
 
@@ -292,14 +312,15 @@ fn fixes_that_the_recorder_does_not_record_do_not_count() {
     fix(&mut core, 0., 6000);
     fix_with_utc(&mut core, 0., 0.006, Some(1000), 7000);
     fix(&mut core, 0., 8000);
-    assert_eq!(reached_count(&mut core), 0);
+    assert_no_start(&mut core);
 }
 
 #[test]
-fn a_selection_of_the_start_keeps_the_progress_until_the_next_start() {
+fn a_selection_of_the_start_keeps_the_progress_until_the_next_accepted_start() {
     let mut core = route();
     fix(&mut core, 0., 50_000);
     fix(&mut core, 0.006, 100_000);
+    accept(&mut core);
     fix(&mut core, 0.02, 150_000);
     let progress = task(&mut core).progress;
     let select = ChangeTask::new(TaskId::default(), TaskCommand::Select { id: 0 });
@@ -308,6 +329,8 @@ fn a_selection_of_the_start_keeps_the_progress_until_the_next_start() {
     fix(&mut core, 0., 200_000);
     assert_eq!(task(&mut core).progress, progress);
     fix(&mut core, 0.006, 250_000);
+    assert_eq!(task(&mut core).progress, progress);
+    accept(&mut core);
     assert_some_eq!(task(&mut core).target, 1);
     assert_eq!(times(&mut core), [Some(237_430), None, None]);
 }
@@ -325,12 +348,13 @@ fn a_selected_target_needs_a_new_entry() {
 }
 
 #[test]
-fn a_start_exit_moves_the_target_from_the_start_to_the_second_point() {
+fn an_exit_from_the_start_counts_in_each_direction() {
     let mut core = route();
     fix(&mut core, 0.02, 50_000);
     fix(&mut core, 0., 100_000);
     assert_some_eq!(task(&mut core).target, 0);
     fix(&mut core, -0.006, 150_000);
+    accept(&mut core);
     assert_some_eq!(task(&mut core).target, 1);
 }
 
@@ -347,6 +371,7 @@ fn a_free_point_counts_and_is_restored_like_a_waypoint() {
 
     fix(&mut core, 0., 1000);
     fix(&mut core, 0.006, 2000);
+    accept(&mut core);
     assert_some_eq!(task(&mut core).target, 1);
     fix(&mut core, 0.02, 3000);
     let reached = task(&mut core);
@@ -354,8 +379,8 @@ fn a_free_point_counts_and_is_restored_like_a_waypoint() {
     assert_eq!(reached_count(&mut core), 2);
 
     let mut restarted = Core::new(SettingsSnapshot::default());
-    restore(&mut restarted, reached.route.clone());
-    assert_eq!(task(&mut restarted).route, reached.route);
+    restore(&mut restarted, reached.route);
+    assert_eq!(task(&mut restarted).route.points, points);
 }
 
 #[test]
@@ -363,6 +388,7 @@ fn the_target_follows_a_skipped_point_and_clears_task_navigation_at_the_finish()
     let mut core = route_through(&[(0., 0.), (0.02, 0.02), (0., 0.04), (0., 0.06)]);
     fix(&mut core, 0., 50_000);
     fix(&mut core, 0.006, 100_000);
+    accept(&mut core);
     assert_some_eq!(task(&mut core).target, 1);
     let select = ChangeTask::new(TaskId::default(), TaskCommand::Select { id: 2 });
     assert_ok!(core.apply(select, Timestamp::from_millis(100_000)).response);
@@ -386,6 +412,7 @@ fn a_route_edit_derives_progress_again_from_the_recorded_fixes() {
     fix(&mut core, 0., 50_000);
     fix(&mut core, 0.006, 100_000);
     fix(&mut core, 0.026, 150_000);
+    accept(&mut core);
     add(&mut core, waypoint_at(0., 0.02));
     set_points(&mut core, &[0, 2, 1]);
     let task = task(&mut core);
@@ -393,11 +420,12 @@ fn a_route_edit_derives_progress_again_from_the_recorded_fixes() {
     assert_eq!(times(&mut core), [Some(87_430), Some(123_771), None]);
 }
 
-/// Returns [`route()`] after an exit from the start toward the turnpoint.
+/// Returns [`route()`] after an accepted start toward the turnpoint.
 fn started_route() -> Core {
     let mut core = route();
     fix(&mut core, 0., 1000);
     fix(&mut core, 0.006, 2000);
+    accept(&mut core);
     assert_some_eq!(task(&mut core).target, 1);
     core
 }
@@ -435,14 +463,14 @@ fn an_edit_after_the_start_targets_the_first_unreached_point() {
 }
 
 #[test]
-fn a_new_start_that_the_glider_did_not_leave_is_the_target() {
+fn a_new_start_that_the_glider_did_not_leave_is_not_reached() {
     let mut core = started_route();
     add(&mut core, waypoint_at(0., 0.06));
     set_points(&mut core, &[3, 0, 1, 2]);
     set_points(&mut core, &[3, 1, 2]);
     let task = task(&mut core);
     assert_eq!(reached_count(&mut core), 0);
-    assert_some_eq!(task.target, 3);
+    assert_some_eq!(task.target, 1);
 }
 
 #[test]
@@ -471,6 +499,7 @@ fn removing_a_missed_point_does_not_target_a_point_that_then_counts() {
     let mut core = route_through(&[(0., 0.), (0.02, 0.02), (0., 0.04), (0., 0.06)]);
     fix(&mut core, 0., 50_000);
     fix(&mut core, 0.006, 100_000);
+    accept(&mut core);
     fix(&mut core, 0.04, 150_000);
     fix(&mut core, 0.05, 200_000);
     assert_some_eq!(task(&mut core).target, 1);
@@ -485,6 +514,7 @@ fn removing_a_selected_point_skips_a_following_point_that_then_counts() {
     let mut core = route_through(&[(0., 0.), (0.02, 0.02), (0., 0.04), (0., 0.06)]);
     fix(&mut core, 0., 50_000);
     fix(&mut core, 0.006, 100_000);
+    accept(&mut core);
     fix(&mut core, 0.04, 150_000);
     position_fix(&mut core, 0.02, 0.02, 200_000);
     assert_eq!(reached_count(&mut core), 2);
@@ -534,6 +564,7 @@ fn a_new_flight_after_a_skipped_point_targets_the_start() {
     let mut core = route_through(&[(0., 0.), (0.02, 0.02), (0., 0.04), (0., 0.06)]);
     fix(&mut core, 0., 50_000);
     fix(&mut core, 0.006, 100_000);
+    accept(&mut core);
     change(&mut core, TaskCommand::Select { id: 2 });
     fix(&mut core, 0.04, 150_000);
     assert_some_eq!(task(&mut core).target, 3);
@@ -666,7 +697,7 @@ fn new_points_replace_the_route() {
     assert_eq!(task.route.points, points);
     assert_eq!(task.route.next_id, 8);
     assert_eq!(reached_count(&mut core), 0);
-    assert_some_eq!(task.target, 2);
+    assert_some_eq!(task.target, 7);
 }
 
 #[test]
@@ -742,6 +773,7 @@ fn a_change_of_only_the_minimum_time_keeps_the_declaration_the_progress_and_the_
     restore(&mut core, route);
     fix(&mut core, 0., 50_000);
     fix(&mut core, 0.006, 100_000);
+    accept(&mut core);
     // The pilot skips the turnpoint. The entry into the finish then removes the target.
     change(&mut core, TaskCommand::Select { id: 2 });
     position_fix(&mut core, 0.01, 0.02, 150_000);
@@ -987,6 +1019,7 @@ fn points_that_are_all_reached_do_not_start_task_navigation() {
     for (index, longitude) in [0., 0.006, 0.02, 0.04].into_iter().enumerate() {
         fix(&mut core, longitude, 50_000 * (index as u64 + 1));
     }
+    accept(&mut core);
     let points = task(&mut core).route.points;
     set_points(&mut core, &[]);
     change(&mut core, edit(points));
@@ -1158,17 +1191,21 @@ fn a_new_task_is_empty_and_keeps_the_rules() {
 }
 
 #[test]
-fn an_opened_task_gets_its_progress_from_the_flight_and_its_own_selections() {
+fn an_opened_task_gets_its_progress_from_the_flight_and_its_own_actions() {
     let mut core = two_tasks();
     for (index, longitude) in [0., 0.006, 0.02, 0.026].into_iter().enumerate() {
         fix(&mut core, longitude, 1000 * (index as u64 + 1));
     }
+    accept(&mut core);
     assert_eq!(reached_count(&mut core), 2);
     change(&mut core, TaskCommand::Select { id: 0 });
     let first = task(&mut core).progress;
 
     // The first point of the other task is the turnpoint of the open one.
     open(&mut core, OTHER_ID);
+    assert_some_eq!(task(&mut core).target, 1);
+    let accept = ChangeTask::new(OTHER_ID, TaskCommand::AcceptStart);
+    assert_ok!(core.apply(accept, Timestamp::default()).response);
     let opened = task(&mut core);
     assert_eq!(reached_count(&mut core), 1);
     assert_some_eq!(opened.target, 2);
@@ -1501,6 +1538,7 @@ fn a_racing_task_counts_with_the_zones_of_its_points() {
     let mut core = zone_route(RuleSet::Racing, &RIGHT_ANGLE);
     // The start line goes 10 km to the north and to the south. The glider crosses it at 9 km.
     fly(&mut core, 1, &[(0.08, -0.001), (0.08, 0.001)]);
+    accept(&mut core);
     assert_some_eq!(task(&mut core).target, 1);
     // The keyhole opens to the south-east. Only the track between the two fixes goes through it.
     fly(&mut core, 3, &[(-0.02, 0.99), (0.01, 1.02)]);
@@ -1519,14 +1557,14 @@ fn a_start_line_counts_only_forward_and_not_beside_its_ends() {
     let mut core = zone_route(RuleSet::Racing, &RIGHT_ANGLE);
     fly(&mut core, 1, &[(0., 0.001), (0., -0.001)]);
     fly(&mut core, 3, &[(0.1, -0.001), (0.1, 0.001)]);
-    assert_eq!(reached_count(&mut core), 0);
-    assert_some_eq!(task(&mut core).target, 0);
+    assert_no_start(&mut core);
 }
 
 #[test]
 fn a_finish_line_counts_only_forward() {
     let mut core = zone_route(RuleSet::Fai, &RIGHT_ANGLE);
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.)]);
+    accept(&mut core);
     fly(&mut core, 4, &[(1.001, 1.01), (1.001, 1.), (0.999, 1.)]);
     assert_eq!(reached_count(&mut core), 2);
     assert_some_eq!(task(&mut core).target, 2);
@@ -1541,6 +1579,7 @@ fn a_glider_that_is_already_in_the_next_zones_reaches_them_at_the_same_moment() 
     let places = [(0., 0.), (0., 0.02), (0., 0.017), (0., 0.014)];
     let mut core = route_through(&places);
     fly(&mut core, 1, &[(0., 0.), (0., 0.006), (0., 0.016)]);
+    accept(&mut core);
     let task = task(&mut core);
     assert_eq!(reached_count(&mut core), 4);
     // The first turnpoint starts at 0.0155°.
@@ -1552,6 +1591,7 @@ fn a_glider_that_is_already_in_the_next_zones_reaches_them_at_the_same_moment() 
 fn an_area_does_not_advance_the_target() {
     let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (0.5, 1.), (1., 1.)]);
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.9)]);
+    accept(&mut core);
     let in_area = task(&mut core);
     assert_eq!(reached_count(&mut core), 2);
     assert_some_eq!(in_area.target, 1);
@@ -1578,6 +1618,7 @@ fn a_new_recording_does_not_target_an_area_of_the_earlier_one() {
     let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
     set_clock(&mut core, 0);
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.9)]);
+    accept(&mut core);
     assert_some_eq!(task(&mut core).target, 1);
     // A gap of more than 3 hours starts a new recording.
     fly(&mut core, 20, &[(0., -0.001)]);
@@ -1592,6 +1633,7 @@ fn a_change_of_a_zone_or_of_the_rule_set_derives_the_progress_again() {
     let declared_at = task(&mut core).route.declared_at;
     // The glider passes the turnpoint at 1.6 km. This is outside of the cylinder and inside of the keyhole.
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (-0.01, 1.01)]);
+    accept(&mut core);
     let Task { points, rules, .. } = task(&mut core).route;
     let keyhole = RuleSet::Racing.zones().turnpoint;
     let mut with_keyhole = points.clone();
@@ -1619,6 +1661,7 @@ fn a_change_of_a_zone_or_of_the_rule_set_derives_the_progress_again() {
 fn the_exit_from_the_start_does_not_reach_a_turnpoint_at_the_same_place() {
     let mut core = route_through(&[(0., 0.), (0., 0.), (0., 0.02)]);
     fly(&mut core, 1, &[(0., 0.), (0.001, 0.006)]);
+    accept(&mut core);
     assert_eq!(reached_count(&mut core), 1);
     fly(&mut core, 3, &[(0., 0.)]);
     assert_eq!(reached_count(&mut core), 2);
@@ -1642,6 +1685,7 @@ fn a_reached_area_stays_the_target_only_while_it_is_one() {
     ] {
         let mut core = zone_route(RuleSet::Aat, &places);
         fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.)]);
+        accept(&mut core);
         let before = task(&mut core);
         assert_some_eq!(before.target, 1);
         let available = [before.route.points, vec![inserted.clone()]].concat();
@@ -1671,28 +1715,19 @@ fn a_single_wrong_position_has_no_effect() {
     let mut core = zone_route(RuleSet::Racing, &RIGHT_ANGLE);
     // The second fix and the fifth fix are at the turnpoint. The glider crosses the start line after the
     // third fix.
-    let track = [
-        (0., -0.002),
-        (0., 1.),
-        (0., -0.001),
-        (0., 0.001),
-        (0., 1.),
-        (0., 0.002),
-    ];
+    fly_each_second(&mut core, 1000, &[(0., -0.002), (0., 1.)]);
+    assert_no_start(&mut core);
+    fly_each_second(&mut core, 1002, &[(0., -0.001), (0., 0.001)]);
+    accept(&mut core);
+    assert_eq!(times(&mut core), [Some(1_002_500), None, None]);
     assert_eq!(
-        fly_each_second(&mut core, 1000, &track),
-        [
-            (0, Some(0)),
-            (0, Some(0)),
-            (0, Some(0)),
-            (1, Some(1)),
-            (1, Some(1)),
-            (1, Some(1)),
-        ]
+        fly_each_second(&mut core, 1004, &[(0., 1.), (0., 0.002)]),
+        [(1, Some(1)), (1, Some(1))]
     );
 
     let mut core = zone_route(RuleSet::Racing, &RIGHT_ANGLE);
     fly(&mut core, 0, &[(0., -0.001), (0., 0.001), (0., 1.)]);
+    accept(&mut core);
     // The first fix is at the finish.
     assert_eq!(
         fly_each_second(&mut core, 2001, &[(1., 1.), (0.001, 1.)]),
@@ -1705,24 +1740,12 @@ fn a_single_wrong_position_has_no_effect() {
 fn fixes_count_with_their_own_time_after_they_confirm_a_position_jump() {
     let mut core = route_through(&[(0., 0.), (0., 1.)]);
     // The finish cylinder starts at 0.9955°.
-    let track = [
-        (0., 0.),
-        (0., 0.006),
-        (0., 0.98),
-        (0., 0.99),
-        (0., 1.),
-        (0., 1.01),
-    ];
+    fly_each_second(&mut core, 1, &[(0., 0.), (0., 0.006)]);
+    accept(&mut core);
+    let track = [(0., 0.98), (0., 0.99), (0., 1.), (0., 1.01)];
     assert_eq!(
-        fly_each_second(&mut core, 1, &track),
-        [
-            (0, Some(0)),
-            (1, Some(1)),
-            (1, Some(1)),
-            (1, Some(1)),
-            (1, Some(1)),
-            (2, None),
-        ]
+        fly_each_second(&mut core, 3, &track),
+        [(1, Some(1)), (1, Some(1)), (1, Some(1)), (2, None),]
     );
     assert_some_eq!(finish_time(&mut core), 4551);
     assert_none!(navigation_target(&mut core));
@@ -1740,14 +1763,14 @@ fn the_track_over_a_confirmed_position_jump_does_not_count() {
         (0., 0.004),
         (0., 0.005),
     ];
-    let states = fly_each_second(&mut core, 1, &track);
-    assert_eq!(states, [(0, Some(0)); 6]);
+    fly_each_second(&mut core, 1, &track);
+    assert_no_start(&mut core);
 
     // An edit derives the progress again.
     let mut points = points(&mut core, &[0, 1, 2]);
     points[2].target = waypoint_at(1., 0.9);
     change(&mut core, edit(points));
-    assert_eq!(reached_count(&mut core), 0);
+    assert_no_start(&mut core);
 }
 
 /// Returns a task whose turnpoint is 2.2 km beside the way from the start to the finish. The glider started
@@ -1757,6 +1780,7 @@ fn passed_turnpoint() -> Core {
     fix(&mut core, 0., 50_000);
     fix(&mut core, 0.006, 100_000);
     fix(&mut core, 0.04, 150_000);
+    accept(&mut core);
     core
 }
 
@@ -1788,6 +1812,7 @@ fn a_finish_does_not_count_at_once_after_the_glider_left_its_zone() {
 fn a_finish_line_that_the_pilot_selects_too_late_counts_at_the_last_crossing() {
     let mut core = zone_route(RuleSet::Fai, &RIGHT_ANGLE);
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001)]);
+    accept(&mut core);
     // The glider crosses the line forward, backward, and forward again.
     fly(&mut core, 3, &[(0.999, 1.), (1.001, 1.), (0.999, 1.)]);
     fly(&mut core, 6, &[(1.001, 1.), (1.1, 1.)]);
@@ -1827,6 +1852,7 @@ fn a_finish_counts_at_the_last_reached_point_when_the_glider_was_in_its_zone_alr
     change(&mut core, edit(points));
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.07)]);
     fly(&mut core, 4, &[(0., 0.1), (0., 0.11)]);
+    accept(&mut core);
     let turnpoint = times(&mut core)[1];
     assert_some!(turnpoint);
     change(&mut core, TaskCommand::Select { id: 3 });
@@ -1837,6 +1863,7 @@ fn a_finish_counts_at_the_last_reached_point_when_the_glider_was_in_its_zone_alr
 fn a_finish_line_does_not_count_at_once_without_a_crossing() {
     let mut core = zone_route(RuleSet::Fai, &[(0., 0.), (0., 1.), (1., 1.), (0., 0.)]);
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.)]);
+    accept(&mut core);
     assert_eq!(reached_count(&mut core), 2);
     change(&mut core, TaskCommand::Select { id: 3 });
     assert_none!(finish_time(&mut core));
@@ -1846,6 +1873,7 @@ fn a_finish_line_does_not_count_at_once_without_a_crossing() {
 fn a_position_jump_into_the_finish_zone_is_no_entry() {
     let mut core = route_through(&[(0., 0.), (0., 0.02), (0., 0.5), (0., 1.)]);
     fly_each_second(&mut core, 1, &[(0., 0.), (0., 0.006), (0., 0.02)]);
+    accept(&mut core);
     fly_each_second(&mut core, 4, &[(0., 1.); 4]);
     assert_eq!(reached_count(&mut core), 2);
     change(&mut core, TaskCommand::Select { id: 3 });
@@ -1890,6 +1918,7 @@ const OVERLAPPING_AREAS: [(f64, f64); 4] = [(0., 0.), (0., 1.), (0., 1.3), (1., 
 fn a_glider_in_two_areas_reaches_only_the_next_one() {
     let mut core = zone_route(RuleSet::Aat, &OVERLAPPING_AREAS);
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.15)]);
+    accept(&mut core);
     assert_eq!(reached_count(&mut core), 2);
     assert_some_eq!(task(&mut core).target, 1);
 }
@@ -1899,6 +1928,7 @@ fn the_pilot_can_fly_to_the_finish_again_and_its_time_stays() {
     let mut core = route_through(&[(0., 0.), (0., 0.02)]);
     fix(&mut core, 0., 50_000);
     fix(&mut core, 0.02, 100_000);
+    accept(&mut core);
     let finished = [Some(61_229), Some(88_771)];
     assert_eq!(times(&mut core), finished);
     assert_none!(navigation_target(&mut core));
@@ -1955,6 +1985,7 @@ fn a_selection_of_the_next_point_does_not_keep_it_after_an_insertion() {
 fn a_return_to_an_earlier_area_removes_the_finish() {
     let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (1., 1.)]);
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.)]);
+    accept(&mut core);
     let first = times(&mut core);
     // The time of the area stays while the glider flies in and out of it.
     fly(&mut core, 4, &[(0.3, 1.), (0., 1.)]);
@@ -1975,6 +2006,7 @@ fn a_return_to_an_earlier_area_removes_the_finish() {
 fn an_area_that_the_pilot_selects_in_it_counts_at_once() {
     let mut core = zone_route(RuleSet::Aat, &OVERLAPPING_AREAS);
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.15)]);
+    accept(&mut core);
     let [start, first, None, None] = times(&mut core)[..] else {
         panic!("The glider should reach only the first area");
     };
@@ -2008,6 +2040,7 @@ fn a_start_in_the_first_area_reaches_it_again() {
 fn a_finish_counts_after_the_selection_of_the_last_area_in_the_finish_zone() {
     let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (0., 1.3), (0., 1.1)]);
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.12)]);
+    accept(&mut core);
     fly(&mut core, 4, &[(0., 1.13)]);
     change(&mut core, TaskCommand::Select { id: 2 });
     change(&mut core, TaskCommand::Select { id: 3 });
@@ -2023,4 +2056,140 @@ fn a_selection_during_a_position_jump_counts_at_the_new_position() {
     // These fixes confirm the jump.
     fly_each_second(&mut core, 4, &[(1., 1.), (1., 1.), (1., 1.)]);
     assert_eq!(times(&mut core), [Some(1500), None, Some(3000), None]);
+}
+
+#[test]
+fn the_start_stays_the_next_point_until_the_pilot_accepts_it() {
+    let mut core = route();
+    fix(&mut core, 0., 50_000);
+    let accept_start = ChangeTask::new(TaskId::default(), TaskCommand::AcceptStart);
+    let ignore_start = ChangeTask::new(TaskId::default(), TaskCommand::IgnoreStart);
+    for command in [&accept_start, &ignore_start] {
+        assert_err!(core.apply(command.clone(), Timestamp::default()).response);
+    }
+
+    fix(&mut core, 0.006, 100_000);
+    assert_some_eq!(task(&mut core).target, 0);
+    assert_eq!(times(&mut core), [None; 3]);
+    accept(&mut core);
+    assert_some_eq!(task(&mut core).target, 1);
+    assert_eq!(times(&mut core), [Some(87_430), None, None]);
+
+    for command in [accept_start, ignore_start] {
+        assert_err!(core.apply(command, Timestamp::default()).response);
+    }
+}
+
+#[test]
+fn a_late_accept_gives_the_same_result_as_an_early_one() {
+    let track = [0., 0.006, 0.02, 0.026, 0.04];
+    let progress = |accept_after: usize| {
+        let mut core = route();
+        for (index, longitude) in track.into_iter().enumerate() {
+            fix(&mut core, longitude, 50_000 * (index as u64 + 1));
+            if index == accept_after {
+                accept(&mut core);
+            }
+        }
+        assert_none!(navigation_target(&mut core));
+        task(&mut core)
+    };
+    let early = progress(1);
+    assert_none!(early.target);
+    for accept_after in 2..track.len() {
+        assert_eq!(progress(accept_after), early);
+    }
+}
+
+#[test]
+fn only_the_last_start_before_the_accept_counts() {
+    let mut core = route();
+    fix(&mut core, 0., 50_000);
+    fix(&mut core, 0.006, 100_000);
+    // The glider reaches the turnpoint after the first start and then starts again.
+    fix(&mut core, 0.02, 150_000);
+    fix(&mut core, 0., 200_000);
+    fix(&mut core, 0.006, 250_000);
+    accept(&mut core);
+    assert_eq!(times(&mut core), [Some(237_430), None, None]);
+    assert_some_eq!(task(&mut core).target, 1);
+}
+
+#[test]
+fn a_selection_of_another_point_accepts_the_last_start() {
+    let mut core = route_through(&[(0., 0.), (0., 0.02), (0.02, 0.04), (0., 0.06)]);
+    fix(&mut core, 0., 50_000);
+    fix(&mut core, 0.006, 100_000);
+    fix(&mut core, 0.02, 150_000);
+    change(&mut core, TaskCommand::IgnoreStart);
+    // The glider goes back into the start zone.
+    fix(&mut core, 0., 200_000);
+    change(&mut core, TaskCommand::Select { id: 3 });
+    let expected = [Some(87_430), Some(133_959), None, None];
+    assert_eq!(times(&mut core), expected);
+    assert_some_eq!(task(&mut core).target, 3);
+
+    // The accepted start and the selection apply again after an edit.
+    add(&mut core, waypoint_at(0., 0.08));
+    assert_eq!(times(&mut core)[..4], expected);
+    assert_some_eq!(task(&mut core).target, 3);
+}
+
+#[test]
+fn a_selection_of_another_point_without_a_new_start_keeps_the_progress() {
+    let mut core = started_route();
+    fix(&mut core, 0.02, 3000);
+    let before = task(&mut core);
+    change(&mut core, TaskCommand::Select { id: 0 });
+    change(&mut core, TaskCommand::Select { id: 2 });
+    assert_eq!(task(&mut core).progress, before.progress);
+    assert_some_eq!(task(&mut core).target, 2);
+}
+
+#[test]
+fn an_accepted_start_makes_the_first_point_the_target_after_each_edit() {
+    let mut core = started_route();
+    add(&mut core, waypoint_at(0., 0.06));
+    for ids in [&[0, 3, 1, 2][..], &[0, 2, 1], &[0, 1, 2]] {
+        set_points(&mut core, ids);
+        assert_some_eq!(task(&mut core).target, ids[1]);
+        assert_some_eq!(times(&mut core)[0], 1749);
+    }
+
+    // The glider did not leave the new start yet.
+    let mut points = points(&mut core, &[0, 1, 2]);
+    points[0].target = waypoint_at(0., 0.006);
+    change(&mut core, edit(points));
+    assert_some_eq!(task(&mut core).target, 1);
+    assert_eq!(times(&mut core), [None; 3]);
+    fix(&mut core, 0.012, 3000);
+    assert_some_eq!(task(&mut core).target, 1);
+    assert_eq!(times(&mut core), [Some(2749), None, None]);
+}
+
+#[test]
+fn a_copy_has_the_accepted_start() {
+    let mut core = started_route();
+    let progress = task(&mut core).progress;
+    copy(&mut core, TaskId::default(), 2);
+    assert_some_eq!(task(&mut core).target, 1);
+    assert_eq!(task(&mut core).progress, progress);
+}
+
+#[test]
+fn a_removal_of_the_start_keeps_the_second_attempt() {
+    let mut core = route_through(&[(0., 0.), (0., 0.02), (0., 0.04), (0., 0.06)]);
+    for (index, longitude) in [0., 0.006, 0.02, 0.04].into_iter().enumerate() {
+        fix(&mut core, longitude, 50_000 * (index as u64 + 1));
+    }
+    accept(&mut core);
+    assert_eq!(reached_count(&mut core), 3);
+
+    change(&mut core, TaskCommand::Select { id: 0 });
+    fix(&mut core, 0., 250_000);
+    fix(&mut core, 0.006, 300_000);
+    accept(&mut core);
+    set_points(&mut core, &[1, 2, 3]);
+    assert_eq!(times(&mut core)[1..], [None, None]);
+    assert_some_eq!(task(&mut core).target, 2);
 }

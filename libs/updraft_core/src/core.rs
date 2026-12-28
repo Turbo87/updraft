@@ -940,7 +940,7 @@ impl Core {
 ///
 /// The setup is everything that the pilot chose or installed: the settings, the aircraft, the
 /// pilots, the traffic records, the values of the day, the installed data, the open task, and the
-/// targets. The selections of the next task point belong to the flight. The new core has no external
+/// targets. The actions of the pilot in the task belong to the flight. The new core has no external
 /// devices, and its time starts at zero. A running water dump continues.
 ///
 /// Both cores give the installed airspace and waypoints the same generations.
@@ -964,8 +964,8 @@ impl Input for CopySetup {
 /// [`CopySetup`], the new core keeps the external devices. A water dump continues only if it has run
 /// since time zero. A later dump ends, and the water is the amount from before it.
 ///
-/// The next point of the task is its start. [`RestoreTaskSelections`]
-/// brings the selections of the pilot back after the run.
+/// The next point of the task is its start. [`RestoreTaskActions`] brings the actions of the pilot back
+/// after the run.
 #[derive(Clone, Debug)]
 pub struct RestartWithSetup;
 

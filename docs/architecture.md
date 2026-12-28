@@ -182,7 +182,7 @@ new seek replaces the running one. To go back, the driver replaces its core and 
 from the start. The new core comes from a second core, which receives each input of the pilot and no
 data of the file. `RestartWithSetup` returns it. When the terrain files change in the meantime, the
 driver starts again, because one result must not use two versions of the terrain. At the end of the
-seek, `RestoreTaskSelections` gives the new core the selections of the next task point from the
+seek, `RestoreTaskActions` gives the new core the selections of the next task point from the
 replaced core, and the new core drops the later ones.
 
 The callbacks of this driver save nothing. It has its own terrain reader and its own

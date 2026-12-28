@@ -551,7 +551,7 @@ fn a_selection_before_the_first_fix_ends_at_this_fix() {
     core.apply(StartNewFlight, Timestamp::from_millis(3000));
     change(&mut core, TaskCommand::Select { id: 2 });
     assert_some_eq!(task(&mut core).target, 2);
-    assert_eq!(task(&mut core).route.selections, []);
+    assert_eq!(task(&mut core).route.actions, []);
     fix(&mut core, 0., 4000);
     assert_eq!(reached_count(&mut core), 0);
     assert_some_eq!(task(&mut core).target, 0);

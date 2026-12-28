@@ -2,6 +2,23 @@ use super::TaskPoint;
 use crate::UtcInstant;
 use serde::{Deserialize, Serialize};
 
+/// An action of the pilot in flight that changes the progress of the task.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum TaskAction {
+    Select(TaskSelection),
+}
+
+impl TaskAction {
+    /// Returns the time from which the action applies.
+    pub fn utc(&self) -> UtcInstant {
+        match self {
+            Self::Select(selection) => selection.utc,
+        }
+    }
+}
+
 /// A selection of the next point by the pilot.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]

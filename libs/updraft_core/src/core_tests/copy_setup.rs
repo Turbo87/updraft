@@ -209,7 +209,7 @@ fn a_copy_and_a_restart_target_the_start() {
 
     let mut copy = core.apply(CopySetup, at(2_000)).response;
     assert_some_eq!(copy.task.snapshot().target, 0);
-    assert_eq!(copy.task.route().selections, []);
+    assert_eq!(copy.task.route().actions, []);
 
     change_task(&mut copy, select, at(0));
     let restarted = copy.apply(RestartWithSetup, at(0)).response;

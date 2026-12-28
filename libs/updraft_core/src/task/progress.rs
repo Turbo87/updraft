@@ -1,7 +1,7 @@
 //! The rule that gives the next point and the reached points of a task.
 
 use super::placed_zone::PlacedZone;
-use super::{RuleSet, Task, TaskSelection, TaskTime};
+use super::{RuleSet, Task, TaskAction, TaskTime};
 use crate::UtcInstant;
 use crate::position_jump::AcceptedFix;
 use updraft_geo::LatLon;
@@ -61,28 +61,29 @@ impl Progress {
         }
     }
 
-    /// Returns the progress after these fixes and after all selections of the task.
+    /// Returns the progress after these fixes and after all actions of the pilot.
     ///
     /// A selection applies before the first track that ends after its time. The app gets the same result
     /// when it calls [`Self::select()`] and [`Self::advance()`] at the time of each event.
     pub fn derive(course: &Course, task: &Task, fixes: &Fixes) -> Self {
         let mut progress = Self::new(task.points.len());
-        let mut selections = task.selections.iter().peekable();
+        let mut actions = task.actions.iter().peekable();
         for (index, to) in fixes.iter().enumerate().skip(1) {
-            while let Some(selection) = selections.next_if(|it| it.utc < to.fix.utc) {
-                progress.apply(selection, task, course, &fixes[..index]);
+            while let Some(action) = actions.next_if(|it| it.utc() < to.fix.utc) {
+                progress.apply(action, task, course, &fixes[..index]);
             }
             if !to.follows_jump {
                 progress.advance(course, fixes[index - 1].fix, to.fix);
             }
         }
-        for selection in selections {
-            progress.apply(selection, task, course, fixes);
+        for action in actions {
+            progress.apply(action, task, course, fixes);
         }
         progress
     }
 
-    fn apply(&mut self, selection: &TaskSelection, task: &Task, course: &Course, fixes: &Fixes) {
+    fn apply(&mut self, action: &TaskAction, task: &Task, course: &Course, fixes: &Fixes) {
+        let TaskAction::Select(selection) = action;
         if let Some((entry, index)) = selection.find(&task.points) {
             // The point that follows a removed one can be behind the glider.
             let is_behind = entry > 0 && self.reached[index].is_some();

@@ -272,19 +272,20 @@ impl Input for RestoreTasks {
     }
 }
 
-/// Replaces the selections of the open task after a replay went back and played the flight again.
+/// Replaces the actions of the pilot in the open task after a replay went back and played the flight
+/// again.
 ///
-/// `selections` are those from before this. The ones after the last recorded fix are dropped, because the
-/// pilot made them later in the flight.
+/// `actions` are those from before this. The ones after the last recorded fix are dropped, because they
+/// belong to a later part of the flight.
 #[derive(Clone, Debug)]
-pub struct RestoreTaskSelections(pub Vec<crate::TaskSelection>);
+pub struct RestoreTaskActions(pub Vec<crate::TaskAction>);
 
-impl Sealed for RestoreTaskSelections {}
+impl Sealed for RestoreTaskActions {}
 
-impl Input for RestoreTaskSelections {
+impl Input for RestoreTaskActions {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        core.task.restore_selections(self.0);
+        core.task.restore_actions(self.0);
         Update::empty()
     }
 }

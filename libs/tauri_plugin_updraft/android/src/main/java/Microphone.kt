@@ -67,8 +67,6 @@ internal class Microphone(private val open: () -> MicrophoneInput) {
     private val listeners = mutableMapOf<MicrophoneListener, String?>()
     private var thread: Thread? = null
 
-    val isRunning get() = synchronized(lock) { thread != null }
-
     fun add(listener: MicrophoneListener) {
         synchronized(lock) {
             listeners[listener] = null

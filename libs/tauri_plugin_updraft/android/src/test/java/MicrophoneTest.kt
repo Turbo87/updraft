@@ -4,7 +4,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -135,10 +134,8 @@ class MicrophoneTest {
     fun `an interruption leaves a gap`() {
         val microphone = microphone()
         val listener = TestListener()
-        assertFalse(microphone.isRunning)
         microphone.add(listener)
         listener.awaitSound()
-        assertTrue(microphone.isRunning)
 
         microphone.interrupt()
 

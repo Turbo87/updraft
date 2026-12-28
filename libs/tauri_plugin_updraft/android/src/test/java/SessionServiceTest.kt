@@ -232,6 +232,17 @@ class SessionServiceTest {
     }
 
     @Test
+    fun `a microphone start keeps the types of the running session`() {
+        val state = ForegroundServiceTypeState()
+        val session = state.requested(location = true)
+        state.markForeground(session)
+
+        val types = state.requested(location = false, microphone = true)
+
+        assertEquals(session or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE, types)
+    }
+
+    @Test
     fun `refused location type does not affect later SPP starts`() {
         val state = ForegroundServiceTypeState()
         state.markForeground(state.requested(location = false))

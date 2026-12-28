@@ -29,12 +29,8 @@
 
     <application>
         <service
-            android:name="aero.updraft.mobile.MicrophoneService"
-            android:exported="false"
-            android:foregroundServiceType="microphone" />
-        <service
             android:name="aero.updraft.mobile.SessionService"
             android:exported="false"
-            android:foregroundServiceType="location|connectedDevice" />
+            android:foregroundServiceType="location|connectedDevice|microphone" />
     </application>
 </manifest>

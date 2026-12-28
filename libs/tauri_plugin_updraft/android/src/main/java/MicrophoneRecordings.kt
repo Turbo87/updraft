@@ -10,14 +10,13 @@ internal object MicrophoneRecordings {
     @Volatile private var current: OpenRecording? = null
     @Volatile private var lastResult: Map<String, Any?>? = null
 
-    private class OpenRecording(context: Context, args: StartAudioArgs) {
+    private class OpenRecording(args: StartAudioArgs) {
         val closed = CountDownLatch(1)
         val listener = MicrophoneRecording(args) { result ->
             // A stop command can arrive before Rust receives the final event.
             lastResult = result
             current = null
             closed.countDown()
-            MicrophoneService.stop(context)
             args.events.sendObject(result)
         }
     }
@@ -33,9 +32,9 @@ internal object MicrophoneRecordings {
             return
         }
         lastResult = null
-        val recording = OpenRecording(context, args)
+        val recording = OpenRecording(args)
         current = recording
-        MicrophoneService.start(context, recording.listener) { failure ->
+        SessionService.startMicrophone(context, recording.listener) { failure ->
             if (failure == null) {
                 invoke.resolve()
             } else {
@@ -68,7 +67,7 @@ internal object MicrophoneRecordings {
     }
 
     private fun stop(recording: OpenRecording, onComplete: (isClosed: Boolean) -> Unit) {
-        MicrophoneService.stopListener(recording.listener)
+        SessionService.stopMicrophone(recording.listener)
         Thread({
             onComplete(recording.closed.await(1500, TimeUnit.MILLISECONDS))
         }, "updraft-stop-microphone").start()

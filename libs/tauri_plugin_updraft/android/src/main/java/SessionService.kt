@@ -19,6 +19,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import app.tauri.Logger
 import app.tauri.plugin.Channel
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.system.exitProcess
 
 /**
@@ -27,9 +28,10 @@ import kotlin.system.exitProcess
  * The connected device type needs no permission from the pilot. It covers
  * external devices on Bluetooth and on the network.
  */
-internal fun foregroundServiceTypes(location: Boolean): Int =
+internal fun foregroundServiceTypes(location: Boolean, microphone: Boolean = false): Int =
     ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
-        (if (location) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
+        (if (location) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0) or
+        (if (microphone) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
 
 internal const val ACTION_SPP_ATTEMPT = "aero.updraft.mobile.SPP_ATTEMPT"
 internal const val ACTION_QUIT = "aero.updraft.mobile.QUIT"
@@ -88,7 +90,8 @@ internal class ForegroundServiceTypeState {
         private set
 
     /** Returns the types for the next start, which keeps the types of the running session. */
-    fun requested(location: Boolean): Int = current or foregroundServiceTypes(location)
+    fun requested(location: Boolean, microphone: Boolean = false): Int =
+        current or foregroundServiceTypes(location, microphone)
 
     fun markForeground(types: Int) {
         current = types
@@ -147,6 +150,9 @@ class SessionService : Service() {
         if (intent.action == ACTION_SPP_ATTEMPT) {
             return finishFailedStart()
         }
+        if (intent.action == ACTION_MICROPHONE) {
+            return startMicrophone()
+        }
         if (intent.action != ACTION_START) {
             return START_STICKY
         }
@@ -200,6 +206,22 @@ class SessionService : Service() {
         return START_STICKY
     }
 
+    private fun startMicrophone(): Int {
+        val start = microphoneStarts.poll() ?: return finishFailedStart()
+        val hasMicrophoneType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        val types = foregroundServiceTypeState.requested(location = false, hasMicrophoneType)
+        val failure = doStartForeground(types)
+        if (failure != null) {
+            start.onStarted(failure)
+            return finishFailedStart()
+        }
+
+        microphone?.add(start.listener)
+        acquireWakeLock()
+        start.onStarted(null)
+        return START_STICKY
+    }
+
     /** Stops the service unless an earlier start already runs in the foreground. */
     private fun finishFailedStart(): Int {
         val failure = foregroundServiceTypeState.failedStart()
@@ -210,13 +232,18 @@ class SessionService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        onAppRemoved(applicationContext, foregroundServiceTypeState.isForeground)
+        if (endsWithTask(foregroundServiceTypeState.isForeground, fixes)) {
+            Logger.info(TAG, "App removed before the first session start")
+            quit(applicationContext)
+        }
     }
 
     override fun onDestroy() {
         val drained = sppAttemptRegistry.drain()
         val destroyed = IllegalStateException("session service was destroyed")
         drained.pending.forEach { it.onStarted(destroyed) }
+        generateSequence(microphoneStarts::poll).forEach { it.onStarted(destroyed) }
+        microphone?.interrupt()
         drained.active.forEach { active ->
             active.attempt.stop()?.let { failure ->
                 Logger.error(
@@ -363,10 +390,17 @@ class SessionService : Service() {
         listener?.invoke(result)
     }
 
+    /** A start of the microphone that waits until the service is in the foreground. */
+    private class MicrophoneStart(
+        val listener: MicrophoneListener,
+        val onStarted: (Exception?) -> Unit
+    )
+
     companion object {
         private val TAG = Logger.tags("SessionService")
 
         private const val ACTION_START = "aero.updraft.mobile.SESSION_START"
+        private const val ACTION_MICROPHONE = "aero.updraft.mobile.MICROPHONE"
         private const val EXTRA_LOCATION = "location"
         private const val EXTRA_SPP_CONNECTION_ID = "sppConnectionId"
         private const val NOTIFICATION_ID = 1
@@ -421,6 +455,11 @@ class SessionService : Service() {
         private var quitRequests: Channel? = null
 
         private val sppAttemptRegistry = SppAttemptRegistry()
+
+        /** The microphone of the phone, or null before its first start. */
+        @Volatile
+        private var microphone: Microphone? = null
+        private val microphoneStarts = ConcurrentLinkedQueue<MicrophoneStart>()
 
         /**
          * Starts a session that reports every fix on [fixes] and each quit
@@ -493,29 +532,15 @@ class SessionService : Service() {
          * Stops the session and ends the process that carries it.
          *
          * The platform performs the exit because Rust cannot wake its event loop
-         * after Android removes the window. The services must stop first so
+         * after Android removes the window. The service must stop first so
          * Android records the stop before the process exits and does not
-         * restart them.
+         * restart it.
          */
         fun quit(context: Context): Nothing {
             Logger.info(TAG, "Stopping the session and ending the process")
             stop(context)
-            context.stopService(Intent(context, MicrophoneService::class.java))
             finishAppTasks(context)
             exitProcess(0)
-        }
-
-        /**
-         * Ends the process if [endsWithTask] requires it.
-         *
-         * Each service that can keep the process alive before the first
-         * [start] calls this when the pilot removes the app.
-         */
-        internal fun onAppRemoved(context: Context, isForeground: Boolean) {
-            if (endsWithTask(isForeground, fixes)) {
-                Logger.info(TAG, "App removed before the first session start")
-                quit(context)
-            }
         }
 
         /** Removes the app through `ActivityManager` because the plugin activity can be stale. */
@@ -552,5 +577,31 @@ class SessionService : Service() {
 
         internal fun cancelSppAttempt(connectionId: Long): Exception? =
             sppAttemptRegistry.cancel(connectionId)
+
+        /**
+         * Adds [listener] to the microphone, which runs until its last listener ends.
+         *
+         * Calls [onStarted] with null when [listener] gets the sound, or with the reason why not.
+         */
+        internal fun startMicrophone(
+            context: Context,
+            listener: MicrophoneListener,
+            onStarted: (Exception?) -> Unit
+        ) {
+            microphone = microphone ?: Microphone { PhoneMicrophone(context) }
+            val start = MicrophoneStart(listener, onStarted)
+            microphoneStarts += start
+            val intent = Intent(context, SessionService::class.java).setAction(ACTION_MICROPHONE)
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (error: Exception) {
+                microphoneStarts -= start
+                onStarted(error)
+            }
+        }
+
+        internal fun stopMicrophone(listener: MicrophoneListener) {
+            microphone?.stop(listener)
+        }
     }
 }

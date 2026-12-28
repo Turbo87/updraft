@@ -60,6 +60,10 @@ always uses the `connectedDevice` foreground-service type. It adds the `location
 type if the pilot allows location. It displays one ongoing low-priority
 notification.
 
+The service adds the `microphone` type when the first microphone recording
+starts. Android 10 and earlier do not have this type. The service keeps its types
+until it stops.
+
 The session starts whatever the pilot answers to the permission prompts. Android
 14 and later allow the `connectedDevice` type only with one of several
 permissions. `CHANGE_NETWORK_STATE` is one of them, and it needs no prompt. The
@@ -72,10 +76,9 @@ the session cannot start in this process. The next app start shows the prompt
 again. This process end also closes the Bluetooth connections and does not run
 the Rust shutdown steps.
 
-The service that keeps the process alive causes this process end. This is
-`SessionService` if a Bluetooth device already uses it, and `MicrophoneService`
-during a microphone recording. The audio file then keeps its `.part` suffix. If
-neither service runs, Android ends the process.
+`SessionService` causes this process end if a Bluetooth device or a microphone
+recording already uses it. An open audio file then keeps its `.part` suffix. If
+the service does not run, Android ends the process.
 
 The service holds one non-reference-counted partial wake lock for the active
 session. The lock keeps the CPU scheduled while the screen is off. The service
@@ -103,9 +106,9 @@ query reports this state separately from the start.
 
 ## Quit
 
-A quit stops `SessionService` and `MicrophoneService`, removes the application
-task from Recents, and ends the process. Android owns the exit because Rust
-cannot wake its event loop after Android removes the window.
+A quit stops `SessionService`, removes the application task from Recents, and
+ends the process. Android owns the exit because Rust cannot wake its event loop
+after Android removes the window.
 
 The Rust `quit` command and the Quit action of the session notification run
 the same Rust quit sequence. This sequence runs the shutdown steps, for
@@ -143,7 +146,7 @@ can start without microphone access. In this case the pilot can grant access
 and retry from **Debug recordings** on the Developer page. Audio can include conversations.
 Get permission from all occupants before recording.
 
-`MicrophoneService` runs in the foreground during capture. **Close** and
+`SessionService` runs the microphone during capture. **Close** and
 Android Back dismiss the map panel. **Stop audio** closes the current segment
 and turns off the saved choice. Stopping debug recording closes the segment
 and keeps the choice. A microphone error or storage limit stops only audio.

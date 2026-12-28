@@ -229,12 +229,12 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     @Command
     fun startAudio(invoke: Invoke) {
         val args = invoke.parseArgs(StartAudioArgs::class.java)
-        MicrophoneService.start(application, args, invoke)
+        MicrophoneRecordings.start(application, args, invoke)
     }
 
     @Command
     fun stopAudio(invoke: Invoke) {
-        MicrophoneService.stop(invoke)
+        MicrophoneRecordings.stop(invoke)
     }
 
     @Command

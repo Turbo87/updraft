@@ -306,8 +306,8 @@ fn new_flight_resets_task_progress() {
         add_task_point(&mut core, waypoint(name, latitude_degrees), at(0));
     }
     change_task(&mut core, TaskCommand::Select { id: 0 }, at(0));
-    core.apply(utc_fix(UTC, 49.99), at(0));
-    core.apply(utc_fix(UTC + 1_000, 50.01), at(1_000));
+    core.apply(utc_fix(UTC, 49.995), at(0));
+    core.apply(utc_fix(UTC + 1_000, 50.005), at(1_000));
     let started = core.task.snapshot();
     assert_some_eq!(started.target, 1);
     assert_some_eq!(
@@ -419,11 +419,16 @@ fn live_fix_after_restore_appends_to_the_recording() {
 
 /// Restores a recording that crosses the start line and enters `TP1`.
 fn restore_flight(core: &mut Core) {
-    let samples = [(0, 49.99), (1_000, 50.01), (60_000, 50.095), (61_000, 50.1)]
-        .map(|(offset, latitude_degrees)| restored_sample(UTC + offset, latitude_degrees));
+    let samples = [
+        (0, 49.995),
+        (1_000, 50.005),
+        (120_000, 50.095),
+        (121_000, 50.1),
+    ]
+    .map(|(offset, latitude_degrees)| restored_sample(UTC + offset, latitude_degrees));
     let input = RestoreRecording {
         samples: samples.into(),
-        stored_utc: Some(UtcInstant::from_unix_milliseconds(UTC + 61_000)),
+        stored_utc: Some(UtcInstant::from_unix_milliseconds(UTC + 121_000)),
         utc: UtcInstant::from_unix_milliseconds(UTC + HOURS),
     };
     core.apply(input, at(0));
@@ -460,6 +465,68 @@ fn restore_derives_task_progress_from_the_recording() {
     insta::assert_debug_snapshot!((task.target, task.progress));
 }
 
+/// The second and the sixth position are wrong. After the seventh one, the position jumps by 4 km, and the
+/// glider then enters the finish cylinder at 50.155°.
+#[test]
+fn position_errors_give_the_same_task_live_after_a_restart_and_after_an_edit() {
+    let track = [
+        (0, 49.995),
+        (1, 51.0),
+        (2, 50.005),
+        (100, 50.095),
+        (101, 50.1),
+        (102, 53.0),
+        (103, 50.105),
+        (104, 50.145),
+        (105, 50.15),
+        (106, 50.156),
+        (107, 50.16),
+        (108, 50.165),
+    ];
+    let samples = track
+        .map(|(second, latitude_degrees)| restored_sample(UTC + second * 1_000, latitude_degrees));
+    let state = |core: &Core| {
+        let task = core.task.snapshot();
+        (task.target, task.progress)
+    };
+    // Returns the state after each fix.
+    let fly = |core: &mut Core, fixes: &[(i64, f64)]| {
+        let states = fixes.iter().map(|&(second, latitude_degrees)| {
+            let fix = utc_fix(UTC + second * 1_000, latitude_degrees);
+            core.apply(fix, at(second as u64 * 1_000));
+            state(core)
+        });
+        states.collect::<Vec<_>>()
+    };
+    let route = [("Start", 50.0), ("TP1", 50.1), ("Finish", 50.2)];
+
+    let mut live = Core::new(SettingsSnapshot::default());
+    restore_route(&mut live, &route);
+    let live = fly(&mut live, &track);
+    assert_some!(live[track.len() - 1].1.finish);
+
+    for count in 1..=track.len() {
+        let stored_utc = samples[count - 1].sample.utc;
+        let restore = RestoreRecording {
+            samples: samples[..count].into(),
+            stored_utc: Some(stored_utc),
+            utc: stored_utc,
+        };
+        let mut core = Core::new(SettingsSnapshot::default());
+        core.apply(restore, at(0));
+        restore_route(&mut core, &route);
+        assert_eq!(state(&core), live[count - 1], "restart after {count} fixes");
+        assert_eq!(fly(&mut core, &track[count..]), live[count..]);
+
+        // A new name of a point derives the progress again.
+        let mut points = core.task.route().points.clone();
+        points[1].target = waypoint("Renamed", 50.1);
+        let rules = TaskRules::default();
+        change_task(&mut core, TaskCommand::Edit { points, rules }, at(0));
+        assert_eq!(state(&core), live[track.len() - 1]);
+    }
+}
+
 /// Restores the recording before the route, in the order of the shell
 /// startup.
 #[test]
@@ -473,8 +540,8 @@ fn route_change_after_restore_derives_task_progress_from_restored_and_live_sampl
         ("Finish", 50.3),
     ];
     restore_route(&mut core, &route);
-    core.apply(utc_fix(UTC + 120_000, 50.195), at(1_000));
-    core.apply(utc_fix(UTC + 121_000, 50.2), at(2_000));
+    core.apply(utc_fix(UTC + 240_000, 50.195), at(1_000));
+    core.apply(utc_fix(UTC + 241_000, 50.2), at(2_000));
     let mut points = core.task.route().points.clone();
     points.remove(1);
     let rules = TaskRules::default();

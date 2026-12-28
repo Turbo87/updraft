@@ -1,3 +1,4 @@
+use crate::position_jump::{AcceptedFix, HeldBackFixes};
 use crate::{NavigationTarget, Sample, TaskPointElevation, UtcInstant};
 use updraft_geo::LatLon;
 mod name;
@@ -261,8 +262,9 @@ pub struct TaskState {
     removed: Vec<Task>,
     /// See [`PublishedTask::at_takeoff`].
     at_takeoff: Option<Task>,
-    /// The recorded fixes of the current recording.
-    fixes: Vec<PositionReport>,
+    held_back: HeldBackFixes<PositionReport>,
+    /// The recorded fixes of the current recording with an accepted position.
+    fixes: Vec<AcceptedFix<PositionReport>>,
     /// The zones of [`Self::route`], from the last [`Self::derive_progress()`].
     zones: Vec<Option<PlacedZone>>,
     progress: TaskProgress,
@@ -638,13 +640,16 @@ impl TaskState {
             .ok_or("Unknown task point")
     }
 
-    /// Derives the progress from all recorded fixes and targets the first
+    /// Derives the progress from [`Self::fixes`] and targets the first
     /// unreached point.
     fn derive_progress(&mut self) {
         self.zones = PlacedZone::of_task(&self.route);
         self.progress = TaskProgress::default();
-        for segment in self.fixes.windows(2) {
-            self.progress.advance(&self.zones, segment[0], segment[1]);
+        for track in self.fixes.windows(2) {
+            if !track[1].follows_jump {
+                self.progress
+                    .advance(&self.zones, track[0].fix, track[1].fix);
+            }
         }
         self.target = self.first_unreached();
     }
@@ -669,13 +674,12 @@ impl TaskState {
     /// Replaces the fixes with the samples of the restored recording and
     /// derives the progress.
     pub fn restore_recording<'a>(&mut self, samples: impl IntoIterator<Item = &'a Sample>) {
-        self.fixes = samples
-            .into_iter()
-            .map(|sample| PositionReport {
-                position: sample.position,
-                utc: sample.utc,
-            })
-            .collect();
+        self.forget_fixes();
+        for &Sample { position, utc, .. } in samples {
+            let fix = PositionReport { position, utc };
+            let accepted = self.held_back.observe(utc, position, fix);
+            self.fixes.extend(accepted);
+        }
         self.derive_progress();
     }
 
@@ -693,30 +697,41 @@ impl TaskState {
     /// Removes the fixes, the progress, and the task at the takeoff of the flight, and targets the start.
     pub fn start_new_flight(&mut self) {
         self.forget_takeoff();
-        self.fixes.clear();
+        self.forget_fixes();
         self.derive_progress();
+    }
+
+    fn forget_fixes(&mut self) {
+        self.held_back = HeldBackFixes::default();
+        self.fixes.clear();
     }
 
     /// Starts a new recording without fixes and progress. The start becomes the target, unless the
     /// pilot selected another point. An area of an AAT that the glider reached does not stay the target.
     pub fn start_recording(&mut self) {
         let selected = self.selected().filter(|id| !self.is_reached_area(*id));
-        self.fixes.clear();
+        self.forget_fixes();
         self.progress = TaskProgress::default();
         self.target = selected.or_else(|| self.first_unreached());
     }
 
-    /// Observes a fix that the flight recorder records. Returns whether
-    /// the fix reached the finish while the finish was the target.
+    /// Observes a fix that the flight recorder records. Returns whether the glider reached the finish
+    /// while the finish was the target.
+    ///
+    /// A fix that can be a wrong position has no effect until the next fixes confirm it. The track over
+    /// a confirmed position jump does not count.
     pub fn observe(&mut self, position: LatLon, utc: UtcInstant) -> bool {
         let fix = PositionReport { position, utc };
-        let previous = self.fixes.last().copied();
-        self.fixes.push(fix);
-        let Some(previous) = previous else {
-            return false;
-        };
-        self.progress.advance(&self.zones, previous, fix);
-        self.advance_target(previous, fix)
+        let mut reached_finish = false;
+        for accepted in self.held_back.observe(utc, position, fix) {
+            let previous = self.fixes.last().map(|previous| previous.fix);
+            self.fixes.push(accepted);
+            if let Some(previous) = previous.filter(|_| !accepted.follows_jump) {
+                self.progress.advance(&self.zones, previous, accepted.fix);
+                reached_finish |= self.advance_target(previous, accepted.fix);
+            }
+        }
+        reached_finish
     }
 
     /// Moves the target to the following point for each point that the glider reaches between two fixes.

@@ -761,10 +761,18 @@ The navigation target and manual selection do not change it.
 
 Progress uses only the recorded fixes, in order. A fix without UTC, or a fix
 that the recorder drops, does not count. A new recording resets progress. The
-detector checks the straight track between two consecutive recorded fixes, so a
+detector checks the straight track from each fix to the next one, so a
 point also counts when only this track touches its zone. A track has no maximum
 length, and a source change does not interrupt it. The limits of a zone belong to
 the zone.
+
+A fix that is a candidate for a [position jump](flight-data.md#position-jumps) has no
+effect on progress and on the navigation target until the next fixes confirm it. If
+the candidate was wrong, the task never uses it, and the track goes from the last accepted
+fix to the next one. After the confirmation, the candidate and the fixes after it count with
+their own times. The track over the jump does not count, so the glider does not reach a point
+that only this track touches. When the glider is in a zone directly after the jump, it must
+leave the zone and enter it again. Smaller position errors still count.
 
 Each point counts with its [zone](#zones):
 
@@ -788,8 +796,8 @@ counts only with a fixed direction.
 The times interpolate along the track from the UTC of its fixes. The
 [task editor](#points) displays the start and finish times in UTC.
 
-Each route change derives progress again from all recorded fixes of the current
-recording. A change of a zone is also a route change. The fixes include the samples
+Each route change derives progress again from the fixes of the current
+recording, with the same rules. A change of a zone is also a route change. The fixes include the samples
 that the core restored at startup. Restarts after the second point and competition
 start gates wait for competition rules.
 

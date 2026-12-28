@@ -1187,6 +1187,64 @@ async fn backward_seek_applies_the_choices_of_the_pilot_from_the_start() {
     assert_eq!(app.saved().len(), 1);
 }
 
+/// Returns a flight that goes 0.35° to the north from 50° in 350 seconds, with one fix every 10 seconds.
+fn flight_to_the_north() -> String {
+    let fixes = (0..=35).map(|index| {
+        let (minutes, seconds) = (index / 6, index % 6 * 10);
+        let latitude_minutes = f64::from(index) * 0.6;
+        format!(
+            "$GPRMC,12{minutes:02}{seconds:02}.00,A,50{latitude_minutes:05.2},N,00600.00,E,210.0,0.0,010126,,,A\r\n"
+        )
+    });
+    fixes.collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn backward_seek_applies_the_selected_task_point_from_the_start() {
+    let app = TestApp::new(Terrain::default());
+    let zone = json!({ "style": "symmetrical", "r1Meters": 500., "a1Degrees": 180., "r2Meters": 0., "a2Degrees": 0., "a12Degrees": 0., "line": false });
+    let point = |id: u32| {
+        let latitude = 50. + 0.1 * f64::from(id);
+        let place =
+            json!({ "type": "mapPosition", "latitudeDegrees": latitude, "longitudeDegrees": 6. });
+        json!({ "id": id, "target": place, "zone": zone })
+    };
+    let change = |mode, command| {
+        let change = json!({ "taskId": TaskId::default(), "command": command });
+        assert_ok!(app.in_mode(mode, "change_task", change));
+    };
+    let points = [0, 1, 2, 3].map(point);
+    change(0, json!({ "type": "edit", "points": points, "rules": {} }));
+    assert_ok!(app.open("Flight.nmea", flight_to_the_north()));
+    app.next_state(1);
+    app.pause(1);
+    let seek = |second: i64| {
+        app.seek(1, START + second * 1_000);
+        task_state(&app.next_state(1))
+    };
+    let select = |id: u32| change(1, json!({ "type": "select", "id": id }));
+
+    // The glider is at a point every 100 seconds.
+    assert_eq!(seek(60), (json!(1), vec![0], json!("task")));
+    select(2);
+    assert_eq!(seek(290), (json!(3), vec![0, 1, 2], json!("task")));
+    select(1);
+    assert_eq!(seek(250), (json!(3), vec![0, 1, 2], json!("task")));
+    assert_eq!(seek(290), (json!(3), vec![0, 1, 2], json!("task")));
+    assert_eq!(seek(30), (json!(1), vec![0], json!("task")));
+}
+
+/// Returns the ID of the next point, the indexes of the reached points, and the type of the navigation
+/// target.
+fn task_state(topics: &[Value]) -> (Value, Vec<usize>, Value) {
+    let task = value(topics, "task");
+    let reached = assert_some!(task["progress"]["reached"].as_array());
+    let is_reached = |index: &usize| !reached[*index].is_null();
+    let reached = (0..reached.len()).filter(is_reached).collect();
+    let navigation = value(topics, "navigation")["target"]["type"].clone();
+    (task["target"].clone(), reached, navigation)
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn free_point_keeps_its_elevation_after_a_backward_seek_without_terrain() {
     let directory = assert_ok!(tempfile::tempdir());

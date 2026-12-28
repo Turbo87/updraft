@@ -506,15 +506,9 @@ fn position_errors_give_the_same_task_live_after_a_restart_and_after_an_edit() {
     assert_some!(live[track.len() - 1].1.reached[2]);
 
     for count in 1..=track.len() {
-        let stored_utc = samples[count - 1].sample.utc;
-        let restore = RestoreRecording {
-            samples: samples[..count].into(),
-            stored_utc: Some(stored_utc),
-            utc: stored_utc,
-        };
         let mut core = Core::new(SettingsSnapshot::default());
-        core.apply(restore, at(0));
         restore_route(&mut core, &route);
+        let mut core = restart(&core, &samples[..count]);
         assert_eq!(state(&core), live[count - 1], "restart after {count} fixes");
         assert_eq!(fly(&mut core, &track[count..]), live[count..]);
 
@@ -525,6 +519,40 @@ fn position_errors_give_the_same_task_live_after_a_restart_and_after_an_edit() {
         change_task(&mut core, TaskCommand::Edit { points, rules }, at(0));
         assert_eq!(state(&core), live[track.len() - 1]);
     }
+}
+
+/// Returns the core after a restart of the app that restores these samples and the tasks of `core`.
+fn restart(core: &Core, samples: &[StoredSample]) -> Core {
+    let stored_utc = samples.last().map(|it| it.sample.utc);
+    let mut restarted = Core::new(SettingsSnapshot::default());
+    let recording = RestoreRecording {
+        samples: samples.into(),
+        stored_utc,
+        utc: assert_some!(stored_utc),
+    };
+    restarted.apply(recording, at(0));
+    restarted.apply(RestoreTasks(core.task.tasks()), at(0));
+    restarted
+}
+
+#[test]
+fn a_restart_loses_the_selected_point() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let route = [
+        ("Start", 50.0),
+        ("TP1", 50.1),
+        ("TP2", 50.2),
+        ("Finish", 50.3),
+    ];
+    restore_route(&mut core, &route);
+    let track = [(0, 49.995), (1_000, 50.005)];
+    let samples = track.map(|(offset, latitude)| restored_sample(UTC + offset, latitude));
+    for (offset, latitude) in track {
+        core.apply(utc_fix(UTC + offset, latitude), at(offset as u64));
+    }
+    change_task(&mut core, TaskCommand::Select { id: 2 }, at(1_000));
+    let restarted = restart(&core, &samples);
+    assert_eq!(restarted.task.snapshot().target, Some(1));
 }
 
 /// Restores the recording before the route, in the order of the shell

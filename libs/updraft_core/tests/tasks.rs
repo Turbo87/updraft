@@ -1724,3 +1724,63 @@ fn the_track_over_a_confirmed_position_jump_does_not_count() {
     change(&mut core, edit(points));
     assert_eq!(reached_count(&mut core), 0);
 }
+
+/// Returns a task whose turnpoint is 2.2 km beside the way from the start to the finish. The glider started
+/// at 87.43 s, passed the turnpoint, and is in the finish cylinder.
+fn passed_turnpoint() -> Core {
+    let mut core = route_through(&[(0., 0.), (0.02, 0.02), (0., 0.04)]);
+    fix(&mut core, 0., 50_000);
+    fix(&mut core, 0.006, 100_000);
+    fix(&mut core, 0.04, 150_000);
+    core
+}
+
+#[test]
+fn a_finish_that_the_pilot_selects_in_its_zone_needs_a_new_entry() {
+    let mut core = passed_turnpoint();
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fix(&mut core, 0.041, 151_000);
+    assert_eq!(times(&mut core), [Some(87_430), None, None]);
+    assert_some_eq!(task(&mut core).target, 2);
+    fix(&mut core, 0.05, 200_000);
+    fix(&mut core, 0.04, 250_000);
+    assert_eq!(times(&mut core), [Some(87_430), None, None]);
+    assert_none!(task(&mut core).target);
+}
+
+#[test]
+fn a_point_that_the_glider_reaches_before_the_start_does_not_count() {
+    let mut core = route();
+    fix(&mut core, 0.01, 50_000);
+    change(&mut core, TaskCommand::Select { id: 1 });
+    fix(&mut core, 0.02, 100_000);
+    assert_eq!(times(&mut core), [None; 3]);
+    assert_some_eq!(task(&mut core).target, 2);
+    fix(&mut core, 0., 150_000);
+    fix(&mut core, 0.006, 200_000);
+    assert_eq!(times(&mut core), [Some(187_430), None, None]);
+    assert_some_eq!(task(&mut core).target, 2);
+}
+
+#[test]
+fn an_undo_of_the_removal_does_not_select_the_point_again() {
+    let mut core = started_route();
+    add(&mut core, waypoint_at(0., 0.06));
+    change(&mut core, TaskCommand::Select { id: 2 });
+    let points = points(&mut core, &[0, 1, 2, 3]);
+    set_points(&mut core, &[0, 1, 3]);
+    assert_some_eq!(task(&mut core).target, 3);
+    change(&mut core, edit(points));
+    assert_some_eq!(task(&mut core).target, 3);
+}
+
+/// Two areas with a radius of 20 km that overlap. The center of the second one is 33 km behind the first.
+const OVERLAPPING_AREAS: [(f64, f64); 4] = [(0., 0.), (0., 1.), (0., 1.3), (1., 1.3)];
+
+#[test]
+fn a_glider_in_two_areas_reaches_both() {
+    let mut core = zone_route(RuleSet::Aat, &OVERLAPPING_AREAS);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.15)]);
+    assert_eq!(reached_count(&mut core), 3);
+    assert_some_eq!(task(&mut core).target, 1);
+}

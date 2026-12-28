@@ -1,11 +1,11 @@
 use super::support::core_with_external_device;
 use claims::assert_ok;
 use updraft_core::{
-    Bytes, ChangeTask, Core, Effect, NavigationTarget, SetNavigationTarget, TaskCommand, TaskId,
-    TaskPoint, TaskRules, Timestamp, Topic,
+    Bytes, ChangeTask, Core, Effect, NavigationTarget, RuleSet, SetNavigationTarget, TaskCommand,
+    TaskId, TaskPoint, TaskRules, Timestamp, Topic,
 };
 
-/// Sets a task with a start, a turnpoint, and a finish on the equator.
+/// Sets a task with a start, a turnpoint, and a finish on the equator, each with a cylinder of 500 m.
 fn set_task(core: &mut Core) {
     let points = [(0, 0.), (1, 0.02), (2, 0.04)].map(|(id, longitude_degrees)| {
         let target = NavigationTarget::Waypoint {
@@ -14,7 +14,10 @@ fn set_task(core: &mut Core) {
             longitude_degrees,
             elevation_meters: 0.,
         };
-        TaskPoint::new(id, target)
+        TaskPoint {
+            zone: Some(RuleSet::GrandPrix.zones().turnpoint),
+            ..TaskPoint::new(id, target)
+        }
     });
     let points = points.into();
     let rules = TaskRules::default();

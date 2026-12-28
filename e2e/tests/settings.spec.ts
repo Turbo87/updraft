@@ -300,6 +300,26 @@ test('keeps the sun hillshade direction when revisiting map settings', async ({ 
   await expect(sun).toBeChecked();
 });
 
+test('asks for the microphone before the engine noise measurement turns on', async ({
+  page,
+  app,
+}) => {
+  await app.open('/settings/flights');
+  await app.emitSettings({ microphoneEngineNoise: false });
+  await page.evaluate(() => {
+    if (!window.__updraftFake) throw new Error('the fake client should be available');
+    window.__updraftFake.microphoneAnswer = false;
+  });
+
+  await page.getByRole('switch', { name: 'Measure engine noise' }).click();
+
+  await expect
+    .poll(app.settingsCommands)
+    .toEqual([['changeSetting', { type: 'microphoneEngineNoise', enabled: true }]]);
+  await app.emitSettings({ microphoneEngineNoise: true });
+  await expect(page.getByRole('status')).toContainText('not allowed to use the microphone');
+});
+
 test('the Data library handles live statuses, file details, and removal', async ({ page, app }) => {
   await app.open('/settings/data');
   await expect(page.getByRole('heading', { name: 'Data', exact: true })).toBeVisible();

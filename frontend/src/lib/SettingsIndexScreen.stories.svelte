@@ -27,6 +27,11 @@
     <SettingsIndexScreen />
   </div>
 </Story>
+<Story name="Android" asChild>
+  <div class="settings-index-story">
+    <SettingsIndexScreen language="English" android />
+  </div>
+</Story>
 <Story name="Updates available" asChild>
   <div class="settings-index-story">
     <SettingsIndexScreen language="English" updateCount={2} />

@@ -11,9 +11,11 @@
     updateCount?: number;
     /** The pilot cannot change the external devices during a replay. */
     devicesLocked?: boolean;
+    /** Only Android has settings for the flights. */
+    android?: boolean;
   };
 
-  let { language, updateCount = 0, devicesLocked = false }: Props = $props();
+  let { language, updateCount = 0, devicesLocked = false, android = false }: Props = $props();
 </script>
 
 <ScreenScaffold
@@ -48,6 +50,14 @@
           label={m.traffic_settings_heading()}
           size="large"
         />
+        {#if android}
+          <ListRow
+            href={resolve('/settings/flights')}
+            icon="i-mdi-airplane-clock"
+            label={m.flights_heading()}
+            size="large"
+          />
+        {/if}
       </div>
     </Card>
     <Card>

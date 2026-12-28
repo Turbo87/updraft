@@ -260,6 +260,11 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
         }
     }
 
+    @Command
+    fun microphoneAccess(invoke: Invoke) {
+        invoke.resolve(JSObject().put("granted", application.hasMicrophoneAccess()))
+    }
+
     /**
      * Sends the sound of the microphone for the engine noise level until [stopSound].
      *

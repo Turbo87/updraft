@@ -409,6 +409,8 @@ pub fn run() {
             developer_mode::is_developer_mode_always_on,
             ipc::bonded_bluetooth_devices,
             ipc::internal_gps_status,
+            ipc::microphone_access,
+            ipc::request_microphone_access,
             enroute::catalog::refresh_enroute_catalog,
             enroute::catalog::commands::subscribe_enroute_catalog,
             data_download::get_enroute_basemap_updates,

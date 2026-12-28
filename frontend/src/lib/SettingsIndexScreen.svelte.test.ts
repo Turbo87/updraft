@@ -69,6 +69,15 @@ describe('SettingsIndexScreen.svelte', () => {
       .toHaveAttribute('href', '/settings/devices');
   });
 
+  it('links to the flights settings only on Android', async () => {
+    let screen = await render(SettingsIndexScreen, { android: true });
+    let link = page.getByRole('link', { name: 'Flights' });
+    await expect.element(link).toHaveAttribute('href', '/settings/flights');
+
+    await screen.rerender({ android: false });
+    await expect.element(link).not.toBeInTheDocument();
+  });
+
   it('keeps an unavailable language visible as an unknown value', async () => {
     render(SettingsIndexScreen, {});
 

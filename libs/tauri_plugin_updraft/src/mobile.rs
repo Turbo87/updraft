@@ -37,6 +37,11 @@ struct StartSoundArgs<'a> {
     blocks: &'a Channel,
 }
 
+#[derive(Deserialize)]
+struct MicrophoneAccess {
+    granted: bool,
+}
+
 #[derive(Serialize)]
 struct StartBarometerArgs {
     samples: Channel,
@@ -170,6 +175,16 @@ impl<R: Runtime> UpdraftMobile<R> {
         self.0
             .run_mobile_plugin("requestMicrophone", ())
             .map_err(Into::into)
+    }
+
+    /// Returns whether the app has access to the microphone. This is never `None` on Android.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the plugin cannot answer.
+    pub fn microphone_access(&self) -> crate::Result<Option<bool>> {
+        let access: MicrophoneAccess = self.0.run_mobile_plugin("microphoneAccess", ())?;
+        Ok(Some(access.granted))
     }
 
     /// Sends the sound of the microphone as [`crate::SoundBlock`]s on `blocks` until

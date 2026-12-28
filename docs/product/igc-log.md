@@ -138,12 +138,13 @@ second. On desktop, `ENL` is always `???`. The level of an external device never
 file does not show whether the engine runs. A program that reads it decides this from the level.
 
 The measurement runs while the app runs, also on the ground and also when the active aircraft has no
-engine. Updraft does not store the sound. Only a
-[debug recording](../development/android.md#microphone-audio-in-debug-recordings) can contain it.
+engine. The pilot can turn it off in the [settings](settings.md#flights-settings). Updraft does not store
+the sound. Only a [debug recording](../development/android.md#microphone-audio-in-debug-recordings) can
+contain it.
 
 `ENL` is `???` while Updraft gets no sound. The file is otherwise complete. This has these reasons:
 
-- The pilot did not allow the microphone.
+- The pilot turned the measurement off, or did not allow the microphone.
 - Android withholds the sound, for example during a call, while another app records, or while the
   microphone of the phone is blocked. The level returns after that without an action of the pilot.
 - The microphone had an error. Updraft then tries again every 10 s.

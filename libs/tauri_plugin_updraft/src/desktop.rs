@@ -35,6 +35,15 @@ impl<R: Runtime> UpdraftMobile<R> {
         Ok(None)
     }
 
+    /// Returns `None`, because the desktop app does not use a microphone.
+    pub fn microphone_access(&self) -> crate::Result<Option<bool>> {
+        Ok(None)
+    }
+
+    pub fn request_microphone(&self) -> crate::Result<()> {
+        Ok(())
+    }
+
     pub fn stop_session(&self) -> crate::Result<()> {
         Ok(())
     }

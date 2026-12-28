@@ -341,8 +341,19 @@ Above the points of an AAT, a note tells that Updraft calculates no areas and di
 empty task does not have it. The list has one row for each point, with the leg to this point above it. The
 row shows the name and the [zone](#zones). A circle shows the role: S for the start, the number of a turnpoint,
 and F for the finish. The mark "Next" shows the navigation target of the task, also while the primary navigation
-target is another one. The row of the start shows the UTC at which the task started, and the row of the
-finish the UTC at which the glider reached it.
+target is another one.
+
+The row of each reached point shows the time at which the glider reached it, and the row of the start the time at
+which the task started. A skipped point shows "Not reached", and a skipped start shows "No start". A point is skipped
+when it has no time and comes before the next point or before a reached one. After the finish, this is each point
+without a time. The next point itself is never skipped.
+
+While the pilot flies to the start again, the times of the earlier attempt stay, until the pilot
+[accepts](#start) the next start. "Not reached" then shows only before the last reached point. In an AAT, a
+reached area shows its time also while it is still the next point.
+
+During a drag and in a [preview](#preview-of-a-waypoint), a point keeps its text while it has the same role:
+start, turnpoint, or finish. A new point has none.
 
 A free point has the name "Free point" in the list, in the details, in the bar of a drag, and in a
 preview. With the name, they show its distance and its true direction from the nearest waypoint of all
@@ -807,8 +818,8 @@ The leg tells the forward direction of a line, also when the line has a fixed
 direction. When all points are at the same place, a line does not count, and a sector
 counts only with a fixed direction.
 
-The times interpolate along the track from the UTC of its fixes. The
-[task editor](#points) displays the start and finish times in UTC.
+The times interpolate along the track from the UTC of its fixes. Updraft shows all times of the task in local
+time, also in a replay, where the [clock](replay.md#controls) is in UTC.
 
 Each route change derives progress again from the fixes of the current
 recording, with the same rules. A change of a zone is also a route change. The fixes include the samples

@@ -1,4 +1,5 @@
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
+import type { TaskTime } from '#lib/protocol/generated/TaskTime.js';
 
 import { RACING_RULES, RACING_ZONES } from './zones.fixture.js';
 
@@ -18,4 +19,9 @@ export function publishedTaskFixture(values: Partial<PublishedTask> = {}): Publi
     atTakeoff: null,
     ...values,
   };
+}
+
+/** Returns a time on 20 June 2026 in the time zone of the test. */
+export function localTime(hours: number, minutes = 0, seconds = 0): TaskTime {
+  return { unixMilliseconds: new Date(2026, 5, 20, hours, minutes, seconds).getTime() };
 }

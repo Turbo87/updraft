@@ -13,7 +13,8 @@ handle changes the order.
 
   import { formatLeg, totalDistance } from '#lib/task/legs.js';
   import { pointRole } from '#lib/task/points.js';
-  import { zoneOf, zoneText } from '#lib/task/zones.js';
+  import { pointProgressText } from '#lib/task/progress.js';
+  import { zoneOf, zoneRole, zoneText } from '#lib/task/zones.js';
   import { freePointPlace, pointName } from './free-point';
   import NextMark from './NextMark.svelte';
   import { PointDrag } from './point-drag.svelte';
@@ -56,26 +57,11 @@ handle changes the order.
 
   const points = $derived(taskEditor.points);
   const total = $derived(totalDistance(legs));
-
-  /**
-   * Returns the time when the task started or finished, such as `12:39:32 UTC`. A point that
-   * became the start or the finish with the last edit has no time yet.
-   */
-  function detectionTime(index: number): string | null {
-    let { reached } = task.progress;
-    let time =
-      index === 0 && points[index].id === task.points[0]?.id
-        ? reached[0]
-        : index === points.length - 1 && points[index].id === task.points.at(-1)?.id
-          ? reached.at(-1)
-          : null;
-    return time ? `${new Date(time.unixMilliseconds).toISOString().slice(11, 19)} UTC` : null;
-  }
 </script>
 
 <ol bind:this={list}>
   {#each points as point, index (point.id)}
-    {let time = $derived(detectionTime(index))}
+    {let progress = $derived(pointProgressText(task, point.id, zoneRole(index, points.length)))}
     {let dragged = $derived(point.id === drag.id)}
     {let place = $derived(freePointPlace(point, waypoints, distanceUnit))}
     <li>
@@ -96,7 +82,7 @@ handle changes the order.
               <span class="detail">
                 {#if point.id === task.target}<NextMark /> ·{/if}
                 {zoneText(zoneOf(point, index, points.length, task.zones))}
-                {#if time}· <span class="time">{time}</span>{/if}
+                {#if progress}· <span class="progress">{progress}</span>{/if}
               </span>
             </span>
           </button>
@@ -240,7 +226,7 @@ handle changes the order.
     font: var(--text-caption);
   }
 
-  .time {
+  .progress {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }

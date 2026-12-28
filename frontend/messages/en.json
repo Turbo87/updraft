@@ -956,6 +956,8 @@
   "task_free_point": "Free point",
   "task_free_point_place": "{distance} · {direction} from {name}",
   "task_next": "Next",
+  "task_no_start": "No start",
+  "task_not_reached": "Not reached",
   "task_cylinder": "Cylinder {radius}",
   "task_line": "Line {length}",
   "task_keyhole": "10 km Keyhole",

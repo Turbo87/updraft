@@ -6,6 +6,8 @@ use crate::UtcInstant;
 use crate::position_jump::AcceptedFix;
 use updraft_geo::LatLon;
 
+type Fixes = [AcceptedFix<PositionReport>];
+
 /// The position and the UTC of a recorded fix.
 #[derive(Clone, Copy, Debug)]
 pub struct PositionReport {
@@ -63,38 +65,77 @@ impl Progress {
     ///
     /// A selection applies before the first track that ends after its time. The app gets the same result
     /// when it calls [`Self::select()`] and [`Self::advance()`] at the time of each event.
-    pub fn derive(course: &Course, task: &Task, fixes: &[AcceptedFix<PositionReport>]) -> Self {
+    pub fn derive(course: &Course, task: &Task, fixes: &Fixes) -> Self {
         let mut progress = Self::new(task.points.len());
         let mut selections = task.selections.iter().peekable();
         for (index, to) in fixes.iter().enumerate().skip(1) {
             while let Some(selection) = selections.next_if(|it| it.utc < to.fix.utc) {
-                progress.apply(selection, task);
+                progress.apply(selection, task, course, &fixes[..index]);
             }
             if !to.follows_jump {
                 progress.advance(course, fixes[index - 1].fix, to.fix);
             }
         }
         for selection in selections {
-            progress.apply(selection, task);
+            progress.apply(selection, task, course, fixes);
         }
         progress
     }
 
-    fn apply(&mut self, selection: &TaskSelection, task: &Task) {
+    fn apply(&mut self, selection: &TaskSelection, task: &Task, course: &Course, fixes: &Fixes) {
         if let Some((entry, index)) = selection.find(&task.points) {
             // The point that follows a removed one can be behind the glider.
             let is_behind = entry > 0 && self.reached[index].is_some();
             if !is_behind {
-                self.select(index);
+                self.select(index, course, fixes);
             }
         }
     }
 
-    /// Makes the point at `index` the next one. This does not change the reached points.
+    /// Makes the point at `index` the next one after these fixes. A task with fewer than two points has no
+    /// next point.
     ///
-    /// A task with fewer than two points has no next point.
-    pub fn select(&mut self, index: usize) {
+    /// The glider can have reached the finish before the pilot selects it, see [`Self::late_finish()`].
+    /// Otherwise, this does not change the reached points.
+    pub fn select(&mut self, index: usize, course: &Course, fixes: &Fixes) {
         self.next = (self.reached.len() >= 2).then_some(index);
+        if course.is_finish(index) && self.reached[index].is_none() {
+            self.reached[index] = self.late_finish(course, fixes);
+        }
+    }
+
+    /// Returns the time of a finish that the pilot selects too late, or `None` when the glider must still
+    /// reach it.
+    ///
+    /// This is the last crossing of a finish line, or the last entry into another zone if the glider is
+    /// still in it. It must be after the start and not before the last reached point. When the glider did
+    /// not leave the zone since this point, both count at the same moment, but not when this is the start.
+    fn late_finish(&self, course: &Course, fixes: &Fixes) -> Option<TaskTime> {
+        let zone = course.zones.last()?.as_ref()?;
+        let last_reached = self.reached.iter().rposition(Option::is_some)?;
+        let reached_at = self.reached[last_reached]?;
+        let is_line = matches!(zone, PlacedZone::Line(_));
+        if !is_line && !zone.contains(fixes.last()?.fix.position) {
+            return None;
+        }
+        let mut arrival = None;
+        for track in fixes.windows(2).rev() {
+            let (from, to) = (track[0].fix, track[1].fix);
+            if arrival.is_some() || to.utc.unix_milliseconds() < reached_at.unix_milliseconds {
+                break;
+            }
+            if !track[1].follows_jump {
+                let fraction = zone.last_arrival(from.position, to.position);
+                arrival = fraction.map(|fraction| time_between(from, to, fraction));
+            } else if !is_line {
+                // The glider did not enter the zone on a track.
+                return None;
+            }
+        }
+        let is_start = last_reached == 0;
+        let earliest = reached_at.unix_milliseconds + i64::from(is_start);
+        let arrival = arrival.filter(|time| time.unix_milliseconds >= earliest);
+        arrival.or((!is_line && !is_start).then_some(reached_at))
     }
 
     /// Adds the points that the glider reaches between two fixes.

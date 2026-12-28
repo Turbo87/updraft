@@ -113,6 +113,26 @@ impl PlacedZone {
             }
         }
     }
+
+    /// Whether a position is in the zone. A line contains no position.
+    pub fn contains(&self, position: LatLon) -> bool {
+        match self {
+            Self::Line(_) => false,
+            Self::Sector(sector) => sector.contains(position),
+        }
+    }
+
+    /// Returns where the track between two positions crosses the line or enters another zone for the last
+    /// time, as a fraction of the way from the first position (0) to the second one (1).
+    pub fn last_arrival(&self, from: LatLon, to: LatLon) -> Option<f64> {
+        match self {
+            Self::Line(line) => line.crossing(from, to),
+            Self::Sector(sector) => {
+                let visits = sector.visits(from, to).into_iter();
+                visits.rev().find_map(|visit| visit.entry)
+            }
+        }
+    }
 }
 
 fn position(point: &TaskPoint) -> Option<LatLon> {

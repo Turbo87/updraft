@@ -833,11 +833,18 @@ point that the pilot inserts behind the glider also becomes the next one.
 ### Selections
 
 The pilot can skip ahead or return to an earlier point with [**Fly here**](#points). A selection does not change
-the reached points. When the pilot selects a turnpoint or the finish while the glider is in its zone, the glider
+the points that are already reached. When the pilot selects a turnpoint while the glider is in its zone, the glider
 must leave the zone and enter it again to reach the point.
 
+The pilot can select the finish too late, for example after a missed turnpoint. The finish then counts at once
+if the glider is in its zone or already crossed its line. The time is that of the last entry or crossing. It must
+be after the start and not before the last reached point. If the glider was already in the finish zone at the last
+reached turnpoint or area and did not leave it, the finish has the time of this point. Without a reached point, the
+finish does not count at once.
+
 After the finish, the pilot can select the finish again, for example for the guidance from the edge of its zone
-to the airfield. The finish then keeps its time and stays the next point until the pilot selects another one.
+to the airfield. The finish then keeps its time. In this case, and when the finish counts at once, it stays the
+next point until the pilot selects another one.
 
 Updraft remembers each selection with its time. This is the UTC of the last recorded fix. A selection of the
 point that is already the next one is not remembered. After a route change, the selections apply again:

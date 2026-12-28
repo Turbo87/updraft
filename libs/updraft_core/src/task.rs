@@ -615,7 +615,7 @@ impl TaskState {
                 if self.progress.next != Some(index) {
                     let selection = self.last_fix.map(|utc| TaskSelection::new(id, utc));
                     self.route.selections.extend(selection);
-                    self.progress.select(index);
+                    self.progress.select(index, &self.course, &self.fixes);
                 }
             }
         }

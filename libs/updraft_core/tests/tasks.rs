@@ -1761,16 +1761,86 @@ fn passed_turnpoint() -> Core {
 }
 
 #[test]
-fn a_finish_that_the_pilot_selects_in_its_zone_needs_a_new_entry() {
+fn a_finish_that_the_pilot_selects_too_late_counts_at_the_last_entry() {
     let mut core = passed_turnpoint();
-    change(&mut core, TaskCommand::Select { id: 2 });
-    fix(&mut core, 0.041, 151_000);
-    assert_eq!(times(&mut core), [Some(87_430), None, None]);
-    assert_some_eq!(task(&mut core).target, 2);
     fix(&mut core, 0.05, 200_000);
     fix(&mut core, 0.04, 250_000);
+    fix(&mut core, 0.041, 251_000);
+    assert_eq!(times(&mut core), [Some(87_430), None, None]);
+    change(&mut core, TaskCommand::Select { id: 2 });
     assert_eq!(times(&mut core), [Some(87_430), None, Some(227_542)]);
-    assert_none!(task(&mut core).target);
+    // The pilot still needs the way to the airfield.
+    assert_some_eq!(task(&mut core).target, 2);
+    assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
+}
+
+#[test]
+fn a_finish_does_not_count_at_once_after_the_glider_left_its_zone() {
+    let mut core = passed_turnpoint();
+    fix(&mut core, 0.05, 200_000);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    assert_none!(finish_time(&mut core));
+    fix(&mut core, 0.04, 250_000);
+    assert_some_eq!(finish_time(&mut core), 227_542);
+}
+
+#[test]
+fn a_finish_line_that_the_pilot_selects_too_late_counts_at_the_last_crossing() {
+    let mut core = zone_route(RuleSet::Fai, &RIGHT_ANGLE);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001)]);
+    // The glider crosses the line forward, backward, and forward again.
+    fly(&mut core, 3, &[(0.999, 1.), (1.001, 1.), (0.999, 1.)]);
+    fly(&mut core, 6, &[(1.001, 1.), (1.1, 1.)]);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    assert_some_eq!(finish_time(&mut core), 5_500_000);
+}
+
+#[test]
+fn an_entry_into_the_finish_before_the_start_does_not_count() {
+    // The start is in the finish cylinder with a radius of 5 km.
+    let mut core = zone_route(RuleSet::Racing, &[(0., 0.), (0., 1.), (0., 0.)]);
+    fly(&mut core, 1, &[(0., -0.1), (0., -0.001), (0., 0.001)]);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 4, &[(0., 0.002)]);
+    assert_eq!(times(&mut core), [Some(2_500_000), None, None]);
+    fly(&mut core, 5, &[(0., 0.1), (0., 0.)]);
+    assert_eq!(reached_count(&mut core), 2);
+}
+
+#[test]
+fn a_finish_counts_at_the_last_reached_point_when_the_glider_was_in_its_zone_already() {
+    // The first turnpoint is in the finish cylinder.
+    let places = [(0., 0.), (0., 0.1), (0.1, 0.2), (0., 0.1)];
+    let cylinder = Some(RuleSet::GrandPrix.zones().turnpoint);
+    let mut core = zone_route(RuleSet::Racing, &places);
+    let mut points = task(&mut core).route.points;
+    points[1].zone = cylinder;
+    change(&mut core, edit(points));
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.07)]);
+    fly(&mut core, 4, &[(0., 0.1), (0., 0.11)]);
+    let turnpoint = times(&mut core)[1];
+    assert_some!(turnpoint);
+    change(&mut core, TaskCommand::Select { id: 3 });
+    assert_eq!(finish_time(&mut core), turnpoint);
+}
+
+#[test]
+fn a_finish_line_does_not_count_at_once_without_a_crossing() {
+    let mut core = zone_route(RuleSet::Fai, &[(0., 0.), (0., 1.), (1., 1.), (0., 0.)]);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.)]);
+    assert_eq!(reached_count(&mut core), 2);
+    change(&mut core, TaskCommand::Select { id: 3 });
+    assert_none!(finish_time(&mut core));
+}
+
+#[test]
+fn a_position_jump_into_the_finish_zone_is_no_entry() {
+    let mut core = route_through(&[(0., 0.), (0., 0.02), (0., 0.5), (0., 1.)]);
+    fly_each_second(&mut core, 1, &[(0., 0.), (0., 0.006), (0., 0.02)]);
+    fly_each_second(&mut core, 4, &[(0., 1.); 4]);
+    assert_eq!(reached_count(&mut core), 2);
+    change(&mut core, TaskCommand::Select { id: 3 });
+    assert_none!(finish_time(&mut core));
 }
 
 #[test]

@@ -1,19 +1,20 @@
 use super::super::*;
-use super::flight_state::{UTC, record};
+use super::flight::Flight;
+use super::flight_state::UTC;
 use super::support::*;
 use crate::{
-    CopyTaskAtTakeoff, FlightStateStatus, NavigationTarget, OpenNewTask, RenameTask,
-    RestoreRecording, RestoreTasks, StartNewFlight, StoredSample, Task, TaskCommand, TaskId,
-    TaskRules, Tasks,
+    CopyTaskAtTakeoff, FlightStateStatus, NavigationTarget, OpenNewTask, RenameTask, RestoreTasks,
+    StartNewFlight, Task, TaskCommand, TaskId, TaskRules, Tasks,
 };
 use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 
-/// Records one fix for each second of a flight.
-struct Flight {
-    core: Core,
-    samples: Vec<StoredSample>,
-    north: f64,
-    altitude: f64,
+fn waypoint(name: &str, latitude_degrees: f64) -> NavigationTarget {
+    NavigationTarget::Waypoint {
+        name: name.to_owned(),
+        latitude_degrees,
+        longitude_degrees: 7.,
+        elevation_meters: 100.,
+    }
 }
 
 impl Flight {
@@ -23,54 +24,7 @@ impl Flight {
         for (name, latitude_degrees) in [("Start", 50.), ("Finish", 51.)] {
             add_task_point(&mut core, waypoint(name, latitude_degrees), at(0));
         }
-        let mut flight = Self {
-            core,
-            samples: Vec::new(),
-            north: 0.,
-            altitude: 100.,
-        };
-        flight.park(10);
-        flight
-    }
-
-    /// Moves with a ground speed and a climb rate in m/s. Returns the effects of the last sample.
-    fn fly(&mut self, seconds: usize, speed: f64, climb: f64) -> Vec<Effect> {
-        let mut effects = Vec::new();
-        for _ in 0..seconds {
-            self.north += speed;
-            self.altitude += climb;
-            let utc = UTC + self.samples.len() as i64 * 1_000;
-            let position = (self.north, 0.);
-            let recorded;
-            (recorded, effects) = record(&mut self.core, utc, position, self.altitude, None);
-            self.samples.push(recorded.stored);
-        }
-        effects
-    }
-
-    fn park(&mut self, seconds: usize) {
-        self.fly(seconds, 0., 0.);
-    }
-
-    /// Takes off, which the detection confirms.
-    fn take_off(&mut self) {
-        self.fly(30, 28., 2.);
-        self.assert_airborne(true, FlightStateStatus::Confirmed);
-    }
-
-    /// Rolls out and stands still for `seconds`.
-    fn land(&mut self, seconds: usize) {
-        for speed in [21., 14., 7.] {
-            self.fly(3, speed, 0.);
-        }
-        self.park(seconds);
-    }
-
-    #[track_caller]
-    fn assert_airborne(&self, value: bool, status: FlightStateStatus) {
-        let state = assert_some!(self.core.flight_state());
-        let airborne = assert_some!(state.airborne);
-        assert_eq!((airborne.value, airborne.status), (value, status));
+        Self::parked(core)
     }
 
     fn at_takeoff(&self) -> Option<Task> {
@@ -89,31 +43,6 @@ impl Flight {
 
     fn add_point(&mut self) {
         add_task_point(&mut self.core, waypoint("Added", 52.), at(0));
-    }
-
-    /// Starts another core with the recorded samples and the stored tasks, as after a restart of the
-    /// app `seconds` after the last sample.
-    fn restart(&mut self, seconds: i64) {
-        let tasks = self.core.task.tasks();
-        self.core = Core::new(SettingsSnapshot::default());
-        let stored_utc = assert_some!(self.samples.last()).sample.utc;
-        let utc = stored_utc.unix_milliseconds() + seconds * 1_000;
-        let recording = RestoreRecording {
-            samples: self.samples.clone(),
-            stored_utc: Some(stored_utc),
-            utc: UtcInstant::from_unix_milliseconds(utc),
-        };
-        self.core.apply(recording, at(0));
-        self.core.apply(RestoreTasks(tasks), at(0));
-    }
-}
-
-fn waypoint(name: &str, latitude_degrees: f64) -> NavigationTarget {
-    NavigationTarget::Waypoint {
-        name: name.to_owned(),
-        latitude_degrees,
-        longitude_degrees: 7.,
-        elevation_meters: 100.,
     }
 }
 

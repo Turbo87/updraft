@@ -13,7 +13,7 @@ export function publishedTaskFixture(values: Partial<PublishedTask> = {}): Publi
     rules: RACING_RULES,
     nextId: 0,
     target: null,
-    progress: { reached: 0, start: null, finish: null },
+    progress: { reached: [] },
     zones: RACING_ZONES,
     atTakeoff: null,
     ...values,

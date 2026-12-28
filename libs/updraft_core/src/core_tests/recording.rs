@@ -311,7 +311,7 @@ fn new_flight_resets_task_progress() {
     let started = core.task.snapshot();
     assert_some_eq!(started.target, 1);
     assert_some_eq!(
-        started.progress.start,
+        started.progress.reached[0],
         TaskTime {
             unix_milliseconds: UTC + 500
         }
@@ -503,7 +503,7 @@ fn position_errors_give_the_same_task_live_after_a_restart_and_after_an_edit() {
     let mut live = Core::new(SettingsSnapshot::default());
     restore_route(&mut live, &route);
     let live = fly(&mut live, &track);
-    assert_some!(live[track.len() - 1].1.finish);
+    assert_some!(live[track.len() - 1].1.reached[2]);
 
     for count in 1..=track.len() {
         let stored_utc = samples[count - 1].sample.utc;

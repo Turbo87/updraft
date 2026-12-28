@@ -7,12 +7,18 @@ expression: "(task.target, task.progress)"
         2,
     ),
     TaskProgress {
-        reached: 2,
-        start: Some(
-            TaskTime {
-                unix_milliseconds: 1767268800500,
-            },
-        ),
-        finish: None,
+        reached: [
+            Some(
+                TaskTime {
+                    unix_milliseconds: 1767268800500,
+                },
+            ),
+            Some(
+                TaskTime {
+                    unix_milliseconds: 1767268920101,
+                },
+            ),
+            None,
+        ],
     },
 )

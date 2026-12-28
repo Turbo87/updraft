@@ -46,9 +46,10 @@ PublishedTask {
         0,
     ),
     progress: TaskProgress {
-        reached: 0,
-        start: None,
-        finish: None,
+        reached: [
+            None,
+            None,
+        ],
     },
     zones: RuleSetZones {
         start: Zone {

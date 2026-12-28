@@ -24,7 +24,7 @@ export class NavigationStore {
     rules: { ruleSet: 'racing', minimumMinutes: 180 },
     nextId: 0,
     target: null,
-    progress: { reached: 0, start: null, finish: null },
+    progress: { reached: [] },
     zones: { start: NO_ZONE, turnpoint: NO_ZONE, finish: NO_ZONE },
     atTakeoff: null,
   });

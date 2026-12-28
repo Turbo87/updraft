@@ -76,9 +76,10 @@ fn replay(fixes: &[(Timestamp, Fix)], task: bool) -> Core {
 }
 
 fn is_finished(core: &Core) -> bool {
-    let topics = core.topics();
-    let mut topics = topics.iter();
-    topics.any(|topic| matches!(topic, Topic::Task(task) if task.progress.finish.is_some()))
+    core.topics().iter().any(|topic| match topic {
+        Topic::Task(task) => matches!(task.progress.reached[..], [.., Some(_)]),
+        _ => false,
+    })
 }
 
 fn bench_task(c: &mut Criterion) {

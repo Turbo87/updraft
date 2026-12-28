@@ -184,7 +184,7 @@ impl From<&Task> for OtherTask {
     }
 }
 
-/// The reached task points and the start and finish times.
+/// The reached points of a task.
 ///
 /// Progress is derived from the route and the recorded fixes. The
 /// navigation target of the task does not change it.
@@ -192,11 +192,9 @@ impl From<&Task> for OtherTask {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TaskProgress {
-    /// The number of reached points. Points are reached in route order.
-    #[cfg_attr(feature = "ts", ts(type = "number"))]
-    pub reached: usize,
-    pub start: Option<TaskTime>,
-    pub finish: Option<TaskTime>,
+    /// The time at which the glider reached each point, in route order. For the start, this is the time
+    /// at which the task started. `None` for a point that is not reached.
+    pub reached: Vec<Option<TaskTime>>,
 }
 
 /// The route of the task with its derived state.
@@ -601,7 +599,7 @@ impl TaskState {
     /// Returns whether the point is an area of an AAT that counts as reached.
     fn is_reached_area(&self, id: u32) -> bool {
         let index = self.index(id);
-        index.is_ok_and(|index| self.is_area(index) && index < self.progress.reached)
+        index.is_ok_and(|index| self.is_area(index) && self.progress.reached[index].is_some())
     }
 
     /// Returns whether the point at `index` is a turnpoint of an AAT.
@@ -623,10 +621,10 @@ impl TaskState {
         if self.index(selected).is_ok() {
             return Some(selected);
         }
-        if self.progress.reached == 0 {
+        if self.progress.reached_count() == 0 {
             return None;
         }
-        let unreached = &points[self.progress.reached..];
+        let unreached = &points[self.progress.reached_count()..];
         let following = before.iter().skip_while(|point| point.id != selected);
         let mut following = following.map(|point| point.id);
         following.find(|id| unreached.iter().any(|point| point.id == *id))
@@ -644,7 +642,7 @@ impl TaskState {
     /// unreached point.
     fn derive_progress(&mut self) {
         self.zones = PlacedZone::of_task(&self.route);
-        self.progress = TaskProgress::default();
+        self.progress = TaskProgress::none(self.route.points.len());
         for track in self.fixes.windows(2) {
             if !track[1].follows_jump {
                 self.progress
@@ -658,7 +656,7 @@ impl TaskState {
     /// points are reached.
     fn first_unreached(&self) -> Option<u32> {
         let points = &self.route.points;
-        let point = points.get(self.progress.reached);
+        let point = points.get(self.progress.reached_count());
         point.filter(|_| points.len() >= 2).map(|point| point.id)
     }
 
@@ -711,7 +709,7 @@ impl TaskState {
     pub fn start_recording(&mut self) {
         let selected = self.selected().filter(|id| !self.is_reached_area(*id));
         self.forget_fixes();
-        self.progress = TaskProgress::default();
+        self.progress = TaskProgress::none(self.route.points.len());
         self.target = selected.or_else(|| self.first_unreached());
     }
 
@@ -764,6 +762,18 @@ impl TaskState {
 }
 
 impl TaskProgress {
+    /// Returns the progress of a task with `count` points, none of which is reached.
+    fn none(count: usize) -> Self {
+        Self {
+            reached: vec![None; count],
+        }
+    }
+
+    /// Returns the number of reached points. Points are reached in route order.
+    fn reached_count(&self) -> usize {
+        self.reached.iter().flatten().count()
+    }
+
     /// Adds the points that the glider reaches between two fixes. `zones` are those of the route.
     fn advance(&mut self, zones: &[Option<PlacedZone>], from: PositionReport, to: PositionReport) {
         let [Some(start_zone), _, ..] = zones else {
@@ -771,12 +781,14 @@ impl TaskProgress {
         };
         let gap = (to.utc.unix_milliseconds() - from.utc.unix_milliseconds()) as f64;
         let mut after = None;
-        while self.reached < zones.len() {
-            let start = (self.reached <= 1)
+        loop {
+            let count = self.reached_count();
+            let start = (count <= 1)
                 .then(|| start_zone.start(from.position, to.position, after))
                 .flatten();
-            let next = zones[self.reached].as_ref().filter(|_| self.reached >= 1);
-            let arrival = next.and_then(|zone| zone.arrival(from.position, to.position, after));
+            let next = zones.get(count).filter(|_| count >= 1);
+            let arrival =
+                next.and_then(|zone| zone.as_ref()?.arrival(from.position, to.position, after));
             let (fraction, starts) = match (start, arrival) {
                 (Some(start), Some(arrival)) if start < arrival => (start, true),
                 (_, Some(arrival)) => (arrival, false),
@@ -787,15 +799,7 @@ impl TaskProgress {
             let time = TaskTime {
                 unix_milliseconds: from.utc.unix_milliseconds() + (fraction * gap).round() as i64,
             };
-            if starts {
-                self.reached = 1;
-                self.start = Some(time);
-            } else {
-                self.reached += 1;
-                if self.reached == zones.len() {
-                    self.finish = Some(time);
-                }
-            }
+            self.reached[if starts { 0 } else { count }] = Some(time);
         }
     }
 }

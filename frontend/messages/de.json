@@ -1015,6 +1015,8 @@
   "task_start_detected": "Start erkannt",
   "task_start_ignore": "Ignorieren",
   "task_start_accept": "Annehmen",
+  "task_point_reached": "{point} erreicht",
+  "task_finish_reached": "Ziel {time}",
   "task_failed": "Die Aufgabenänderung ist fehlgeschlagen oder wurde nicht gespeichert.",
   "task_search": "Wegpunkt suchen",
   "task_add_by_name": "Per Name hinzufügen",

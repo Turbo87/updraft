@@ -16,6 +16,7 @@
   import type { WaypointStatus } from '#lib/protocol/generated/WaypointStatus.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { TrailStore } from '#lib/stores/trail.svelte.js';
+  import type { ReachedPoint } from '#lib/task/progress.js';
 
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -33,6 +34,7 @@
   import { flightInfoboxes } from './infobox/fields';
   import InfoboxDock from './infobox/InfoboxDock.svelte';
   import PinnedTargets from './PinnedTargets.svelte';
+  import ReachedPointMessage from './ReachedPointMessage.svelte';
   import TargetBar from './TargetBar.svelte';
   import WaterDumpControl from './WaterDumpControl.svelte';
 
@@ -48,6 +50,8 @@
     taskSaveFailed?: boolean;
     /** The start that the pilot can accept or ignore. */
     detectedStart?: TaskTime | null;
+    /** The point of the task that the map shows as reached. */
+    reachedPoint?: ReachedPoint | null;
     navigation?: NavigationState | null;
     client: UpdraftClient;
     audio?: AudioStatus;
@@ -87,6 +91,7 @@
     taskId,
     taskSaveFailed = false,
     detectedStart = null,
+    reachedPoint = null,
     navigation = null,
     pins = [],
     client,
@@ -146,8 +151,9 @@
   const hasTarget = $derived(!mapOnly && (navigation !== null || pins.some((pin) => !pin.primary)));
   const hasReturnControl = $derived(!mapState.followMode && !mapState.followSuspension);
   const dumping = $derived(glidePerformance.dump?.running ?? false);
+  const hasTaskMessage = $derived(detectedStart !== null || reachedPoint !== null);
   const hasCenterControl = $derived(
-    !sheetOpen && (audio !== undefined || dumping || detectedStart !== null),
+    !sheetOpen && (audio !== undefined || dumping || hasTaskMessage),
   );
   const infoboxes = $derived(flightInfoboxes(instruments, units));
 </script>
@@ -220,6 +226,7 @@
       {/if}
       {#if !sheetOpen}
         <div class={['controls', { 'beside-control': hasReturnControl }]}>
+          <ReachedPointMessage point={reachedPoint} />
           {#if detectedStart}
             <DetectedStartBar
               start={detectedStart}

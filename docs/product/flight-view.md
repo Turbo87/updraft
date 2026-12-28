@@ -193,6 +193,29 @@ start then does not accept the new one. During a
 [seek](replay.md#seek) in a replay, the buttons have no effect, because the last start can change. A failed change
 shows an error in the bar.
 
+## Reached point
+
+When the glider reaches a turnpoint or the finish of the task in flight, a message at the bottom of the map shows it
+for 10 seconds:
+
+- "Turnpoint 1 reached", also for an area of an AAT.
+- "Finish 16:20" with the time of the finish in local time.
+
+A new message replaces the earlier one. When several points count at the same moment, the message shows only the last
+one. The message also shows while the pilot flies to another target, because the task still
+[counts](tasks.md#progress) its points.
+
+There is no message in these cases:
+
+- **Start:** the [bar](#detected-start) shows each start that the pilot can accept. A start that
+  [counts at once](tasks.md#progress) shows only in the list of the points.
+- **Action of the pilot:** an accepted start, **Fly here**, a route change, or another opened task can count points
+  that the glider reached earlier. The [list of the points](tasks.md#points) shows them.
+- **Restart of the app, and start, end, or [seek](replay.md#seek) of a replay:** the points are not new.
+
+The message is above the bar for a detected start and above the replay bar. The sheets that hide the bar also hide the
+message, and its time continues. A message can thus end before the pilot sees it.
+
 ## Debug panel
 
 The debug panel shows developers the values that no infobox shows directly:

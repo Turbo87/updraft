@@ -802,6 +802,9 @@ Each point counts with its [zone](#zones):
 - **Finish:** the glider crosses a finish line in the direction of the last leg. Each
   other finish zone counts in the same way as a turnpoint.
 
+A [message on the map](flight-view.md#reached-point) shows each turnpoint and the finish that the glider reaches in
+flight.
+
 When the glider reaches a point, the later points are no longer reached. A point that the pilot skips with
 a selection stays unreached, and the points after it count. A glider that misses a zone by a small distance
 does not reach the point.

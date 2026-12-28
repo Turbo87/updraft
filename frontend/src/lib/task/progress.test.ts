@@ -1,6 +1,8 @@
+import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
+
 import { describe, expect, it } from 'vitest';
 
-import { pointProgressText } from './progress';
+import { pointProgressText, reachedInFlight, reachedPointText } from './progress';
 import { localTime, publishedTaskFixture } from './task.fixture';
 import { zoneRole } from './zones';
 
@@ -77,5 +79,67 @@ describe('pointProgressText', () => {
     expect(pointProgressText(task, 10, 'turnpoint')).toBeNull();
     expect(pointProgressText(task, 11, 'start')).toBeNull();
     expect(pointProgressText(task, 13, 'turnpoint')).toBeNull();
+  });
+});
+
+describe('reachedInFlight', () => {
+  /** Returns the point that counts between two states of `taskWith()`, with other values in the second one. */
+  function reached(
+    before: (number | null)[],
+    after: (number | null)[],
+    changes: Partial<PublishedTask> = {},
+  ) {
+    return reachedInFlight(taskWith(before, 11), { ...taskWith(after, 12), ...changes });
+  }
+
+  it('returns a turnpoint and the finish', () => {
+    expect(reached([1, null, null, null], [1, 2, null, null])).toEqual({
+      index: 1,
+      count: 4,
+      time: localTime(2),
+    });
+    expect(reached([1, 2, 3, null], [1, 2, 3, 4])).toEqual({
+      index: 3,
+      count: 4,
+      time: localTime(4),
+    });
+  });
+
+  it('returns only the last one of several points', () => {
+    expect(reached([1, 2, null, null], [1, 2, 4, 4])).toMatchObject({ index: 3 });
+  });
+
+  it('returns a point that the glider reaches again', () => {
+    expect(reached([1, 2, 3, null], [1, 4, null, null])).toMatchObject({ index: 1 });
+  });
+
+  it('returns no start and no unchanged point', () => {
+    expect(reached([1, null, null, null], [2, null, null, null])).toBeNull();
+    expect(reached([1, 2, null, null], [1, 2, null, null])).toBeNull();
+    expect(reached([null, 2, 3, null], [4, null, null, null])).toBeNull();
+  });
+
+  it('returns no point after a change by the pilot', () => {
+    let points = IDS.map((id) => ({ id, target: { ...TARGET, latitudeDegrees: 52 } }));
+    let changes: Partial<PublishedTask>[] = [
+      { id: '00000000-0000-4000-8000-000000000002' },
+      { points },
+      { rules: { ruleSet: 'fai', minimumMinutes: 180 } },
+      { actions: [{ type: 'acceptStart', utc: localTime(1).unixMilliseconds }] },
+    ];
+    for (let change of changes) {
+      expect(reached([1, null, null, null], [1, 2, null, null], change)).toBeNull();
+    }
+  });
+});
+
+describe('reachedPointText', () => {
+  it('names a turnpoint, and gives the time of the finish without seconds', () => {
+    expect(reachedPointText({ index: 1, count: 4, time: localTime(14, 3, 27) })).toBe(
+      'Turnpoint 1 reached',
+    );
+    expect(reachedPointText({ index: 3, count: 4, time: localTime(16, 20, 41) })).toBe(
+      'Finish 4:20 PM',
+    );
   });
 });

@@ -47,6 +47,7 @@
     instruments,
     mapState,
     navigation,
+    reachedPoint,
     replay,
     settings,
     taskEditor,
@@ -103,6 +104,7 @@
     taskId={navigation.task.id}
     taskSaveFailed={navigation.taskSaveFailed}
     detectedStart={navigation.detectedStart}
+    reachedPoint={reachedPoint.current}
     taskPoints={taskEditor.points}
     taskZones={navigation.task.zones}
     nextTaskPointId={navigation.task.target}

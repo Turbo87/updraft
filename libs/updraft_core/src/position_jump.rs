@@ -99,6 +99,67 @@ impl PositionJumpCheck {
     }
 }
 
+/// Holds back each fix that can be a wrong position until [`PositionJumpCheck`]
+/// accepts or drops it.
+///
+/// `T` has the values of a fix that the user of this type needs.
+#[derive(Debug)]
+pub struct HeldBackFixes<T> {
+    check: PositionJumpCheck,
+    /// The fixes of the open candidate.
+    candidate: Vec<T>,
+}
+
+impl<T> Default for HeldBackFixes<T> {
+    fn default() -> Self {
+        Self {
+            check: PositionJumpCheck::default(),
+            candidate: Vec::new(),
+        }
+    }
+}
+
+/// A fix with an accepted position, from [`HeldBackFixes::observe()`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AcceptedFix<T> {
+    pub fix: T,
+    /// Whether this is the first fix after a confirmed position jump.
+    pub follows_jump: bool,
+}
+
+impl<T> HeldBackFixes<T> {
+    /// Checks the next fix and returns the fixes that are accepted now, in time order.
+    ///
+    /// The list is empty while the fix is held back, and for a fix with the same UTC as the fix
+    /// before it. A fix that cancels a candidate drops the fixes of the candidate. A fix that
+    /// confirms a position jump accepts them.
+    pub fn observe(&mut self, utc: UtcInstant, position: LatLon, fix: T) -> Vec<AcceptedFix<T>> {
+        let is_jump = match self.check.observe(utc, position) {
+            PositionCheck::Ignored => return Vec::new(),
+            PositionCheck::Candidate => {
+                self.candidate = vec![fix];
+                return Vec::new();
+            }
+            PositionCheck::FollowsCandidate => {
+                self.candidate.push(fix);
+                return Vec::new();
+            }
+            PositionCheck::Accepted => {
+                self.candidate.clear();
+                false
+            }
+            PositionCheck::Jump(_) => true,
+        };
+        self.candidate.push(fix);
+        let fixes = std::mem::take(&mut self.candidate).into_iter().enumerate();
+        let fixes = fixes.map(|(index, fix)| AcceptedFix {
+            fix,
+            follows_jump: is_jump && index == 0,
+        });
+        fixes.collect()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
     /// The fix UTC does not advance, or advances by more than 3 h.
@@ -174,6 +235,32 @@ mod tests {
                 PositionCheck::Accepted,
             ]
         );
+    }
+
+    #[test]
+    fn held_back_fixes_are_dropped_or_accepted_together() {
+        let mut held_back = HeldBackFixes::default();
+        let track = [50., 51., 51., 50., 52., 53., 53., 53., 53., 53.];
+        let accepted = track.into_iter().zip(0..).map(|(latitude, second)| {
+            let utc = UtcInstant::from_unix_milliseconds(UTC + second * 1_000);
+            let fixes = held_back.observe(utc, LatLon::from_degrees(latitude, 6.0), second);
+            let fixes = fixes.into_iter().map(|it| (it.fix, it.follows_jump));
+            fixes.collect::<Vec<_>>()
+        });
+        let jump = vec![(5, true), (6, false), (7, false), (8, false)];
+        let expected = [
+            vec![(0, false)],
+            vec![],
+            vec![],
+            vec![(3, false)],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            jump,
+            vec![(9, false)],
+        ];
+        assert_eq!(accepted.collect::<Vec<_>>(), expected);
     }
 
     #[test]

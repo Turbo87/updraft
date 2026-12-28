@@ -1,4 +1,4 @@
-use crate::position_jump::{PositionCheck, PositionJumpCheck};
+use crate::position_jump::{AcceptedFix, HeldBackFixes};
 use crate::topic::{
     ClosingRoute, Contest, ContestPart, ContestResult, ContestRoute, ContestRouteKind,
     ContestRoutePoint, ContestScore, ContestScores, HomeProjection, LatLon, ProjectedRoute,
@@ -116,7 +116,7 @@ pub struct ScoredFlight {
 /// flight can take some seconds, so the shell runs it outside the core.
 ///
 /// The scorer does not use a sample without an altitude. It holds back a sample
-/// that no glider can reach until [`PositionJumpCheck`] accepts or drops its
+/// that no glider can reach until [`PositionJumpCheck`](crate::PositionJumpCheck) accepts or drops its
 /// position. A confirmed position jump and an [`EngineRun`] divide the flight into
 /// sections. A route never contains fixes of two sections, so they give no distance.
 ///
@@ -125,11 +125,9 @@ pub struct ScoredFlight {
 #[derive(Debug, Default)]
 pub struct ContestScorer {
     first: Option<Sample>,
-    position_check: PositionJumpCheck,
-    /// The samples of the open candidate for a position jump.
-    held_back: Vec<ScoredSample>,
+    held_back: HeldBackFixes<ScoredSample>,
     /// All samples with an accepted position, also before the start.
-    samples: Vec<ScoredSample>,
+    samples: Vec<AcceptedFix<ScoredSample>>,
     start: ScoreStart,
     engine_runs: Vec<EngineRun>,
     /// The sections from the start on.
@@ -141,8 +139,6 @@ struct ScoredSample {
     utc: UtcInstant,
     position: updraft_geo::LatLon,
     altitude_meters: i32,
-    /// Whether this is the first sample after a confirmed position jump.
-    follows_jump: bool,
 }
 
 #[derive(Debug)]
@@ -165,23 +161,10 @@ impl ContestScorer {
             utc,
             position,
             altitude_meters: whole_meters(altitude),
-            follows_jump: false,
         };
-        match self.position_check.observe(utc, position) {
-            PositionCheck::Ignored => {}
-            PositionCheck::Accepted => {
-                self.held_back.clear();
-                self.add(sample);
-            }
-            PositionCheck::Candidate => self.held_back = vec![sample],
-            PositionCheck::FollowsCandidate => self.held_back.push(sample),
-            PositionCheck::Jump(_) => {
-                self.held_back.push(sample);
-                self.held_back[0].follows_jump = true;
-                for held_back in std::mem::take(&mut self.held_back) {
-                    self.add(held_back);
-                }
-            }
+        for accepted in self.held_back.observe(utc, position, sample) {
+            self.samples.push(accepted);
+            self.score(accepted);
         }
     }
 
@@ -217,13 +200,9 @@ impl ContestScorer {
         self.first.as_ref()
     }
 
-    fn add(&mut self, sample: ScoredSample) {
-        self.samples.push(sample);
-        self.score(sample);
-    }
-
     /// Adds the sample to the sections unless it is before the start.
-    fn score(&mut self, sample: ScoredSample) {
+    fn score(&mut self, accepted: AcceptedFix<ScoredSample>) {
+        let sample = accepted.fix;
         match self.start {
             ScoreStart::At(start) if sample.utc < start => return,
             ScoreStart::NewestFix => self.sections.clear(),
@@ -238,7 +217,7 @@ impl ContestScorer {
             self.sections
                 .pop_if(|section| section.utc.first().is_none_or(in_run));
         }
-        if engine_run.is_some() || sample.follows_jump || self.sections.is_empty() {
+        if engine_run.is_some() || accepted.follows_jump || self.sections.is_empty() {
             self.sections.push(Section::default());
         }
         let section = self.sections.last_mut().expect("a section was added");

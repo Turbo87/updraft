@@ -31,6 +31,9 @@ next to the DLL can replace the built-in list of revoked keys.
 audio device. A thread of the shell opens the audio output with `cpal`. The audio callback runs on a
 thread of the audio system. It reads the climb from an atomic value and must not wait for a lock.
 
+`updraft_engine_noise` calculates the engine noise level from blocks of microphone samples. It uses no
+microphone, thread, or clock. The app does not use it yet.
+
 Updraft does not use an HTTP server in its current application path. Remote
 clients and multiple displays are deferred. They must not shape the current
 architecture without a concrete requirement.

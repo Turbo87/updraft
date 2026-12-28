@@ -1,0 +1,18 @@
+[package]
+name = "updraft_engine_noise"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+realfft = "=3.5.1"
+thiserror = "=2.0.24"
+
+[dev-dependencies]
+claims = "=0.8.0"
+insta = "=1.49.0"
+updraft_audio_vario = { path = "../updraft_audio_vario" }
+updraft_units = { path = "../updraft_units" }

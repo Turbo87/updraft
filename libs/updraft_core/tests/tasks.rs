@@ -1663,7 +1663,7 @@ fn fly_each_second(
 }
 
 #[test]
-fn a_single_wrong_position_reaches_points() {
+fn a_single_wrong_position_has_no_effect() {
     let mut core = zone_route(RuleSet::Racing, &RIGHT_ANGLE);
     // The second fix and the fifth fix are at the turnpoint. The glider crosses the start line after the
     // third fix.
@@ -1679,11 +1679,11 @@ fn a_single_wrong_position_reaches_points() {
         fly_each_second(&mut core, 1000, &track),
         [
             (0, Some(0)),
-            (2, Some(2)),
-            (2, Some(2)),
-            (2, Some(2)),
-            (2, Some(2)),
-            (2, Some(2)),
+            (0, Some(0)),
+            (0, Some(0)),
+            (1, Some(1)),
+            (1, Some(1)),
+            (1, Some(1)),
         ]
     );
 
@@ -1692,13 +1692,13 @@ fn a_single_wrong_position_reaches_points() {
     // The first fix is at the finish.
     assert_eq!(
         fly_each_second(&mut core, 2001, &[(1., 1.), (0.001, 1.)]),
-        [(3, None), (3, None)]
+        [(2, Some(2)), (2, Some(2))]
     );
-    assert_none!(navigation_target(&mut core));
+    assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
 }
 
 #[test]
-fn a_confirmed_position_jump_counts_at_once() {
+fn fixes_count_with_their_own_time_after_they_confirm_a_position_jump() {
     let mut core = route_through(&[(0., 0.), (0., 1.)]);
     // The finish cylinder starts at 0.9955°.
     let track = [
@@ -1716,7 +1716,7 @@ fn a_confirmed_position_jump_counts_at_once() {
             (1, Some(1)),
             (1, Some(1)),
             (1, Some(1)),
-            (2, None),
+            (1, Some(1)),
             (2, None),
         ]
     );
@@ -1725,7 +1725,7 @@ fn a_confirmed_position_jump_counts_at_once() {
 }
 
 #[test]
-fn the_track_over_a_confirmed_position_jump_counts() {
+fn the_track_over_a_confirmed_position_jump_does_not_count() {
     // The first fix is 111 km in front of the start line, and the other ones are behind it.
     let mut core = zone_route(RuleSet::Racing, &RIGHT_ANGLE);
     let track = [
@@ -1737,12 +1737,11 @@ fn the_track_over_a_confirmed_position_jump_counts() {
         (0., 0.005),
     ];
     let states = fly_each_second(&mut core, 1, &track);
-    assert_eq!(states[0], (0, Some(0)));
-    assert_eq!(states[1..], [(1, Some(1)); 5]);
+    assert_eq!(states, [(0, Some(0)); 6]);
 
     // An edit derives the progress again.
     let mut points = points(&mut core, &[0, 1, 2]);
     points[2].target = waypoint_at(1., 0.9);
     change(&mut core, edit(points));
-    assert_eq!(task(&mut core).progress.reached, 1);
+    assert_eq!(task(&mut core).progress.reached, 0);
 }

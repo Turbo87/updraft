@@ -6004,6 +6004,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "updraft_obs_zone"
+version = "0.0.0"
+dependencies = [
+ "approx 0.7.2",
+ "claims",
+ "updraft_geo",
+ "updraft_units",
+]
+
+[[package]]
 name = "updraft_opera"
 version = "0.0.0"
 dependencies = [

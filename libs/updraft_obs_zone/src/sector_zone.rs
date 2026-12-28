@@ -1,0 +1,146 @@
+use crate::flat_map::{Point, Track, is_clear_of_circle};
+use updraft_geo::LatLon;
+use updraft_units::{Angle, Length};
+
+/// The shortest part of a track between two limits of a zone, as a fraction of the track.
+///
+/// Two limits can meet the track at the same place, also at one of its ends. Rounding errors would
+/// otherwise add a very short part there, and thus a false visit.
+const MIN_PART: f64 = 1e-12;
+
+/// A zone that is a sector, a cylinder, or both together, such as a keyhole.
+///
+/// It consists of two parts: the outer sector between the inner and the outer radius, and the inner
+/// sector inside the inner radius. Both open in the direction of the axis. The limits belong to the
+/// zone.
+///
+/// # Examples
+///
+/// ```
+/// use updraft_geo::LatLon;
+/// use updraft_obs_zone::SectorZone;
+/// use updraft_units::{Angle, Length};
+///
+/// // A sector of 90° to the west without an outer limit, together with a cylinder of 500 m
+/// let keyhole = SectorZone {
+///     center: LatLon::from_degrees(50., 7.),
+///     axis: Angle::from_degrees(270.),
+///     outer_radius: None,
+///     outer_half_angle: Angle::from_degrees(45.),
+///     inner_radius: Length::from_meters(500.),
+///     inner_half_angle: Angle::from_degrees(180.),
+/// };
+/// assert!(keyhole.contains(LatLon::from_degrees(50., 6.)));
+/// assert!(!keyhole.contains(LatLon::from_degrees(50., 8.)));
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SectorZone {
+    pub center: LatLon,
+    /// The true direction in which the zone opens. It goes from the center through the middle of both
+    /// parts.
+    pub axis: Angle,
+    /// The radius of the outer sector. `None` is a sector without an outer limit.
+    pub outer_radius: Option<Length>,
+    /// The angle from the axis to each side of the outer sector. With 180°, this part is a full circle.
+    pub outer_half_angle: Angle,
+    /// The radius of the inner sector, or 0 without one. It must be smaller than the outer radius.
+    pub inner_radius: Length,
+    /// The angle from the axis to each side of the inner sector. With 0°, the area inside the inner
+    /// radius does not belong to the zone.
+    pub inner_half_angle: Angle,
+}
+
+/// A part of the track between two positions that is inside a zone.
+///
+/// Each value is a fraction of the way from the first position (0) to the second one (1).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ZoneVisit {
+    /// Where the track enters the zone, or `None` when the visit already includes the first
+    /// position.
+    pub entry: Option<f64>,
+    /// Where the track leaves the zone, or `None` when the visit still includes the second
+    /// position.
+    pub exit: Option<f64>,
+}
+
+impl SectorZone {
+    /// Whether `position` is inside the zone or on its limit.
+    pub fn contains(&self, position: LatLon) -> bool {
+        self.contains_point(self.point(position))
+    }
+
+    /// Returns each visit to the zone on the straight track between two positions, in the order of the
+    /// track.
+    ///
+    /// A track that only touches the zone has a visit. The first `entry` is `None` exactly when
+    /// [`Self::contains()`] is `true` for `from`, and the last `exit` when it is `true` for `to`. The
+    /// visits of consecutive tracks thus always fit together.
+    pub fn visits(&self, from: LatLon, to: LatLon) -> Vec<ZoneVisit> {
+        let is_clear = |radius| is_clear_of_circle(self.center, radius, from, to);
+        if self.outer_radius.is_some_and(is_clear) {
+            return Vec::new();
+        }
+        let track = Track {
+            from: self.point(from),
+            to: self.point(to),
+        };
+
+        let mut crossings = Vec::new();
+        for radius in [self.inner_radius, self.outer_radius()] {
+            crossings.extend(track.circle_crossings(radius.as_meters()));
+        }
+        for half_angle in [self.inner_half_angle, self.outer_half_angle] {
+            crossings.extend([half_angle, -half_angle].map(|a| track.center_line_crossing(a)));
+        }
+        crossings.retain(|fraction| (MIN_PART..=1. - MIN_PART).contains(fraction));
+        crossings.sort_unstable_by(f64::total_cmp);
+        crossings.dedup_by(|next, previous| *next - *previous < MIN_PART);
+
+        // Between two of these fractions, the track crosses no limit. The point in the middle thus tells
+        // whether the complete part is inside.
+        let fractions = [vec![0.], crossings, vec![1.]].concat();
+
+        let is_inside = |fraction| self.contains_point(track.point_at(fraction));
+        let mut parts: Vec<(f64, f64)> = Vec::new();
+        let mut add = |start, end| match parts.last_mut() {
+            Some(last) if last.1 == start => last.1 = end,
+            _ => parts.push((start, end)),
+        };
+        for (index, &start) in fractions.iter().enumerate() {
+            if is_inside(start) {
+                add(start, start);
+            }
+            if let Some(&end) = fractions.get(index + 1)
+                && is_inside(f64::midpoint(start, end))
+            {
+                add(start, end);
+            }
+        }
+
+        let (starts_inside, ends_inside) = (is_inside(0.), is_inside(1.));
+        let visits = parts.into_iter().map(|(start, end)| ZoneVisit {
+            entry: (start > 0. || !starts_inside).then_some(start),
+            exit: (end < 1. || !ends_inside).then_some(end),
+        });
+        visits.collect()
+    }
+
+    fn outer_radius(&self) -> Length {
+        self.outer_radius
+            .unwrap_or(Length::from_meters(f64::INFINITY))
+    }
+
+    fn point(&self, position: LatLon) -> Point {
+        Point::new(self.center, self.axis, position)
+    }
+
+    fn contains_point(&self, point: Point) -> bool {
+        let (distance, angle) = (point.distance_from_center(), point.angle_from_axis());
+        let is_in_inner_part = self.inner_half_angle > Angle::ZERO
+            && distance <= self.inner_radius
+            && angle <= self.inner_half_angle;
+        let is_in_outer_part = (self.inner_radius..=self.outer_radius()).contains(&distance)
+            && angle <= self.outer_half_angle;
+        is_in_inner_part || is_in_outer_part
+    }
+}

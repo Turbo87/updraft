@@ -87,7 +87,7 @@ PublishedTask {
             a2_degrees: 0.0,
             a12_degrees: 0.0,
             line: false,
-            distance_to_edge: false,
+            distance_to_edge: true,
         },
     },
     at_takeoff: None,

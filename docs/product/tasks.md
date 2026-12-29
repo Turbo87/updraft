@@ -49,7 +49,8 @@ of the German contest rules.
 | AAT | | Line 20 km | Cylinder 20 km | Cylinder 5 km |
 
 The value of a line is its complete length, with one half to each side of the point. The value of a cylinder
-is its radius.
+is its radius. The [distances](#distances) of DAeC SWO and AAT end at the edge of the finish cylinder, because the
+German contest rules subtract its radius. Those of DMSt end at its center.
 
 - **DAeC SWO** has the values of the German contest rules
   ([SWO 2026](https://www.daec.de/media/files/2026/Segelflug/Regelwerke/SWO2026.pdf)). The rules permit a

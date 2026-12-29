@@ -287,20 +287,22 @@ it('selects where the distances end at a finish cylinder', async () => {
   let { ownZone } = await renderZone({ index: 3 });
   let choice = page.getByRole('group', { name: 'Distance to' });
 
-  await expect.element(radio('Center')).toBeChecked();
-  await select('Edge', 'Distance to');
-  expect(ownZone()).toEqual(zoneFixture({ r1Meters: 5_000, distanceToEdge: true }));
   await expect.element(radio('Edge')).toBeChecked();
+  await select('Center', 'Distance to');
+  expect(ownZone()).toEqual(zoneFixture({ r1Meters: 5_000 }));
+  await expect.element(radio('Center')).toBeChecked();
   await more('Radius').click();
-  expect(ownZone()).toEqual(zoneFixture({ r1Meters: 10_000, distanceToEdge: true }));
+  expect(ownZone()).toEqual(zoneFixture({ r1Meters: 10_000 }));
+  await select('Edge', 'Distance to');
+  await more('Radius').click();
+  expect(ownZone()).toEqual(zoneFixture({ r1Meters: 15_000, distanceToEdge: true }));
 
   await select('Line');
   await expect.element(choice).not.toBeInTheDocument();
   await select('Cylinder');
-  await expect.element(radio('Center')).toBeChecked();
+  expect(ownZone()).toEqual(RACING_ZONES.finish);
 
   // The distances of a custom zone also end at the edge while it is a cylinder.
-  await select('Edge', 'Distance to');
   await select('Custom');
   await expect.element(radio('Edge')).toBeChecked();
   await less('Outer angle').click();

@@ -2344,6 +2344,26 @@ fn only_a_finish_cylinder_can_shorten_the_last_leg() {
 }
 
 #[test]
+fn the_german_contest_rules_measure_to_the_edge_of_the_finish() {
+    for (rule_set, reduction) in [
+        (RuleSet::Racing, 5000.),
+        (RuleSet::Dmst, 0.),
+        (RuleSet::Fai, 0.),
+        (RuleSet::GrandPrix, 0.),
+    ] {
+        let core = zone_route(rule_set, &[(0., 0.), (0., 1.), (0., 2.)]);
+        let distance = assert_some!(task_values(&core).distance_meters);
+        assert_abs_diff_eq!(distance, way(&[0., 1., 2.]) - reduction, epsilon = 1e-6);
+    }
+
+    // An AAT has no distances in flight, but the editor shows its range.
+    let finish = task(&mut zone_route(RuleSet::Aat, &RIGHT_ANGLE))
+        .zones
+        .finish;
+    assert_eq!(finish, RuleSet::Racing.zones().finish);
+}
+
+#[test]
 fn an_aat_has_no_distances() {
     let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
     fix(&mut core, 0.01, 1000);

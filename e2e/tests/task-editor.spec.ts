@@ -71,7 +71,7 @@ async function sentPoints(app: TestApp): Promise<TaskPoint[][]> {
   );
 }
 
-/** The legs have a total length of 733 km. */
+/** The total distance is 728 km, up to the edge of the finish cylinder. */
 const LARGE_TASK = [point(0, 50.82, 6.19), point(1, 52.63, 11.82), point(2, 49.98, 11.64)];
 
 /** All points fit on a phone at a zoom that shows waypoints. */
@@ -2095,9 +2095,9 @@ test('resizes the sheet with a drag on the rest of a row', async ({ page, app })
 
 test('shows the distances of an edit before the core publishes it', async ({ page, app }) => {
   await openEditor(page, app, LARGE_TASK);
-  await expect(taskSheet(page).getByText('733 km', { exact: true })).toBeVisible();
+  await expect(taskSheet(page).getByText('728 km', { exact: true })).toBeVisible();
   await removePoint(page, 0);
-  await expect(taskSheet(page).getByText('295 km', { exact: true })).toBeVisible();
+  await expect(taskSheet(page).getByText('290 km', { exact: true })).toBeVisible();
 });
 
 test('keeps the scroll position of the list behind the details', async ({ page, app }) => {

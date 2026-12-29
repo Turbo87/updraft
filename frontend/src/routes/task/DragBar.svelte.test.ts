@@ -37,15 +37,15 @@ it('shows the name, the legs beside the point, and the shape with the total dist
   let { rerender } = await render(DragBar, barProps(1));
   expect(texts()).toEqual([
     '1 Marburg Schönstadt',
-    'from S 185 km · 67 %',
-    'to F 90 km · 33 %',
-    '1 turnpoint 276 km',
+    'from S 185 km · 69 %',
+    'to F 85 km · 31 %',
+    '1 turnpoint 271 km',
   ]);
 
   await rerender(barProps(0));
-  expect(texts()).toEqual(['S Aachen Merzbrück', 'to 1 185 km · 67 %', '1 turnpoint 276 km']);
+  expect(texts()).toEqual(['S Aachen Merzbrück', 'to 1 185 km · 69 %', '1 turnpoint 271 km']);
   await rerender({ ...barProps(0), ruleSet: 'aat', zones: AAT_ZONES });
-  expect(texts()).toEqual(['S Aachen Merzbrück', 'to 1 185 km · 67 %', '1 area 249–306 km']);
+  expect(texts()).toEqual(['S Aachen Merzbrück', 'to 1 185 km · 69 %', '1 area 244–301 km']);
   await rerender(barProps(0, POINTS.slice(0, 1)));
   expect(texts()).toEqual(['S Aachen Merzbrück']);
 });

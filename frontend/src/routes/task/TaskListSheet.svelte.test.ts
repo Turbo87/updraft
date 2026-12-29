@@ -49,17 +49,17 @@ it('shows the open task first and then the last edited one', async () => {
   await expect
     .element(rows.nth(0))
     .toHaveTextContent(
-      '480 km · Triangle Active · Racing · DAeC SWO Marburg Schönstadt, Paderborn Haxterberg',
+      '475 km · Triangle Active · Racing · DAeC SWO Marburg Schönstadt, Paderborn Haxterberg',
     );
   await expect
     .element(rows.nth(1))
     .toHaveTextContent(
-      '409 km · Out and return Racing · DAeC SWO · Yesterday Paderborn Haxterberg',
+      '404 km · Out and return Racing · DAeC SWO · Yesterday Paderborn Haxterberg',
     );
   await expect
     .element(rows.nth(2))
     .toHaveTextContent(
-      '205 km · Goal flight Racing · DAeC SWO · Dec 6 Aachen Merzbrück, Paderborn Haxterberg',
+      '200 km · Goal flight Racing · DAeC SWO · Dec 6 Aachen Merzbrück, Paderborn Haxterberg',
     );
   let active = rows.nth(0).getByRole('button').first();
   await expect.element(active).toHaveAttribute('aria-current', 'true');
@@ -72,12 +72,12 @@ it('shows the name as the title and moves the distance and the shape below it', 
   await expect
     .element(rows.nth(0))
     .toHaveTextContent(
-      'Task A 185 km · Goal flight Active · Racing · DAeC SWO Aachen Merzbrück, Marburg Schönstadt',
+      'Task A 180 km · Goal flight Active · Racing · DAeC SWO Aachen Merzbrück, Marburg Schönstadt',
     );
   await expect
     .element(rows.nth(1))
     .toHaveTextContent(
-      'Task B 409 km · Out and return Racing · DAeC SWO · Yesterday Paderborn Haxterberg',
+      'Task B 404 km · Out and return Racing · DAeC SWO · Yesterday Paderborn Haxterberg',
     );
 });
 
@@ -91,7 +91,7 @@ it('gives the ID of the tapped task', async () => {
   expect(onOpen.mock.calls).toEqual([['old'], [TASK_ID]]);
   expect(onEdit).not.toHaveBeenCalled();
   await sheet.getByRole('button', { name: 'Edit Task B' }).click();
-  await sheet.getByRole('button', { name: 'Edit 480 km · Triangle' }).click();
+  await sheet.getByRole('button', { name: 'Edit 475 km · Triangle' }).click();
   expect(onEdit.mock.calls).toEqual([['old'], [TASK_ID]]);
   expect(onOpen).toHaveBeenCalledTimes(2);
 });
@@ -145,7 +145,7 @@ it('has an undo button for each removed task', async () => {
 
   await expect.element(rows).toHaveLength(3);
   await expect.element(rows.nth(1)).toHaveTextContent('Task B removed Undo');
-  await expect.element(rows.nth(2)).toHaveTextContent('205 km · Goal flight removed Undo');
+  await expect.element(rows.nth(2)).toHaveTextContent('200 km · Goal flight removed Undo');
   await sheet.getByRole('button', { name: 'Undo: Task B removed' }).click();
   expect(onUndoRemoval).toHaveBeenCalledExactlyOnceWith('new');
 });
@@ -166,7 +166,7 @@ it('shows the task at takeoff first after a change in flight', async () => {
   await expect
     .element(rows.nth(0))
     .toHaveTextContent(
-      'Task at takeoff Task A 185 km · Goal flight Racing · DAeC SWO Aachen Merzbrück, Marburg Schönstadt',
+      'Task at takeoff Task A 180 km · Goal flight Racing · DAeC SWO Aachen Merzbrück, Marburg Schönstadt',
     );
   await expect.element(rows.nth(1)).toHaveTextContent('Out and return Active');
   await rows.nth(0).getByRole('button').click();

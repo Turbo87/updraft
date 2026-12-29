@@ -48,23 +48,23 @@ async function renderSheet(props: Partial<ComponentProps<typeof TaskSheet>> = {}
 it('shows the legs between the points and the total distance', async () => {
   await renderSheet();
 
-  await expect.element(sheet.getByText('480 km', { exact: true })).toBeVisible();
+  await expect.element(sheet.getByText('475 km', { exact: true })).toBeVisible();
   await expect.element(rows.nth(0)).not.toHaveTextContent('%');
   await expect.element(rows.nth(1)).toHaveTextContent('185 km · 39 % · 087°');
   await expect.element(rows.nth(2)).toHaveTextContent('90 km · 19 % · 358°');
-  await expect.element(rows.nth(3)).toHaveTextContent('205 km · 43 % · 243°');
+  await expect.element(rows.nth(3)).toHaveTextContent('200 km · 42 % · 243°');
 });
 
 it('shows the range of an AAT, which follows each edit', async () => {
   let fixture = taskFixture([AACHEN, MARBURG, AACHEN], { rules: AAT_RULES, zones: AAT_ZONES });
   await renderSheet(fixture);
-  await expect.element(sheet.getByText('331–411 km', { exact: true })).toBeVisible();
+  await expect.element(sheet.getByText('326–406 km', { exact: true })).toBeVisible();
   // The legs go through the center of the area.
-  await expect.element(rows.nth(1)).toHaveTextContent('185 km · 50 % · 087°');
+  await expect.element(rows.nth(1)).toHaveTextContent('185 km · 51 % · 087°');
 
   let { taskEditor } = fixture;
   taskEditor.setZone(taskEditor.points[1], zoneFixture({ r1Meters: 10_000 }));
-  await expect.element(sheet.getByText('351–391 km', { exact: true })).toBeVisible();
+  await expect.element(sheet.getByText('346–386 km', { exact: true })).toBeVisible();
 });
 
 it('shows the shape instead of the title from the second point on', async () => {
@@ -144,8 +144,8 @@ it('uses the distance unit and the number format of the settings', async () => {
   await renderSheet({ ...taskFixture([AACHEN, nearAachen]), distanceUnit: 'nm' });
 
   let german = page.getByRole('region', { name: 'Aufgabe', exact: true });
-  await expect.element(german.getByText('4,6 nm', { exact: true })).toBeVisible();
-  await expect.element(german.getByText('4,6 nm · 100 % · 000°')).toBeVisible();
+  await expect.element(german.getByText('1,9 nm', { exact: true })).toBeVisible();
+  await expect.element(german.getByText('1,9 nm · 100 % · 000°')).toBeVisible();
   // The contest rules use only m and km.
   await expect.element(german.getByText('Linie 20 km')).toBeVisible();
 });
@@ -288,7 +288,7 @@ describe('drag of a handle', () => {
       pointer('pointerdown', handle, y);
       pointer('pointermove', window, handleAt(2).y);
       await expect.poll(ids).toEqual([1, 2, 0]);
-      await expect.element(rows.nth(2)).toHaveTextContent('205 km · 69 % · 243°');
+      await expect.element(rows.nth(2)).toHaveTextContent('200 km · 69 % · 243°');
       await expect.element(rows.nth(2)).toHaveTextContent('Finish Aachen Merzbrück');
       expect(sent()).toBe(0);
 
@@ -530,7 +530,7 @@ it('shows the distance range of an AAT in one line next to undo and redo', async
     await renderSheet({ ...fixture, showsHistory: true });
 
     await expect.element(sheet.getByRole('button', { name: 'Undo' })).toBeVisible();
-    let text = sheet.getByText('331–411 km', { exact: true }).element();
+    let text = sheet.getByText('326–406 km', { exact: true }).element();
     expect(text.clientHeight).toBeLessThan(
       1.5 * Number.parseFloat(getComputedStyle(text).lineHeight),
     );
@@ -562,7 +562,7 @@ it('keeps the height of the header when the distance appears', async () => {
   let before = height();
 
   taskEditor.add(MARBURG);
-  await expect.element(sheet.getByText('185 km', { exact: true })).toBeVisible();
+  await expect.element(sheet.getByText('180 km', { exact: true })).toBeVisible();
   expect(height()).toBe(before);
 });
 

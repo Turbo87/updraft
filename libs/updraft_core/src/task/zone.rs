@@ -105,6 +105,12 @@ impl Zone {
         ..Self::DAEC_KEYHOLE
     };
 
+    /// The usual finish of the German contest rules. They subtract its radius from the distance of the task.
+    pub(super) const DAEC_FINISH: Self = Self {
+        distance_to_edge: true,
+        ..Self::cylinder(5_000.)
+    };
+
     pub(super) const fn cylinder(radius_meters: f64) -> Self {
         Self {
             style: ZoneStyle::Symmetrical,

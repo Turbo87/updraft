@@ -261,7 +261,7 @@ area reachable in glide from current position, terrain-aware.
 the end of the launch, when the glider starts to fly free. On an aerotow or a winch launch, the rope leaves the glider.
 
 **Remaining distance**:
-the way from the glider to the center of the next point, and from there along the legs to the finish. An AAT has none.
+the way from the glider to the center of the next point, and from there along the legs to the finish. It ends at the same place as the task distance. An AAT has none.
 
 **Removable equipment**:
 items that the pilot can take out of the aircraft, such as a fin battery, an oxygen bottle, or the batteries of an electric engine. Each one is on board or not.
@@ -324,7 +324,7 @@ a task point without a time that comes before the next point or before a reached
 a copy of the active task from the moment of the takeoff. Updraft keeps it until the landing.
 
 **Task distance**:
-the sum of the legs of a racing task between the centers of the points. It does not contain the way to the start.
+the sum of the legs of a racing task between the centers of the points. The last leg can end at the edge of the finish cylinder. It does not contain the way to the start.
 
 **Task panel**:
 the control sheet that shows the next point and the values of the active task in flight. Its arrows go to the previous and to the next point.

@@ -1,11 +1,12 @@
 <!--
 @component
-The sheet that selects the type of the task, the default zones of a racing task, and the minimum time of
-an AAT. It replaces `TaskSheet` while it is open.
+The sheet that selects the type of the task, the default zones of a racing task, the minimum time of an AAT, and
+the minimum finish height. It replaces `TaskSheet` while it is open.
 -->
 
 <script lang="ts">
   import type { ComponentProps } from 'svelte';
+  import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
   import type { RuleSet } from '#lib/protocol/generated/RuleSet.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
   import type { TaskEditor } from '#lib/stores/task-editor.svelte.js';
@@ -18,11 +19,13 @@ an AAT. It replaces `TaskSheet` while it is open.
   import { RACING_ZONE_NAMES } from '#lib/task/rules.js';
   import FailureNotice from './FailureNotice.svelte';
   import HistoryButtons from './HistoryButtons.svelte';
+  import MinimumFinishHeightField from './MinimumFinishHeightField.svelte';
   import MinimumTimeStepper from './MinimumTimeStepper.svelte';
 
   type Props = {
     /** Has the rules with the changes that the core has not published yet. */
     taskEditor: TaskEditor;
+    altitudeUnit: AltitudeUnit;
     /** See `FailureNotice`. */
     onSave?: () => void;
     /** See `FailureNotice`. */
@@ -39,6 +42,7 @@ an AAT. It replaces `TaskSheet` while it is open.
 
   let {
     taskEditor,
+    altitudeUnit,
     onSave,
     saving,
     size = $bindable(),
@@ -69,7 +73,7 @@ an AAT. It replaces `TaskSheet` while it is open.
     })),
   );
 
-  /** Makes space for the time field above the on-screen keyboard. A lower sheet does not scroll. */
+  /** Makes space for a text field above the on-screen keyboard. A lower sheet does not scroll. */
   function showCompletePage() {
     size = 'full';
   }
@@ -116,6 +120,12 @@ an AAT. It replaces `TaskSheet` while it is open.
         onChange={select}
       />
     {/if}
+    <MinimumFinishHeightField
+      meters={taskEditor.rules.minimumFinishHeightMeters}
+      unit={altitudeUnit}
+      onChange={(meters) => taskEditor.setMinimumFinishHeight(meters)}
+      onFocus={showCompletePage}
+    />
   </div>
 </MapSheet>
 

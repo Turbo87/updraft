@@ -1294,6 +1294,29 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       expect(await app.navigationCommands()).toEqual([edit(LARGE_TASK, rules)]);
     });
 
+    test('keeps the typed minimum finish height above the on-screen keyboard', async ({
+      page,
+      app,
+    }) => {
+      await openEditor(page, app, LARGE_TASK);
+      await rulesRow(page).click();
+      let height = rulesSheet(page).getByRole('textbox', { name: 'Minimum finish height' });
+      await height.click();
+      // The keyboard opens after the sheet has its full height.
+      await page.waitForTimeout(500);
+      await page.setViewportSize({ ...viewport, height: heightWithKeyboard });
+      // The sheet changes its height after the screen.
+      await page.waitForTimeout(500);
+      await expect(height).toBeInViewport({ ratio: 1 });
+
+      await height.fill('550');
+      await page.keyboard.press('Enter');
+      let rules = { ...RACING_RULES, minimumFinishHeightMeters: 550 };
+      await expect.poll(() => app.navigationCommands()).toEqual([edit(LARGE_TASK, rules)]);
+      await emitTask(app, LARGE_TASK, { rules });
+      await expect(height).toHaveValue('550');
+    });
+
     test('changes the zone of a point and shows it on the map', async ({ page, app }) => {
       await openEditor(page, app, LARGE_TASK);
       await waitForCamera(page);

@@ -809,6 +809,7 @@
 {:else if sheetPage === 'rules'}
   <RulesSheet
     {taskEditor}
+    altitudeUnit={settings.current.units.altitude}
     {onSave}
     {saving}
     bind:size={pageSize}

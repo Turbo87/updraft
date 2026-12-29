@@ -2,12 +2,13 @@ import type { ComponentProps } from 'svelte';
 import type { TaskRules } from '#lib/protocol/generated/TaskRules.js';
 
 import { afterEach, expect, it, vi } from 'vitest';
-import { render } from 'vitest-browser-svelte';
+import { cleanup, render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 
 import '../../app.css';
 
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
+import { AAT_RULES, RACING_RULES } from '#lib/task/zones.fixture.js';
 import RulesSheet from './RulesSheet.svelte';
 import { AACHEN, MARBURG, taskFixture } from './task.fixture';
 
@@ -19,7 +20,8 @@ async function renderSheet(
 ) {
   let { taskEditor } = taskFixture([AACHEN, MARBURG], { rules });
   let callbacks = { onCoveredArea: () => {}, onBack: vi.fn(), onClose: vi.fn() };
-  await render(RulesSheet, { taskEditor, size: 'full', ...callbacks, ...props });
+  let defaults = { taskEditor, altitudeUnit: 'm', size: 'full' } as const;
+  await render(RulesSheet, { ...defaults, ...callbacks, ...props });
   return { taskEditor, ...callbacks };
 }
 
@@ -88,6 +90,46 @@ it('saves a typed minimum time and rejects one outside of the limits', async () 
   await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
 });
 
+it('saves and removes the minimum finish height of each type', async () => {
+  let height = page.getByRole('textbox', { name: 'Minimum finish height' });
+  for (let rules of [RACING_RULES, AAT_RULES]) {
+    let { taskEditor } = await renderSheet(rules, { size: 'half' });
+    await expect.element(height).toHaveValue('');
+    await height.fill('550');
+    await userEvent.keyboard('{Enter}');
+    expect(taskEditor.rules).toEqual({ ...rules, minimumFinishHeightMeters: 550 });
+    await expect.element(height).toHaveValue('550');
+
+    await height.fill('');
+    await userEvent.keyboard('{Enter}');
+    expect(taskEditor.rules).toEqual(rules);
+    cleanup();
+  }
+});
+
+it('uses the altitude unit for the minimum finish height and its limits', async () => {
+  let { taskEditor } = await renderSheet(RACING_RULES, { altitudeUnit: 'ft' });
+  let height = page.getByRole('textbox', { name: 'Minimum finish height' });
+  let meters = () => taskEditor.rules.minimumFinishHeightMeters;
+
+  await height.fill('1800');
+  await userEvent.keyboard('{Enter}');
+  expect(meters()).toBeCloseTo(548.64, 6);
+  await expect.element(height).toHaveValue('1800');
+
+  for (let invalid of ['16405', '-1', 'abc']) {
+    await height.fill(invalid);
+    await userEvent.keyboard('{Enter}');
+    let error = page.getByRole('alert');
+    await expect.element(error).toHaveTextContent('Enter a height from 0 to 16404 ft');
+    expect(meters()).toBeCloseTo(548.64, 6);
+  }
+  await height.fill('16404');
+  await userEvent.keyboard('{Enter}');
+  await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+  expect(meters()).toBeCloseTo(5000, 0);
+});
+
 it('shows a failed change and the buttons for undo and redo', async () => {
   let onSave = vi.fn();
   let rules = { ruleSet: 'racing', minimumMinutes: 180 } as const;
@@ -112,4 +154,6 @@ it('is in the language of the settings', async () => {
 
   await expect.element(page.getByRole('heading')).toHaveTextContent('Regeln');
   await expect.element(page.getByText('Standardzonen')).toBeVisible();
+  let height = page.getByRole('textbox', { name: 'Mindesthöhe am Ziel' });
+  await expect.element(height).toBeVisible();
 });

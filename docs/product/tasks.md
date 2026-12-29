@@ -258,8 +258,8 @@ After a change in flight, the pilot can bring back the task that was open at the
 no "⋮".
 
 The row shows while the glider is in the air and the open task has other points, [zones](#zones), or
-[rules](#rules) than at the takeoff. This also applies when another task or an empty one is open. A new name does
-not count.
+[rules](#rules) than at the takeoff. This also applies when another task or an empty one is open. A new name and
+another minimum finish height do not count.
 
 A tap on the row opens a [copy](#copy-of-a-task) of this task, for example "Task A (2)". A copy loses nothing: the
 task from before the tap stays in the list with its changes. The row then disappears, because the open task has the
@@ -329,12 +329,17 @@ these parts:
 - **Minimum time** is only for an AAT. It is 3 hours at first. The buttons go to the next multiple of 15
   minutes. The pilot can also type each time from 0:15 to 12:00 hours. One or two typed digits are hours, and
   more digits also have the minutes, so "230" is 2:30. An invalid time shows an error, and Updraft does not
-  save it. The page opens at full height when the pilot taps the field, so that the on-screen keyboard does
-  not cover it.
+  save it.
+- **Minimum finish height** is the altitude above MSL that the contest wants at the finish. It uses the altitude unit
+  of the [settings](settings.md) and is empty at first, which means that there is none. The pilot can type a height
+  from 0 to 5000 m. An invalid height shows an error, and Updraft does not save it. The value changes the
+  [arrival height](#arrival-height) in the task panel. A lower glider still reaches the finish.
+
+The page opens at full height when the pilot taps a text field, so that the on-screen keyboard does not cover it.
 
 A selection applies at once, and the page stays open. A new rule set gives all points its zones, also the points
-with a [zone of their own](#zone-of-a-point). The minimum time stays when the pilot selects Racing and then AAT
-again. In flight, the rule set gives the zones, and an area of an AAT does not
+with a [zone of their own](#zone-of-a-point). The minimum finish height stays. The minimum time stays when the
+pilot selects Racing and then AAT again. In flight, the rule set gives the zones, and an area of an AAT does not
 [advance the next point](#navigation-target). The minimum time has no effect in flight yet. The IGC file does
 not contain the rules.
 
@@ -637,7 +642,7 @@ effect for 600 ms.
 
 The pilot can undo and redo each change of the points: an added, inserted, replaced, moved, or removed
 point, a new order, **Reverse**, **Close task**, and the removal of the finish with **Closed**. The steps also include each
-change of a [zone](#zone-page), of the [rule set](#rules), and of the minimum time. A complete drag is one
+change of a [zone](#zone-page), of the [rule set](#rules), of the minimum time, and of the minimum finish height. A complete drag is one
 step. A canceled drag and a drop at the old place are no steps. A new change removes the steps that the
 pilot can redo. **Fly here** does not change the points, so it has no step. A new [name](#name-of-a-task) has no step
 either.

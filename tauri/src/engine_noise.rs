@@ -1,6 +1,7 @@
 //! Calculates the engine noise level from the sound of the microphone, and passes it to the core.
 //!
-//! The core uses the levels only for the IGC log. The app does not store this sound.
+//! The core uses the levels for the IGC log and for the detection of engine runs. The app does not
+//! store this sound.
 
 use crate::driver::DriverHandle;
 use base64::prelude::*;

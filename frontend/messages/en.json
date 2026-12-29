@@ -893,7 +893,7 @@
   "climb_average_label": "Climb averaging",
   "climb_average_change_failed": "Could not change the climb method.",
   "engine_noise_label": "Measure engine noise",
-  "engine_noise_description": "Writes the engine noise level (ENL) into the IGC file of each flight. Updraft measures it with the microphone and does not save the sound.",
+  "engine_noise_description": "Helps to detect engine runs, and writes the engine noise level (ENL) into the IGC file of each flight. Updraft measures the level with the microphone and does not save the sound.",
   "engine_noise_permission_denied": "Updraft is not allowed to use the microphone. Allow it in the Android settings.",
   "traffic_settings_heading": "Traffic",
   "relative_altitude_distance_label": "Relative altitude up to",

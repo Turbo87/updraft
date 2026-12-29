@@ -221,8 +221,8 @@ pub struct Settings {
     pub debug_recording: bool,
     /// Whether the shell plays the tone of the audio vario. The core doesn't use this value.
     pub audio_vario: bool,
-    /// Whether the shell measures the engine noise for the IGC log with the microphone of the
-    /// phone. The core doesn't use this value.
+    /// Whether the shell measures the engine noise with the microphone of the phone. The core
+    /// doesn't use this value.
     pub microphone_engine_noise: bool,
     pub locale: Option<Locale>,
     pub arrival_reserve: ArrivalReserve,

@@ -86,9 +86,10 @@ samples, because the core confirms an engine run after it published its first sa
 The core also owns the rules and the text of the [IGC log](product/igc-log.md). On desktop, its logger
 uses the GPS sentences and the pressure altitude of the selected sources. On Android, it uses only the
 fixes of the internal GNSS, before the core converts their altitude to MSL, the pressure of the
-internal barometer, and the engine noise level of the microphone. No other part of the core uses the
-last two values. The logger has a second takeoff and landing detection of its own, and it does not read
-the flight recording. It emits the text of the files as effects.
+internal barometer, and the engine noise level of the microphone. No other part of the core uses this
+pressure. The samples of the flight recording contain this noise level only while no external device
+supplies one. The logger has a second takeoff and landing detection of its own, and it does not read the
+flight recording. It emits the text of the files as effects.
 
 The driver of normal mode enables the logger with the `EnableIgcLog` input. All other cores have no
 logger, so the data of a replay cannot reach a file. After a restart, this input also contains the last

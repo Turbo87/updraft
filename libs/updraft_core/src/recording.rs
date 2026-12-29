@@ -28,7 +28,7 @@ pub struct Sample {
     pub relative_vario: Option<Speed>,
     pub estimated_netto: Option<Speed>,
     pub estimated_relative_vario: Option<Speed>,
-    /// The engine noise level from 0 to 999, as the device reported it.
+    /// The engine noise level from 0 to 999, as the external device or the microphone gave it.
     ///
     /// A constant 0 can come from a broken sensor, so it does not show that the engine is off.
     pub engine_noise_level: Option<u16>,

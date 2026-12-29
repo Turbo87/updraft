@@ -1,9 +1,9 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    ChangeTask, ContinueFlight, FlightBoundaryQuestion, NavigationTarget, RestoreRecording,
-    RestoreTasks, RuleSet, Sample, StartNewFlight, StoredSample, Task, TaskCommand, TaskId,
-    TaskPoint, TaskRules, TaskTime, Tasks, Velocity,
+    ChangeTask, ContinueFlight, EngineNoiseSample, FlightBoundaryQuestion, MicrophoneEngineNoise,
+    NavigationTarget, RestoreRecording, RestoreTasks, RuleSet, Sample, StartNewFlight,
+    StoredSample, Task, TaskCommand, TaskId, TaskPoint, TaskRules, TaskTime, Tasks, Velocity,
 };
 use claims::{assert_none, assert_some, assert_some_eq};
 use updraft_geo::LatLon;
@@ -80,6 +80,37 @@ fn sample_has_the_engine_noise_level_of_the_first_device_with_a_current_value() 
 
     assert_some_eq!(recorded_engine_noise(&mut core, 1_000), 100);
     assert_some_eq!(recorded_engine_noise(&mut core, 3_000), 200);
+}
+
+fn microphone(levels: &[u16]) -> MicrophoneEngineNoise {
+    let sample = |level: &u16| EngineNoiseSample {
+        measured_at: Duration::ZERO,
+        level: *level,
+    };
+    MicrophoneEngineNoise(levels.iter().map(sample).collect())
+}
+
+#[test]
+fn sample_has_the_last_engine_noise_level_of_the_microphone_for_less_than_3_seconds() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    core.apply(microphone(&[100, 200]), at(0));
+    core.apply(microphone(&[]), at(1_000));
+
+    assert_some_eq!(recorded_engine_noise(&mut core, 2_999), 200);
+    assert_none!(recorded_engine_noise(&mut core, 3_000));
+}
+
+#[test]
+fn current_engine_noise_level_of_a_device_replaces_the_level_of_the_microphone() {
+    let (mut core, device_id) = core_with_external_device();
+    core.apply(microphone(&[900]), at(0));
+    assert_some_eq!(recorded_engine_noise(&mut core, 0), 900);
+
+    core.apply(Bytes::new(device_id, b"$PCAID,N,,0,\r\n"), at(1_000));
+    core.apply(microphone(&[901]), at(3_000));
+
+    assert_some_eq!(recorded_engine_noise(&mut core, 3_999), 0);
+    assert_some_eq!(recorded_engine_noise(&mut core, 4_000), 901);
 }
 
 #[test]

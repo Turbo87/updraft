@@ -135,7 +135,9 @@ instruments. `LXUP` records are comments of Updraft. Their times are UTC:
 
 On Android, Updraft calculates the engine noise level from the sound of the microphone, four times per
 second. On desktop, `ENL` is always `???`. The level of an external device never goes into the file. The
-file does not show whether the engine runs. A program that reads it decides this from the level.
+file does not show whether the engine runs. A program that reads it decides this from the level. Updraft
+also uses the level of the microphone for its own [detection of engine runs](flight-state.md#detection)
+while no external device supplies one.
 
 The measurement runs while the app runs, also on the ground and also when the active aircraft has no
 engine. The pilot can turn it off in the [settings](settings.md#flights-settings). Updraft does not store

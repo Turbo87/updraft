@@ -337,9 +337,11 @@ See [Traffic](traffic.md) for the reference model and fallback behavior.
 ## Flights settings
 
 Only Android has the Flights page. "Measure engine noise" turns the
-[engine noise level](igc-log.md#engine-noise-level) in the IGC files on or off. It is
-on by default for all pilots, also when the active aircraft has no engine. Off also
-stops the microphone, except for a debug recording with microphone audio.
+[engine noise level](igc-log.md#engine-noise-level) of the microphone on or off. The
+IGC files contain this level, and the [detection of engine runs](flight-state.md#detection)
+uses it while no external device supplies one. The measurement is on by default for all
+pilots, also when the active aircraft has no engine. Off also stops the microphone,
+except for a debug recording with microphone audio.
 
 At the app start, Updraft asks for access to the microphone if the measurement is
 on and the access is missing. It also asks when the pilot turns the measurement on.

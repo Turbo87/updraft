@@ -176,12 +176,14 @@ samples. A restart therefore gives the same state. See
   into strong lift without a turn, the release comes late.
 - A winch launch can show as an aerotow, and its release is then late. This happens with about 10 s
   between fixes, and when the GPS altitude is missing or lags behind the climb.
-- The engine noise level does not show jets, and it often does not show electric engines. Their engine
-  runs stay undetected. After a confirmed engine run, an engine at less power can show as stopped.
+- The engine noise level often does not show jets and electric engines. Their engine runs then stay
+  undetected. After a confirmed engine run, an engine at less power can show as stopped.
 - A self-launch without a noise level or with a quiet engine shows as an aerotow, and its release is
   often too early. The same can happen when an electric engine becomes quiet at less power.
-- Open vents in level flight or in a climb can show as an engine run. An aerotow with open vents at the
-  takeoff can show as a self-launch, and its release is then too early or too late.
+- Open vents in level flight or in a climb can show as an engine run. When the noise level comes from the
+  microphone, the engine of a tow plane can also show as one.
+- An aerotow with such a noise at the takeoff can show as a self-launch, and its release is then too early
+  or too late.
 - After a fast glide with open vents, an engine run shows late, because the sink since the start of the
   noise still counts.
 - Old Cambridge recorders give a level of at most about 195. Their engine runs stay undetected.

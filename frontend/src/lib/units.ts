@@ -27,6 +27,12 @@ export function formatAltitude(meters: number, unit: AltitudeUnit): string {
   return `${Math.round(convertAltitude(meters, unit))}`.replace('-', '−');
 }
 
+/** Formats an arrival margin in meters as a whole number with a sign, like the map label. */
+export function formatArrivalHeight(marginMeters: number, unit: AltitudeUnit): string {
+  let height = Math.round(convertAltitude(marginMeters, unit));
+  return height >= 0 ? `+${height}` : `−${Math.abs(height)}`;
+}
+
 export function convertDistance(meters: number, unit: DistanceUnit): number {
   switch (unit) {
     case 'km':

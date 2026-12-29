@@ -1,4 +1,3 @@
-import type { Locator } from '@playwright/test';
 import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus';
 import type { Topic } from '#lib/protocol/generated/Topic';
 
@@ -6,6 +5,7 @@ import { expect } from '@playwright/test';
 
 import { TASK_ID } from '../../frontend/src/lib/task/task.fixture';
 import { test } from './app';
+import { box, expectApart } from './layout';
 
 const REPLAY: ReplayStatus = {
   fileName: 'Flight.igc',
@@ -19,20 +19,6 @@ const REPLAY: ReplayStatus = {
 function startAt(second: number): Topic {
   let unixMilliseconds = new Date(2026, 6, 4, 13, 4, second).getTime();
   return { topic: 'detectedStart', value: { unixMilliseconds } };
-}
-
-async function box(locator: Locator) {
-  let { x, y, width, height } = (await locator.boundingBox())!;
-  return { left: x, top: y, right: x + width, bottom: y + height };
-}
-
-/** Expects that two visible elements do not cover each other. */
-async function expectApart(first: Locator, second: Locator) {
-  await expect(async () => {
-    let [a, b] = [await box(first), await box(second)];
-    let isApart = a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
-    expect(isApart, JSON.stringify([a, b])).toBe(true);
-  }).toPass();
 }
 
 test('accepts and ignores a start on the map', async ({ page, app }) => {

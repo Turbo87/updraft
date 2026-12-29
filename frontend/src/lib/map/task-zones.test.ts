@@ -9,6 +9,8 @@ import { legBetween } from '#lib/task/legs.js';
 import { DAEC_KEYHOLE, RACING_ZONES, zoneFixture } from '#lib/task/zones.fixture.js';
 import { zoneAxis, zoneFeatures } from './task-zones';
 
+const NO_MARKS = { selectedId: null, nextId: null };
+
 function task(...places: Position[]): TaskPoint[] {
   return places.map(([longitudeDegrees, latitudeDegrees], id) => {
     let target = { name: `Point ${id}`, latitudeDegrees, longitudeDegrees, elevationMeters: 0 };
@@ -99,7 +101,7 @@ describe('zoneAxis()', () => {
 
 describe('zoneFeatures()', () => {
   function geometries(...places: Position[]) {
-    let { features } = zoneFeatures(task(...places), RACING_ZONES, null);
+    let { features } = zoneFeatures(task(...places), RACING_ZONES, NO_MARKS);
     return features.map(({ geometry }) => geometry);
   }
 
@@ -159,7 +161,7 @@ describe('zoneFeatures()', () => {
   function rings(center: Position, values: Partial<Zone>) {
     let points = task([7, 50], center, [7, 51]);
     points[1].zone = zoneFixture(values);
-    let { features } = zoneFeatures(points, RACING_ZONES, null);
+    let { features } = zoneFeatures(points, RACING_ZONES, NO_MARKS);
     let { geometry } = features[1];
     if (geometry.type !== 'Polygon') throw new Error('The zone is not a polygon');
     return geometry.coordinates;
@@ -209,7 +211,7 @@ describe('zoneFeatures()', () => {
       let points = task([7, 50], center, [7, 51]);
       let sector = { r1Meters: null, a1Degrees: 6, style: 'fixed', a12Degrees: 270 } as const;
       points[1].zone = zoneFixture({ ...sector, ...values });
-      let { features } = zoneFeatures(points, RACING_ZONES, null);
+      let { features } = zoneFeatures(points, RACING_ZONES, NO_MARKS);
       return features.slice(1, -1);
     }
     let keyhole = { r2Meters: 500, a2Degrees: 180 };
@@ -220,6 +222,7 @@ describe('zoneFeatures()', () => {
       for (let [index, { geometry, properties }] of bands.entries()) {
         expect(properties).toEqual({
           selected: false,
+          next: false,
           outlined: false,
           opacity: expect.closeTo(1 - index / 24),
         });
@@ -262,11 +265,28 @@ describe('zoneFeatures()', () => {
     it('has a normal outline without a direction', () => {
       let points = task([7, 50]);
       points[0].zone = zoneFixture({ ...keyhole, r1Meters: null, a1Degrees: 45 });
-      let [{ geometry, properties }, ...others] = zoneFeatures(points, RACING_ZONES, 0).features;
+      let marks = { selectedId: 0, nextId: null };
+      let [{ geometry, properties }, ...others] = zoneFeatures(
+        points,
+        RACING_ZONES,
+        marks,
+      ).features;
       expect(others).toEqual([]);
-      expect(properties).toEqual({ selected: true, outlined: true, opacity: 1 });
+      expect(properties).toEqual({ selected: true, next: false, outlined: true, opacity: 1 });
       expect(cornersAt(500, [7, 50], geometry)).toEqual(arc(0, 360));
     });
+  });
+
+  it('marks the zone of the next point', () => {
+    let points = task([7, 50], [8, 50], [8, 51]);
+    points[1].zone = zoneFixture({ r1Meters: null, a1Degrees: 45, r2Meters: 500, a2Degrees: 180 });
+    let { features } = zoneFeatures(points, RACING_ZONES, { selectedId: null, nextId: 1 });
+    // The sector without an outer limit has many parts.
+    expect(features.map(({ properties }) => properties.next)).toEqual([
+      false,
+      ...Array.from({ length: features.length - 2 }, () => true),
+      false,
+    ]);
   });
 
   it('draws no line and no sector without a direction', () => {
@@ -278,7 +298,7 @@ describe('zoneFeatures()', () => {
     expect(cornersAt(5_000, place, finish)).toEqual(arc(0, 360));
 
     let start = zoneFixture({ r1Meters: 5_000, r2Meters: 2_000 });
-    let { features } = zoneFeatures(task(place), { ...RACING_ZONES, start }, null);
+    let { features } = zoneFeatures(task(place), { ...RACING_ZONES, start }, NO_MARKS);
     expect(features[0].geometry.coordinates).toHaveLength(2);
   });
 });

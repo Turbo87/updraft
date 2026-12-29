@@ -17,6 +17,7 @@ import { LoadStore } from '#lib/stores/load.svelte.js';
 import { NavigationStore } from '#lib/stores/navigation.svelte.js';
 import { PilotsStore } from '#lib/stores/pilots.svelte.js';
 import { QnhStore } from '#lib/stores/qnh.svelte.js';
+import { ReachedPointStore } from '#lib/stores/reached-point.svelte.js';
 import { ReplayStore } from '#lib/stores/replay.svelte.js';
 import { SettingsStore } from '#lib/stores/settings.svelte.js';
 import { TaskEditor } from '#lib/stores/task-editor.svelte.js';
@@ -46,6 +47,7 @@ export class AppState {
   readonly navigation = new NavigationStore();
   readonly pilots = new PilotsStore();
   readonly qnh = new QnhStore();
+  readonly reachedPoint = new ReachedPointStore();
   readonly settings = new SettingsStore();
   readonly terrain = new TerrainStore();
   readonly traffic = new TrafficStore();
@@ -147,6 +149,7 @@ export class AppState {
     if (update !== 'topic') {
       this.trail.clear();
       this.traffic.clearHistory();
+      this.reachedPoint.clear();
     }
     if (newMode) {
       if (this.modeNumber > 0) this.mapState.startFollow();
@@ -177,6 +180,7 @@ export class AppState {
     this.trafficRecords.apply(topic);
     this.trail.apply(topic);
     this.navigation.apply(topic);
+    this.reachedPoint.apply(topic);
     // This reads the navigation store, so it needs the topic first.
     this.taskEditor.apply(topic);
     this.flightBoundaryQuestion.apply(topic);

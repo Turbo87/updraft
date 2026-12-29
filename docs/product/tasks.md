@@ -95,6 +95,10 @@ outlines use the WGS84 ellipsoid. While the [details](#points) of a point are op
 line, and a cylinder and a keyhole have a stronger fill. In a closed task, this tells the start line and the
 finish cylinder apart.
 
+Outside of the task editor, the zone of the [next point](#navigation-target) has the thicker line, but the light
+fill. The map thus stays readable in a large zone. This also applies while the pilot flies to another target.
+Without a next point, for example after the finish, no zone has a thicker line.
+
 A sector without an outer limit, such as the Open Keyhole, fades out over 10 km beyond its cylinder. It has
 no outer line, because the zone does not end there. On a map that shows a task of several hundred
 kilometers, the circles of the points cover the sectors until the pilot zooms in.
@@ -797,6 +801,9 @@ Each point counts with its [zone](#zones):
   already in the zone, both count at the same moment.
 - **Finish:** the glider crosses a finish line in the direction of the last leg. Each
   other finish zone counts in the same way as a turnpoint.
+
+A [message on the map](flight-view.md#reached-point) shows each turnpoint and the finish that the glider reaches in
+flight.
 
 When the glider reaches a point, the later points are no longer reached. A point that the pilot skips with
 a selection stays unreached, and the points after it count. A glider that misses a zone by a small distance

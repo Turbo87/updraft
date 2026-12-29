@@ -311,6 +311,9 @@ the last crossing of the start line or exit from the start zone while the start 
 **Accepted start**:
 a detected start from which the task begins. The pilot accepts it with a tap or with the selection of another point.
 
+**Reached point**:
+a task point that counts in the task progress and thus has a time. A message on the map shows each turnpoint and the finish that the glider reaches in flight.
+
 **Skipped point**:
 a task point without a time that comes before the next point or before a reached one. The next point itself is not skipped. The list of the points shows "Not reached" for it, or "No start" for the start.
 

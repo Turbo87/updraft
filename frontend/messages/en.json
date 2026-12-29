@@ -1018,6 +1018,8 @@
   "task_start_detected": "Start detected",
   "task_start_ignore": "Ignore",
   "task_start_accept": "Accept",
+  "task_point_reached": "{point} reached",
+  "task_finish_reached": "Finish {time}",
   "task_failed": "The task change failed or was not saved.",
   "task_search": "Find a waypoint",
   "task_add_by_name": "Add by name",

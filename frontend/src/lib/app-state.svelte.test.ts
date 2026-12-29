@@ -4,6 +4,7 @@ import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { localTime, publishedTaskFixture } from '#lib/task/task.fixture.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import { AppState } from './app-state.svelte';
 import { FakeClient } from './client/fake';
@@ -173,6 +174,32 @@ it('replaces only the trails after a seek', async () => {
   expect(state.mapState.followMode).toBe(false);
   expect(showFlightView).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(trailLines(state)).toBe(1));
+});
+
+it('shows a reached point only when it counts without a seek and without a new mode', () => {
+  let target = { type: 'mapPosition', latitudeDegrees: 51, longitudeDegrees: 7 } as const;
+  /** Returns a task whose first `count` points are reached. */
+  function reached(count: number): Topic {
+    let times = [0, 1, 2, 3].map((id) => (id < count ? localTime(id) : null));
+    let points = times.map((_, id) => ({ id, target }));
+    return {
+      topic: 'task',
+      value: publishedTaskFixture({ points, progress: { reached: times } }),
+    };
+  }
+  let { client, state, connect } = setup();
+  client.emit(reached(1));
+  connect();
+  client.emit(reached(2));
+  expect(state.reachedPoint.current).toMatchObject({ index: 1 });
+
+  client.emitSeek([reached(3)]);
+  expect(state.reachedPoint.current).toBeNull();
+  client.emit(reached(4));
+  expect(state.reachedPoint.current).toMatchObject({ index: 3 });
+
+  client.emitMode([REPLAY_MODE, reached(2)]);
+  expect(state.reachedPoint.current).toBeNull();
 });
 
 it('separates the targets of the new time from the earlier targets after a seek', () => {

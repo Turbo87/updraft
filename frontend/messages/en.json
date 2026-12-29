@@ -1049,6 +1049,7 @@
   "task_distance": "Task distance",
   "task_remaining": "Remaining",
   "task_speed": "Task speed",
+  "task_last_hour": "Last 60 min",
   "task_since_start": "Since start",
   "task_duration": "Duration",
   "task_points_not_reached": "Not reached: {points}",

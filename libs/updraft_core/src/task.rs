@@ -15,6 +15,7 @@ use progress::{Course, DetectedStart, PositionReport, Progress};
 pub use rules::{MinimumMinutes, RuleSet, TaskRules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::time::Duration;
 use updraft_units::{Length, Speed};
 pub use values::{RemainingDistance, TaskTiming, TaskValues};
 pub use zone::{RuleSetZones, Zone, ZoneStyle};
@@ -24,6 +25,9 @@ pub use zone::{RuleSetZones, Zone, ZoneStyle};
 /// Later, such a speed can be real, for example in high wave with a tailwind, because V<sub>NE</sub> is an
 /// indicated speed.
 const SPEED_LIMIT_SECONDS: u32 = 5 * 60;
+
+/// The period of [`TaskTiming::last_hour_speed_meters_per_second`].
+const HOUR: Duration = Duration::from_secs(60 * 60);
 
 /// The permanent ID of a [`Task`]. The shell creates it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -258,6 +262,12 @@ pub struct TaskTime {
     pub unix_milliseconds: i64,
 }
 
+impl TaskTime {
+    fn utc(self) -> UtcInstant {
+        UtcInstant::from_unix_milliseconds(self.unix_milliseconds)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -418,7 +428,8 @@ impl TaskState {
         }
 
         let stale = position_stale?;
-        let unix_milliseconds = self.last_fix?.unix_milliseconds();
+        let now = self.last_fix?;
+        let unix_milliseconds = now.unix_milliseconds();
         let covered = remaining.and_then(|it| self.progress.covered_distance(it));
         let mut timing = TaskTiming::new(start, TaskTime { unix_milliseconds }, covered, stale);
         if timing.elapsed_seconds < SPEED_LIMIT_SECONDS
@@ -427,7 +438,25 @@ impl TaskState {
         {
             timing.speed_meters_per_second = None;
         }
+        let last_hour = remaining.and_then(|it| self.last_hour_speed(start, now, it));
+        timing.last_hour_speed_meters_per_second = last_hour.map(Speed::as_meters_per_second);
         Some(timing)
+    }
+
+    /// Returns [`TaskTiming::last_hour_speed_meters_per_second`].
+    fn last_hour_speed(
+        &self,
+        start: TaskTime,
+        now: UtcInstant,
+        remaining: Length,
+    ) -> Option<Speed> {
+        let since = now.saturating_sub(HOUR);
+        if since < start.utc() {
+            return None;
+        }
+        let progress = &self.progress;
+        let covered = progress.covered_since(since, &self.course, &self.fixes, remaining)?;
+        Some(covered / HOUR)
     }
 
     /// Returns the elevation that a point of the route has at the same place.

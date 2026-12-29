@@ -2556,11 +2556,15 @@ fn an_aat_has_the_time_since_the_start_but_no_speed() {
     let on_task = TaskTiming {
         elapsed_seconds: 1500,
         speed_meters_per_second: None,
+        last_hour_speed_meters_per_second: None,
         stale: false,
     };
     assert_eq!(timing(&core), on_task);
     change(&mut core, TaskCommand::Select { id: 2 });
-    fly(&mut core, 4, &[(0.95, 1.), (0.96, 1.)]);
+    fly(&mut core, 4, &[(0.2, 1.), (0.4, 1.), (0.6, 1.)]);
+    assert_eq!(timing(&core).elapsed_seconds, 4500);
+    assert_none!(timing(&core).last_hour_speed_meters_per_second);
+    fly(&mut core, 7, &[(0.95, 1.), (0.96, 1.)]);
     let finish = assert_some!(finish_time(&mut core));
     let finished = TaskTiming {
         elapsed_seconds: (finish / 1000 - 1500) as u32,
@@ -2586,6 +2590,267 @@ fn the_task_values_arrive_before_the_finish() {
             _ => None,
         });
     assert_eq!(topics.collect::<Vec<_>>(), ["task values", "task"]);
+}
+
+/// Flies through the given latitudes and longitudes with one fix every 10 minutes. The place 60 minutes ago
+/// is thus that of the sixth fix before the last one.
+fn fly_each_ten_minutes(core: &mut Core, index: u64, track: &[(f64, f64)]) {
+    for (index, &(latitude, longitude)) in (index..).zip(track) {
+        position_fix(core, latitude, longitude, 600_000 * index);
+    }
+}
+
+/// Returns the length of the way through these latitudes and longitudes in meters.
+fn way_through(places: &[(f64, f64)]) -> f64 {
+    let places = places
+        .iter()
+        .map(|&(lat, lon)| LatLon::from_degrees(lat, lon));
+    let places: Vec<_> = places.collect();
+    let legs = places.windows(2).map(|leg| leg[0].distance(leg[1]));
+    legs.map(|leg| leg.as_meters()).sum()
+}
+
+/// Expects that the way to the finish became shorter by this number of meters in the last 60 minutes.
+#[track_caller]
+fn assert_last_hour(core: &Core, meters: f64) {
+    let speed = assert_some!(timing(core).last_hour_speed_meters_per_second);
+    assert_abs_diff_eq!(speed, meters / 3600., epsilon = 1e-3);
+}
+
+#[test]
+fn the_speed_of_the_last_hour_counts_the_covered_distance() {
+    let mut core = route_through(&RIGHT_ANGLE);
+    fly_each_ten_minutes(&mut core, 0, &[(0., 0.), (0., 0.2)]);
+    accept(&mut core);
+    let track = [(0., 0.4), (0., 0.6), (0., 0.8), (0., 1.), (0.2, 1.)];
+    fly_each_ten_minutes(&mut core, 2, &track);
+    let start = assert_some!(times(&mut core)[0]);
+    let hour_after_start = u64::try_from(start).unwrap() + 3_600_000;
+    position_fix(&mut core, 0.21, 1., hour_after_start - 1);
+    assert_none!(timing(&core).last_hour_speed_meters_per_second);
+    position_fix(&mut core, 0.21, 1., hour_after_start);
+    let center = LatLon::from_degrees(0., 0.);
+    let edge = center.destination(Angle::from_degrees(90.), Length::from_meters(500.));
+    let edge = (0., edge.longitude().as_degrees());
+    assert_last_hour(&core, way_through(&[edge, (0., 1.), (0.21, 1.)]));
+
+    fly_each_ten_minutes(&mut core, 7, &[(0.4, 1.)]);
+    assert_last_hour(&core, way_through(&[(0., 0.2), (0., 1.), (0.4, 1.)]));
+    // The glider was between two fixes 60 minutes ago.
+    position_fix(&mut core, 0.5, 1., 4_500_000);
+    assert_last_hour(&core, way_through(&[(0., 0.3), (0., 1.), (0.5, 1.)]));
+
+    let before = timing(&core).last_hour_speed_meters_per_second;
+    core.apply(Tick, Timestamp::from_millis(4_600_000));
+    assert!(timing(&core).stale);
+    assert_eq!(timing(&core).last_hour_speed_meters_per_second, before);
+
+    // The glider reached the turnpoint more than 60 minutes ago.
+    fly_each_ten_minutes(
+        &mut core,
+        8,
+        &[(0.5, 1.), (0.6, 1.), (0.7, 1.), (0.8, 1.), (0.9, 1.)],
+    );
+    assert_last_hour(&core, way_through(&[(0.2, 1.), (0.9, 1.)]));
+
+    fly_each_ten_minutes(&mut core, 13, &[(1., 1.)]);
+    assert_some!(finish_time(&mut core));
+    assert_none!(timing(&core).last_hour_speed_meters_per_second);
+}
+
+#[test]
+fn the_speed_of_the_last_hour_measures_to_the_edge_of_the_finish() {
+    let mut core = zone_route(RuleSet::Racing, &[(0., 0.), (0., 1.)]);
+    fly_each_ten_minutes(&mut core, 0, &[(0., -0.1), (0., 0.1)]);
+    accept(&mut core);
+    let longitudes = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7];
+    fly_each_ten_minutes(&mut core, 2, &longitudes.map(|longitude| (0., longitude)));
+    assert_last_hour(&core, way_through(&[(0., 0.1), (0., 0.7)]));
+}
+
+/// Expects that `closest` replaces the turnpoints of the task in the last hour of the `flight`. The pilot skips all
+/// turnpoints. The speed must not depend on the time of this selection.
+#[track_caller]
+fn assert_closest(task: &[(f64, f64)], flight: &[(f64, f64); 8], closest: &[(f64, f64)]) {
+    let finish = task[task.len() - 1];
+    let way = [&[flight[1]], closest, &[finish]].concat();
+    let covered = way_through(&way) - way_through(&[flight[7], finish]);
+    for tap in 2..=8 {
+        let mut core = route_through(task);
+        fly_each_ten_minutes(&mut core, 0, &flight[..2]);
+        accept(&mut core);
+        fly_each_ten_minutes(&mut core, 2, &flight[2..tap]);
+        let id = task.len() as u32 - 1;
+        change(&mut core, TaskCommand::Select { id });
+        fly_each_ten_minutes(&mut core, tap as u64, &flight[tap..]);
+        assert_last_hour(&core, covered);
+
+        // An edit derives the progress again. A point behind the finish does not count.
+        add(&mut core, waypoint_at(1., 0.));
+        assert_last_hour(&core, covered);
+    }
+}
+
+#[test]
+fn a_skipped_point_counts_with_the_closest_place_in_the_last_hour() {
+    let task = [(0., 0.), (0., 1.), (0.4, 0.)];
+    let [a, b, c, d] = [(0., 0.), (0., 0.2), (0., 0.4), (0., 0.6)];
+    let turns_back = [
+        a,
+        b,
+        c,
+        d,
+        (0.1, 0.45),
+        (0.2, 0.3),
+        (0.3, 0.15),
+        (0.35, 0.075),
+    ];
+    assert_closest(&task, &turns_back, &[d]);
+    let misses = [a, b, c, d, (0., 0.8), (0.01, 1.), (0.1, 0.8), (0.2, 0.6)];
+    assert_closest(&task, &misses, &[(0.01, 1.)]);
+}
+
+#[test]
+fn several_skipped_points_count_in_their_order_in_the_last_hour() {
+    let task = [(0., 0.), (0., 0.6), (0., 1.2), (0., 0.)];
+    // The glider comes closer to the first turnpoint on the way back from the second one.
+    let [first, second] = [(0.015, 0.6), (0.006, 1.2)];
+    let back = [(0., 0.9), (0.01, 0.6), (0., 0.4)];
+    let flight = [
+        (0., 0.),
+        (0., 0.3),
+        first,
+        (0., 0.9),
+        second,
+        back[0],
+        back[1],
+        back[2],
+    ];
+    assert_closest(&task, &flight, &[first, second]);
+
+    // The glider is closest to the second turnpoint before it comes to the first one.
+    let task = [(0., 0.), (0., 0.6), (0.1, -0.05), (0.6, 0.3)];
+    let back = [(0., 0.45), (0.1, 0.4), (0.2, 0.35), (0.3, 0.3), (0.4, 0.3)];
+    let flight = [
+        (0., 0.),
+        (0., 0.3),
+        first,
+        back[0],
+        back[1],
+        back[2],
+        back[3],
+        back[4],
+    ];
+    assert_closest(&task, &flight, &[first, back[3]]);
+}
+
+#[test]
+fn a_skipped_point_counts_before_a_reached_one_in_the_last_hour() {
+    let [start, missed, turnpoint] = [(0., 0.), (0.1, 0.6), (0., 1.2)];
+    let mut core = route_through(&[start, (0., 0.6), turnpoint, start]);
+    fly_each_ten_minutes(&mut core, 0, &[start, (0., 0.2), missed]);
+    accept(&mut core);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    let track = [(0., 0.9), turnpoint, (0., 0.9), (0., 0.7), (0., 0.4)];
+    fly_each_ten_minutes(&mut core, 3, &track);
+    assert_some_eq!(task(&mut core).target, 3);
+    let way = way_through(&[(0., 0.2), missed, turnpoint, start]);
+    assert_last_hour(&core, way - way_through(&[(0., 0.4), start]));
+}
+
+#[test]
+fn a_skipped_point_counts_only_after_the_last_start_in_the_last_hour() {
+    let finish = (0., 1.);
+    let mut core = route_through(&[(0., 0.), (0.3, 0.1), finish]);
+    fly_each_ten_minutes(&mut core, 0, &[(0., 0.), (0., 0.1)]);
+    accept(&mut core);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    // The glider is closest to the turnpoint before it starts again.
+    fly_each_ten_minutes(&mut core, 2, &[(0.2, 0.1), (0., 0.), (0., 0.1)]);
+    let track = [
+        (0.1, 0.1),
+        (0.2, 0.2),
+        (0.1, 0.4),
+        (0., 0.5),
+        (0., 0.6),
+        (0., 0.7),
+    ];
+    fly_each_ten_minutes(&mut core, 5, &track);
+    let way = way_through(&[(0., 0.1), (0.2, 0.2), finish]);
+    let covered = way - way_through(&[(0., 0.7), finish]);
+    assert_last_hour(&core, covered);
+    for id in [1, 2] {
+        change(&mut core, TaskCommand::Select { id });
+    }
+    assert_last_hour(&core, covered);
+}
+
+#[test]
+fn a_reached_point_before_a_late_start_counts_as_skipped_in_the_last_hour() {
+    let finish = (0., 1.);
+    let mut core = route_through(&[(0., 0.3), (0., 0.1), finish]);
+    fly_each_ten_minutes(&mut core, 0, &[(0., 0.)]);
+    change(&mut core, TaskCommand::Select { id: 1 });
+    fly_each_ten_minutes(&mut core, 1, &[(0., 0.1), (0., 0.3)]);
+    assert_some_eq!(task(&mut core).target, 2);
+    // The first start removes the turnpoint from the reached points.
+    let track = [
+        (0., 0.2),
+        (0., 0.15),
+        (0.1, 0.3),
+        (0.1, 0.4),
+        (0., 0.5),
+        (0., 0.6),
+        (0., 0.7),
+    ];
+    fly_each_ten_minutes(&mut core, 3, &track);
+    assert_eq!(reached_count(&mut core), 1);
+    let way = way_through(&[(0., 0.2), (0., 0.15), finish]);
+    assert_last_hour(&core, way - way_through(&[(0., 0.7), finish]));
+}
+
+#[test]
+fn a_corrected_selection_does_not_change_the_speed_of_the_last_hour() {
+    let places = [(0., 0.), (0., 0.6), (0., 1.2), (0., 0.)];
+    // The glider misses the first turnpoint, and comes closer to it on the way back.
+    let outbound = [(0., 0.), (0., 0.2), (0., 0.4), (0.05, 0.6), (0., 0.9)];
+    let back = [(0., 1.2), (0., 0.9), (0.02, 0.6), (0., 0.5), (0., 0.4)];
+    let speeds = |taps: &[u32]| {
+        let mut core = route_through(&places);
+        fly_each_ten_minutes(&mut core, 0, &outbound);
+        accept(&mut core);
+        change(&mut core, TaskCommand::Select { id: 2 });
+        fly_each_ten_minutes(&mut core, 5, &back[..3]);
+        for &id in taps {
+            change(&mut core, TaskCommand::Select { id });
+        }
+        let track = back[3..].iter().chain([&(0., 0.3); 6]);
+        let speeds = (8..).zip(track).map(|(index, place)| {
+            fly_each_ten_minutes(&mut core, index, &[*place]);
+            assert_some!(timing(&core).last_hour_speed_meters_per_second)
+        });
+        speeds.collect::<Vec<_>>()
+    };
+    let expected = speeds(&[]);
+    assert_eq!(expected.len(), 8);
+    assert_eq!(speeds(&[2, 3]), expected);
+    assert_eq!(speeds(&[2, 1, 2, 3]), expected);
+}
+
+#[test]
+fn a_way_back_to_an_earlier_point_gives_a_negative_speed_of_the_last_hour() {
+    let mut core = route_through(&RIGHT_ANGLE);
+    let track = [(0., 0.), (0., 0.2), (0., 0.4), (0., 0.7), (0., 0.8)];
+    fly_each_ten_minutes(&mut core, 0, &track);
+    accept(&mut core);
+    let track = [(0., 1.), (0.2, 1.), (0.4, 1.), (0.6, 1.)];
+    fly_each_ten_minutes(&mut core, 5, &track);
+    assert_eq!(reached_count(&mut core), 2);
+    // The pilot wants to reach the turnpoint again, which is farther away than 60 minutes ago.
+    change(&mut core, TaskCommand::Select { id: 1 });
+    fly_each_ten_minutes(&mut core, 9, &[(0.6, 1.)]);
+    let [before, now] = [(0., 0.7), (0.6, 1.)].map(|place| way_through(&[place, (0., 1.)]));
+    assert_last_hour(&core, before - now);
 }
 
 #[test]

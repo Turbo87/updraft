@@ -41,7 +41,8 @@ pub struct RemainingDistance {
     pub stale: bool,
 }
 
-/// The time since the start and the speed. After the finish, both are those of the complete task.
+/// The time since the start and the speeds. After the finish, the time and the task speed are those of the complete
+/// task.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -62,6 +63,15 @@ pub struct TaskTiming {
     /// active aircraft. A DMSt task gives such speeds, because the way from the center of the start to the edge
     /// of its zone counts as covered at the moment of the start.
     pub speed_meters_per_second: Option<f64>,
+    /// The speed of the last 60 minutes: the part of the way to the finish that the glider covered in this time,
+    /// divided by 60 minutes. It is negative when the glider is farther from the finish than before.
+    ///
+    /// A reached point counts with its center. A skipped point counts with the place at which the glider was closest
+    /// to it, in the order of the points. The legs to and from its center thus do not count, unlike in
+    /// [`Self::speed_meters_per_second`].
+    ///
+    /// `None` in the first 60 minutes, after the finish, and for an AAT.
+    pub last_hour_speed_meters_per_second: Option<f64>,
     /// Whether the position of the glider is stale. Always `false` after the finish.
     pub stale: bool,
 }
@@ -81,6 +91,7 @@ impl TaskTiming {
         Self {
             elapsed_seconds: u32::try_from(full_seconds).unwrap_or_default(),
             speed_meters_per_second: covered.map(|covered| covered.as_meters() / seconds),
+            last_hour_speed_meters_per_second: None,
             stale,
         }
     }

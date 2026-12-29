@@ -99,13 +99,11 @@ point.
     if (next === 0) return [timeValue(m.task_last_start(), lastStart), ...total];
 
     let stale = timing?.stale;
-    let speed = hasDistances
-      ? [{ ...speedValue(timing?.speedMetersPerSecond ?? null), stale }]
-      : [];
+    let speed = speedValue(m.task_speed(), timing?.speedMetersPerSecond ?? null);
     if (showsResult) {
       let duration = timing ? elapsedTimeText(timing.elapsedSeconds) : '–';
       return [
-        ...speed,
+        ...(hasDistances ? [speed] : []),
         { name: m.task_duration(), text: duration },
         timeValue(m.task_start(), lastStart, m.task_no_start()),
         timeValue(m.task_finish(), finish),
@@ -116,9 +114,9 @@ point.
     let missing = lastStart ? '–' : m.task_no_start();
     let sinceStart = timing ? elapsedTimeText(timing.elapsedSeconds, 'short') : missing;
     let remaining = distanceValue(m.task_remaining(), remainingDistance?.meters ?? null);
+    let lastHour = speedValue(m.task_last_hour(), timing?.lastHourSpeedMetersPerSecond ?? null);
     return [
-      ...(hasDistances ? [{ ...remaining, stale: remainingDistance?.stale }] : []),
-      ...speed,
+      ...(hasDistances ? [{ ...remaining, stale: remainingDistance?.stale }, speed, lastHour] : []),
       { name: m.task_since_start(), text: sinceStart, stale },
     ];
   }
@@ -128,10 +126,10 @@ point.
     return { name, text: formatDistance(meters, distanceUnit), unit: distanceUnit };
   }
 
-  function speedValue(metersPerSecond: number | null): NamedValue {
-    let name = m.task_speed();
-    if (metersPerSecond === null) return { name, text: '–' };
-    return { name, text: taskSpeedText(metersPerSecond, speedUnit), unit: speedUnit };
+  function speedValue(name: string, metersPerSecond: number | null): NamedValue {
+    let stale = values.timing?.stale;
+    if (metersPerSecond === null) return { name, text: '–', stale };
+    return { name, text: taskSpeedText(metersPerSecond, speedUnit), unit: speedUnit, stale };
   }
 
   /** Shows `AM` and `PM` as a unit, so that a time needs less space. */

@@ -2,7 +2,12 @@
   import type { ComponentProps } from 'svelte';
   import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 
-  import { localTime, publishedTaskFixture, taskValuesFixture } from '#lib/task/task.fixture.js';
+  import {
+    localTime,
+    publishedTaskFixture,
+    taskTimingFixture,
+    taskValuesFixture,
+  } from '#lib/task/task.fixture.js';
   import preview from '../../../../.storybook/preview';
   import TaskPanel from './TaskPanel.svelte';
 
@@ -18,11 +23,16 @@
     },
   }));
   const start = localTime(13, 4, 27);
+  const timing = taskTimingFixture({
+    elapsedSeconds: 5_279,
+    speedMetersPerSecond: 27.5,
+    lastHourSpeedMetersPerSecond: 28.9,
+  });
   const values = taskValuesFixture({
     distanceMeters: 381_400,
     remainingDistance: { meters: 236_200, stale: false },
     lastStart: start,
-    timing: { elapsedSeconds: 5_279, speedMetersPerSecond: 27.5, stale: false },
+    timing,
   });
   const onTask = publishedTaskFixture({
     points,
@@ -69,7 +79,7 @@
     values: {
       ...values,
       remainingDistance: { meters: 236_200, stale: true },
-      timing: { elapsedSeconds: 5_279, speedMetersPerSecond: 27.5, stale: true },
+      timing: { ...timing, stale: true },
     },
   }}
 />
@@ -84,7 +94,7 @@
     values: {
       ...values,
       remainingDistance: null,
-      timing: { elapsedSeconds: 14_016, speedMetersPerSecond: 27.2, stale: false },
+      timing: taskTimingFixture({ elapsedSeconds: 14_016, speedMetersPerSecond: 27.2 }),
     },
   }}
 />
@@ -93,7 +103,7 @@
   args={{
     values: taskValuesFixture({
       lastStart: start,
-      timing: { elapsedSeconds: 5_279, speedMetersPerSecond: null, stale: false },
+      timing: taskTimingFixture({ elapsedSeconds: 5_279 }),
     }),
   }}
 />

@@ -1,5 +1,6 @@
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 import type { TaskTime } from '#lib/protocol/generated/TaskTime.js';
+import type { TaskTiming } from '#lib/protocol/generated/TaskTiming.js';
 import type { TaskValues } from '#lib/protocol/generated/TaskValues.js';
 
 import { RACING_RULES, RACING_ZONES } from './zones.fixture.js';
@@ -29,6 +30,17 @@ export function taskValuesFixture(values: Partial<TaskValues> = {}): TaskValues 
     remainingDistance: null,
     lastStart: null,
     timing: null,
+    ...values,
+  };
+}
+
+/** Returns the time since the start and the speeds of a task. A speed is `null` when `values` does not have it. */
+export function taskTimingFixture(values: Partial<TaskTiming> = {}): TaskTiming {
+  return {
+    elapsedSeconds: 0,
+    speedMetersPerSecond: null,
+    lastHourSpeedMetersPerSecond: null,
+    stale: false,
     ...values,
   };
 }

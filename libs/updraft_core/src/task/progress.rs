@@ -10,7 +10,7 @@ use updraft_units::Length;
 type Fixes = [AcceptedFix<PositionReport>];
 
 /// The position and the UTC of a recorded fix.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PositionReport {
     pub position: LatLon,
     pub utc: UtcInstant,
@@ -21,6 +21,8 @@ pub struct PositionReport {
 pub struct Course {
     /// The zone of each point, from [`PlacedZone::of_task()`].
     zones: Vec<Option<PlacedZone>>,
+    /// The center of each point.
+    centers: Vec<Option<LatLon>>,
     /// Whether the turnpoints are the areas of an AAT.
     has_areas: bool,
     /// See [`Self::distance_to_finish()`].
@@ -45,6 +47,7 @@ impl Course {
         let second = points.get(1).filter(|_| !counts_from_center);
         Self {
             zones: PlacedZone::of_task(task),
+            centers: task.points.iter().map(position).collect(),
             has_areas,
             distances_to_finish: distances_to_finish(points, finish_reduction),
             finish_reduction,
@@ -146,7 +149,7 @@ impl DetectedStart {
     }
 
     pub fn utc(&self) -> UtcInstant {
-        UtcInstant::from_unix_milliseconds(self.time().unix_milliseconds)
+        self.time().utc()
     }
 
     pub fn accept_action(&self) -> TaskAction {
@@ -206,6 +209,31 @@ impl Progress {
     /// `None` without a start and for an AAT.
     pub fn covered_distance(&self, remaining: Length) -> Option<Length> {
         Some(shorten(self.attempt.distance_from_start?, remaining))
+    }
+
+    /// Returns by how much the way to the finish became shorter since `utc`. It is negative when the way became
+    /// longer. `None` without a next point, and for an AAT.
+    ///
+    /// `remaining` is the present distance from the glider to the finish, and `fixes` are those of
+    /// [`Self::derive()`]. The way at `utc` goes through the points that the glider passed since then. A skipped
+    /// point counts with the place at which the glider was closest to it, because the glider did not fly the legs
+    /// to and from its center.
+    pub fn covered_since(
+        &self,
+        utc: UtcInstant,
+        course: &Course,
+        fixes: &Fixes,
+        remaining: Length,
+    ) -> Option<Length> {
+        let next = self.next()?;
+        let mut place = position_at(fixes, utc)?;
+        let mut to_last_passed = Length::ZERO;
+        for passed in self.attempt.passed_points().filter(|it| it.utc > utc) {
+            to_last_passed += place.distance(passed.position);
+            place = passed.position;
+        }
+        let to_finish = course.distance_through(next, place.distance(course.centers[next]?))?;
+        Some(to_last_passed + to_finish - remaining)
     }
 
     /// Returns the last start since the start became the next point.
@@ -293,6 +321,35 @@ struct Attempt {
     /// The length of the way from the start of this attempt to the finish, see
     /// [`Course::distance_from_start()`]. `None` without a start and for an AAT.
     distance_from_start: Option<Length>,
+    /// The points from the start to the last reached one before the next point, see [`Self::passed_points()`].
+    /// The start is not one of them.
+    passed: Vec<PositionReport>,
+    /// The skipped points between the last reached point and the next one.
+    skipped: Vec<SkippedPoint>,
+}
+
+/// A point that the pilot skipped, with the places of the flight that come closest to it and to the skipped points
+/// directly before it.
+///
+/// The places have the smallest possible sum of distances to their points, in the order of the flight. They
+/// follow only from the flight. The time at which the pilot skips the point thus does not matter.
+#[derive(Clone, Debug, PartialEq)]
+struct SkippedPoint {
+    center: LatLon,
+    /// One fix for each of the skipped points up to this one.
+    places: Vec<PositionReport>,
+    /// The sum of the distances between [`Self::places`] and their points in meters. Infinite without a fix.
+    deviation: f64,
+}
+
+impl SkippedPoint {
+    fn new(center: LatLon) -> Self {
+        Self {
+            center,
+            places: Vec::new(),
+            deviation: f64::INFINITY,
+        }
+    }
 }
 
 impl Attempt {
@@ -303,6 +360,8 @@ impl Attempt {
             next: (count >= 2).then_some(1),
             reached: vec![None; count],
             distance_from_start: None,
+            passed: Vec::new(),
+            skipped: Vec::new(),
         }
     }
 
@@ -314,6 +373,7 @@ impl Attempt {
     /// previous area. Otherwise, this does not change the reached points.
     fn select(&mut self, index: usize, course: &Course, fixes: &Fixes) {
         self.next = (self.reached.len() >= 2).then_some(index);
+        self.find_passed_points(index, course, fixes);
         if course.is_finish(index) && self.reached[index].is_none() {
             self.reached[index] = self.late_finish(course, fixes);
         }
@@ -324,6 +384,62 @@ impl Attempt {
         {
             let unix_milliseconds = last.fix.utc.unix_milliseconds();
             self.reach(course, index, TaskTime { unix_milliseconds });
+        }
+    }
+
+    /// Returns the points between the start and the next point in their order, with the times at which the glider
+    /// passed them. A reached point has its center, and a skipped one has the place of the glider that
+    /// [`SkippedPoint`] describes.
+    fn passed_points(&self) -> impl Iterator<Item = &PositionReport> {
+        let skipped = self.skipped.last().map(|last| &last.places);
+        self.passed.iter().chain(skipped.into_iter().flatten())
+    }
+
+    /// Finds the [passed points](Self::passed_points) before the point at `next` in all fixes of the attempt.
+    fn find_passed_points(&mut self, next: usize, course: &Course, fixes: &Fixes) {
+        self.passed.clear();
+        self.skipped.clear();
+        let start = self.reached[0].map(TaskTime::utc);
+        let mut fixes = &fixes[fixes.partition_point(|it| Some(it.fix.utc) <= start)..];
+        for index in 1..next {
+            if let Some(time) = self.reached[index] {
+                let count = fixes.partition_point(|it| it.fix.utc <= time.utc());
+                let (before, after) = fixes.split_at(count);
+                before.iter().for_each(|it| self.observe_skipped(it.fix));
+                fixes = after;
+                self.pass(course, index, time);
+            } else {
+                let skipped = course.centers[index].map(SkippedPoint::new);
+                self.skipped.extend(skipped);
+            }
+        }
+        fixes.iter().for_each(|it| self.observe_skipped(it.fix));
+    }
+
+    /// Moves the skipped points and the reached point after them to [`Self::passed`].
+    fn pass(&mut self, course: &Course, index: usize, time: TaskTime) {
+        let places = self.skipped.pop().map(|last| last.places);
+        self.skipped.clear();
+        self.passed.extend(places.unwrap_or_default());
+        if let Some(position) = course.centers[index] {
+            let utc = time.utc();
+            self.passed.push(PositionReport { position, utc });
+        }
+    }
+
+    /// Uses a fix for the skipped points before the next one when it is a better place than the earlier fixes.
+    fn observe_skipped(&mut self, fix: PositionReport) {
+        for index in 0..self.skipped.len() {
+            let (previous, following) = self.skipped.split_at_mut(index);
+            let (skipped, previous) = (&mut following[0], previous.last());
+            // The exact distance is too slow for all fixes of a flight, and its difference does not matter here.
+            let distance = fix.position.haversine_distance(skipped.center).as_meters();
+            let deviation = previous.map_or(0., |it| it.deviation) + distance;
+            if deviation < skipped.deviation {
+                let previous = previous.map_or(&[][..], |it| &it.places);
+                skipped.places = [previous, &[fix]].concat();
+                skipped.deviation = deviation;
+            }
         }
     }
 
@@ -395,7 +511,7 @@ impl Attempt {
                 (Some(start), Some((arrival, _))) if start < arrival => (start, 0),
                 (_, Some(arrival)) => arrival,
                 (Some(start), None) => (start, 0),
-                (None, None) => return,
+                (None, None) => break,
             };
             after = Some(fraction);
             last_index = Some(index);
@@ -404,8 +520,10 @@ impl Attempt {
                 self.start(course, place_between(from, to, fraction), time);
             } else {
                 self.reach(course, index, time);
+                self.pass(course, index, time);
             }
         }
+        self.observe_skipped(to);
     }
 
     /// Whether a new start replaces the earlier one.
@@ -432,6 +550,10 @@ impl Attempt {
     /// Begins this attempt at a place, without reached points after the start.
     fn start(&mut self, course: &Course, place: LatLon, time: TaskTime) {
         self.distance_from_start = course.distance_from_start(place);
+        self.passed.clear();
+        // The points before the next one are no longer reached.
+        let skipped = (1..self.next.unwrap_or(1)).filter_map(|index| course.centers[index]);
+        self.skipped = skipped.map(SkippedPoint::new).collect();
         self.reach(course, 0, time);
     }
 
@@ -444,6 +566,19 @@ impl Attempt {
             self.next = (!course.is_finish(index)).then_some(index + 1);
         }
     }
+}
+
+/// Returns the place of the glider at `utc`, between two of these fixes or at the last one. `None` before the first
+/// fix.
+fn position_at(fixes: &Fixes, utc: UtcInstant) -> Option<LatLon> {
+    let (before, after) = fixes.split_at(fixes.partition_point(|it| it.fix.utc <= utc));
+    let from = before.last()?.fix;
+    let Some(to) = after.first().map(|it| it.fix) else {
+        return Some(from.position);
+    };
+    let [since_from, interval] = [utc, to.utc].map(|it| it.saturating_since(from.utc));
+    let fraction = since_from.div_duration_f64(interval);
+    Some(place_between(from, to, fraction))
 }
 
 /// Returns the place at a fraction of the way between two fixes.

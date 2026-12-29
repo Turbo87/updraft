@@ -9,7 +9,12 @@ import { page } from 'vitest/browser';
 import '../../../app.css';
 
 import { getLocale } from '#lib/paraglide/runtime.js';
-import { localTime, publishedTaskFixture, taskValuesFixture } from '#lib/task/task.fixture.js';
+import {
+  localTime,
+  publishedTaskFixture,
+  taskTimingFixture,
+  taskValuesFixture,
+} from '#lib/task/task.fixture.js';
 import TaskPanel from './TaskPanel.svelte';
 
 vi.mock(import('#lib/paraglide/runtime.js'), { spy: true });
@@ -49,12 +54,12 @@ const VALUES = taskValuesFixture({
   distanceMeters: 381_400,
   remainingDistance: { meters: 236_200, stale: false },
   lastStart: START,
-  timing: { elapsedSeconds: 5_279, speedMetersPerSecond: 27.5, stale: false },
+  timing: taskTimingFixture({ elapsedSeconds: 5_279, speedMetersPerSecond: 27.5 }),
 });
 const FINISHED: TaskValues = {
   ...VALUES,
   remainingDistance: null,
-  timing: { elapsedSeconds: 14_016, speedMetersPerSecond: 27.2, stale: false },
+  timing: taskTimingFixture({ elapsedSeconds: 14_016, speedMetersPerSecond: 27.2 }),
 };
 
 /** Renders the panel and waits for the tap lock to end. */
@@ -215,7 +220,7 @@ it('shows the result also when the finish is still the next point', async () => 
 });
 
 it('shows only the times for an AAT', async () => {
-  let timing = { elapsedSeconds: 5_279, speedMetersPerSecond: null, stale: false };
+  let timing = taskTimingFixture({ elapsedSeconds: 5_279 });
   let values = taskValuesFixture({ lastStart: START, timing });
   let { rerender } = await renderPanel(taskTo(10), values);
   expect(shownValues()).toEqual([['Last start', '1:04:27 PM']]);

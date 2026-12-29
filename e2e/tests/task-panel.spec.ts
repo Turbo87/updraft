@@ -9,6 +9,7 @@ import {
   localTime,
   publishedTaskFixture,
   TASK_ID,
+  taskTimingFixture,
   taskValuesFixture,
 } from '../../frontend/src/lib/task/task.fixture';
 import { pinnedTarget, test } from './app';
@@ -36,7 +37,7 @@ async function openTask(app: TestApp, target: NavigationTarget | null = { type: 
     distanceMeters: 22_200,
     remainingDistance,
     lastStart: localTime(13),
-    timing: { elapsedSeconds: 180, speedMetersPerSecond: 27.2, stale: false },
+    timing: taskTimingFixture({ elapsedSeconds: 180, speedMetersPerSecond: 27.2 }),
   });
   await app.emit({ topic: 'taskValues', value });
   await app.emitNavigation(target);

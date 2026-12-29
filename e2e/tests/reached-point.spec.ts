@@ -5,6 +5,7 @@ import { expect } from '@playwright/test';
 import {
   localTime,
   publishedTaskFixture,
+  taskTimingFixture,
   taskValuesFixture,
 } from '../../frontend/src/lib/task/task.fixture';
 import { test } from './app';
@@ -38,7 +39,7 @@ test('tells when the glider reaches a turnpoint and the finish', async ({ page, 
   await app.emit(reached(11));
   let message = page.getByText('Turnpoint 10 reached');
   await expect(message).toBeVisible();
-  let timing = { elapsedSeconds: 14_016, speedMetersPerSecond: 27.2, stale: false };
+  let timing = taskTimingFixture({ elapsedSeconds: 14_016, speedMetersPerSecond: 27.2 });
   await app.emit({ topic: 'taskValues', value: taskValuesFixture({ timing }) });
   await app.emit(reached(12));
   await expect(message).toBeHidden();

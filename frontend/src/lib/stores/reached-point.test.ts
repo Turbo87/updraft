@@ -2,7 +2,12 @@ import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { localTime, publishedTaskFixture, taskValuesFixture } from '#lib/task/task.fixture.js';
+import {
+  localTime,
+  publishedTaskFixture,
+  taskTimingFixture,
+  taskValuesFixture,
+} from '#lib/task/task.fixture.js';
 import { ReachedPointStore } from './reached-point.svelte';
 
 beforeEach(() => {
@@ -36,7 +41,7 @@ it('has a reached point for 10 seconds', () => {
 
 it('has the task speed from before the task topic', () => {
   let store = new ReachedPointStore();
-  let timing = { elapsedSeconds: 7_200, speedMetersPerSecond: 27.2, stale: false };
+  let timing = taskTimingFixture({ elapsedSeconds: 7_200, speedMetersPerSecond: 27.2 });
   publish(store, 1, 2, null);
   store.apply({ topic: 'taskValues', value: taskValuesFixture({ timing }) });
   publish(store, 1, 2, 3);

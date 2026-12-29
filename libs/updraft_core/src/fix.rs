@@ -62,6 +62,12 @@ impl UtcInstant {
         let milliseconds = i64::try_from(duration.as_millis()).unwrap_or(i64::MAX);
         Self(self.0.saturating_add(milliseconds))
     }
+
+    /// Returns the instant that is `duration` before this one.
+    pub fn saturating_sub(self, duration: std::time::Duration) -> Self {
+        let milliseconds = i64::try_from(duration.as_millis()).unwrap_or(i64::MAX);
+        Self(self.0.saturating_sub(milliseconds))
+    }
 }
 
 /// A UTC time of day stored as milliseconds since midnight.

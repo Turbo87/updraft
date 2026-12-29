@@ -429,13 +429,14 @@ impl Worker {
                         self.start_audio();
                     }
                     Err(error) => {
+                        let error = describe(error);
                         let directory = self.directory.display();
                         tracing::warn!(%error, %directory, "Could not start the debug recording");
                         self.active.store(false, Ordering::Relaxed);
                         self.publish(DebugRecordingStatus {
                             audio: self.audio_status(),
                             active_file: None,
-                            last_error: Some(error.to_string()),
+                            last_error: Some(error),
                         });
                     }
                 }
@@ -545,6 +546,7 @@ impl Worker {
     /// Stops the recording after a write error. The file keeps the data up to
     /// the last flush.
     fn fail(&mut self, error: PcapNgWriteError) {
+        let error = describe(error);
         if let Some(recording) = self.recording.take() {
             let path = recording.path.display();
             tracing::warn!(%error, %path, "Could not write the debug recording");
@@ -554,7 +556,7 @@ impl Worker {
         self.publish(DebugRecordingStatus {
             audio: self.audio_status(),
             active_file: None,
-            last_error: Some(error.to_string()),
+            last_error: Some(error),
         });
     }
 
@@ -565,6 +567,11 @@ impl Worker {
             modified
         });
     }
+}
+
+/// Returns the message of `error` with its causes, for example a full disk.
+fn describe(error: PcapNgWriteError) -> String {
+    format!("{:#}", anyhow::Error::from(error))
 }
 
 /// Creates and locks a new file whose name contains `start` in UTC.

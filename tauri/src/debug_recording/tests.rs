@@ -1,5 +1,5 @@
 use super::*;
-use claims::{assert_err, assert_ok, assert_ok_eq, assert_some};
+use claims::{assert_err, assert_ok, assert_ok_eq, assert_some, assert_some_eq};
 use flate2::read::GzDecoder;
 use pcap_file::pcapng::blocks::interface_description::InterfaceDescriptionOption;
 use pcap_file::pcapng::{Block, PcapNgReader};
@@ -468,6 +468,7 @@ async fn status_keeps_a_start_error_until_the_next_start() {
     let parent = assert_ok!(tempfile::tempdir());
     let directory = parent.path().join("debug-recordings");
     assert_ok!(std::fs::write(&directory, b"not a directory"));
+    let cause = assert_err!(std::fs::create_dir_all(&directory));
     let recorder = recorder(&directory);
     let mut status = recorder.status();
 
@@ -481,7 +482,9 @@ async fn status_keeps_a_start_error_until_the_next_start() {
     assert_ok!(recorder.stop().await);
 
     assert_eq!(failed.active_file, None);
-    assert_some!(&failed.last_error);
+    let expected = format!("I/O error during writing: {cause}");
+    assert_some_eq!(&failed.last_error, &expected);
+    assert!(logs_contain(&expected));
     assert_eq!(stopped, failed);
     assert_some!(started.active_file);
     assert_eq!(started.last_error, None);

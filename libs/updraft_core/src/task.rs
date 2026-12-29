@@ -798,8 +798,8 @@ impl TaskState {
     /// derives the progress.
     pub fn restore_recording<'a>(&mut self, samples: impl IntoIterator<Item = &'a Sample>) {
         self.forget_fixes();
-        for &Sample { position, utc, .. } in samples {
-            let accepted = self.accept_fixes(position, utc);
+        for sample in samples {
+            let accepted = self.accept_fixes(sample);
             self.fixes.extend(accepted);
         }
         self.derive_progress();
@@ -840,22 +840,19 @@ impl TaskState {
     }
 
     /// Passes a recorded fix to [`Self::held_back`] and returns the fixes that are accepted now.
-    fn accept_fixes(
-        &mut self,
-        position: LatLon,
-        utc: UtcInstant,
-    ) -> Vec<AcceptedFix<PositionReport>> {
+    fn accept_fixes(&mut self, sample: &Sample) -> Vec<AcceptedFix<PositionReport>> {
+        let Sample { position, utc, .. } = *sample;
         self.last_fix = Some(utc);
         let fix = PositionReport { position, utc };
         self.held_back.observe(utc, position, fix)
     }
 
-    /// Observes a fix that the flight recorder records.
+    /// Observes a sample that the flight recorder records.
     ///
     /// A fix that can be a wrong position has no effect until the next fixes confirm it. The track over
     /// a confirmed position jump does not count.
-    pub fn observe(&mut self, position: LatLon, utc: UtcInstant) {
-        let accepted = self.accept_fixes(position, utc);
+    pub fn observe(&mut self, sample: &Sample) {
+        let accepted = self.accept_fixes(sample);
         // The pilot can select a point while fixes are held back. These fixes come before the selection.
         let last_action = self.route.actions.last();
         let follows_actions = accepted

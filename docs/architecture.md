@@ -83,7 +83,7 @@ flight state. The `flightState` topic publishes each change. The `trailEngineRun
 publishes the list of all confirmed engine runs for the trail, with the altitudes at the start and
 the stop. The frontend cannot always read them from the trail, because a short trail can start later
 than the engine run. The list is separate from the samples, because the core confirms an engine run
-after it published its first samples.
+after it published its first samples. Each run also shows whether it is a part of a self-launch.
 
 The core also owns the rules and the text of the [IGC log](product/igc-log.md). On desktop, its logger
 uses the GPS sentences and the pressure altitude of the selected sources. On Android, it uses only the

@@ -23,4 +23,8 @@ stop: number | null,
  * The MSL altitude of the sample at the stop, or `None` while the engine runs and without a
  * fresh altitude.
  */
-stopAltitudeMslMeters: number | null, };
+stopAltitudeMslMeters: number | null, 
+/**
+ * Whether the engine run is a part of a self-launch, which ends with the release.
+ */
+isSelfLaunch: boolean, };

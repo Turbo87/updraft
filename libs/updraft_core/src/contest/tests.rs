@@ -258,6 +258,7 @@ fn engine_run(start: i64, stop: Option<i64>) -> EngineRun {
     EngineRun {
         start: at_minute(start),
         stop: stop.map(at_minute),
+        is_self_launch: false,
     }
 }
 

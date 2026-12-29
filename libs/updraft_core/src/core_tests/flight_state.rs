@@ -186,6 +186,7 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
             start_altitude_msl_meters: altitude(&samples[0].sample),
             stop: stop.map(|sample| sample.utc.unix_milliseconds()),
             stop_altitude_msl_meters: stop.as_ref().and_then(altitude),
+            is_self_launch: true,
         }]
     };
     let stop = samples[ENGINE_STOP - 1].sample;
@@ -254,7 +255,12 @@ fn engine_runs_do_not_depend_on_the_active_aircraft() {
 
     let start = first.stored.sample;
     let runs = core.apply(GetEngineRuns, at(30_000)).response;
-    assert_eq!(runs, [EngineRun { start, stop: None }]);
+    let expected = EngineRun {
+        start,
+        stop: None,
+        is_self_launch: false,
+    };
+    assert_eq!(runs, [expected]);
 }
 
 #[test]

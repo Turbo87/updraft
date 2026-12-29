@@ -85,8 +85,11 @@ impl EngineDetection {
                 noise.last_loud = fix.sample;
                 noise.run = noise.run_at(fix);
                 if noise.run == Some(FlightStateStatus::Confirmed) {
-                    let start = noise.start.sample;
-                    self.runs.push(EngineRun { start, stop: None });
+                    self.runs.push(EngineRun {
+                        start: noise.start.sample,
+                        stop: None,
+                        is_self_launch: false,
+                    });
                 }
             } else {
                 self.noise = None;
@@ -107,6 +110,13 @@ impl EngineDetection {
         let last_loud = self.noise.take().map(|noise| noise.last_loud);
         if let Some(run) = self.runs.last_mut().filter(|run| run.stop.is_none()) {
             run.stop = last_loud;
+        }
+    }
+
+    /// Marks the newest confirmed engine run as a part of a self-launch.
+    pub fn mark_self_launch(&mut self) {
+        if let Some(run) = self.runs.last_mut() {
+            run.is_self_launch = true;
         }
     }
 

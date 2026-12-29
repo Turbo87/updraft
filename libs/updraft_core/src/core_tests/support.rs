@@ -6,8 +6,8 @@ use crate::settings::SettingsSnapshot;
 use crate::topic::{GpsInstruments, Instruments};
 use crate::traffic::{PublishedTrafficTarget, TrafficDelta, TrafficUpdate};
 use crate::{
-    AddExternalDevice, Bugs, ChangeTask, MacCready, NavigationTarget, TaskCommand, TaskId,
-    TaskPoint, TaskRules, TrailEngineRun, Water,
+    AddExternalDevice, Bugs, ChangeTask, MacCready, NavigationTarget, RestoreRecording, Sample,
+    StoredSample, TaskCommand, TaskId, TaskPoint, TaskRules, TrailEngineRun, Velocity, Water,
 };
 use claims::{assert_ok, assert_some};
 use updraft_geo::LatLon;
@@ -160,6 +160,38 @@ pub fn fix(latitude_degrees: f64, longitude_degrees: f64) -> Fix {
         ground_speed: Some(Speed::from_meters_per_second(30.0)),
         fix_time: None,
     }
+}
+
+/// Restores a recording with one fix at 50° N, 6° E, and with a wind of 5 m/s at this time in Unix
+/// milliseconds.
+pub fn restore_wind(core: &mut Core, unix_milliseconds: i64) {
+    let utc = UtcInstant::from_unix_milliseconds(unix_milliseconds);
+    let sample = Sample {
+        utc,
+        position: LatLon::from_degrees(50.0, 6.0),
+        altitude_msl: None,
+        vario: None,
+        vertical_speed: None,
+        netto: None,
+        relative_vario: None,
+        estimated_netto: None,
+        estimated_relative_vario: None,
+        engine_noise_level: None,
+        wind: Some(Velocity {
+            east: Speed::from_meters_per_second(-3.0),
+            north: Speed::from_meters_per_second(4.0),
+        }),
+    };
+    let input = RestoreRecording {
+        samples: vec![StoredSample {
+            sample,
+            terrain_elevation_meters: None,
+        }],
+        stored_utc: Some(utc),
+        utc,
+        removed_engine_runs: Default::default(),
+    };
+    core.apply(input, at(0));
 }
 
 #[track_caller]

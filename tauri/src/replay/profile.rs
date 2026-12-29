@@ -1,10 +1,10 @@
 //! Serves the altitudes and the engine runs of a replay for the graph in the replay bar.
 
+use super::engine_runs::FileEngineRun;
 use super::timeline::Timeline;
 use crate::modes::{ModeId, Modes};
 use crate::trail_resource::{empty_response, json_response, query_value};
 use serde::Serialize;
-use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::http::{Response, StatusCode};
@@ -24,7 +24,8 @@ pub struct ReplayProfile {
     first_fix: Option<i64>,
     /// The altitudes from the first fix on.
     points: Vec<ProfilePoint>,
-    /// All confirmed engine runs in time order, also when the active aircraft has no engine.
+    /// All confirmed engine runs in time order, also the removed ones and when the active aircraft has no
+    /// engine.
     engine_runs: Vec<ProfileEngineRun>,
 }
 
@@ -38,25 +39,28 @@ struct ProfilePoint {
 
 #[derive(Debug, Serialize)]
 struct ProfileEngineRun {
+    /// The same value as [`TrailEngineRun::start`](updraft_core::TrailEngineRun::start). In a debug
+    /// recording, it can differ from `start`, which is a time of the replay clock.
+    id: i64,
     start: i64,
     stop: i64,
 }
 
 impl ReplayProfile {
-    /// `engine_runs` has the replay positions of each start and stop.
     pub fn new(
         timeline: &Timeline,
         profile: &AltitudeProfile,
-        engine_runs: Vec<Range<Duration>>,
+        engine_runs: Vec<FileEngineRun>,
     ) -> Self {
         let utc = |at: Duration| timeline.utc(at).unix_milliseconds();
         let point = |AltitudePoint { at, altitude }: &AltitudePoint| ProfilePoint {
             unix_milliseconds: utc(*at),
             altitude_meters: altitude.as_meters(),
         };
-        let engine_run = |run: Range<Duration>| ProfileEngineRun {
-            start: utc(run.start),
-            stop: utc(run.end),
+        let engine_run = |FileEngineRun { id, positions }| ProfileEngineRun {
+            id: id.unix_milliseconds(),
+            start: utc(positions.start),
+            stop: utc(positions.end),
         };
         Self {
             start: utc(Duration::ZERO),

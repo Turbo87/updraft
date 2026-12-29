@@ -32,6 +32,7 @@ function setup(overrides: Partial<ReplayStatus> = {}, profile: ReplayProfile | n
     onSeek: vi.fn(),
     altitudeUnit: 'm' as const,
     hasEngine: true,
+    removedEngineRuns: [],
     onStop: vi.fn(),
     onCoverChange: vi.fn(),
   };
@@ -88,11 +89,11 @@ it('marks the clock on the altitude graph', async () => {
   expect(center(mark())).toBeCloseTo(graph.right - 14);
 });
 
-it('shows the engine runs of the complete file only for an aircraft with an engine', async () => {
+it('shows the engine runs of the complete file without the removed ones', async () => {
   let minutes = (value: number) => PROFILE.start + value * 60_000;
   let engineRuns = [
-    { start: minutes(60), stop: minutes(90) },
-    { start: minutes(240), stop: minutes(241) },
+    { id: 1, start: minutes(60), stop: minutes(90) },
+    { id: 2, start: minutes(240), stop: minutes(241) },
   ];
   let { view } = setup({}, { ...PROFILE, engineRuns });
   let { container, rerender } = await view;
@@ -113,6 +114,10 @@ it('shows the engine runs of the complete file only for an aircraft with an engi
     expect(short.center).toBeCloseTo(240.5 * perMinute);
     expect(short.width).toBeCloseTo(3);
   }
+
+  // The other run in the list is from another recording in the same file.
+  await rerender({ removedEngineRuns: [1, 3] });
+  expect(runs('played').map(({ center }) => center)).toEqual([expect.closeTo(240.5 * perMinute)]);
 
   await rerender({ hasEngine: false });
   expect(container.querySelectorAll('.engine')).toHaveLength(0);

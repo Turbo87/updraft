@@ -310,7 +310,8 @@ by UTC. The browser test client serves the samples that a test supplies.
 The replay profile resource `updraft://localhost/replay-profile.json?mode=<id>` serves
 the times, the altitudes, and the engine runs of a complete replay file for the altitude
 graph. The shell calculates it once when the file opens. For the engine runs, it plays the
-file in a temporary core, so the detection is the same as for the trail. The resource has
+file in a temporary core, so the detection is the same as for the trail. Each engine run has the same
+ID as in the `removedEngineRuns` topic, so the graph can leave out the removed runs. The resource has
 at most 1,201 altitudes, so the length of the flight has little effect on its size.
 
 Resource projection and serialization run outside the driver thread. The

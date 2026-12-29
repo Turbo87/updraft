@@ -101,8 +101,8 @@ after a [seek](replay.md#seek) or a change to an aircraft without an engine, the
 is no longer available.
 
 **Remove** is for a false engine run, for example from open vents. It has no confirmation. The
-[trail](settings.md#map-settings), the results, and the [contest scores](contest-scores.md#engine-runs)
-then ignore the run:
+[trail](settings.md#map-settings), the results, the [contest scores](contest-scores.md#engine-runs), and the
+[altitude graph](replay.md#altitude-graph) of a replay then ignore the run:
 
 - **Undo:** the details stay open and show a button to undo this. When the details close, the removal is
   final, because the map no longer shows a marker that opens the run.

@@ -209,6 +209,7 @@
             onSeek={(time) => client.seekReplay(time).catch(warnReplayFailure)}
             altitudeUnit={units.altitude}
             {hasEngine}
+            removedEngineRuns={trail.removedEngineRuns}
             onStop={() => client.stopReplay().catch(warnReplayFailure)}
             onCoverChange={(pixels) => (replayCover = pixels)}
             {hasCenterControl}

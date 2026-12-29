@@ -29,12 +29,23 @@ The drawing continues to the sides of the card, beyond the start and the end of 
     inset: number;
     /** Whether the graph shows the engine runs. */
     hasEngine: boolean;
+    /** The IDs of the engine runs that the pilot removed. */
+    removedEngineRuns: number[];
     /** Whether the graph has times below its line. */
     showTimes: boolean;
   };
 
-  let { profile, clock, target, window, inset, hasEngine, showTimes, ...attributes }: Props =
-    $props();
+  let {
+    profile,
+    clock,
+    target,
+    window,
+    inset,
+    hasEngine,
+    removedEngineRuns,
+    showTimes,
+    ...attributes
+  }: Props = $props();
 
   /** The steps between two times below the graph, in milliseconds. */
   const LABEL_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 240, 360].map((it) => it * 60_000);
@@ -90,8 +101,11 @@ The drawing continues to the sides of the card, beyond the start and the end of 
   const transform = $derived(
     `translate(${x(profile.start)} ${y(0)}) scale(${scale * 1000} ${-verticalScale})`,
   );
+  const shownRuns = $derived(
+    hasEngine ? profile.engineRuns.filter(({ id }) => !removedEngineRuns.includes(id)) : [],
+  );
   const engineRuns = $derived(
-    (hasEngine ? profile.engineRuns : []).map(({ start, stop }) => {
+    shownRuns.map(({ start, stop }) => {
       let width = Math.max((stop - start) * scale, MIN_RUN_WIDTH);
       return { start, x: (x(start) + x(stop) - width) / 2, width };
     }),

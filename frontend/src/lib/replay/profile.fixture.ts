@@ -18,8 +18,8 @@ export function replayProfileFixture(overrides: Partial<ReplayProfile> = {}): Re
       return { unixMilliseconds: START + index * 15 * MINUTE, altitudeMeters };
     }),
     engineRuns: [
-      { start: START, stop: START + 15 * MINUTE },
-      { start: START + 195 * MINUTE, stop: START + 210 * MINUTE },
+      { id: START, start: START, stop: START + 15 * MINUTE },
+      { id: START + 195 * MINUTE, start: START + 195 * MINUTE, stop: START + 210 * MINUTE },
     ],
     ...overrides,
   };

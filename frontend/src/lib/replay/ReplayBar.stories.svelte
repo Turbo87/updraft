@@ -26,6 +26,7 @@
       onSeek: () => {},
       altitudeUnit: 'm',
       hasEngine: true,
+      removedEngineRuns: [],
       onStop: () => {},
       onCoverChange: () => {},
     },

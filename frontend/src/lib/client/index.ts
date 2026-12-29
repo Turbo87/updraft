@@ -70,8 +70,12 @@ export type ReplayProfile = {
    * MSL, or pressure altitudes when the GPS altitude is missing.
    */
   points: { unixMilliseconds: number; altitudeMeters: number }[];
-  /** The confirmed engine runs in time order, also when the active aircraft has no engine. */
-  engineRuns: { start: number; stop: number }[];
+  /**
+   * The confirmed engine runs in time order, also the removed ones and when the active aircraft has no
+   * engine. `id` is the `start` of the `TrailEngineRun`. In a debug recording, it can differ from `start`,
+   * which is a time of the replay clock.
+   */
+  engineRuns: { id: number; start: number; stop: number }[];
 };
 /** Unwrapped map bounds: west, south, east, north, with east at least west. */
 export type MapViewport = [number, number, number, number];

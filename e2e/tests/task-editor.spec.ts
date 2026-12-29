@@ -209,6 +209,12 @@ async function openEditor(page: Page, app: TestApp, points: TaskPoint[]) {
   await expect.poll(async () => (await camera(page)).center).toEqual([6.2, 50.83]);
   let before = await camera(page);
   await page.getByRole('link', { name: 'Pinned target details: Task' }).click();
+  // The pin opens the task panel of a task with at least two points. The panel and the editor have the same name.
+  if (points.length >= 2) {
+    let edit = page.getByRole('button', { name: 'Edit task' });
+    await edit.click();
+    await expect(edit).toBeHidden();
+  }
   await expect(taskSheet(page)).toBeVisible();
   return before;
 }
@@ -2614,6 +2620,7 @@ test.describe('history', () => {
     let before = await camera(page);
     await page.getByRole('link', { name: 'Main menu' }).click();
     await page.getByRole('link', { name: 'Task', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit task' }).click();
     await expectInFreeMapArea(page, LARGE_TASK);
 
     await page.getByRole('button', { name: 'Back to map' }).click();

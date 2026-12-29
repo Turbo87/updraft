@@ -144,8 +144,9 @@ it, because a sector without its radius would have no limit. A line at a turnpoi
 
 ## Task editor
 
-The task editor is a sheet above the map at `/task`. It opens from the Main Menu, from the Navigation
-page, from a task pin, and from the warning about a failed save.
+The task editor is a sheet above the map at `/task`. It opens with **Edit task** in the
+[task panel](#task-panel), from the Navigation page, and from the warning about a failed save. The row "Task" of the
+Main Menu and a task pin also open it while the task has fewer than two points.
 
 The sheet has the same [heights](map-inspector.md#sheet-heights) as the map inspector. It opens at half,
 or at the lowest height when it opens in the [add mode](#add-mode). In landscape, the sheet is a panel on
@@ -764,8 +765,58 @@ turns on again if it was on before, also when the pilot moved the map in the edi
 ### Close
 
 From the Main Menu, the editor opens as a [control sheet](flight-view.md#control-sheets), so it closes to
-the Flight View or to the map inspection. From the Navigation page, the system Back returns to that page.
+the Flight View or to the map inspection. From the [task panel](#task-panel), it replaces the panel and closes in the
+same way. From the Navigation page, the system Back returns to that page.
 The close button then opens the Flight View. The history keeps no entry of a closed editor.
+
+## Task panel
+
+The task panel shows the pilot the next point and the values of the open task in flight. It is a
+[control sheet](flight-view.md#control-sheets) at `/task-panel`. These ways open it:
+
+- a tap on the target bar while the task is the primary navigation target
+- the row "Task" of the Main Menu, also after the finish and during a goto
+- a tap on a task pin
+
+With fewer than two points, the Main Menu and the pin open the [task editor](#task-editor) instead. **Edit task** in the
+panel also opens it.
+
+The header shows the role and the name of the [next point](#navigation-target), or "Task finished" after the finish. The
+values depend on the phase of the task:
+
+| Phase | Values |
+| --- | --- |
+| The next point is the start | Last start, task distance |
+| On the task | Remaining distance, start |
+| After the finish, or while the glider already reached the finish and it is still the next point | Start, finish, task distance |
+
+- **Task distance** is the sum of the legs between the centers of the points. It does not contain the way to the start.
+- **Remaining distance** is the way from the glider to the center of the next point, and from there along the legs to the
+  center of the finish. It has the color of a stale value while the position of the glider is stale. Without a position,
+  a dash shows.
+- **Last start** is the start that the next selection of another point [accepts](#start). The bar on the map does not show
+  each of these starts, for example not after **Ignore** or for a start during the launch. While the pilot flies to the
+  start again, it is the start of the earlier attempt until the glider starts again. Without a start, a dash shows.
+- **Start** is the time at which the task started, or "No start" when the pilot skipped the start.
+
+An AAT has no distances in the panel, because they depend on the places that the glider reaches in the areas.
+
+### Arrows
+
+An arrow on each side of the next point goes to the previous and to the next point. This is a
+[selection](#selections), as with [**Fly here**](#points). After the finish, the left arrow selects the finish again.
+
+- **From the start:** the right arrow accepts the last [start](#start) and has the same result as **Accept**. After a tap on
+  the second leg, the second turnpoint is thus the next point. The panel hides the bar for a detected start and has
+  no button of its own for it.
+- **During a goto:** an arrow changes only the next point, and the guidance stays on the other target. This is different
+  from **Fly here**. The panel then has the button **Fly task**, which makes the task the primary navigation target. The
+  button also shows after **Stop navigation**, but not without a next point.
+- **Without a navigation target:** an arrow also makes the task the primary navigation target.
+
+The arrows ignore taps for 600 ms after the panel opens, after each tap, and after each change of the next point. A second
+tap in turbulence, or a tap while the glider reaches the next point, then does not skip a point. During a [seek](replay.md#seek) in a
+replay, they have no effect. A failed change shows an error in the panel.
 
 ## Progress
 
@@ -841,7 +892,8 @@ separate goto remains unchanged.
 
 In an AAT, an area stays the next point after the glider reaches it, because the pilot
 decides how far to fly into the area. The pilot selects the next area and the finish
-with [**Fly here**](#points). The time of the area stays while the glider flies out of it and into it again.
+with [**Fly here**](#points) or the [arrows](#arrows) of the task panel. The time of the area stays while the glider
+flies out of it and into it again.
 When the pilot returns to an area from a later point, a new entry counts, and the later points are no longer
 reached.
 
@@ -861,9 +913,9 @@ with its time.
   after a tap on the second leg, the first turnpoint is reached, and the second one is the next point.
 - **Ignore** hides the bar until the next start. Updraft does not remember this after a restart, for a task that
   the pilot opens again, or after a [seek](replay.md#seek) in a replay, so the bar can come back.
-- **Another point:** when the pilot goes from the start to another point with [**Fly here**](#points), Updraft
-  first accepts the last start, also when the bar is hidden. Without a start since the start became the next
-  point, the earlier start and the reached points stay.
+- **Another point:** when the pilot goes from the start to another point with [**Fly here**](#points) or the right
+  [arrow](#arrows) of the task panel, Updraft first accepts the last start, also when the bar is hidden. Without a start
+  since the start became the next point, the earlier start and the reached points stay.
 
 Only the last start counts. The task begins with it and without the points that the glider reached before it. To
 start again, the pilot selects the start. The earlier start and the reached points stay until the pilot accepts
@@ -880,7 +932,8 @@ Updraft shows the bar only in these conditions:
   When the release stays unknown, the bar shows each start after the takeoff.
 
 Updraft still detects a start during the launch, so a wrong launch detection cannot prevent a start. A launch
-through the start zone can thus give a false start when the pilot goes to another point with **Fly here**.
+through the start zone can thus give a false start when the pilot goes to another point. The
+[task panel](#task-panel) shows the time of this start.
 
 An accepted start contains no point. After a route change, the first point after the start is thus still the next
 one from the time of the start. When the glider did not start with the new zone, the next start counts at once. An
@@ -888,7 +941,8 @@ ignored start stays hidden after a route change.
 
 ### Selections
 
-The pilot can skip ahead or return to an earlier point with [**Fly here**](#points). A selection that goes on from the
+The pilot can skip ahead or return to an earlier point with [**Fly here**](#points) or the [arrows](#arrows) of the task
+panel. A selection that goes on from the
 start accepts the last [start](#start), and the task then begins again. Except for this and for an area, a
 selection does not change the points that are already reached. When the pilot selects a turnpoint while the glider is in its zone, the glider
 must leave the zone and enter it again to reach the point.
@@ -925,8 +979,9 @@ before the first GPS position. The first recorded fix makes the start the next p
 
 The task becomes the primary navigation target when a route change takes it from fewer than two
 points to two or more, for example when the pilot adds the second point. An undo or a redo can also
-do this. An opened task with a next point also becomes the target. Another navigation target stays, so the pilot can plan a task during a goto. If the pilot
-stopped the navigation, an edit of a task with at least two points does not start it again. A task
+do this. An opened task with a next point also becomes the target, and so does the task after a tap on an
+[arrow](#arrows) of the task panel. Another navigation target stays, so the pilot can plan a task during a goto. If
+the pilot stopped the navigation, an edit of a task with at least two points does not start it again. A task
 without a next point does not become the target.
 
 A route change that leaves fewer than two points clears primary navigation only

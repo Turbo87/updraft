@@ -24,6 +24,9 @@ task. After the [removal](tasks.md#removal-of-a-task) of the open task, the pin 
 Selecting a row opens its details. **Navigate to target** makes it primary and
 keeps it pinned. **Unpin target** removes only the pin.
 
+A task pin has no details of its own. It opens the [task panel](tasks.md#task-panel), or the
+[task editor](tasks.md#task-editor) while the task has fewer than two points.
+
 ## Identity and lifetime
 
 Waypoint matching uses the exact name and approximate coordinates. Each coordinate

@@ -33,7 +33,12 @@ it('displays pin guidance with units and updates missing and stale values', asyn
   let units = settingsFixture({
     units: { ...metricUnits, altitude: 'ft', distance: 'nm', speed: 'kt', verticalSpeed: 'ft/min' },
   }).units;
-  let screen = await render(PinnedTargets, { pins: [pin], units, hasPrimary: false });
+  let screen = await render(PinnedTargets, {
+    pins: [pin],
+    units,
+    hasPrimary: false,
+    taskHref: '/task-panel',
+  });
   await expect.element(page.getByRole('link')).toHaveAttribute('href', '/pinned-targets/5');
   await expect.element(page.getByLabelText('Arrival margin')).toHaveTextContent('+1,000 ft');
   await expect.element(page.getByText('1 nm', { exact: true })).toBeVisible();

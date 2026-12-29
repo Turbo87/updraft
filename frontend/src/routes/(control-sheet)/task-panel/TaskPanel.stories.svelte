@@ -1,0 +1,90 @@
+<script module lang="ts">
+  import type { ComponentProps } from 'svelte';
+  import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
+
+  import { localTime, publishedTaskFixture, taskValuesFixture } from '#lib/task/task.fixture.js';
+  import preview from '../../../../.storybook/preview';
+  import TaskPanel from './TaskPanel.svelte';
+
+  const NAMES = ['Aachen Merzbrueck', 'Siegen', 'Trier', 'Aachen Merzbrueck'];
+  const points = NAMES.map((name, id): TaskPoint => ({
+    id,
+    target: {
+      type: 'waypoint',
+      name,
+      latitudeDegrees: 50.8,
+      longitudeDegrees: 6.2,
+      elevationMeters: 190,
+    },
+  }));
+  const start = localTime(13, 4, 27);
+  const values = taskValuesFixture({
+    distanceMeters: 381_400,
+    remainingDistance: { meters: 236_200, stale: false },
+    lastStart: start,
+  });
+  const onTask = publishedTaskFixture({
+    points,
+    target: 2,
+    progress: { reached: [start, localTime(14, 31), null, null] },
+  });
+
+  const { Story } = preview.meta({
+    title: 'Components/TaskPanel',
+    component: TaskPanel,
+    render: template,
+    args: {
+      task: onTask,
+      values,
+      distanceUnit: 'km',
+      guiding: true,
+      onSelect: async () => {},
+      onFly: async () => true,
+      onEdit: () => {},
+      onCoveredArea: () => {},
+      onClose: () => {},
+    },
+  });
+</script>
+
+{#snippet template(args: ComponentProps<typeof TaskPanel>)}
+  <div class="map-placeholder"><TaskPanel {...args} /></div>
+{/snippet}
+
+<Story name="On the task" />
+<Story
+  name="Before the start"
+  args={{
+    task: { ...onTask, target: 0, progress: { reached: [null, null, null, null] } },
+    values: { ...values, lastStart: null },
+  }}
+/>
+<Story name="Without a start" args={{ values: { ...values, lastStart: null } }} />
+<Story
+  name="Goto another target with a stale position"
+  args={{
+    guiding: false,
+    values: { ...values, remainingDistance: { meters: 236_200, stale: true } },
+  }}
+/>
+<Story
+  name="After the finish"
+  args={{
+    task: {
+      ...onTask,
+      target: null,
+      progress: { reached: [start, localTime(14, 31), localTime(15, 50), localTime(16, 58, 3)] },
+    },
+    values: { ...values, remainingDistance: null },
+  }}
+/>
+<Story name="AAT" args={{ values: taskValuesFixture({ lastStart: start }) }} />
+
+<style>
+  .map-placeholder {
+    position: relative;
+    height: 20rem;
+    overflow: hidden;
+    background: light-dark(var(--color-slate-300), var(--color-slate-700));
+  }
+</style>

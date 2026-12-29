@@ -1,0 +1,325 @@
+<!--
+@component
+The sheet that shows the next point and the values of the open task. The arrows in its header go to the
+previous and to the next point.
+
+The arrows ignore taps for 600 ms after the sheet opens, after each tap, and after each change of the next
+point. A second tap in turbulence, or a tap while the glider reaches the next point, then does not skip a
+point.
+-->
+
+<script lang="ts">
+  import type { ComponentProps } from 'svelte';
+  import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
+  import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
+  import type { TaskTime } from '#lib/protocol/generated/TaskTime.js';
+  import type { TaskValues } from '#lib/protocol/generated/TaskValues.js';
+
+  import Button from '#lib/Button.svelte';
+  import MapSheet from '#lib/MapSheet.svelte';
+  import { m } from '#lib/paraglide/messages.js';
+  import SheetHeader from '#lib/SheetHeader.svelte';
+  import { TapLock } from '#lib/tap-lock.js';
+  import { pointRole } from '#lib/task/points.js';
+  import { taskTimeText } from '#lib/task/progress.js';
+  import { formatDistance } from '#lib/units.js';
+  import { pointName } from '../../task/free-point';
+
+  type Props = {
+    task: PublishedTask;
+    values: TaskValues;
+    distanceUnit: DistanceUnit;
+    /** Whether the task is the primary navigation target. */
+    guiding: boolean;
+    /** The next point and the last start can change, so the arrows must have no effect. */
+    disabled?: boolean;
+    /** Makes the point with this ID the next one. Rejects if this failed. */
+    onSelect: (id: number) => Promise<unknown>;
+    /** Makes the task the primary navigation target. Gives `false` or rejects if this failed. */
+    onFly: () => Promise<boolean>;
+    onEdit: () => void;
+    /** Receives the screen area that the sheet covers. See `MapSheet`. */
+    onCoveredArea: ComponentProps<typeof MapSheet>['onCoveredArea'];
+    onClose: () => void;
+  };
+
+  let {
+    task,
+    values,
+    distanceUnit,
+    guiding,
+    disabled = false,
+    onSelect,
+    onFly,
+    onEdit,
+    onCoveredArea,
+    onClose,
+  }: Props = $props();
+
+  /** A value with its name. Without a unit, the text is a dash, a time, or a word. */
+  type NamedValue = { name: string; text: string; unit?: string; stale?: boolean };
+
+  const tapLock = new TapLock();
+  let error = $state<string | null>(null);
+
+  const points = $derived(task.points);
+  const flyable = $derived(points.length >= 2);
+  const next = $derived(points.findIndex(({ id }) => id === task.target));
+  const finished = $derived(flyable && next < 0);
+  const finish = $derived(task.progress.reached.at(-1) ?? null);
+  const previousPoint = $derived(finished ? points.at(-1) : points[next - 1]);
+  const nextPoint = $derived(next < 0 ? undefined : points[next + 1]);
+  const shownValues = $derived(flyable ? phaseValues() : []);
+
+  /** Returns the values of the present phase: before the start, on the task, or after the finish. */
+  function phaseValues(): NamedValue[] {
+    let { distanceMeters, remainingDistance, lastStart } = values;
+    // An AAT has no distances.
+    let hasDistances = distanceMeters !== null;
+    let total = hasDistances ? [distanceValue(m.task_distance(), distanceMeters)] : [];
+    if (next === 0) return [timeValue(m.task_last_start(), lastStart), ...total];
+
+    let start = timeValue(m.task_start(), lastStart, m.task_no_start());
+    // A finish that the pilot selects stays the next point when it counts at once.
+    let isReachedFinish = next === points.length - 1 && finish !== null;
+    if (finished || isReachedFinish) return [start, timeValue(m.task_finish(), finish), ...total];
+
+    let remaining = distanceValue(m.task_remaining(), remainingDistance?.meters ?? null);
+    let stale = remainingDistance?.stale;
+    return hasDistances ? [{ ...remaining, stale }, start] : [start];
+  }
+
+  function distanceValue(name: string, meters: number | null): NamedValue {
+    if (meters === null) return { name, text: '–' };
+    return { name, text: formatDistance(meters, distanceUnit), unit: distanceUnit };
+  }
+
+  /** Shows `AM` and `PM` as a unit, so that a time needs less space. */
+  function timeValue(name: string, time: TaskTime | null, missing = '–'): NamedValue {
+    if (!time) return { name, text: missing };
+    let [text, unit] = taskTimeText(time).split(/\s/);
+    return { name, text, unit };
+  }
+
+  $effect(() => {
+    void next;
+    tapLock.lock();
+  });
+
+  async function select(event: MouseEvent, id: number) {
+    if (tapLock.ignores(event)) return;
+    tapLock.lock();
+    error = null;
+    try {
+      await onSelect(id);
+    } catch {
+      error = m.task_failed();
+    }
+  }
+
+  async function fly() {
+    error = null;
+    let saved = await onFly().catch(() => false);
+    if (!saved) error = m.navigation_failed();
+  }
+</script>
+
+{#snippet arrow(icon: string, label: string, point: { id: number } | undefined)}
+  <button
+    class="arrow"
+    type="button"
+    aria-label={label}
+    disabled={disabled || !point}
+    onclick={(event) => point && select(event, point.id)}
+  >
+    <span class={icon} aria-hidden="true"></span>
+  </button>
+{/snippet}
+
+<MapSheet label={m.task_heading()} {onCoveredArea}>
+  {#snippet header({ compact }: { compact: boolean })}
+    <SheetHeader {compact} {onClose}>
+      <div class="next">
+        <div class="stepper">
+          {@render arrow('i-mdi-chevron-left', m.task_previous_point(), previousPoint)}
+          <div class="point" aria-live="polite">
+            {#if next >= 0}
+              <p>{m.task_next_role({ role: pointRole(next, points.length) })}</p>
+              <h2>{pointName(points[next])}</h2>
+            {:else}
+              <h2>{finished ? m.task_finished() : m.task_heading()}</h2>
+            {/if}
+          </div>
+          {@render arrow('i-mdi-chevron-right', m.task_next_point(), nextPoint)}
+        </div>
+      </div>
+    </SheetHeader>
+  {/snippet}
+  <div class="content">
+    {#if shownValues.length > 0}
+      <dl>
+        {#each shownValues as { name, text, unit, stale } (name)}
+          <div>
+            <dt>{name}</dt>
+            <dd class={{ stale }}>
+              {text}
+              {#if unit}<small>{unit}</small>{/if}
+            </dd>
+          </div>
+        {/each}
+      </dl>
+    {/if}
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    <div class="actions">
+      <Button size="large" variant="secondary" onclick={onEdit}>{m.task_edit()}</Button>
+      {#if !guiding && next >= 0}<Button size="large" onclick={fly}>{m.task_fly()}</Button>{/if}
+    </div>
+  </div>
+</MapSheet>
+
+<style>
+  .next {
+    container-type: inline-size;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .stepper {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr) 3.5rem;
+    gap: var(--space-2);
+  }
+
+  .point {
+    align-self: center;
+    min-width: 0;
+    text-align: center;
+  }
+
+  .point p,
+  h2 {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .point p {
+    color: var(--color-text-muted);
+    font: 600 0.9375rem / 1.2 var(--font-ui);
+  }
+
+  h2 {
+    font: 700 1.375rem / 1.2 var(--font-ui);
+  }
+
+  .arrow {
+    display: grid;
+    place-items: center;
+    height: 3.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--color-control-surface-raised);
+    color: var(--color-text);
+    font-size: 2.25rem;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .arrow:active:not(:disabled) {
+    background: var(--color-action-secondary-surface-pressed);
+  }
+
+  .arrow:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .arrow:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  /* With large text, the name has its own row below the arrows. */
+  @container (max-width: 14rem) {
+    .stepper {
+      grid-template-columns: repeat(2, minmax(0, 3.5rem));
+      justify-content: space-between;
+    }
+
+    .point {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      text-align: start;
+    }
+
+    .point p,
+    h2 {
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+  }
+
+  .content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-4) var(--space-4);
+  }
+
+  /*
+   * Three columns. They are smaller than a third, so that two times and a distance fit in a row of the side
+   * panel on a small phone. A value that does not fit, for example with large text, starts a new row.
+   */
+  dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-2);
+    margin: 0;
+  }
+
+  dl > div {
+    flex: 0 0 28%;
+    min-width: max-content;
+  }
+
+  dt {
+    color: var(--color-text-muted);
+    font: 600 0.9375rem / 1.2 var(--font-ui);
+  }
+
+  dd {
+    margin: 0;
+    font: 700 1.625rem / 1.15 var(--font-numeric);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  small {
+    color: var(--color-text-muted);
+    font: 600 0.9375rem / 1 var(--font-numeric);
+  }
+
+  .stale,
+  .stale small {
+    color: var(--color-value-stale);
+  }
+
+  .error {
+    margin: 0;
+    color: var(--color-error-text);
+    font: var(--text-caption);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .actions > :global(button) {
+    flex: 1 1 8rem;
+    padding-inline: var(--space-1);
+  }
+</style>

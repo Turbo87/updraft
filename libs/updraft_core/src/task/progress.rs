@@ -5,14 +5,16 @@ use super::{RuleSet, Task, TaskAction, TaskPoint, TaskTime};
 use crate::UtcInstant;
 use crate::position_jump::AcceptedFix;
 use updraft_geo::LatLon;
-use updraft_units::{Angle, Length};
+use updraft_units::{Angle, Length, MslAltitude};
 
 type Fixes = [AcceptedFix<PositionReport>];
 
-/// The position and the UTC of a recorded fix.
+/// The position, the altitude, and the UTC of a recorded fix.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PositionReport {
     pub position: LatLon,
+    /// See [`Sample::altitude_msl`](crate::Sample::altitude_msl). Always `None` at the center of a task point.
+    pub altitude: Option<MslAltitude>,
     pub utc: UtcInstant,
 }
 
@@ -448,8 +450,11 @@ impl Attempt {
         self.skipped.clear();
         self.passed.extend(places.unwrap_or_default());
         if let Some(position) = course.centers[index] {
-            let utc = time.utc();
-            self.passed.push(PositionReport { position, utc });
+            self.passed.push(PositionReport {
+                position,
+                altitude: None,
+                utc: time.utc(),
+            });
         }
     }
 
@@ -597,14 +602,28 @@ impl Attempt {
 /// Returns the place of the glider at `utc`, between two of these fixes or at the last one. `None` before the first
 /// fix.
 fn position_at(fixes: &Fixes, utc: UtcInstant) -> Option<LatLon> {
+    let (from, to, fraction) = track_at(fixes, utc)?;
+    Some(place_between(from, to, fraction))
+}
+
+/// Returns the altitude of the glider at `utc`, between two of these fixes or at the last one. `None` before the
+/// first fix, and when one of the two fixes has no altitude.
+pub fn altitude_at(fixes: &Fixes, utc: UtcInstant) -> Option<MslAltitude> {
+    let (from, to, fraction) = track_at(fixes, utc)?;
+    let [from, to] = [from.altitude?, to.altitude?].map(MslAltitude::into_inner);
+    Some(MslAltitude::new(from + (to - from) * fraction))
+}
+
+/// Returns the two fixes around `utc` and the fraction of the way between them. At the time of a fix and after the
+/// last one, both are the same fix. `None` before the first fix.
+fn track_at(fixes: &Fixes, utc: UtcInstant) -> Option<(PositionReport, PositionReport, f64)> {
     let (before, after) = fixes.split_at(fixes.partition_point(|it| it.fix.utc <= utc));
     let from = before.last()?.fix;
-    let Some(to) = after.first().map(|it| it.fix) else {
-        return Some(from.position);
+    let Some(to) = after.first().filter(|_| from.utc < utc) else {
+        return Some((from, from, 0.));
     };
-    let [since_from, interval] = [utc, to.utc].map(|it| it.saturating_since(from.utc));
-    let fraction = since_from.div_duration_f64(interval);
-    Some(place_between(from, to, fraction))
+    let [since_from, interval] = [utc, to.fix.utc].map(|it| it.saturating_since(from.utc));
+    Some((from, to.fix, since_from.div_duration_f64(interval)))
 }
 
 /// Returns the place at a fraction of the way between two fixes.

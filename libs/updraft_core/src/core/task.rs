@@ -56,6 +56,7 @@ impl Core {
         let cache = &self.task_navigation_cache;
         let remaining = position.and_then(|it| self.task.remaining_distance(it, cache));
         let remaining_distance = remaining.zip(position_stale);
+        let below_minimum = self.task.below_minimum_finish_height();
         crate::TaskValues {
             distance_meters: self.task.distance().map(Length::as_meters),
             remaining_distance: remaining_distance.map(|(distance, stale)| {
@@ -66,6 +67,7 @@ impl Core {
             }),
             arrival: position.and_then(|it| self.task_arrival(it)),
             last_start: self.task.last_start(),
+            below_minimum_finish_height_meters: below_minimum.map(Length::as_meters),
             timing: self
                 .task
                 .timing(position_stale, remaining, || self.aircraft.active_vne()),

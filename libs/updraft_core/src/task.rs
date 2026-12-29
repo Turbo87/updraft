@@ -431,6 +431,14 @@ impl TaskState {
         }))
     }
 
+    /// Returns [`TaskValues::below_minimum_finish_height_meters`].
+    pub fn below_minimum_finish_height(&self) -> Option<Length> {
+        let minimum = self.route.rules.minimum_finish_height_meters?.altitude();
+        let finish = (*self.progress.reached().last()?)?;
+        let altitude = progress::altitude_at(&self.fixes, finish.utc())?;
+        (altitude < minimum).then(|| minimum.into_inner() - altitude.into_inner())
+    }
+
     /// Returns [`TaskValues::timing`].
     ///
     /// `position_stale` tells whether the position of the glider is stale, and `remaining` is the
@@ -858,7 +866,12 @@ impl TaskState {
     fn accept_fixes(&mut self, sample: &Sample) -> Vec<AcceptedFix<PositionReport>> {
         let Sample { position, utc, .. } = *sample;
         self.last_fix = Some(utc);
-        let fix = PositionReport { position, utc };
+        let altitude = sample.altitude_msl;
+        let fix = PositionReport {
+            position,
+            altitude,
+            utc,
+        };
         self.held_back.observe(utc, position, fix)
     }
 

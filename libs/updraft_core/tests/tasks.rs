@@ -3,13 +3,14 @@ use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use serde_json::{Value, json};
 use updraft_core::{
     ChangeTask, CopyTask, Core, Effect, GetNavigationTarget, GetRecentTargets, NavigationTarget,
-    OpenNewTask, OpenTask, OtherTask, PublishedTask, RemoveTask, RenameTask, RestoreTasks, RuleSet,
-    SetNavigationTarget, SettingsSnapshot, StartNewFlight, Task, TaskCommand, TaskId, TaskName,
-    TaskPoint, TaskProgress, TaskRules, TaskTiming, TaskValues, Tasks, Tick, Timestamp, Topic,
-    TrafficTargetId, TrafficTargetIdType, UndoTaskRemoval, Update, UtcInstant, UtcTick,
+    OpenNewTask, OpenTask, OtherTask, PublishedTask, RemoveTask, RenameTask, RestoreRecording,
+    RestoreTasks, RuleSet, Sample, SetNavigationTarget, SettingsSnapshot, StartNewFlight,
+    StoredSample, Task, TaskCommand, TaskId, TaskName, TaskPoint, TaskProgress, TaskRules,
+    TaskTiming, TaskValues, Tasks, Tick, Timestamp, Topic, TrafficTargetId, TrafficTargetIdType,
+    UndoTaskRemoval, Update, UtcInstant, UtcTick,
 };
 use updraft_geo::LatLon;
-use updraft_units::{Angle, Length};
+use updraft_units::{Angle, EllipsoidAltitude, Length};
 
 fn waypoint(name: &str) -> NavigationTarget {
     NavigationTarget::Waypoint {
@@ -2601,6 +2602,100 @@ fn an_aat_has_the_time_since_the_start_but_no_speed() {
         ..on_task
     };
     assert_eq!(timing(&core), finished);
+}
+
+/// Flies to a longitude with this altitude above the ellipsoid, or without a new one. Returns the sample that the
+/// core records.
+fn fix_with_altitude(
+    core: &mut Core,
+    longitude: f64,
+    altitude_meters: Option<f64>,
+    millis: u64,
+) -> Sample {
+    let altitude = altitude_meters.map(Length::from_meters);
+    let fix = updraft_core::Fix {
+        position: LatLon::from_degrees(0., longitude),
+        altitude_ellipsoid: altitude.map(EllipsoidAltitude::new),
+        track: None,
+        ground_speed: None,
+        fix_time: Some(UtcInstant::from_unix_milliseconds(millis as i64)),
+    };
+    let gps = updraft_core::InternalGps::new(fix);
+    let effects = core.apply(gps, Timestamp::from_millis(millis)).effects;
+    let mut samples = effects.into_iter().filter_map(|effect| match effect {
+        Effect::StartRecording(sample) | Effect::RecordSample(sample) => Some(sample),
+        _ => None,
+    });
+    assert_some!(samples.next())
+}
+
+/// Changes only the minimum finish height of the task.
+fn set_minimum_finish_height(core: &mut Core, meters: f64) {
+    let points = task(core).route.points;
+    let rules = rules_with_finish_height(meters);
+    change(core, TaskCommand::Edit { points, rules });
+}
+
+#[test]
+fn the_task_values_tell_how_much_the_glider_was_too_low_at_the_finish() {
+    let mut core = route();
+    set_minimum_finish_height(&mut core, 1000.);
+    let mut samples = vec![
+        fix_with_altitude(&mut core, 0., Some(900.), 50_000),
+        fix_with_altitude(&mut core, 0.006, Some(900.), 100_000),
+    ];
+    change(&mut core, TaskCommand::Select { id: 2 });
+    samples.push(fix_with_altitude(&mut core, 0.03, Some(800.), 150_000));
+    assert_none!(task_values(&core).below_minimum_finish_height_meters);
+    samples.push(fix_with_altitude(&mut core, 0.04, Some(700.), 200_000));
+
+    let finish = assert_some!(finish_time(&mut core));
+    let fraction = (finish - 150_000) as f64 / 50_000.;
+    let [before, after] = [2, 3].map(|index: usize| {
+        let altitude = assert_some!(samples[index].altitude_msl);
+        altitude.into_inner().as_meters()
+    });
+    let altitude = before + fraction * (after - before);
+    let too_low = assert_some!(task_values(&core).below_minimum_finish_height_meters);
+    assert_abs_diff_eq!(too_low, 1000. - altitude, epsilon = 1e-9);
+
+    // The value stays after the finish and after a restart.
+    samples.push(fix_with_altitude(&mut core, 0.05, Some(300.), 250_000));
+    let mut restarted = Core::new(SettingsSnapshot::default());
+    let samples = samples.into_iter().map(|sample| StoredSample {
+        sample,
+        terrain_elevation_meters: None,
+    });
+    let utc = UtcInstant::from_unix_milliseconds(250_000);
+    let recording = RestoreRecording {
+        samples: samples.collect(),
+        stored_utc: Some(utc),
+        utc,
+        removed_engine_runs: Default::default(),
+    };
+    restarted.apply(recording, Timestamp::default());
+    restore(&mut restarted, task(&mut core).route);
+    for core in [&core, &restarted] {
+        let values = task_values(core);
+        assert_some_eq!(values.below_minimum_finish_height_meters, too_low);
+    }
+
+    // The pilot corrects the value after the finish.
+    set_minimum_finish_height(&mut core, altitude - 1.);
+    assert_none!(task_values(&core).below_minimum_finish_height_meters);
+}
+
+#[test]
+fn a_finish_without_a_fresh_altitude_is_not_too_low() {
+    let mut core = route();
+    set_minimum_finish_height(&mut core, 1000.);
+    fix_with_altitude(&mut core, 0., Some(900.), 50_000);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fix_with_altitude(&mut core, 0.03, Some(800.), 100_000);
+    let sample = fix_with_altitude(&mut core, 0.04, None, 150_000);
+    assert_none!(sample.altitude_msl);
+    assert_some!(finish_time(&mut core));
+    assert_none!(task_values(&core).below_minimum_finish_height_meters);
 }
 
 #[test]

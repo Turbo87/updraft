@@ -43,6 +43,15 @@ arrival: NavigationArrival | null,
  */
 lastStart: TaskTime | null, 
 /**
+ * By how much the glider was below the
+ * [minimum finish height](super::TaskRules::minimum_finish_height_meters) at the finish, in meters.
+ *
+ * The altitude at the finish comes from the MSL altitudes of the two fixes around it, by its time between them.
+ * `None` when the glider was not too low, without a reached finish or a minimum finish height, and
+ * when one of the two fixes has no fresh altitude.
+ */
+belowMinimumFinishHeightMeters: number | null, 
+/**
  * `None` while the start is the next point, without a start, and without a position. After the finish, no
  * position is necessary.
  */

@@ -530,6 +530,7 @@ pub fn run() {
         .setup(|app| {
             init_tracing(app.handle());
             log_start(app.handle());
+            http::set_app_version(app.package_info().version.to_string());
             let network = watch::Sender::new(NetworkState::Unknown);
             #[cfg(target_os = "android")]
             start_network_reports(app.handle().clone(), network.clone());

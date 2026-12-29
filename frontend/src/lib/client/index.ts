@@ -270,7 +270,7 @@ export type DebugRecordingStatus = {
   audio?: AudioStatus;
   /** The name of the file that is being written. */
   activeFile: string | null;
-  /** The error that prevented or stopped the last recording, until the next start. */
+  /** The error of the last attempt, until a new attempt succeeds or the recording is stopped. */
   lastError: string | null;
 };
 export type DebugRecordingSubscription = { close(): Promise<void> };

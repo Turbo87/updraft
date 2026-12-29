@@ -2321,3 +2321,67 @@ fn a_new_position_changes_the_task_values_but_not_the_task() {
     let tick = core.apply(Tick, Timestamp::from_millis(2100));
     assert_eq!(emitted(tick), []);
 }
+
+#[test]
+fn a_new_next_point_keeps_a_goto() {
+    let mut core = route();
+    let goto = SetNavigationTarget(Some(waypoint("Elsewhere")));
+    assert_ok!(core.apply(goto, Timestamp::default()).response);
+    change(&mut core, TaskCommand::MakeNext { id: 1 });
+    assert_some_eq!(task(&mut core).target, 1);
+    assert_some_eq!(navigation_target(&mut core), waypoint("Elsewhere"));
+}
+
+#[test]
+fn a_new_next_point_starts_task_navigation_without_another_target() {
+    let mut core = route();
+    for (index, longitude) in [0., 0.006, 0.02, 0.04].into_iter().enumerate() {
+        fix(&mut core, longitude, 50_000 * (index as u64 + 1));
+    }
+    accept(&mut core);
+    let reached = times(&mut core);
+    assert_none!(navigation_target(&mut core));
+    // The pilot returns to the finish for the guidance to the airfield.
+    change(&mut core, TaskCommand::MakeNext { id: 2 });
+    assert_some_eq!(task(&mut core).target, 2);
+    assert_eq!(times(&mut core), reached);
+    assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
+}
+
+#[test]
+fn a_new_next_point_accepts_the_last_start_and_is_remembered() {
+    let mut core = route();
+    fix(&mut core, 0., 1000);
+    fix(&mut core, 0.006, 2000);
+    change(&mut core, TaskCommand::IgnoreStart);
+    change(&mut core, TaskCommand::MakeNext { id: 1 });
+    let expected = task(&mut core);
+    assert_eq!(times(&mut core), [Some(1749), None, None]);
+    assert_some_eq!(expected.target, 1);
+    // A restart derives the next point from the stored actions.
+    restore(&mut core, expected.route.clone());
+    assert_eq!(task(&mut core), expected);
+}
+
+#[test]
+fn a_late_step_from_the_start_gives_the_same_result_as_an_early_one() {
+    let late = |command| {
+        let mut core = route();
+        fix(&mut core, 0., 50_000);
+        fix(&mut core, 0.006, 100_000);
+        fix(&mut core, 0.026, 150_000);
+        change(&mut core, command);
+        core
+    };
+    let mut accepted = late(TaskCommand::AcceptStart);
+    let mut core = late(TaskCommand::MakeNext { id: 1 });
+    assert_eq!(task(&mut core), task(&mut accepted));
+    assert_some_eq!(task(&mut core).target, 2);
+    assert_eq!(reached_count(&mut core), 2);
+
+    // The pilot can still skip the first turnpoint, or go back to it.
+    let mut core = late(TaskCommand::MakeNext { id: 2 });
+    assert_some_eq!(task(&mut core).target, 2);
+    change(&mut core, TaskCommand::MakeNext { id: 1 });
+    assert_some_eq!(task(&mut core).target, 1);
+}

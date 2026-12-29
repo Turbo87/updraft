@@ -251,9 +251,13 @@ pub enum TaskCommand {
         points: Vec<TaskPoint>,
         rules: TaskRules,
     },
-    Select {
-        id: u32,
-    },
+    /// Makes a point the next one, and the task the primary navigation target.
+    Select { id: u32 },
+    /// Makes a point the next one, as [`Self::Select`] does. Another primary navigation target stays.
+    ///
+    /// When the start is the next point, the first point after it only accepts the last start, as
+    /// [`Self::AcceptStart`] does. If the glider already reached this point, a later one is thus the next point.
+    MakeNext { id: u32 },
     /// Makes the first point after the start the next one, from the time of the last start.
     AcceptStart,
     /// Hides the last start until the next one. A selection of another point still accepts it.
@@ -648,7 +652,8 @@ impl TaskState {
                     self.derive_progress();
                 }
             }
-            TaskCommand::Select { id } => {
+            TaskCommand::MakeNext { id } if self.is_step_from_start(id) => self.accept_start()?,
+            TaskCommand::Select { id } | TaskCommand::MakeNext { id } => {
                 let index = self.route.points.iter().position(|point| point.id == id);
                 let index = index.ok_or("Unknown task point")?;
                 if self.route.points.len() < 2 {
@@ -667,16 +672,25 @@ impl TaskState {
                     self.progress.select(index, &self.course, &self.fixes);
                 }
             }
-            TaskCommand::AcceptStart => {
-                let start = self.progress.detected_start().ok_or("No start detected")?;
-                self.route.actions.push(start.accept_action());
-                self.progress.accept_start(&self.course, &self.fixes);
-            }
+            TaskCommand::AcceptStart => self.accept_start()?,
             TaskCommand::IgnoreStart => {
                 self.progress.detected_start().ok_or("No start detected")?;
                 self.ignored_until = self.fixes.last().map(|last| last.fix.utc);
             }
         }
+        Ok(())
+    }
+
+    /// Whether the point with this ID is the first one after a start that the pilot can accept.
+    fn is_step_from_start(&self, id: u32) -> bool {
+        let is_first = self.route.points.get(1).is_some_and(|point| point.id == id);
+        is_first && self.progress.detected_start().is_some()
+    }
+
+    fn accept_start(&mut self) -> Result<(), &'static str> {
+        let start = self.progress.detected_start().ok_or("No start detected")?;
+        self.route.actions.push(start.accept_action());
+        self.progress.accept_start(&self.course, &self.fixes);
         Ok(())
     }
 

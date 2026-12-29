@@ -2,4 +2,4 @@
 import type { TaskPoint } from "./TaskPoint";
 import type { TaskRules } from "./TaskRules";
 
-export type TaskCommand = { "type": "edit", points: Array<TaskPoint>, rules: TaskRules, } | { "type": "select", id: number, } | { "type": "acceptStart" } | { "type": "ignoreStart" };
+export type TaskCommand = { "type": "edit", points: Array<TaskPoint>, rules: TaskRules, } | { "type": "select", id: number, } | { "type": "makeNext", id: number, } | { "type": "acceptStart" } | { "type": "ignoreStart" };

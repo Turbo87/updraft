@@ -15,6 +15,7 @@ export function engineRunFixture(
     stop,
     stopAltitudeMslMeters: null,
     isSelfLaunch: false,
+    isInFreeFlight: true,
     ...overrides,
   };
 }

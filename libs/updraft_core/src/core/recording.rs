@@ -130,7 +130,15 @@ impl Core {
     }
 
     pub(super) fn trail_engine_runs(&self) -> Vec<crate::TrailEngineRun> {
-        self.engine_runs().iter().map(Into::into).collect()
+        let Some(flight) = &self.flight_state else {
+            return Vec::new();
+        };
+        let runs = self.engine_runs().iter().map(|run| {
+            let is_in_free_flight =
+                !run.is_self_launch && flight.is_in_free_flight_since(run.start.utc);
+            crate::TrailEngineRun::new(run, is_in_free_flight)
+        });
+        runs.collect()
     }
 
     pub(super) fn removed_engine_runs_topic(&self) -> Topic {

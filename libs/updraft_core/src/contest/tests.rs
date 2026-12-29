@@ -254,10 +254,10 @@ fn start_keeps_the_sections_of_a_jump() {
 
 /// An engine run between two minutes, or up to now without a `stop`.
 fn engine_run(start: i64, stop: Option<i64>) -> EngineRun {
-    let utc = |minute| UtcInstant::from_unix_milliseconds(UTC + minute * 60_000);
+    let at_minute = |minute| sample(minute * 60, 50., 6.);
     EngineRun {
-        start: utc(start),
-        stop: stop.map(utc),
+        start: at_minute(start),
+        stop: stop.map(at_minute),
     }
 }
 

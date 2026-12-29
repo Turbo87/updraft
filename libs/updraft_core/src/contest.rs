@@ -81,18 +81,19 @@ pub enum ScoreStart {
 }
 
 /// A time with a running engine. Its distance does not count for the contest scores.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EngineRun {
-    /// The fixes up to this time still count.
-    pub start: UtcInstant,
-    /// The fixes from this time on count again. This is `None` while the engine runs.
-    pub stop: Option<UtcInstant>,
+    /// The first sample with engine noise. The fixes up to its time still count.
+    pub start: Sample,
+    /// The last sample with engine noise. The fixes from its time on count again. This is `None`
+    /// while the engine runs.
+    pub stop: Option<Sample>,
 }
 
 impl EngineRun {
     /// Returns whether the time is after the start and not after the stop.
     fn contains(&self, utc: UtcInstant) -> bool {
-        utc > self.start && self.stop.is_none_or(|stop| utc <= stop)
+        utc > self.start.utc && self.stop.is_none_or(|stop| utc <= stop.utc)
     }
 }
 
@@ -213,7 +214,7 @@ impl ContestScorer {
         if let Some(run) = engine_run {
             // The newest fix replaces the fix before it, so the engine run has no distance. The
             // fix at the stop stays and starts the next section.
-            let in_run = |utc: &UtcInstant| *utc > run.start;
+            let in_run = |utc: &UtcInstant| *utc > run.start.utc;
             self.sections
                 .pop_if(|section| section.utc.first().is_none_or(in_run));
         }

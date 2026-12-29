@@ -91,8 +91,10 @@ impl Search {
     /// starts. A run without a stop ends at the newest sample.
     fn finish_recording(&mut self, at: Timestamp) {
         for run in self.core.apply(GetEngineRuns, at).response {
-            let stop = run.stop.map_or(self.newest, |stop| self.positions[&stop]);
-            self.runs.push(self.positions[&run.start]..stop);
+            let stop = run
+                .stop
+                .map_or(self.newest, |stop| self.positions[&stop.utc]);
+            self.runs.push(self.positions[&run.start.utc]..stop);
         }
         self.positions.clear();
     }

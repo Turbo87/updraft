@@ -14,8 +14,9 @@ did not open from the map, the map replaces the route entry.
 
 ## Navigation between results and details
 
-The [airspace details](airspace.md#map-and-details) and the
-[traffic details](traffic.md#inspection-and-details) open in the same sheet. From the
+The [airspace details](airspace.md#map-and-details), the
+[traffic details](traffic.md#inspection-and-details), and the
+[engine run details](#engine-run-details) open in the same sheet. From the
 map, the history is never deeper than the map, the results, and the details:
 
 - The back button in the header and the system Back return to the results. The
@@ -81,11 +82,23 @@ sheet.
 
 ## Results
 
-The results show waypoints, airspaces, and traffic, in this order. A kind
+The results show engine runs, waypoints, airspaces, and traffic, in this order. A kind
 without results has no section. One loading line shows until all results are
 ready, so that no row moves while the user taps it. A traffic row shows a
-[buddy](traffic.md#buddies) with a ring around the symbol. When nothing is at the
-position, a placeholder shows.
+[buddy](traffic.md#buddies) with a ring around the symbol. An engine run row shows the start and
+the duration of the run. When nothing is at the position, a placeholder shows.
+
+## Engine run details
+
+The details show the start, the stop, the duration, and the altitude change of a confirmed
+[engine run](flight-state.md). The times are local times. While the engine runs, a dash replaces the
+stop, and the duration and the altitude change go up to the newest sample of the flight recording. A
+dash replaces the altitude change when the altitude at the start or at the end is missing.
+
+The sheet is only as high as its content and has no fixed heights, so the run stays visible on the map.
+The details also open in a replay. When the flight recording does not have the run any more, for example
+after a [seek](replay.md#seek) or a change to an aircraft without an engine, the sheet shows that the run
+is no longer available.
 
 ## Follow mode and camera
 
@@ -95,7 +108,9 @@ direct nearby URL also moves the camera. The
 [airspace details](airspace.md#map-and-details) fit the camera to the airspace.
 The [traffic details](traffic.md#open-target-on-the-map) fit it to the target and the
 ownship, or to the [whole flight](traffic.md#whole-flight) of the target. They hide the marker
-of the selected position, because the target moves.
+of the selected position, because the target moves. The
+[engine run details](#engine-run-details) fit it to the part of the run that the
+[trail](settings.md#map-settings) shows.
 While the results are open and the sheet changes its height or the device
 rotates, the camera keeps the position in the middle of that area, unless the
 user dragged the map after the selection. At full height in portrait, the camera
@@ -110,7 +125,7 @@ the airspace details keep their camera, although the ownship is then in another 
 the user returns to the map, follow mode turns on, also if it was off before the end of the
 replay. It stays off only if the user dragged the map after the end of the replay.
 
-The results link to waypoint, airspace, and traffic detail routes. Follow mode
+The results link to engine run, waypoint, airspace, and traffic detail routes. Follow mode
 stays suspended while a detail route is open. The waypoint details cover the map.
 When the user goes back from them, the sheet shows again, the results load again, and
 the camera moves to the selected position again.
@@ -130,6 +145,13 @@ Below zoom 6, the map shows no waypoints. The radius for waypoints then stays at
 distance of zoom 6, which is about 19 km at a latitude of 50 degrees. At zoom 4, it would
 otherwise be about 75 km. The radius for traffic is always 24 pixels, because the map shows
 traffic at each zoom.
+
+An engine run matches when its start marker or its stop marker is within 24 pixels of the
+position. The markers count at the place where the map shows them, also with
+[trail drift compensation](settings.md#map-settings). Below zoom 10, the map shows no markers, so the
+results have no engine runs. The results keep the found runs while the markers move with the wind. They
+show the stop of a run when the engine stops, and they lose a run that the flight recording does not have
+any more, for example after a seek or at the end of a replay.
 
 The airspace and waypoint results load again when one of the two catalogs changes.
 After a failed search, the waypoint section shows an error and the airspace section

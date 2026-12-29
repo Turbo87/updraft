@@ -11,7 +11,16 @@ export type TrailEngineRun = {
  */
 start: number, 
 /**
+ * The MSL altitude of the sample at the start, or `None` without a fresh altitude.
+ */
+startAltitudeMslMeters: number | null, 
+/**
  * The UTC of the last sample with engine noise in Unix milliseconds, or `None` while the
  * engine runs.
  */
-stop: number | null, };
+stop: number | null, 
+/**
+ * The MSL altitude of the sample at the stop, or `None` while the engine runs and without a
+ * fresh altitude.
+ */
+stopAltitudeMslMeters: number | null, };

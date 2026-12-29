@@ -1,4 +1,5 @@
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
+import type { TrailEngineRun } from '#lib/protocol/generated/TrailEngineRun.js';
 import type { SheetSize } from '#lib/sheet-sizes.js';
 import type { InspectionArrivals } from './nearby/[latitude]/[longitude]/arrivals.svelte';
 import type { MapInspection } from './nearby/[latitude]/[longitude]/inspection.svelte';
@@ -30,6 +31,11 @@ export type MapInspector = {
   readonly inspection: MapInspection;
   /** The arrivals at the landable waypoints in `inspection`. */
   readonly arrivals: InspectionArrivals;
+  /**
+   * The engine run whose details are open. It is `undefined` when the flight recording has no such run
+   * any more, for example after a seek of the replay.
+   */
+  readonly engineRun: TrailEngineRun | undefined;
   /** Sets the screen area that the sheet covers, in CSS pixels from the bottom and the left edge. */
   readonly setInset: (inset: { bottom: number; left: number }) => void;
 };

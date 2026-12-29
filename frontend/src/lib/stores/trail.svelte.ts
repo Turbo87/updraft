@@ -3,6 +3,7 @@ import type { UpdraftClient } from '#lib/client/index.js';
 import type { TrailTranslation } from '#lib/map/trail.js';
 import type { DerivedWindInstruments } from '#lib/protocol/generated/DerivedWindInstruments.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
+import type { TrailEngineRun } from '#lib/protocol/generated/TrailEngineRun.js';
 import type { TrailLength } from '#lib/protocol/generated/TrailLength.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
 
@@ -27,6 +28,10 @@ export class TrailStore {
   maxAltitudeMslMeters = $state<number | null>(null);
   maxAltitudeAglMeters = $state<number | null>(null);
   translation = $state.raw<TrailTranslation | null>(null);
+  /** The newest sample of the recording, or `null` without a recording. */
+  newest = $state.raw<TrailSample | null>(null);
+  /** The confirmed engine runs of the recording in time order, also those before the trail. */
+  engineRuns = $state.raw<TrailEngineRun[]>([]);
 
   constructor(client: Pick<UpdraftClient, 'getTrail'>) {
     this.#client = client;
@@ -43,11 +48,13 @@ export class TrailStore {
       this.#drift();
     }
     if (topic.topic === 'trailEngineRuns') {
+      this.engineRuns = topic.value;
       this.#send(this.segments.setEngineRuns(topic.value));
     }
     if (topic.topic !== 'trail') return;
 
     let trail = topic.value;
+    this.newest = trail?.sample ?? null;
     if (trail) {
       this.maxAltitudeMslMeters = trail.maxAltitudeMslMeters;
       this.maxAltitudeAglMeters = trail.maxAltitudeAglMeters;
@@ -74,6 +81,7 @@ export class TrailStore {
    */
   clear(): void {
     this.#pending = null;
+    this.newest = null;
     this.maxAltitudeMslMeters = null;
     this.maxAltitudeAglMeters = null;
     this.#send(this.segments.apply(null));

@@ -220,24 +220,31 @@ impl Trail {
 /// A confirmed engine run that the trail shows.
 ///
 /// The segments that end after the start and not after the stop belong to the engine run.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TrailEngineRun {
     /// The UTC of the first sample with engine noise in Unix milliseconds.
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub start: i64,
+    /// The MSL altitude of the sample at the start, or `None` without a fresh altitude.
+    pub start_altitude_msl_meters: Option<f64>,
     /// The UTC of the last sample with engine noise in Unix milliseconds, or `None` while the
     /// engine runs.
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub stop: Option<i64>,
+    /// The MSL altitude of the sample at the stop, or `None` while the engine runs and without a
+    /// fresh altitude.
+    pub stop_altitude_msl_meters: Option<f64>,
 }
 
 impl From<&crate::EngineRun> for TrailEngineRun {
     fn from(run: &crate::EngineRun) -> Self {
         Self {
-            start: run.start.unix_milliseconds(),
-            stop: run.stop.map(|utc| utc.unix_milliseconds()),
+            start: run.start.utc.unix_milliseconds(),
+            start_altitude_msl_meters: altitude_msl_meters(&run.start),
+            stop: run.stop.map(|sample| sample.utc.unix_milliseconds()),
+            stop_altitude_msl_meters: run.stop.as_ref().and_then(altitude_msl_meters),
         }
     }
 }
@@ -266,9 +273,7 @@ pub struct TrailSample {
 
 impl TrailSample {
     pub fn new(sample: &crate::Sample, terrain_elevation_meters: Option<f64>) -> Self {
-        let altitude_msl_meters = sample
-            .altitude_msl
-            .map(|altitude| altitude.into_inner().as_meters());
+        let altitude_msl_meters = altitude_msl_meters(sample);
         let speed = |speed: Option<updraft_units::Speed>| speed.map(|s| s.as_meters_per_second());
         Self {
             unix_milliseconds: sample.utc.unix_milliseconds(),
@@ -287,6 +292,11 @@ impl TrailSample {
             estimated_relative_vario_meters_per_second: speed(sample.estimated_relative_vario),
         }
     }
+}
+
+fn altitude_msl_meters(sample: &crate::Sample) -> Option<f64> {
+    let altitude = sample.altitude_msl?;
+    Some(altitude.into_inner().as_meters())
 }
 
 /// What the samples of the current flight recording show about the flight.
@@ -986,19 +996,34 @@ mod tests {
 
     #[test]
     fn trail_engine_runs_serialize_to_camel_case_json() {
-        let run = |start, stop| TrailEngineRun { start, stop };
-        let topic = Topic::TrailEngineRuns(vec![run(1_000, Some(2_000)), run(3_000, None)]);
+        let stopped = TrailEngineRun {
+            start: 1_000,
+            start_altitude_msl_meters: Some(800.),
+            stop: Some(2_000),
+            stop_altitude_msl_meters: Some(950.),
+        };
+        let running = TrailEngineRun {
+            start: 3_000,
+            start_altitude_msl_meters: None,
+            stop: None,
+            stop_altitude_msl_meters: None,
+        };
+        let topic = Topic::TrailEngineRuns(vec![stopped, running]);
         insta::assert_json_snapshot!(topic, @r#"
         {
           "topic": "trailEngineRuns",
           "value": [
             {
               "start": 1000,
-              "stop": 2000
+              "startAltitudeMslMeters": 800.0,
+              "stop": 2000,
+              "stopAltitudeMslMeters": 950.0
             },
             {
               "start": 3000,
-              "stop": null
+              "startAltitudeMslMeters": null,
+              "stop": null,
+              "stopAltitudeMslMeters": null
             }
           ]
         }

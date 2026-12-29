@@ -8,14 +8,12 @@
   import { SourceUpdates } from './source-updates';
   import {
     ENGINE_COLOR,
+    ENGINE_MARKER_MIN_ZOOM,
     TRAIL_HALO_COLOR,
     TRAIL_HALO_WIDTH,
     trailColor,
     trailTranslate,
   } from './trail';
-
-  /** The markers would hide too much of the trail at a lower zoom. */
-  const ENGINE_MARKER_MIN_ZOOM = 10;
 
   type Props = {
     trail: TrailStore;

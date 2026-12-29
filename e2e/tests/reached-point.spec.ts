@@ -40,11 +40,13 @@ test('tells when the glider reaches a turnpoint and the finish', async ({ page, 
   let message = page.getByText('Turnpoint 10 reached');
   await expect(message).toBeVisible();
   let timing = taskTimingFixture({ elapsedSeconds: 14_016, speedMetersPerSecond: 27.2 });
-  await app.emit({ topic: 'taskValues', value: taskValuesFixture({ timing }) });
+  let value = taskValuesFixture({ timing, belowMinimumFinishHeightMeters: 30 });
+  await app.emit({ topic: 'taskValues', value });
   await app.emit(reached(12));
   await expect(message).toBeHidden();
   let finish = page.getByText('Finish 4:20 PM · 98 km/h');
   await expect(finish).toBeVisible();
+  await expect(finish).toContainText('30 m too low');
   await page.clock.runFor(10_000);
   await expect(finish).toBeHidden();
 });

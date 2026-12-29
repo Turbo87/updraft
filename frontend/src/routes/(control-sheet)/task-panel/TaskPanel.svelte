@@ -28,6 +28,7 @@ point.
     skippedPoints,
     taskSpeedText,
     taskTimeText,
+    tooLowText,
   } from '#lib/task/progress.js';
   import { formatArrivalHeight, formatDistance } from '#lib/units.js';
   import { pointName } from '../../task/free-point';
@@ -68,7 +69,14 @@ point.
   }: Props = $props();
 
   /** A value with its name. Without a unit, the text is a dash, a time, a duration, or a word. */
-  type NamedValue = { name: string; text: string; unit?: string; stale?: boolean };
+  type NamedValue = {
+    name: string;
+    text: string;
+    unit?: string;
+    stale?: boolean;
+    /** Shows below the value in the caution color. */
+    warning?: string;
+  };
 
   const tapLock = new TapLock();
   let error = $state<string | null>(null);
@@ -104,12 +112,14 @@ point.
     let stale = timing?.stale;
     let speed = speedValue(m.task_speed(), timing?.speedMetersPerSecond ?? null);
     if (showsResult) {
+      let tooLow = values.belowMinimumFinishHeightMeters;
+      let warning = tooLow === null ? undefined : tooLowText(tooLow, altitudeUnit);
       let duration = timing ? elapsedTimeText(timing.elapsedSeconds) : '–';
       return [
         ...(hasDistances ? [speed] : []),
         { name: m.task_duration(), text: duration },
         timeValue(m.task_start(), lastStart, m.task_no_start()),
-        timeValue(m.task_finish(), finish),
+        { ...timeValue(m.task_finish(), finish), warning },
         ...total,
       ];
     }
@@ -216,13 +226,14 @@ point.
     {/if}
     {#if shownValues.length > 0}
       <dl>
-        {#each shownValues as { name, text, unit, stale } (name)}
+        {#each shownValues as { name, text, unit, stale, warning } (name)}
           <div>
             <dt>{name}</dt>
             <dd class={{ stale }}>
               {text}
               {#if unit}<small>{unit}</small>{/if}
             </dd>
+            {#if warning}<dd class="warning">{warning}</dd>{/if}
           </div>
         {/each}
       </dl>
@@ -349,6 +360,9 @@ point.
 
   dd {
     margin: 0;
+  }
+
+  dt + dd {
     font: 700 1.625rem / 1.15 var(--font-numeric);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -364,10 +378,14 @@ point.
     color: var(--color-value-stale);
   }
 
-  .not-reached {
-    margin: 0;
+  .not-reached,
+  .warning {
     color: var(--color-caution-text);
     font: 600 1.0625rem / 1.3 var(--font-ui);
+  }
+
+  .not-reached {
+    margin: 0;
     overflow-wrap: anywhere;
   }
 

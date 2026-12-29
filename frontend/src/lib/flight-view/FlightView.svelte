@@ -249,7 +249,11 @@
       {/if}
       {#if !sheetOpen}
         <div class={['controls', { 'beside-control': hasReturnControl }]}>
-          <ReachedPointMessage point={reachedPoint} speedUnit={units.speed} />
+          <ReachedPointMessage
+            point={reachedPoint}
+            speedUnit={units.speed}
+            altitudeUnit={units.altitude}
+          />
           {#if engineRunPrompt.current}
             <EngineRunBar
               prompt={engineRunPrompt.current}

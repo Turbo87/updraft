@@ -206,7 +206,7 @@ the UI opened by tapping the map to inspect a selected position and any nearby o
 the full-screen root for screens outside the Flight View, opened by the Flight View's Menu control.
 
 **Minimum finish height**:
-the altitude above MSL that a contest wants at the finish. A lower glider still reaches the finish.
+the altitude above MSL that a contest wants at the finish. A lower glider still reaches the finish, but Updraft shows a warning.
 
 **Minimum time**:
 the time for which the pilot must at least fly in an AAT. The task sheet of the contest gives it.

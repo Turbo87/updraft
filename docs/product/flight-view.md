@@ -201,6 +201,8 @@ for 10 seconds:
 - "Turnpoint 1 reached", also for an area of an AAT.
 - "Finish 16:20 · 98 km/h" with the time of the finish in local time and the [task speed](tasks.md#task-panel) of the
   complete task. An AAT and a task without a start have no speed.
+- "30 m too low" in the caution color below the text for the finish, when the glider was
+  [below the minimum finish height](tasks.md#height-at-the-finish). The finish still counts.
 
 A new message replaces the earlier one. When several points count at the same moment, the message shows only the last
 one. The message also shows while the pilot flies to another target, because the task still

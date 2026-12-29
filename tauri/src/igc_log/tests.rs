@@ -132,6 +132,24 @@ pub(super) fn wait_until(condition: impl Fn() -> bool) {
     }
 }
 
+#[test]
+fn app_version_has_the_commit_once() {
+    let context = crate::context::<tauri::test::MockRuntime>();
+    let mut package = context.package_info().clone();
+    for (version, commit, expected) in [
+        ("1.2.3", None, "1.2.3"),
+        ("1.2.3", Some("76b4eacf"), "1.2.3+76b4eacf"),
+        (
+            "0.0.0-nightly.20261222+76b4eac",
+            Some("76b4eacf"),
+            "0.0.0-nightly.20261222+76b4eac",
+        ),
+    ] {
+        package.version = assert_ok!(version.parse());
+        assert_eq!(version_with_commit(&package, commit), expected);
+    }
+}
+
 #[tokio::test]
 async fn each_flight_gets_a_file_with_its_text() {
     let directory = assert_ok!(tempfile::tempdir());

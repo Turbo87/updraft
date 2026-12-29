@@ -14,7 +14,7 @@ use std::io::{self, ErrorKind, Read as _, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
-use tauri::Manager as _;
+use tauri::{Manager as _, PackageInfo};
 use tempfile::NamedTempFile;
 use tokio::sync::{oneshot, watch};
 use updraft_core::{
@@ -53,13 +53,9 @@ pub fn set_up<R: tauri::Runtime>(
     #[cfg(target_os = "android")]
     let data_directory = &data_directory.join("no_backup");
     let directory = data_directory.join("igc-logs");
-    let version = &app.package_info().version;
     let recorder = IgcRecorder {
         serial_id: serial_id(&directory),
-        app_version: match option_env!("UPDRAFT_COMMIT") {
-            Some(commit) => format!("{version}+{commit}"),
-            None => version.to_string(),
-        },
+        app_version: version_with_commit(app.package_info(), option_env!("UPDRAFT_COMMIT")),
         source: source(app),
     };
     #[cfg(target_os = "android")]
@@ -73,6 +69,18 @@ pub fn set_up<R: tauri::Runtime>(
     app.manage(commands::IgcLogSubscriptions::new(writer.status()));
     app.manage(writer.clone());
     Ok((igc_log, writer))
+}
+
+/// Returns the version of the app with the commit as build metadata.
+///
+/// A version that already has build metadata stays as it is, because the nightly workflow puts the
+/// commit there.
+fn version_with_commit(package: &PackageInfo, commit: Option<&str>) -> String {
+    let version = &package.version;
+    match commit {
+        Some(commit) if version.build.is_empty() => format!("{version}+{commit}"),
+        _ => version.to_string(),
+    }
 }
 
 /// Desktop has no internal sensors, so its logs have the data of the navigation sources.

@@ -33,7 +33,7 @@ export function elapsedTimeText(
 
 /** Returns a task speed as a whole number in the selected unit, without the unit itself. */
 export function taskSpeedText(metersPerSecond: number, unit: SpeedUnit): string {
-  return convertSpeed(metersPerSecond, unit).toFixed(0);
+  return `${Math.round(convertSpeed(metersPerSecond, unit))}`.replace('-', '−');
 }
 
 /**

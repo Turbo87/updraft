@@ -54,7 +54,11 @@ const VALUES = taskValuesFixture({
   distanceMeters: 381_400,
   remainingDistance: { meters: 236_200, stale: false },
   lastStart: START,
-  timing: taskTimingFixture({ elapsedSeconds: 5_279, speedMetersPerSecond: 27.5 }),
+  timing: taskTimingFixture({
+    elapsedSeconds: 5_279,
+    speedMetersPerSecond: 27.5,
+    lastHourSpeedMetersPerSecond: 28.9,
+  }),
 });
 const FINISHED: TaskValues = {
   ...VALUES,
@@ -119,12 +123,13 @@ it('shows the last start and the task distance before the start', async () => {
   expect(shownValues()[0]).toEqual(['Last start', '–']);
 });
 
-it('shows the remaining distance, the speed, and the time since the start on the task', async () => {
+it('shows the remaining distance, the speeds, and the time since the start on the task', async () => {
   let { rerender } = await renderPanel(taskTo(12));
   await expect.element(sheet).toHaveTextContent('Next: Turnpoint 2 Trier');
   let values = [
     ['Remaining', '236 km'],
     ['Task speed', '99 km/h'],
+    ['Last 60 min', '104 km/h'],
     ['Since start', '1:27'],
   ];
   expect(shownValues()).toEqual(values);
@@ -138,22 +143,25 @@ it('shows the remaining distance, the speed, and the time since the start on the
     },
   });
   expect(shownValues()).toEqual(values);
-  expect(staleValues()).toEqual(['236 km', '99 km/h', '1:27']);
+  expect(staleValues()).toEqual(['236 km', '99 km/h', '104 km/h', '1:27']);
 
   await rerender({ speedUnit: 'kt' });
   expect(shownValues()[1]).toEqual(['Task speed', '53 kt']);
+  expect(shownValues()[2]).toEqual(['Last 60 min', '56 kt']);
 });
 
 it('shows a dash for each missing value on the task', async () => {
-  let timing = { ...VALUES.timing!, speedMetersPerSecond: null };
+  let timing = taskTimingFixture({ elapsedSeconds: 200 });
   let { rerender } = await renderPanel(taskTo(12), { ...VALUES, timing });
   expect(shownValues()[1]).toEqual(['Task speed', '–']);
+  expect(shownValues()[2]).toEqual(['Last 60 min', '–']);
 
   // There is no position, for example after a restart.
   await rerender({ values: { ...VALUES, remainingDistance: null, timing: null } });
   expect(shownValues()).toEqual([
     ['Remaining', '–'],
     ['Task speed', '–'],
+    ['Last 60 min', '–'],
     ['Since start', '–'],
   ]);
 
@@ -161,6 +169,7 @@ it('shows a dash for each missing value on the task', async () => {
   expect(shownValues()).toEqual([
     ['Remaining', '236 km'],
     ['Task speed', '–'],
+    ['Last 60 min', '–'],
     ['Since start', 'No start'],
   ]);
 });
@@ -215,7 +224,7 @@ it('shows the result also when the finish is still the next point', async () => 
   expect(shownValues().map(([name]) => name)).toEqual(names);
 
   await rerender({ task: taskTo(12, { progress }), values: VALUES });
-  names = ['Remaining', 'Task speed', 'Since start'];
+  names = ['Remaining', 'Task speed', 'Last 60 min', 'Since start'];
   expect(shownValues().map(([name]) => name)).toEqual(names);
 });
 

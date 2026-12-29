@@ -8,6 +8,7 @@ import {
   reachedInFlight,
   reachedPointText,
   skippedPoints,
+  taskSpeedText,
 } from './progress';
 import { localTime, publishedTaskFixture } from './task.fixture';
 import { zoneRole } from './zones';
@@ -170,4 +171,9 @@ it('gives the elapsed time in hours', () => {
   expect(elapsedTimeText(14_016, 'short')).toBe('3:53');
   expect(elapsedTimeText(5)).toBe('0:00:05');
   expect(elapsedTimeText(3_659, 'short')).toBe('1:00');
+});
+
+it('gives a negative speed with a minus sign, but no negative zero', () => {
+  expect(taskSpeedText(-2, 'km/h')).toBe('−7');
+  expect(taskSpeedText(-0.1, 'km/h')).toBe('0');
 });

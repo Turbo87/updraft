@@ -801,7 +801,7 @@ values depend on the phase of the task:
 | Phase | Values |
 | --- | --- |
 | The next point is the start | Last start, task distance |
-| On the task | Remaining distance, task speed, time since the start |
+| On the task | Remaining distance, task speed, speed of the last 60 minutes, time since the start |
 | After the finish, or while the glider already reached the finish and it is still the next point | Task speed, duration, start, finish, task distance |
 
 - **Task distance** is the sum of the legs between the centers of the points. The last leg ends at the center of the
@@ -816,16 +816,19 @@ values depend on the phase of the task:
   start again, it is the start of the earlier attempt until the glider starts again. Without a start, a dash shows.
 - **Task speed** is the [covered distance](#task-speed) divided by the time since the start. After the finish, it is the
   task distance divided by the duration.
+- **Speed of the last 60 minutes** is the part of the way to the finish that the glider
+  [covered](#speed-of-the-last-60-minutes) in this time, divided by 60 minutes. In the first 60 minutes after the start, a
+  dash shows.
 - **Time since the start** is in hours and minutes. It ends at the last recorded fix, so it stops while the position is stale.
-  Without a start, it shows "No start", and the speed is a dash.
+  Without a start, it shows "No start", and the speeds are a dash.
 - **Duration** is the time from the start to the finish, in hours, minutes, and seconds.
 - **Start** is the time at which the task started, or "No start" when the pilot skipped the start.
 
 After the finish, the [skipped](#points) turnpoints and areas show above the values, for example "Not reached:
 2 · Trier". A skipped start shows only as "No start".
 
-The speed and the time since the start have the color of a stale value while the position of the glider is stale. Without
-a position, they are a dash. The values after the finish need no position.
+The speeds and the time since the start have the color of a stale value while the position of the glider is stale.
+Without a position, they are a dash. The values after the finish need no position.
 
 An AAT has no distances and no speeds in the panel, because they depend on the places that the glider reaches in the
 areas. It shows only the times and the skipped points.
@@ -846,6 +849,25 @@ speed is then too high for some minutes. In the first 5 minutes, a dash shows wh
 minutes, because a real speed over the ground can be above VNE in high wave with a tailwind.
 
 With a skipped point, the covered distance still contains the legs to and from this point.
+
+### Speed of the last 60 minutes
+
+This speed compares the present distance to the finish with the distance 60 minutes before the last recorded fix. The
+earlier distance goes from the place of the glider at that time over the points that the glider passed since then to the
+next point, and along the legs to the finish:
+
+- **A reached point** counts with its center.
+- **A skipped point** counts with the place at which the glider was closest to it. The legs to and from its center thus
+  do not count, unlike in the task speed. Otherwise, a skipped point would increase this speed too much for up to 60
+  minutes. Several skipped points in a row count with the places that fit best in the order of the points.
+
+The closest place follows only from the flight since the start. It can change until the glider reaches the next point. A
+late selection of the following point thus gives the same speed as an early one, for example after the glider missed a
+zone. A corrected selection has no effect on the speed.
+
+The earlier distance uses the present points and zones. A change of the legs after the next point thus does not change
+the speed. When the distance to the finish is longer than 60 minutes ago, the speed is negative, for example after the
+pilot goes back to an earlier point.
 
 ### Arrows
 

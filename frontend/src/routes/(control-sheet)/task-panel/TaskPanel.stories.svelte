@@ -23,11 +23,16 @@
     },
   }));
   const start = localTime(13, 4, 27);
+  const timing = taskTimingFixture({
+    elapsedSeconds: 5_279,
+    speedMetersPerSecond: 27.5,
+    lastHourSpeedMetersPerSecond: 28.9,
+  });
   const values = taskValuesFixture({
     distanceMeters: 381_400,
     remainingDistance: { meters: 236_200, stale: false },
     lastStart: start,
-    timing: taskTimingFixture({ elapsedSeconds: 5_279, speedMetersPerSecond: 27.5 }),
+    timing,
   });
   const onTask = publishedTaskFixture({
     points,
@@ -74,7 +79,7 @@
     values: {
       ...values,
       remainingDistance: { meters: 236_200, stale: true },
-      timing: taskTimingFixture({ elapsedSeconds: 5_279, speedMetersPerSecond: 27.5, stale: true }),
+      timing: { ...timing, stale: true },
     },
   }}
 />

@@ -429,6 +429,8 @@ pub struct LogFix {
     /// The radius in meters around the position that contains the true position with a probability of
     /// 95 %.
     pub accuracy: Option<u16>,
+    /// The engine noise level from 0 to 999.
+    pub engine_noise_level: Option<u16>,
     /// The number of satellites in use. Without a GNSS altitude, 0 shows that GNSS is lost.
     pub satellites: Option<u8>,
     /// The satellites for an `F` record. It is empty for a fix of an external device and for a fix from
@@ -465,6 +467,7 @@ impl LogFix {
             pressure_altitude: None,
             pressure_altitude_source: None,
             accuracy: None,
+            engine_noise_level: None,
             satellites: satellites.filter(|it| gnss_altitude.is_some() || *it > 0),
             satellite_ids: SatelliteIds::default(),
         };
@@ -509,6 +512,7 @@ impl LogFix {
             pressure_altitude: Some(pressure),
             pressure_altitude_source: Some(pressure_altitude.source),
             accuracy: None,
+            engine_noise_level: None,
             satellites: Some(0),
             satellite_ids: SatelliteIds::default(),
         })
@@ -529,6 +533,7 @@ impl LogFix {
         let extension = |code| str::from_utf8(record.extensions.get_bytes(code)?).ok();
         let accuracy = extension(Tlc::FXA)?.parse().ok();
         let satellites = extension(SATELLITES_IN_USE)?.parse().ok();
+        let engine_noise_level = extension(Tlc::ENL)?.parse().ok();
         let altitude = |meters: f32| record_altitude(Length::from_meters(meters.into()));
         Some(Self {
             utc: line_utc(line)?,
@@ -537,6 +542,7 @@ impl LogFix {
             pressure_altitude: altitude(record.pressure_altitude).filter(|it| *it != 0),
             pressure_altitude_source: None,
             accuracy,
+            engine_noise_level,
             satellites,
             satellite_ids: SatelliteIds::default(),
         })
@@ -563,8 +569,11 @@ impl LogFix {
         let accuracy = accuracy.as_deref().unwrap_or("???");
         let satellites = self.satellites.map(|it| format!("{:02}", it.min(99)));
         let satellites = satellites.as_deref().unwrap_or("??");
+        let engine_noise = self.engine_noise_level.map(|it| it.min(999));
+        let engine_noise = engine_noise.map(|it| format!("{it:03}"));
+        let engine_noise = engine_noise.as_deref().unwrap_or("???");
         let milliseconds = self.utc.unix_milliseconds().rem_euclid(1_000);
-        let extensions = format!("{accuracy}{satellites}???{milliseconds:03}");
+        let extensions = format!("{accuracy}{satellites}{engine_noise}{milliseconds:03}");
         let extensions = Extensions::new(extension_layout(), extensions);
         self::line(Record::B(BRecord {
             time: whole_second(self.utc),

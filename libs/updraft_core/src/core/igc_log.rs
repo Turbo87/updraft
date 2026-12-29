@@ -86,6 +86,36 @@ impl Input for InternalBarometer {
     }
 }
 
+/// New engine noise levels from the microphone of the phone.
+///
+/// Only the IGC log of the internal GNSS uses them. The engine run detection does not.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MicrophoneEngineNoise(pub Vec<EngineNoiseSample>);
+
+/// The engine noise level at one time.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EngineNoiseSample {
+    /// The time of the measurement, on the clock of [`PressureSample::measured_at`].
+    pub measured_at: Duration,
+    /// The level from 0 to 999.
+    pub level: u16,
+}
+
+impl Sealed for MicrophoneEngineNoise {}
+
+impl Input for MicrophoneEngineNoise {
+    type Response = ();
+
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
+        let Self(samples) = self;
+        let logger = core.igc_logger.as_mut();
+        if let Some(logger) = logger.filter(|it| !it.uses_navigation_sources()) {
+            logger.observe_engine_noise(&samples, at);
+        }
+        Update::empty()
+    }
+}
+
 /// Starts to write IGC files with [`Effect::IgcLog`].
 ///
 /// Only the core of normal mode gets this input, so the data of a replay never reaches a file.

@@ -368,6 +368,9 @@ export class FakeClient implements UpdraftClient {
   #snapshots = new Map<Topic['topic'], Topic>();
   #bondedBluetoothDevices: BondedBluetoothDevices;
   #internalGpsStatus: InternalGpsStatus | null = null;
+  #microphoneAccess: boolean | null = null;
+  /** The answer of the pilot to the next `requestMicrophoneAccess()` calls. */
+  microphoneAnswer = true;
   #flightRecording: TrailSample[] = [];
 
   constructor(options: FakeClientOptions = {}) {
@@ -768,6 +771,14 @@ export class FakeClient implements UpdraftClient {
   /** Sets the result of the next `getInternalGpsStatus()` calls. */
   setInternalGpsStatus(status: InternalGpsStatus | null): void {
     this.#internalGpsStatus = status;
+  }
+
+  async getMicrophoneAccess(): Promise<boolean | null> {
+    return this.#microphoneAccess;
+  }
+
+  async requestMicrophoneAccess(): Promise<void> {
+    this.#microphoneAccess = this.microphoneAnswer;
   }
 
   async editExternalDevice(deviceId: ExternalDeviceId, spec: ConnectionSpec): Promise<void> {

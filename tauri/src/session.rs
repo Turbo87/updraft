@@ -4,7 +4,6 @@ use crate::internal_gps::core_fix;
 use std::time::Duration;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri_plugin_updraft::{Constellation, Fix as ReportedFix, Satellite as ReportedSatellite};
-use tokio::sync::mpsc;
 use updraft_core::{InternalGps, Satellite};
 use updraft_units::Length;
 
@@ -18,15 +17,6 @@ use updraft_units::Length;
 /// Each fix also goes to `recording` as the platform sent it. A fix that
 /// cannot be read is recorded too, with the current time.
 pub fn fix_channel(handle: DriverHandle, recording: RecordingSource) -> Channel {
-    let (sender, mut receiver) = mpsc::unbounded_channel();
-    tauri::async_runtime::spawn(async move {
-        while let Some(gps) = receiver.recv().await {
-            if handle.send(gps).await.is_err() {
-                break;
-            }
-        }
-    });
-
     Channel::new(move |body: InvokeResponseBody| {
         let json = match body {
             InvokeResponseBody::Json(json) => json.into_bytes(),
@@ -36,7 +26,7 @@ pub fn fix_channel(handle: DriverHandle, recording: RecordingSource) -> Channel 
             Ok(reported) => {
                 let received_at = Duration::from_nanos(reported.received_at_nanos);
                 recording.record_at(received_at, &json);
-                let _ = sender.send(internal_gps(reported));
+                handle.post(internal_gps(reported));
             }
             // A fix that cannot be read is a map that stops moving, which
             // looks exactly like a receiver with no signal.

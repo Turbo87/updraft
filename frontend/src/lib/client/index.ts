@@ -459,6 +459,13 @@ export interface UpdraftClient {
   getBondedBluetoothDevices(): Promise<BondedBluetoothDevices>;
   /** Queries the state of the internal GPS. It is null on desktop and while a start is pending. */
   getInternalGpsStatus(): Promise<InternalGpsStatus | null>;
+  /** Resolves to whether the app can use the microphone, or to null on desktop. */
+  getMicrophoneAccess(): Promise<boolean | null>;
+  /**
+   * Asks the pilot for access to the microphone if it is missing. Resolves after any answer, also
+   * after a refusal.
+   */
+  requestMicrophoneAccess(): Promise<void>;
   /** Replaces one external-device connection specification. */
   editExternalDevice(deviceId: ExternalDeviceId, spec: ConnectionSpec): Promise<void>;
   /** Enables or disables one external device. */

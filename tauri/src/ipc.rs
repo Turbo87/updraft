@@ -82,6 +82,40 @@ pub fn internal_gps_status<R: tauri::Runtime>(
     })
 }
 
+#[derive(Debug, Serialize, thiserror::Error)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum MicrophoneAccessCommandError {
+    #[error("microphone access query failed")]
+    QueryFailed,
+}
+
+/// Returns whether the app can use the microphone, or `None` on desktop.
+///
+/// # Errors
+///
+/// Fails if the platform plugin cannot answer.
+#[tauri::command]
+pub fn microphone_access<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+) -> Result<Option<bool>, MicrophoneAccessCommandError> {
+    app.updraft_mobile().microphone_access().map_err(|error| {
+        tracing::warn!(%error, "Could not query the microphone access");
+        MicrophoneAccessCommandError::QueryFailed
+    })
+}
+
+/// Asks the pilot for access to the microphone if it is missing, and waits for the answer.
+///
+/// A refusal is not an error. [`microphone_access()`] shows the result.
+#[tauri::command]
+pub async fn request_microphone_access<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
+    let request =
+        tauri::async_runtime::spawn_blocking(move || app.updraft_mobile().request_microphone());
+    if let Ok(Err(error)) = request.await {
+        tracing::info!(%error, "The app has no access to the microphone");
+    }
+}
+
 /// Ends the app at the pilot's request.
 ///
 /// See [`crate::quit::end_app()`].
@@ -353,6 +387,8 @@ mod tests {
             .invoke_handler(tauri::generate_handler![
                 bonded_bluetooth_devices,
                 internal_gps_status,
+                microphone_access,
+                request_microphone_access,
                 change_setting,
                 set_automatic_locale,
                 set_navigation_target,
@@ -522,6 +558,16 @@ mod tests {
             .expect("the internal GPS query should succeed");
 
         assert_eq!(response, Value::Null);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn desktop_has_no_microphone_access_to_request() {
+        let app = app();
+
+        claims::assert_ok!(invoke(&app, "request_microphone_access", json!({})));
+        let access = claims::assert_ok!(invoke(&app, "microphone_access", json!({})));
+
+        assert_eq!(access, Value::Null);
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -740,6 +786,20 @@ mod tests {
         let command = "change_setting";
         let body =
             |enabled| json!({ "change": { "type": "ownshipDeadReckoning", "enabled": enabled } });
+        for enabled in [json!(true), json!(false)] {
+            claims::assert_ok_eq!(invoke(&app, command, body(enabled)), Value::Null);
+        }
+        for enabled in [json!(null), json!(1), json!("true")] {
+            claims::assert_err!(invoke(&app, command, body(enabled)));
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn microphone_engine_noise_command_accepts_only_booleans() {
+        let app = app();
+        let command = "change_setting";
+        let body =
+            |enabled| json!({ "change": { "type": "microphoneEngineNoise", "enabled": enabled } });
         for enabled in [json!(true), json!(false)] {
             claims::assert_ok_eq!(invoke(&app, command, body(enabled)), Value::Null);
         }

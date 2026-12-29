@@ -2,12 +2,12 @@
   import type { BondedBluetoothDevices } from '#lib/client/bonded-bluetooth-devices.js';
 
   import { getAppContext } from '#lib/app-context.js';
-  import { queryInternalGps } from '#lib/internal-gps.svelte.js';
+  import { queryOnReturn } from '#lib/query-on-return.svelte.js';
   import DevicesScreen from './DevicesScreen.svelte';
 
   const { client, externalDevices } = getAppContext();
   let bondedBluetoothDevices = $state.raw<BondedBluetoothDevices>({ status: 'unsupported' });
-  const internalGps = queryInternalGps(client);
+  const internalGps = queryOnReturn(() => client.getInternalGpsStatus());
 
   async function updateBondedBluetoothDevices(): Promise<void> {
     try {

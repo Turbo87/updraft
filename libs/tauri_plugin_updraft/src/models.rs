@@ -76,6 +76,18 @@ pub struct Fix {
     pub received_at_nanos: u64,
 }
 
+/// A block of continuous sound from the microphone.
+///
+/// `SoundSource.kt` sends it. A change of the fields must include both files.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SoundBlock {
+    /// The time at which the block ended, in nanoseconds of the Android `elapsedRealtimeNanos` clock.
+    pub elapsed_realtime_nanos: u64,
+    /// 12000 samples at 48 kHz in Base64. Each sample is a little-endian `i16`.
+    pub samples: String,
+}
+
 /// A navigation satellite.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

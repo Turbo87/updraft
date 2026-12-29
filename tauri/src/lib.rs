@@ -27,6 +27,8 @@ mod database;
 mod debug_recording;
 mod developer_mode;
 mod driver;
+#[cfg(any(target_os = "android", test))]
+mod engine_noise;
 pub mod enroute;
 mod file_picker;
 mod flarmnet;
@@ -158,6 +160,9 @@ fn log_versions(version: &str, phone: Option<&PhoneInfo>) {
 /// access on the way. The session reports every fix its receiver produces on
 /// `fixes`.
 ///
+/// The prompts include the microphone if the pilot wants the engine noise
+/// level. After the prompts, the microphone follows this setting of `driver`.
+///
 /// The Quit action of the session notification runs the same quit sequence
 /// as the `quit` command.
 ///
@@ -166,7 +171,11 @@ fn log_versions(version: &str, phone: Option<&PhoneInfo>) {
 /// first fix is needed. The call blocks until the pilot has answered the
 /// permission prompt, so it cannot run on the thread that has to show it.
 #[cfg(target_os = "android")]
-fn start_session<R: tauri::Runtime>(app: tauri::AppHandle<R>, fixes: tauri::ipc::Channel) {
+fn start_session<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    driver: driver::DriverHandle,
+    fixes: tauri::ipc::Channel,
+) {
     use tauri_plugin_updraft::UpdraftMobileExt;
 
     let quit_app = app.clone();
@@ -176,8 +185,18 @@ fn start_session<R: tauri::Runtime>(app: tauri::AppHandle<R>, fixes: tauri::ipc:
         tauri::async_runtime::spawn(async move { quit::end_app(&app).await });
         Ok(())
     });
-    tauri::async_runtime::spawn_blocking(move || {
-        log_session_start(app.updraft_mobile().start_session(fixes, quit_requests));
+    let mut is_enabled = engine_noise::follow_setting(&driver);
+    tauri::async_runtime::spawn(async move {
+        let setting = is_enabled.wait_for(Option::is_some).await;
+        let microphone = setting.is_ok_and(|it| *it == Some(true));
+        let session_app = app.clone();
+        let start = tauri::async_runtime::spawn_blocking(move || {
+            let mobile = session_app.updraft_mobile();
+            log_session_start(mobile.start_session(fixes, quit_requests, microphone));
+        });
+        let _ = start.await;
+        let blocks = engine_noise::sound_channel(driver);
+        engine_noise::run_microphone(app, is_enabled, blocks).await;
     });
 }
 
@@ -390,6 +409,8 @@ pub fn run() {
             developer_mode::is_developer_mode_always_on,
             ipc::bonded_bluetooth_devices,
             ipc::internal_gps_status,
+            ipc::microphone_access,
+            ipc::request_microphone_access,
             enroute::catalog::refresh_enroute_catalog,
             enroute::catalog::commands::subscribe_enroute_catalog,
             data_download::get_enroute_basemap_updates,
@@ -540,10 +561,8 @@ pub fn run() {
             {
                 let driver = app.state::<Arc<modes::Modes>>().normal().clone();
                 let recording = app.state::<debug_recording::DebugRecorder>().internal_gps();
-                start_session(
-                    app.handle().clone(),
-                    session::fix_channel(driver, recording),
-                );
+                let fixes = session::fix_channel(driver.clone(), recording);
+                start_session(app.handle().clone(), driver, fixes);
             }
 
             Ok(())

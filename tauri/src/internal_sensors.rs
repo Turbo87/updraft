@@ -9,7 +9,6 @@ use crate::driver::DriverHandle;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use tauri::ipc::{Channel, InvokeResponseBody};
-use tokio::sync::mpsc;
 use updraft_core::{InternalBarometer, PressureSample};
 use updraft_units::Pressure;
 
@@ -67,15 +66,6 @@ impl Batch {
 /// packet, with the time of the sample. A batch that cannot be read is recorded
 /// as one packet with the current time.
 pub fn barometer_channel(handle: DriverHandle, recording: RecordingSource) -> Channel {
-    let (sender, mut receiver) = mpsc::unbounded_channel();
-    tauri::async_runtime::spawn(async move {
-        while let Some(pressures) = receiver.recv().await {
-            if handle.send(pressures).await.is_err() {
-                break;
-            }
-        }
-    });
-
     Channel::new(move |body: InvokeResponseBody| {
         let json = match body {
             InvokeResponseBody::Json(json) => json.into_bytes(),
@@ -83,7 +73,7 @@ pub fn barometer_channel(handle: DriverHandle, recording: RecordingSource) -> Ch
         };
         match serde_json::from_slice::<Batch>(&json) {
             Ok(batch) => {
-                let _ = sender.send(batch.pressures());
+                handle.post(batch.pressures());
                 for sample in &batch.samples {
                     // The serialization of a struct of numbers cannot fail.
                     let data = serde_json::to_vec(sample).unwrap_or_default();

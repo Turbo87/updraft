@@ -60,9 +60,9 @@ always uses the `connectedDevice` foreground-service type. It adds the `location
 type if the pilot allows location. It displays one ongoing low-priority
 notification.
 
-The service adds the `microphone` type when the first microphone recording
-starts. Android 10 and earlier do not have this type. The service keeps its types
-until it stops.
+The service adds the `microphone` type when the [microphone](#microphone) starts
+for the first time. Android 10 and earlier do not have this type. The service
+keeps its types until it stops.
 
 The session starts whatever the pilot answers to the permission prompts. Android
 14 and later allow the `connectedDevice` type only with one of several
@@ -76,8 +76,8 @@ the session cannot start in this process. The next app start shows the prompt
 again. This process end also closes the Bluetooth connections and does not run
 the Rust shutdown steps.
 
-`SessionService` causes this process end if a Bluetooth device or a microphone
-recording already uses it. An open audio file then keeps its `.part` suffix. If
+`SessionService` causes this process end if a Bluetooth device or the
+microphone already uses it. An open audio file then keeps its `.part` suffix. If
 the service does not run, Android ends the process.
 
 The service holds one non-reference-counted partial wake lock for the active
@@ -95,10 +95,11 @@ The session also runs without internal GNSS, because external devices do not
 need it. The start returns the reason, and the Rust shell logs it.
 
 Each return to the app repeats the start without permission prompts if internal
-GNSS or the session does not run. Internal GNSS therefore starts after the pilot
-allows location in the Android settings. A running receiver continues without an
-interruption. If Android refuses the repeated start, the running session
-continues.
+GNSS or the session does not run. It also starts the microphone if the pilot wants
+the engine noise measurement and the microphone does not run. Internal GNSS and
+the microphone therefore start after the pilot allows them in the Android
+settings. A running receiver continues without an interruption. If Android refuses
+the repeated start, the running session continues.
 
 A session start succeeds while location is off for the whole device. Fixes
 arrive when the pilot turns location on, without a repeated start. The status
@@ -129,14 +130,36 @@ later Bluetooth connections require Nearby Devices permission through
 `BLUETOOTH_CONNECT`. The manifest also declares the foreground-service, wake
 lock, and notification permissions needed by the session.
 
-Location and Bluetooth permissions are independent. A denied Bluetooth
-permission does not disable internal GNSS. A denied location permission does
-not invalidate a saved Bluetooth configuration.
+The microphone needs `RECORD_AUDIO`. The session start asks for it only while the
+[engine noise measurement](../product/settings.md#flights-settings) is on, after
+the prompts for location and Nearby Devices.
+
+The permissions are independent. A denied Bluetooth permission does not disable
+internal GNSS. A denied location permission does not invalidate a saved Bluetooth
+configuration. Without the microphone, the IGC files have no engine noise level.
 
 The Settings interface reports whether bonded Bluetooth devices are
 unsupported, unavailable because permission is denied, unavailable because
 Bluetooth is disabled, or available. It also reports why internal GNSS does not
 run.
+
+## Microphone
+
+`SessionService` runs one microphone for the engine noise level and for the debug
+recordings. It records mono sound at 48 kHz with 16 bits. Updraft requests the
+Android audio source `UNPROCESSED` when available. Otherwise it requests
+`VOICE_RECOGNITION`. Android 12 and later show their microphone indicator all the
+time while the measurement is on.
+
+For the engine noise level, the plugin sends the sound in blocks of 0.25 s through
+a Tauri channel. Rust calculates one level for each block, and the core uses it
+only for the [IGC log](../product/igc-log.md#engine-noise-level). A block has the
+`elapsedRealtimeNanos` time of its end, as fixes and barometer samples do.
+
+Android gives samples of 0 when it withholds the sound, for example during a call.
+A block with only such samples gives no level. The microphone stays open, so the
+sound returns without a new start. After an error of the microphone, or after 1 s
+without samples, the plugin opens it again after 10 s.
 
 ## Microphone audio in debug recordings
 
@@ -146,18 +169,16 @@ can start without microphone access. In this case the pilot can grant access
 and retry from **Debug recordings** on the Developer page. Audio can include conversations.
 Get permission from all occupants before recording.
 
-`SessionService` runs the microphone during capture. **Close** and
-Android Back dismiss the map panel. **Stop audio** closes the current segment
-and turns off the saved choice. Stopping debug recording closes the segment
-and keeps the choice. A microphone error or storage limit stops only audio.
+**Close** and Android Back dismiss the map panel. **Stop audio** closes the
+current segment and turns off the saved choice. Stopping debug recording closes
+the segment and keeps the choice. A microphone error or storage limit stops only audio.
 The next segment requires a retry or a new debug recording.
 
 Each segment is a mono, 48 kHz, 16-bit FLAC file. Its name appends a sequence
 number and `.flac` to the [debug file name](../adr/0010-debug-recordings-store-device-traffic-as-pcapng.md).
 An unfinished file retains the `.part` suffix. The FLAC comments give the phone
 manufacturer and model, Android and app versions, and the numeric Android
-audio source. Updraft requests `UNPROCESSED` when available. Otherwise it
-requests `VOICE_RECOGNITION`.
+audio source.
 
 The microphone interface in pcapng contains JSON timing reports. Each report
 identifies the segment. When `captureFrame` has a value, `timeNanos` is the

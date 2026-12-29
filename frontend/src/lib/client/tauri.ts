@@ -293,6 +293,14 @@ export class TauriClient implements UpdraftClient {
     return invoke('internal_gps_status');
   }
 
+  getMicrophoneAccess(): Promise<boolean | null> {
+    return invoke('microphone_access');
+  }
+
+  requestMicrophoneAccess(): Promise<void> {
+    return invoke('request_microphone_access');
+  }
+
   editExternalDevice(deviceId: ExternalDeviceId, spec: ConnectionSpec): Promise<void> {
     return this.#invoke('edit_external_device', { deviceId, spec });
   }

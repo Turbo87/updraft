@@ -104,6 +104,11 @@ fn pressure_sample(at: u64, altitude: f64) -> PressureSample {
     }
 }
 
+fn microphone(at: u64, level: u16) -> MicrophoneEngineNoise {
+    let measured_at = sensor_time(at);
+    MicrophoneEngineNoise(vec![EngineNoiseSample { measured_at, level }])
+}
+
 #[derive(Default)]
 struct File {
     name: String,
@@ -146,6 +151,11 @@ impl File {
     /// Returns the pressure altitudes of the `B` records.
     fn pressure_altitudes(&self) -> Vec<&str> {
         self.fixes().iter().map(|line| &line[25..30]).collect()
+    }
+
+    /// Returns the engine noise levels of the `B` records.
+    fn engine_noise_levels(&self) -> Vec<&str> {
+        self.fixes().iter().map(|line| &line[40..43]).collect()
     }
 
     /// Returns the `F` records.
@@ -2461,4 +2471,59 @@ fn internal_barometer_does_not_change_a_log_of_the_navigation_sources() {
 
     let altitudes = logger.files[0].pressure_altitudes();
     assert!(altitudes.iter().all(|altitude| *altitude == "00000"));
+}
+
+/// The records for a loss of GNSS also have a level.
+#[test]
+fn records_have_the_engine_noise_level_from_the_time_of_their_measurement() {
+    let mut logger = Logger::on_phone_with(BAROMETER);
+    logger.fly_on_phone(|logger, fix| {
+        let sample = pressure_sample(logger.at, logger.fix.altitude);
+        logger.apply(InternalBarometer(vec![sample]));
+        let second = (logger.fix.utc - NOON) / 1_000;
+        fix.is_mock = Some((100..110).contains(&second));
+        logger.apply(microphone(logger.at - 400, 999));
+        logger.apply(microphone(logger.at, (second % 60) as u16));
+    });
+
+    let file = &logger.files[0];
+    assert_eq!(file.lost_times().len(), 10);
+    for (time, level) in file.times().iter().zip(file.engine_noise_levels()) {
+        assert_eq!(level, format!("0{}", &time[4..]));
+    }
+}
+
+#[test]
+fn engine_noise_level_is_at_most_one_second_away() {
+    // The times are in milliseconds after the measurement of the fix.
+    for (offset, expected) in [
+        (-1_001, "???"),
+        (-1_000, "620"),
+        (1_000, "620"),
+        (1_001, "???"),
+    ] {
+        let mut logger = Logger::on_phone();
+        logger.fly_on_phone(|logger, _| {
+            if logger.fix.utc == NOON + 100_000 {
+                let measured_at = logger.at.saturating_add_signed(offset);
+                logger.apply(microphone(measured_at, 620));
+            }
+        });
+
+        let file = &logger.files[0];
+        let index = assert_some!(file.times().iter().position(|time| *time == "120140"));
+        assert_eq!(file.engine_noise_levels()[index], expected, "{offset}");
+    }
+}
+
+#[test]
+fn microphone_does_not_change_a_log_of_the_navigation_sources() {
+    let mut logger = Logger::new();
+    for _ in 0..60 {
+        logger.step(30., 0., rmc_and_gga);
+        logger.apply(microphone(logger.at, 620));
+    }
+
+    let levels = logger.files[0].engine_noise_levels();
+    assert!(levels.iter().all(|level| *level == "???"));
 }

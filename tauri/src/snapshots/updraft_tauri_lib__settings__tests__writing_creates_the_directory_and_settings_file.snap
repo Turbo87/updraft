@@ -26,6 +26,7 @@ expression: contents
   "continuousRedraw": true,
   "debugRecording": true,
   "audioVario": true,
+  "microphoneEngineNoise": false,
   "locale": "de",
   "arrivalReserve": 304.8,
   "units": {

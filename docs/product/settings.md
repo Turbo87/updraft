@@ -47,6 +47,7 @@ pages:
 - `/settings/glide`
 - `/settings/vario`
 - `/settings/traffic`
+- `/settings/flights`, only on Android
 - `/settings/data`
 - `/settings/devices`
 
@@ -332,6 +333,23 @@ position correction. It defaults to enabled and is saved across restarts.
 Existing settings files enable it when the field is absent. A pending command
 disables the control. Failure restores the published value and shows an error.
 See [Traffic](traffic.md) for the reference model and fallback behavior.
+
+## Flights settings
+
+Only Android has the Flights page. "Measure engine noise" turns the
+[engine noise level](igc-log.md#engine-noise-level) in the IGC files on or off. It is
+on by default for all pilots, also when the active aircraft has no engine. Off also
+stops the microphone, except for a debug recording with microphone audio.
+
+At the app start, Updraft asks for access to the microphone if the measurement is
+on and the access is missing. It also asks when the pilot turns the measurement on.
+The setting stays on after a refusal. The page then says that the pilot must allow
+the microphone in the Android settings. The measurement starts when the pilot returns
+to the app after that.
+
+A pending command disables the control. Failure restores the published value and shows
+an error. The selection is saved across restarts, and a settings file without this
+field uses the default.
 
 ## Installed data
 

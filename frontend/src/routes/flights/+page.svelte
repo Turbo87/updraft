@@ -4,13 +4,13 @@
   import { onMount } from 'svelte';
 
   import { getAppContext } from '#lib/app-context.js';
-  import { queryInternalGps } from '#lib/internal-gps.svelte.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
+  import { queryOnReturn } from '#lib/query-on-return.svelte.js';
   import FlightsScreen from './FlightsScreen.svelte';
 
   const { client, replay, settings } = getAppContext();
   const android = /Android/.test(navigator.userAgent);
-  const internalGps = queryInternalGps(client);
+  const internalGps = queryOnReturn(() => client.getInternalGpsStatus());
 
   let status = $state.raw<IgcLogStatus>({ openLog: null, writeFailed: false, missingKey: null });
   let logs = $state.raw<StoredIgcLog[]>();

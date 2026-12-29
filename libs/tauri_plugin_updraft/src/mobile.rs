@@ -29,6 +29,17 @@ struct StartAudioArgs<'a> {
 struct StartSessionArgs {
     fixes: Channel,
     quit_requests: Channel,
+    microphone: bool,
+}
+
+#[derive(Serialize)]
+struct StartSoundArgs<'a> {
+    blocks: &'a Channel,
+}
+
+#[derive(Deserialize)]
+struct MicrophoneAccess {
+    granted: bool,
 }
 
 #[derive(Serialize)]
@@ -166,6 +177,43 @@ impl<R: Runtime> UpdraftMobile<R> {
             .map_err(Into::into)
     }
 
+    /// Returns whether the app has access to the microphone. This is never `None` on Android.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the plugin cannot answer.
+    pub fn microphone_access(&self) -> crate::Result<Option<bool>> {
+        let access: MicrophoneAccess = self.0.run_mobile_plugin("microphoneAccess", ())?;
+        Ok(Some(access.granted))
+    }
+
+    /// Sends the sound of the microphone as [`crate::SoundBlock`]s on `blocks` until
+    /// [`Self::stop_sound()`].
+    ///
+    /// This shows no permission prompt. Without the permission, the sound starts with a later
+    /// [`Self::resume_session()`]. A sound that already runs continues on its channel. After an error
+    /// of the microphone, the plugin starts it again.
+    ///
+    /// # Errors
+    ///
+    /// Fails if Android refuses the foreground service.
+    pub fn start_sound(&self, blocks: &Channel) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin("startSound", StartSoundArgs { blocks })
+            .map_err(Into::into)
+    }
+
+    /// Stops the sound of [`Self::start_sound()`].
+    ///
+    /// # Errors
+    ///
+    /// Fails if the plugin cannot answer.
+    pub fn stop_sound(&self) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin("stopSound", ())
+            .map_err(Into::into)
+    }
+
     /// Starts a segment next to the open debug file at `path`.
     ///
     /// Returns an immediate refusal or sends progress and the final event on `events`.
@@ -219,7 +267,8 @@ impl<R: Runtime> UpdraftMobile<R> {
     /// `quit_requests`. The platform then expects the caller to run its quit
     /// sequence and to call [`Self::quit()`].
     ///
-    /// The session also runs if the internal GPS does not.
+    /// The session also runs if the internal GPS does not. With `microphone`, the permission prompts
+    /// also ask for the microphone. The session runs whatever the pilot answers.
     ///
     /// # Errors
     ///
@@ -228,6 +277,7 @@ impl<R: Runtime> UpdraftMobile<R> {
         &self,
         fixes: Channel,
         quit_requests: Channel,
+        microphone: bool,
     ) -> crate::Result<crate::InternalGpsStatus> {
         self.0
             .run_mobile_plugin(
@@ -235,6 +285,7 @@ impl<R: Runtime> UpdraftMobile<R> {
                 StartSessionArgs {
                     fixes,
                     quit_requests,
+                    microphone,
                 },
             )
             .map_err(Into::into)
@@ -242,9 +293,10 @@ impl<R: Runtime> UpdraftMobile<R> {
 
     /// Repeats [`Self::start_session()`] with its channels when the pilot returns to the app.
     ///
-    /// This starts the internal GPS if the pilot allowed location in the meantime. It shows
-    /// no permission prompts. Returns `None` if there was nothing to start, for example while
-    /// the pilot still answers the prompts of the first start.
+    /// This starts the internal GPS if the pilot allowed location in the meantime, and the sound
+    /// of [`Self::start_sound()`] if the pilot allowed the microphone. It shows no permission
+    /// prompts. Returns `None` if the internal GPS and the session had nothing to start, for example
+    /// while the pilot still answers the prompts of the first start.
     ///
     /// # Errors
     ///

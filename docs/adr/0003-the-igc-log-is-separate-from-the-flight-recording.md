@@ -16,3 +16,5 @@ export.
   the times of their measurement. The core converts the internal ellipsoid
   altitude to MSL when the fix arrives. The IGC log gets the fix before this
   conversion, with its accuracy and its used satellites.
+- The engine noise level in the file comes only from the internal microphone. The
+  level of an external device goes only into the flight recording.

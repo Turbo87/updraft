@@ -27,7 +27,7 @@ internal interface MicrophoneInput : Closeable {
     /** Reads sound into [samples] and returns the number of bytes, or 0 if there is none yet. */
     fun read(samples: ByteArray): Int
 
-    /** Returns the state for [MicrophoneListener.onEnd] if Android withholds the sound, otherwise null. */
+    /** Returns the value for [Sound.problem]. */
     fun problem(): String?
 
     /** Returns the time of a recent frame, or null if Android does not know it. */
@@ -43,6 +43,14 @@ internal class Sound(val input: MicrophoneInput) {
 
     /** The number of frames that the microphone delivered before this block. */
     var firstFrame = 0L
+
+    /**
+     * The state for [MicrophoneListener.onEnd] while Android withholds the sound, for example during a
+     * call, otherwise null.
+     *
+     * Android then delivers samples of 0. This value is up to 1 s old.
+     */
+    var problem: String? = null
 }
 
 /** Receives sound from a [Microphone], which makes all calls on its own thread. */
@@ -131,7 +139,7 @@ internal class Microphone(private val open: () -> MicrophoneInput) {
             }
             lastRead = now
             if (sound.firstFrame >= checkAt) {
-                input.problem()?.let { return it }
+                sound.problem = input.problem()
                 checkAt = sound.firstFrame + SAMPLE_RATE
             }
             for (listener in listeners.filterValues { it == null }.keys) {

@@ -14,4 +14,5 @@
   {language}
   updateCount={enrouteCatalog.updates?.length ?? 0}
   devicesLocked={replay.current !== null}
+  android={/Android/.test(navigator.userAgent)}
 />

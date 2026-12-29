@@ -108,6 +108,9 @@ pub enum ChangeSetting {
     AudioVario {
         enabled: bool,
     },
+    MicrophoneEngineNoise {
+        enabled: bool,
+    },
 }
 
 impl Sealed for ChangeSetting {}
@@ -154,6 +157,9 @@ impl Input for ChangeSetting {
             Self::ContinuousRedraw { enabled } => core.settings.continuous_redraw = enabled,
             Self::DebugRecording { enabled } => core.settings.debug_recording = enabled,
             Self::AudioVario { enabled } => core.settings.audio_vario = enabled,
+            Self::MicrophoneEngineNoise { enabled } => {
+                core.settings.microphone_engine_noise = enabled;
+            }
         }
         if core.settings == previous {
             return Update::empty();

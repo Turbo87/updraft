@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::str::FromStr;
 use updraft_aircraft_presets::{Preset, PresetConfiguration};
 use updraft_polar::GlidePolar;
-use updraft_units::Length;
+use updraft_units::{Length, Speed};
 use uuid::Uuid;
 
 /// The permanent ID of an [`Aircraft`]. The shell creates it.
@@ -333,6 +333,15 @@ impl AircraftProfiles {
     pub fn active_center_of_gravity_limits(&self) -> Option<CenterOfGravityLimits> {
         let (aircraft, configuration) = self.active()?;
         aircraft.center_of_gravity_limits(configuration)
+    }
+
+    /// Returns V<sub>NE</sub> of the active configuration at low altitude, or `None` if it has none.
+    pub fn active_vne(&self) -> Option<Speed> {
+        let (aircraft, configuration) = self.active()?;
+        let preset = aircraft.preset_configuration(configuration);
+        let vne = configuration.speeds.vne.clone();
+        let vne = vne.or_else(|| AircraftSpeeds::from(preset?).vne)?;
+        Some(vne.speed())
     }
 
     /// Returns the known arms of the seats of the active aircraft.
@@ -1226,7 +1235,10 @@ pub struct EmptyMass {
 mod tests {
     use super::*;
     use crate::aircraft::presets::presets;
-    use claims::{assert_err, assert_err_eq, assert_none, assert_ok, assert_ok_eq, assert_some};
+    use claims::{
+        assert_err, assert_err_eq, assert_none, assert_ok, assert_ok_eq, assert_some,
+        assert_some_eq,
+    };
     use serde_json::json;
 
     const AIRCRAFT: AircraftId = AircraftId(Uuid::from_u128(1));
@@ -1397,6 +1409,25 @@ mod tests {
 
         profiles.active_configuration_id = AircraftConfigurationId(Uuid::from_u128(3));
         assert_eq!(reference_mass(&profiles), 33. * 11.4);
+    }
+
+    #[test]
+    fn active_vne_is_the_own_value_or_that_of_the_preset() {
+        let mut profiles = AircraftProfiles::example(AIRCRAFT, CONFIGURATION);
+        let vne = |profiles: &AircraftProfiles| {
+            let vne = profiles.active_vne()?;
+            Some((vne.as_meters_per_second() * 3.6).round())
+        };
+        assert_some_eq!(vne(&profiles), 280.);
+
+        let own = json!({ "speedMetersPerSecond": 75., "constantUpToMeters": null, "table": [] });
+        profiles.aircraft[0].configurations[0].speeds.vne =
+            Some(assert_ok!(serde_json::from_value(own)));
+        assert_some_eq!(vne(&profiles), 270.);
+
+        profiles.aircraft[0].configurations[0].speeds.vne = None;
+        profiles.aircraft[0].preset_id = None;
+        assert_none!(vne(&profiles));
     }
 
     #[test]

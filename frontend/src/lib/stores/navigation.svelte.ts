@@ -38,6 +38,7 @@ export class NavigationStore {
     distanceMeters: null,
     remainingDistance: null,
     lastStart: null,
+    timing: null,
   });
   /** The start that the pilot can accept or ignore. */
   detectedStart = $state.raw<TaskTime | null>(null);

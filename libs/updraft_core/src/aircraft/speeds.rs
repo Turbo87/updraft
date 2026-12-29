@@ -207,6 +207,11 @@ struct VneFields {
 }
 
 impl Vne {
+    /// Returns the speed at low altitude.
+    pub fn speed(&self) -> Speed {
+        Speed::from_meters_per_second(self.speed_meters_per_second.0)
+    }
+
     /// Calculates the speeds at these altitudes, without the own table.
     ///
     /// The true airspeed stays constant above the altitude of the constant speed.

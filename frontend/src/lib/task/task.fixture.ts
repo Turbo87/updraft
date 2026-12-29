@@ -24,7 +24,13 @@ export function publishedTaskFixture(values: Partial<PublishedTask> = {}): Publi
 
 /** Returns the values of a task without points, with some other values. */
 export function taskValuesFixture(values: Partial<TaskValues> = {}): TaskValues {
-  return { distanceMeters: null, remainingDistance: null, lastStart: null, ...values };
+  return {
+    distanceMeters: null,
+    remainingDistance: null,
+    lastStart: null,
+    timing: null,
+    ...values,
+  };
 }
 
 /** Returns a time on 20 June 2026 in the time zone of the test. */

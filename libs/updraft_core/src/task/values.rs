@@ -1,5 +1,6 @@
 use super::TaskTime;
 use serde::Serialize;
+use updraft_units::Length;
 
 /// The values of the open task that the task panel shows.
 ///
@@ -22,6 +23,9 @@ pub struct TaskValues {
     /// While the start is the next point, the pilot did not accept this start yet, unless it is from an
     /// earlier attempt. A selection of another point accepts it, also when the app does not ask about it.
     pub last_start: Option<TaskTime>,
+    /// `None` while the start is the next point, without a start, and without a position. After the finish, no
+    /// position is necessary.
+    pub timing: Option<TaskTiming>,
 }
 
 /// The distance from the glider to the center of the next point, and from there along the legs to the finish.
@@ -35,4 +39,49 @@ pub struct RemainingDistance {
     pub meters: f64,
     /// Whether the position of the glider is stale.
     pub stale: bool,
+}
+
+/// The time since the start and the speed. After the finish, both are those of the complete task.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct TaskTiming {
+    /// The full seconds from the start to the last recorded fix, or to the finish.
+    ///
+    /// Both times lose their milliseconds first, as in the app. The pilot can thus calculate this value from
+    /// the times that the app shows.
+    pub elapsed_seconds: u32,
+    /// The covered distance divided by the time since the start. After the finish, it is
+    /// [`TaskValues::distance_meters`] divided by the duration.
+    ///
+    /// The covered distance is the way from the start to the finish minus [`TaskValues::remaining_distance`],
+    /// but not below 0. It counts from the center of a start line and of the start of a DMSt task, as the
+    /// scoring does. For another start zone, it counts from the place at which the glider left the zone.
+    ///
+    /// `None` for an AAT. In the first 5 minutes, it is also `None` while it is above V<sub>NE</sub> of the
+    /// active aircraft. A DMSt task gives such speeds, because the way from the center of the start to the edge
+    /// of its zone counts as covered at the moment of the start.
+    pub speed_meters_per_second: Option<f64>,
+    /// Whether the position of the glider is stale. Always `false` after the finish.
+    pub stale: bool,
+}
+
+impl TaskTiming {
+    /// Returns the values from `start` to `end` for a `covered` distance, which is `None` for an AAT.
+    pub(super) fn new(
+        start: TaskTime,
+        end: TaskTime,
+        covered: Option<Length>,
+        stale: bool,
+    ) -> Self {
+        let [from, to] = [start, end].map(|time| time.unix_milliseconds);
+        let full_seconds = to.div_euclid(1000) - from.div_euclid(1000);
+        let seconds = (to - from) as f64 / 1000.;
+        let covered = covered.filter(|_| seconds > 0.);
+        Self {
+            elapsed_seconds: u32::try_from(full_seconds).unwrap_or_default(),
+            speed_meters_per_second: covered.map(|covered| covered.as_meters() / seconds),
+            stale,
+        }
+    }
 }

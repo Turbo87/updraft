@@ -5,10 +5,11 @@ use updraft_core::{
     ChangeTask, CopyTask, Core, Effect, GetNavigationTarget, GetRecentTargets, NavigationTarget,
     OpenNewTask, OpenTask, OtherTask, PublishedTask, RemoveTask, RenameTask, RestoreTasks, RuleSet,
     SetNavigationTarget, SettingsSnapshot, StartNewFlight, Task, TaskCommand, TaskId, TaskName,
-    TaskPoint, TaskProgress, TaskRules, TaskValues, Tasks, Tick, Timestamp, Topic, TrafficTargetId,
-    TrafficTargetIdType, UndoTaskRemoval, Update, UtcInstant, UtcTick,
+    TaskPoint, TaskProgress, TaskRules, TaskTiming, TaskValues, Tasks, Tick, Timestamp, Topic,
+    TrafficTargetId, TrafficTargetIdType, UndoTaskRemoval, Update, UtcInstant, UtcTick,
 };
 use updraft_geo::LatLon;
+use updraft_units::{Angle, Length};
 
 fn waypoint(name: &str) -> NavigationTarget {
     NavigationTarget::Waypoint {
@@ -2398,6 +2399,174 @@ fn the_task_values_have_the_start_that_the_next_selection_accepts() {
     change(&mut core, TaskCommand::Select { id: 1 });
     assert_some_eq!(last_start(&core), 3749);
     assert_some_eq!(times(&mut core)[0], 3749);
+}
+
+/// Returns the time and the speed of the task, which needs both.
+#[track_caller]
+fn timing(core: &Core) -> TaskTiming {
+    assert_some!(task_values(core).timing)
+}
+
+/// Expects this speed for a covered distance in meters since a time in Unix milliseconds.
+#[track_caller]
+fn assert_speed(core: &Core, covered_meters: f64, start: i64, now: i64) {
+    let speed = assert_some!(timing(core).speed_meters_per_second);
+    let expected = covered_meters / ((now - start) as f64 / 1000.);
+    assert_abs_diff_eq!(speed, expected, epsilon = 1e-3);
+}
+
+#[test]
+fn the_task_speed_counts_from_the_place_of_the_start() {
+    let mut core = route();
+    fix(&mut core, 0., 50_000);
+    fix(&mut core, 0.006, 100_000);
+    assert_none!(task_values(&core).timing);
+    accept(&mut core);
+    let start = assert_some!(times(&mut core)[0]);
+    let center = LatLon::from_degrees(0., 0.);
+    let edge = center.destination(Angle::from_degrees(90.), Length::from_meters(500.));
+    let edge = edge.longitude().as_degrees();
+    assert_speed(&core, way(&[edge, 0.006]), start, 100_000);
+
+    fix(&mut core, 0.012, 150_000);
+    assert_speed(&core, way(&[edge, 0.012]), start, 150_000);
+    assert_eq!(start, 87_430);
+    assert_eq!(timing(&core).elapsed_seconds, 63);
+    assert!(!timing(&core).stale);
+
+    // The way to the next point and back does not count.
+    fix(&mut core, 0.002, 200_000);
+    assert_speed(&core, 0., start, 200_000);
+
+    core.apply(Tick, Timestamp::from_millis(300_000));
+    let stale = timing(&core);
+    assert!(stale.stale);
+    assert_eq!(stale.elapsed_seconds, 113);
+}
+
+#[test]
+fn the_task_speed_counts_from_the_center_of_a_start_line_and_of_a_dmst_start() {
+    let places = [(0., 0.), (0., 1.), (0., 2.)];
+    for (rule_set, start_longitudes, latitude) in [
+        // The glider crosses the line 5 km beside its center.
+        (RuleSet::Racing, [-0.01, 0.01], 0.045),
+        (RuleSet::Dmst, [0., 0.018], 0.),
+    ] {
+        let mut core = zone_route(rule_set, &places);
+        for (longitude, millis) in start_longitudes.into_iter().zip([50_000, 100_000]) {
+            position_fix(&mut core, latitude, longitude, millis);
+        }
+        accept(&mut core);
+        position_fix(&mut core, latitude, 0.2, 600_000);
+        let start = assert_some!(times(&mut core)[0]);
+        let glider = LatLon::from_degrees(latitude, 0.2);
+        let to_turnpoint = glider.distance(LatLon::from_degrees(0., 1.)).as_meters();
+        assert_speed(&core, way(&[0., 1.]) - to_turnpoint, start, 600_000);
+    }
+}
+
+#[test]
+fn an_impossible_task_speed_is_empty_in_the_first_five_minutes() {
+    let mut core = zone_route(RuleSet::Dmst, &[(0., 0.), (0., 1.), (0., 2.)]);
+    // The glider flies at 100 m/s, which is above VNE, and leaves the cylinder of 1 km after 10 s.
+    let place = |second: u64| 0.0009 * second as f64;
+    for second in [0, 5, 10, 11] {
+        fix(&mut core, place(second), 1000 * second);
+    }
+    accept(&mut core);
+    let start = assert_some!(times(&mut core)[0]);
+    assert_eq!(start, 9981);
+    let early = timing(&core);
+    assert_eq!(early.elapsed_seconds, 2);
+    assert_none!(early.speed_meters_per_second);
+    fix(&mut core, place(308), 308_000);
+    assert_none!(timing(&core).speed_meters_per_second);
+    fix(&mut core, place(309), 309_000);
+    assert_speed(&core, way(&[0., place(309)]), start, 309_000);
+
+    // A slower glider has a speed after some seconds.
+    let mut core = zone_route(RuleSet::Dmst, &[(0., 0.), (0., 1.), (0., 2.)]);
+    fix(&mut core, 0., 0);
+    fix(&mut core, 0.0092, 30_000);
+    accept(&mut core);
+    let start = assert_some!(times(&mut core)[0]);
+    assert_none!(timing(&core).speed_meters_per_second);
+    fix(&mut core, 0.012, 50_000);
+    assert_speed(&core, way(&[0., 0.012]), start, 50_000);
+}
+
+#[test]
+fn the_task_speed_after_the_finish_is_the_task_distance_divided_by_the_duration() {
+    let mut core = route();
+    for (longitude, millis) in [(0., 50_000), (0.006, 100_000), (0.026, 200_000)] {
+        fix(&mut core, longitude, millis);
+    }
+    accept(&mut core);
+    fix(&mut core, 0.04, 300_000);
+    let [start, _, finish] = times(&mut core)[..] else {
+        panic!("the task should have three points");
+    };
+    let [start, finish] = [start, finish].map(|time| assert_some!(time));
+    let distance = way(&[0., 0.02, 0.04]);
+    assert_speed(&core, distance, start, finish);
+    // The seconds are those between the times that the app shows, 87 and 267.
+    assert_eq!((start, finish), (87_430, 267_917));
+    assert_eq!(timing(&core).elapsed_seconds, 180);
+
+    let finished = timing(&core);
+    fix(&mut core, 0.045, 400_000);
+    core.apply(Tick, Timestamp::from_millis(500_000));
+    assert_eq!(timing(&core), finished);
+    assert!(!finished.stale);
+
+    // The finish is the next point again, for example for the guidance to the airfield.
+    change(&mut core, TaskCommand::Select { id: 2 });
+    assert_eq!(timing(&core), finished);
+    // The pilot goes back to the turnpoint.
+    change(&mut core, TaskCommand::Select { id: 1 });
+    assert_eq!(timing(&core).elapsed_seconds, 313);
+}
+
+#[test]
+fn the_task_has_no_time_and_no_speed_without_a_start() {
+    let mut core = route();
+    fix(&mut core, 0.01, 50_000);
+    change(&mut core, TaskCommand::Select { id: 1 });
+    assert_none!(task_values(&core).timing);
+    fix(&mut core, 0.02, 100_000);
+    fix(&mut core, 0.04, 150_000);
+    assert_some!(finish_time(&mut core));
+    assert_none!(task_values(&core).timing);
+
+    // The pilot wants to start again.
+    let mut core = route();
+    fix(&mut core, 0., 50_000);
+    fix(&mut core, 0.006, 100_000);
+    accept(&mut core);
+    assert_some!(task_values(&core).timing);
+    change(&mut core, TaskCommand::Select { id: 0 });
+    assert_none!(task_values(&core).timing);
+}
+
+#[test]
+fn an_aat_has_the_time_since_the_start_but_no_speed() {
+    let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.9)]);
+    accept(&mut core);
+    let on_task = TaskTiming {
+        elapsed_seconds: 1500,
+        speed_meters_per_second: None,
+        stale: false,
+    };
+    assert_eq!(timing(&core), on_task);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 4, &[(0.95, 1.), (0.96, 1.)]);
+    let finish = assert_some!(finish_time(&mut core));
+    let finished = TaskTiming {
+        elapsed_seconds: (finish / 1000 - 1500) as u32,
+        ..on_task
+    };
+    assert_eq!(timing(&core), finished);
 }
 
 #[test]

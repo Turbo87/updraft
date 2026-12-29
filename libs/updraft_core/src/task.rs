@@ -15,9 +15,15 @@ use progress::{Course, DetectedStart, PositionReport, Progress};
 pub use rules::{MinimumMinutes, RuleSet, TaskRules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use updraft_units::Length;
-pub use values::{RemainingDistance, TaskValues};
+use updraft_units::{Length, Speed};
+pub use values::{RemainingDistance, TaskTiming, TaskValues};
 pub use zone::{RuleSetZones, Zone, ZoneStyle};
+
+/// The time after the start in which a speed above V<sub>NE</sub> is not shown.
+///
+/// Later, such a speed can be real, for example in high wave with a tailwind, because V<sub>NE</sub> is an
+/// indicated speed.
+const SPEED_LIMIT_SECONDS: u32 = 5 * 60;
 
 /// The permanent ID of a [`Task`]. The shell creates it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -388,6 +394,40 @@ impl TaskState {
         let center = placed_zone::position(&self.route.points[next])?;
         let (to_next, _) = cache.distance_bearing(from, center);
         self.course.distance_through(next, to_next)
+    }
+
+    /// Returns [`TaskValues::timing`].
+    ///
+    /// `position_stale` tells whether the position of the glider is stale, and `remaining` is the
+    /// [remaining distance](Self::remaining_distance()) from it. `position_stale` is `None` without a position.
+    /// `vne` returns V<sub>NE</sub> of the active aircraft, or `None` when it is not known.
+    pub fn timing(
+        &self,
+        position_stale: Option<bool>,
+        remaining: Option<Length>,
+        vne: impl FnOnce() -> Option<Speed>,
+    ) -> Option<TaskTiming> {
+        let next = self.progress.next();
+        let reached = self.progress.reached();
+        let start = (*reached.first()?).filter(|_| next != Some(0))?;
+        let finish = reached.last().copied().flatten();
+        // A finish that the pilot selects stays the next point when it is already reached.
+        let is_finished = next.is_none_or(|next| next + 1 == reached.len());
+        if let Some(finish) = finish.filter(|_| is_finished) {
+            return Some(TaskTiming::new(start, finish, self.distance(), false));
+        }
+
+        let stale = position_stale?;
+        let unix_milliseconds = self.last_fix?.unix_milliseconds();
+        let covered = remaining.and_then(|it| self.progress.covered_distance(it));
+        let mut timing = TaskTiming::new(start, TaskTime { unix_milliseconds }, covered, stale);
+        if timing.elapsed_seconds < SPEED_LIMIT_SECONDS
+            && let Some(speed) = timing.speed_meters_per_second
+            && vne().is_some_and(|vne| speed > vne.as_meters_per_second())
+        {
+            timing.speed_meters_per_second = None;
+        }
+        Some(timing)
     }
 
     /// Returns the elevation that a point of the route has at the same place.

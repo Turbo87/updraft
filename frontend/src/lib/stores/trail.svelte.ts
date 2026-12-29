@@ -30,8 +30,20 @@ export class TrailStore {
   translation = $state.raw<TrailTranslation | null>(null);
   /** The newest sample of the recording, or `null` without a recording. */
   newest = $state.raw<TrailSample | null>(null);
-  /** The confirmed engine runs of the recording in time order, also those before the trail. */
-  engineRuns = $state.raw<TrailEngineRun[]>([]);
+  /**
+   * The confirmed engine runs of the recording in time order, also those before the trail and those that
+   * the pilot removed.
+   */
+  confirmedEngineRuns = $state.raw<TrailEngineRun[]>([]);
+  /**
+   * The starts of the engine runs that the pilot removed, in Unix milliseconds. After a seek back in a
+   * replay, it still has the runs that are not in `confirmedEngineRuns` yet.
+   */
+  removedEngineRuns = $state.raw<number[]>([]);
+  /** The confirmed engine runs that the pilot did not remove. */
+  engineRuns = $derived(
+    this.confirmedEngineRuns.filter(({ start }) => !this.removedEngineRuns.includes(start)),
+  );
 
   constructor(client: Pick<UpdraftClient, 'getTrail'>) {
     this.#client = client;
@@ -48,8 +60,12 @@ export class TrailStore {
       this.#drift();
     }
     if (topic.topic === 'trailEngineRuns') {
-      this.engineRuns = topic.value;
-      this.#send(this.segments.setEngineRuns(topic.value));
+      this.confirmedEngineRuns = topic.value;
+      this.#send(this.segments.setEngineRuns(this.engineRuns));
+    }
+    if (topic.topic === 'removedEngineRuns') {
+      this.removedEngineRuns = topic.value;
+      this.#send(this.segments.setEngineRuns(this.engineRuns));
     }
     if (topic.topic !== 'trail') return;
 

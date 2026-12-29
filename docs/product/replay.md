@@ -134,6 +134,7 @@ settings, the installed data, and the choices of the pilot:
   the new time stay, and the later ones are deleted. The time of the start counts, so a start stays also when the
   pilot accepted it after the new time. Updraft derives the next point and the reached points again.
 - The QNH, MC, bugs, and the load keep their current values.
+- The [removed engine runs](map-inspector.md#engine-run-details) stay removed.
 - A water dump that started during the replay ends. The water is the amount that the pilot last
   entered.
 

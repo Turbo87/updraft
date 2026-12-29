@@ -100,6 +100,24 @@ The details also open in a replay. When the flight recording does not have the r
 after a [seek](replay.md#seek) or a change to an aircraft without an engine, the sheet shows that the run
 is no longer available.
 
+**Remove** is for a false engine run, for example from open vents. It has no confirmation. The
+[trail](settings.md#map-settings), the results, and the [contest scores](contest-scores.md#engine-runs)
+then ignore the run:
+
+- **Undo:** the details stay open and show a button to undo this. When the details close, the removal is
+  final, because the map no longer shows a marker that opens the run.
+- **One run:** the removal applies only to this run and not to later ones. It also applies to a run whose
+  engine still runs.
+- **Restart:** the removal stays after a restart, until a [new recording](flight-recording.md#recording)
+  starts.
+- **Replay:** the removal also stays after a seek, but only until the replay ends. The next replay of the
+  same file shows the run again.
+- **Self-launch:** its details have no **Remove**.
+- **IGC file:** the removal does not change the [`ENL` values](igc-log.md#engine-noise-level) in the file.
+
+The buttons ignore taps for 600 ms after the details open and after each change, so that an accidental
+second tap has no effect.
+
 ## Follow mode and camera
 
 The map inspector suspends follow mode. The nearby route moves the camera so that the

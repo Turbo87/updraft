@@ -551,6 +551,11 @@ export interface UpdraftClient {
     configurationId: AircraftConfigurationId,
   ): Promise<void>;
   setMacCready(macCready: number): Promise<void>;
+  /**
+   * Removes the engine run with this start in Unix milliseconds from the trail and the contest scores, or
+   * brings it back. Rejects when the mode has ended.
+   */
+  setEngineRunRemoved(start: number, removed: boolean): Promise<void>;
   /** Answers the flight boundary question with New flight. */
   startNewFlight(): Promise<void>;
   /** Answers the flight boundary question with Continue flight. */

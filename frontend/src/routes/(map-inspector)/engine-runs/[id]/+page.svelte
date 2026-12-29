@@ -7,13 +7,31 @@
   import { getMapInspector } from '../../map-inspector';
   import { formatRunPeriod } from './engine-run-format';
   import EngineRunDetails from './EngineRunDetails.svelte';
+  import EngineRunRemoveBar from './EngineRunRemoveBar.svelte';
 
-  const { settings, trail } = getAppContext();
+  const { client, settings, trail } = getAppContext();
   const inspector = getMapInspector();
   const run = $derived(inspector.engineRun);
+  const removable = $derived(run !== undefined && !run.isSelfLaunch);
+  const removed = $derived(run !== undefined && trail.removedEngineRuns.includes(run.start));
+
+  function setRemoved(removed: boolean) {
+    if (!run) return;
+    client
+      .setEngineRunRemoved(run.start, removed)
+      .catch((error) => console.warn('Could not change the engine run', error));
+  }
 </script>
 
-<MapSheet label={m.engine_run_label()} onCoveredArea={inspector.setInset}>
+{#snippet removeBar()}
+  <EngineRunRemoveBar {removed} onChange={setRemoved} />
+{/snippet}
+
+<MapSheet
+  label={m.engine_run_label()}
+  actions={removable ? removeBar : undefined}
+  onCoveredArea={inspector.setInset}
+>
   {#snippet header({ compact }: { compact: boolean })}
     <SheetHeader
       {compact}
@@ -28,6 +46,9 @@
   {/snippet}
   {#if run && trail.newest}
     <EngineRunDetails {run} newest={trail.newest} altitudeUnit={settings.current.units.altitude} />
+    {#if removable}
+      <p class="hint">{removed ? m.engine_run_removed_hint() : m.engine_run_remove_hint()}</p>
+    {/if}
   {:else}
     <p class="status">{m.engine_run_not_found()}</p>
   {/if}
@@ -48,10 +69,15 @@
     font: var(--text-row-label);
   }
 
-  .identity p {
+  .identity p,
+  .hint {
     color: var(--color-text-muted);
     font: var(--text-row-detail);
     font-variant-numeric: tabular-nums;
+  }
+
+  .hint {
+    padding: 0 var(--space-4) var(--space-4);
   }
 
   .status {

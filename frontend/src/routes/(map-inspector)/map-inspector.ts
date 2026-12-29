@@ -32,8 +32,8 @@ export type MapInspector = {
   /** The arrivals at the landable waypoints in `inspection`. */
   readonly arrivals: InspectionArrivals;
   /**
-   * The engine run whose details are open. It is `undefined` when the flight recording has no such run
-   * any more, for example after a seek of the replay.
+   * The engine run whose details are open, also after the pilot removed it. It is `undefined` when the
+   * flight recording has no such run any more, for example after a seek of the replay.
    */
   readonly engineRun: TrailEngineRun | undefined;
   /** Sets the screen area that the sheet covers, in CSS pixels from the bottom and the left edge. */

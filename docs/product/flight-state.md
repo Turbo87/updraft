@@ -62,7 +62,8 @@ check both values.
 An engine run is provisional after 10 s of engine noise and confirmed after 30 s. When the noise ends
 earlier, the value before it returns. The engine counts as stopped only after a confirmed engine run.
 Without one, the value stays unknown, because silence does not show that the engine is off. The value
-does not depend on airborne or on the engine in the aircraft profile.
+does not depend on airborne or on the engine in the aircraft profile. When the pilot
+[removes](map-inspector.md#engine-run-details) an engine run, the value does not change.
 
 A confirmed takeoff after a landing starts a new flight and removes the release and the
 landing. The recording continues. When a recording starts in the air, the takeoff is unknown,

@@ -80,10 +80,17 @@ per-sample effects. See [Flight recording](product/flight-recording.md).
 The core folds the same completed samples into the flight state. Live operation,
 `RestoreRecording`, and a replay use the same fold, so the recording stores no
 flight state. The `flightState` topic publishes each change. The `trailEngineRuns` topic
-publishes the list of all confirmed engine runs for the trail, with the altitudes at the start and
-the stop. The frontend cannot always read them from the trail, because a short trail can start later
-than the engine run. The list is separate from the samples, because the core confirms an engine run
-after it published its first samples. Each run also shows whether it is a part of a self-launch.
+publishes the list of all confirmed engine runs for the trail, also of the removed ones, with the
+altitudes at the start and the stop. The frontend cannot always read them from the trail, because a
+short trail can start later than the engine run. The list is separate from the samples, because the
+core confirms an engine run after it published its first samples. Each run also shows whether it is a part of a self-launch.
+
+`SetEngineRunRemoved` removes an engine run or brings it back. The core identifies the run by the UTC of
+its first sample, because the detection gives the same start after a restart and after a seek of a
+replay. The detection itself does not change. The core leaves the removed runs out of the
+`GetScoredFlight` response and publishes their starts as the `removedEngineRuns` topic, so the frontend
+can leave them out of the trail. The shell stores the starts in `state.sqlite` and returns them in
+`RestoreRecording`.
 
 The core also owns the rules and the text of the [IGC log](product/igc-log.md). On desktop, its logger
 uses the GPS sentences and the pressure altitude of the selected sources. On Android, it uses only the
@@ -113,8 +120,8 @@ result until the first calculation for a recording is complete. Before each
 calculation, the thread gets the start of the score, the takeoff, and the engine
 runs with a `GetScoredFlight` query, and the glide values for the way home with a
 `GetGlideSnapshot` query. The thread does not detect the takeoff, the release, or
-an engine run itself, so the scores and the `flightState` topic use the same values. See
-[Contest scores](product/contest-scores.md).
+an engine run itself, so the scores and the `flightState` topic use the same values. A change of
+the removed engine runs starts a new calculation. See [Contest scores](product/contest-scores.md).
 
 The core owns one record for each radio ID with the data that the pilot saved for this aircraft,
 such as the color of a [buddy](product/traffic.md#buddies) and the

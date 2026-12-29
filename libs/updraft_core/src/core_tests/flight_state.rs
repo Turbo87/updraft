@@ -3,7 +3,8 @@ use super::support::*;
 use crate::{
     Airborne, AircraftChange, ChangeAircraft, Drive, Engine, EngineRun, FlightState,
     FlightStateStatus, GetEngineRuns, GetScoredFlight, RecordedSample, RestoreRecording, Sample,
-    ScoreStart, ScoredFlight, StartNewFlight, StoredSample, TrailEngineRun, TurnValue,
+    ScoreStart, ScoredFlight, SetEngineRunRemoved, StartNewFlight, StoredSample, TrailEngineRun,
+    TurnValue,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_units::EllipsoidAltitude;
@@ -208,6 +209,7 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
             samples: stored.to_vec(),
             stored_utc: Some(last_utc),
             utc: last_utc,
+            removed_engine_runs: Default::default(),
         };
         restarted.apply(restore, at(0));
         assert_eq!(flight_state(&restarted), states[count - 1]);
@@ -242,6 +244,48 @@ fn new_recording_clears_the_trail_engine_runs() {
 
     assert!(effects.contains(&Effect::emit(Topic::TrailEngineRuns(Vec::new()))));
     assert_eq!(trail_engine_runs(&core), []);
+}
+
+#[test]
+fn scores_ignore_a_removed_engine_run_also_after_a_restart() {
+    let mut core = core_with_engine();
+    let samples: Vec<_> = (0..=30)
+        .map(|second| record(&mut core, UTC + second * 1_000, (0., 0.), 100., Some(999)))
+        .map(|(recorded, _)| recorded.stored)
+        .collect();
+    let runs = trail_engine_runs(&core);
+    let start = UtcInstant::from_unix_milliseconds(UTC);
+    assert_eq!(scored_flight(&mut core).engine_runs.len(), 1);
+
+    let expected = |removed| {
+        let starts = if removed { vec![UTC] } else { vec![] };
+        let topic = Topic::RemovedEngineRuns(starts);
+        let store = Effect::SetEngineRunRemoved { start, removed };
+        vec![store, Effect::emit(topic)]
+    };
+    let mut set = |removed| {
+        let effects = core.apply(SetEngineRunRemoved { start, removed }, at(30_000));
+        let runs = scored_flight(&mut core).engine_runs;
+        (effects.effects, runs.len())
+    };
+    assert_eq!(set(true), (expected(true), 0));
+    assert_eq!(set(true), (vec![], 0));
+    assert_eq!(set(false), (expected(false), 1));
+    assert_eq!(trail_engine_runs(&core), runs);
+
+    let mut restarted = core_with_engine();
+    let utc = samples[30].sample.utc;
+    let restore = RestoreRecording {
+        samples,
+        stored_utc: Some(utc),
+        utc,
+        removed_engine_runs: [start].into(),
+    };
+    restarted.apply(restore, at(0));
+    assert_eq!(scored_flight(&mut restarted).engine_runs, []);
+    assert_eq!(trail_engine_runs(&restarted), runs);
+    let removed = Topic::RemovedEngineRuns(vec![UTC]);
+    assert!(restarted.topics().contains(&removed));
 }
 
 #[test]

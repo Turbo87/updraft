@@ -576,6 +576,7 @@ mod tests {
             stored_utc: Some(UtcInstant::from_offset_date_time(
                 time::OffsetDateTime::now_utc(),
             )),
+            ..Default::default()
         };
         let state = StoredState {
             recording,
@@ -731,6 +732,7 @@ mod tests {
             stored_utc: Some(UtcInstant::from_offset_date_time(
                 time::OffsetDateTime::now_utc(),
             )),
+            ..Default::default()
         };
         let state = StoredState {
             recording,

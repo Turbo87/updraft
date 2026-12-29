@@ -6,8 +6,8 @@ after a skipped one would not count.
 
 The task file stores each of these actions with its time, in one list. The next point and the reached points are a
 function of the route, the recorded fixes, and the actions of the task. Updraft uses the same function in flight, after an
-edit, after a restart, and in a replay. The flight recording still contains no user action, as
-[ADR 0001](0001-recovery-replays-derived-samples.md) requires.
+edit, after a restart, and in a replay. The flight recording contains no action in a task, see
+[ADR 0001](0001-recovery-replays-derived-samples.md).
 
 The time of a selection is the UTC of the last recorded fix, and not that of the device clock. The two clocks can
 differ, and the fixes in a replay are from another day. With the time of the fix, the order of the fixes and the
@@ -45,4 +45,4 @@ still have the actions of an earlier flight.
 - After a seek back in a replay, an accepted start before the new time stays, also when the pilot accepted it later.
 - An ignored start is not in the file, because it does not change the progress. After a restart, Updraft can thus
   ask about it again.
-- Later actions of the pilot in flight can use the same list.
+- Later actions of the pilot in a task can use the same list.

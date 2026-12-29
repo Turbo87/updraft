@@ -48,6 +48,7 @@ use crate::traffic::{
 use crate::{AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceState};
 use crate::{GlidePerformance, Qnh, ValuesOfTheDay};
 use crate::{Load, PilotId, Pilots, TakeoffMass};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 use updraft_egm96::ellipsoidal_to_msl;
@@ -80,6 +81,9 @@ pub struct Core {
     contest: Option<crate::Contest>,
     /// `None` without a flight recording.
     flight_state: Option<crate::flight_state::FlightStateDetection>,
+    /// The starts of the engine runs that the pilot removed. A start from an earlier flight recording
+    /// stays here without an effect.
+    removed_engine_runs: BTreeSet<UtcInstant>,
     /// `None` in each core that does not write IGC files, such as the core of a replay.
     igc_logger: Option<IgcLogger>,
     settings: Settings,
@@ -172,6 +176,7 @@ impl Core {
             trail: None,
             contest: None,
             flight_state: None,
+            removed_engine_runs: BTreeSet::new(),
             igc_logger: None,
             automatic_locale: Locale::En,
             navigation_target: None,
@@ -406,6 +411,7 @@ impl Core {
             Topic::TrafficRecords(self.traffic.records().clone()),
             Topic::Trail(self.trail),
             Topic::TrailEngineRuns(self.trail_engine_runs()),
+            self.removed_engine_runs_topic(),
             Topic::Contest(self.contest.clone()),
             Topic::FlightState(self.flight_state()),
             Topic::Navigation(self.navigation()),
@@ -954,8 +960,8 @@ impl Core {
 ///
 /// The setup is everything that the pilot chose or installed: the settings, the aircraft, the
 /// pilots, the traffic records, the values of the day, the installed data, the open task, and the
-/// targets. The actions of the pilot in the task belong to the flight. The new core has no external
-/// devices, and its time starts at zero. A running water dump continues.
+/// targets. The actions of the pilot in the task and the removed engine runs belong to the flight. The
+/// new core has no external devices, and its time starts at zero. A running water dump continues.
 ///
 /// Both cores give the installed airspace and waypoints the same generations.
 #[derive(Clone, Debug)]
@@ -975,8 +981,9 @@ impl Input for CopySetup {
 /// Returns a new core for another run from time zero, with the choices that this core has received.
 ///
 /// Send it to a core that receives the inputs of the pilot, but no flight data. In contrast to
-/// [`CopySetup`], the new core keeps the external devices. A water dump continues only if it has run
-/// since time zero. A later dump ends, and the water is the amount from before it.
+/// [`CopySetup`], the new core keeps the external devices and the removed engine runs. A water dump
+/// continues only if it has run since time zero. A later dump ends, and the water is the amount from
+/// before it.
 ///
 /// The next point of the task is its start. [`RestoreTaskActions`] brings the actions of the pilot back
 /// after the run.
@@ -992,6 +999,7 @@ impl Input for RestartWithSetup {
         copy.water_dumped_until = core
             .water_dumped_until
             .filter(|since| *since == Timestamp::default());
+        copy.removed_engine_runs = core.removed_engine_runs.clone();
         Update::empty().with_response(copy)
     }
 }

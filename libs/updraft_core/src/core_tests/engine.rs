@@ -170,6 +170,7 @@ fn engine_runs_change_the_score_and_the_trail_only_with_an_engine() {
         samples: samples.collect(),
         stored_utc: Some(utc),
         utc,
+        removed_engine_runs: Default::default(),
     };
     let mut core = core_with(None, None);
     core.apply(restore, at(0));

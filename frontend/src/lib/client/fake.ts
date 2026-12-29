@@ -388,6 +388,7 @@ export class FakeClient implements UpdraftClient {
       flightBoundaryQuestion: null,
       pinnedTargets: [],
       trailEngineRuns: [],
+      removedEngineRuns: [],
       contest: null,
       flightState: null,
       replay: null,

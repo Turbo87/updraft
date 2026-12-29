@@ -8,7 +8,7 @@ use crate::terrain::{
 use crate::test_support::{example_aircraft, spawn_driver};
 use crate::values_of_the_day::ValuesOfTheDayFile;
 use approx::assert_abs_diff_eq;
-use claims::{assert_ge, assert_ok, assert_some, assert_some_eq};
+use claims::{assert_ge, assert_none, assert_ok, assert_some, assert_some_eq};
 use std::{
     sync::{
         Arc,
@@ -24,7 +24,8 @@ use updraft_core::{
     AirspaceStatus, Bytes, ChangeSetting, ConnectionSpec, ContestResult, DeleteExternalDevice,
     Drive, EditExternalDevice, Engine, ExternalDeviceConfig, ExternalDeviceId, Fix,
     GetScoredFlight, InternalGps, LatLon, Locale, PublishedExternalDevice, Sample,
-    SetExternalDeviceEnabled, SettingsSnapshot, Topic, TrafficUpdate, UtcInstant,
+    SetEngineRunRemoved, SetExternalDeviceEnabled, SettingsSnapshot, Topic, TrafficUpdate,
+    UtcInstant,
 };
 use updraft_units::{EllipsoidAltitude, Length, MslAltitude, Speed};
 
@@ -543,11 +544,12 @@ async fn confirmed_takeoff_replaces_the_first_fix_as_the_contest_home() {
     .expect("the takeoff as home within the timeout");
 }
 
-/// Restores the samples and returns the contest result for the last one.
-async fn restored_contest_result(samples: &[StoredSample]) -> ContestResult {
+/// Restores the samples in an aircraft with an engine. Returns the topics and the driver.
+fn restore_contest(samples: &[StoredSample]) -> (mpsc::UnboundedReceiver<Topic>, DriverHandle) {
     let recording = StoredRecording {
         samples: samples.to_vec(),
         stored_utc: Some(device_utc()),
+        ..StoredRecording::default()
     };
     let (worker, record) = ContestWorker::new(&recording);
     // The example aircraft has no engine, so its scores ignore engine runs.
@@ -567,8 +569,12 @@ async fn restored_contest_result(samples: &[StoredSample]) -> ContestResult {
         ..Callbacks::default()
     };
     let handle = Driver::spawn(state, callbacks, Duration::from_secs(60));
-    let mut topics = topic_stream(&handle);
-    assert_ok!(worker.start(handle, |_| None));
+    let topics = topic_stream(&handle);
+    assert_ok!(worker.start(handle.clone(), |_| None));
+    (topics, handle)
+}
+
+async fn next_contest_result(topics: &mut mpsc::UnboundedReceiver<Topic>) -> ContestResult {
     let result = async {
         loop {
             let topic = topics.recv().await.expect("driver remains active");
@@ -581,6 +587,12 @@ async fn restored_contest_result(samples: &[StoredSample]) -> ContestResult {
     };
     let result = timeout(PATIENCE, result).await;
     result.expect("the result within the timeout")
+}
+
+/// Restores the samples and returns the contest result for the last one.
+async fn restored_contest_result(samples: &[StoredSample]) -> ContestResult {
+    let (mut topics, _driver) = restore_contest(samples);
+    next_contest_result(&mut topics).await
 }
 
 /// Flies to the north. Each part has a duration in seconds, a speed and a climb rate in m/s, and an
@@ -618,10 +630,21 @@ async fn restored_contest_score_starts_at_the_release() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn restored_contest_score_is_divided_by_an_engine_run() {
+async fn contest_score_is_divided_by_an_engine_run_until_the_pilot_removes_it() {
     let tow = [(20, 0., 0., 20), (200, 36., 2.5, 20), (120, 27., -0.8, 20)];
     let engine_run = [(60, 27., 2., 900), (60, 27., -0.8, 20)];
-    let result = restored_contest_result(&flown_samples(&[&tow[..], &engine_run].concat())).await;
+    let samples = flown_samples(&[&tow[..], &engine_run].concat());
+    let (mut topics, driver) = restore_contest(&samples);
+    let result = next_contest_result(&mut topics).await;
+    assert_eq!(assert_some!(result.current_part).start, 400_000);
+
+    // The scores change without a new sample, for example while a replay is paused.
+    let start = UtcInstant::from_unix_milliseconds(341_000);
+    let set = |removed| driver.send(SetEngineRunRemoved { start, removed });
+    assert_ok!(set(true).await);
+    assert_none!(next_contest_result(&mut topics).await.current_part);
+    assert_ok!(set(false).await);
+    let result = next_contest_result(&mut topics).await;
     assert_eq!(assert_some!(result.current_part).start, 400_000);
 }
 
@@ -656,6 +679,7 @@ async fn driver_restores_the_recording_before_it_starts_transports() {
             recording: StoredRecording {
                 samples: vec![stale_sample()],
                 stored_utc: Some(UtcInstant::from_unix_milliseconds(0)),
+                ..StoredRecording::default()
             },
             ..StoredState::default()
         },

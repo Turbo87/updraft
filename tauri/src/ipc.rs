@@ -6,8 +6,8 @@ use tauri::ipc::Channel;
 use tauri_plugin_updraft::{BondedBluetoothDevices, InternalGpsStatus, UpdraftMobileExt};
 use updraft_core::{
     AddExternalDevice, ChangeSetting, ConnectionSpec, DeleteExternalDevice, EditExternalDevice,
-    ExternalDeviceId, InvalidExternalDeviceOrder, ReorderExternalDevices, SetExternalDeviceEnabled,
-    UnknownExternalDevice,
+    ExternalDeviceId, InvalidExternalDeviceOrder, ReorderExternalDevices, SetEngineRunRemoved,
+    SetExternalDeviceEnabled, UnknownExternalDevice, UtcInstant,
 };
 
 #[derive(Debug, Serialize, thiserror::Error)]
@@ -245,6 +245,17 @@ pub async fn set_mac_cready(
         .send(updraft_core::SetMacCready { mac_cready })
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
+}
+
+/// Sets whether the pilot removed the engine run with this start.
+#[tauri::command]
+pub async fn set_engine_run_removed(
+    start: UtcInstant,
+    removed: bool,
+    mode: CommandMode,
+) -> Result<(), DriverCommandError> {
+    let sent = mode.driver.send(SetEngineRunRemoved { start, removed });
+    sent.await.map_err(|_| DriverCommandError::DriverStopped)
 }
 
 /// Starts a new flight. It also answers an open flight boundary question.

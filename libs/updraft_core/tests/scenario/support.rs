@@ -67,6 +67,7 @@ pub fn describe(effect: &Effect) -> String {
             format!("trail {utc:?}")
         }
         Effect::Emit(Topic::TrailEngineRuns(runs)) => format!("trail engine runs {runs:?}"),
+        Effect::Emit(Topic::RemovedEngineRuns(runs)) => format!("removed engine runs {runs:?}"),
         Effect::Emit(Topic::FlightState(state)) => format!("flight state {state:?}"),
         Effect::Emit(Topic::Contest(contest)) => format!("contest {contest:?}"),
         Effect::Emit(Topic::Replay(replay)) => format!("replay {replay:?}"),
@@ -86,6 +87,9 @@ pub fn describe(effect: &Effect) -> String {
         Effect::StartRecording(sample) => format!("start recording {:?}", sample.utc),
         Effect::RecordSample(sample) => format!("record sample {:?}", sample.utc),
         Effect::DiscardRecording => "discard recording".to_owned(),
+        Effect::SetEngineRunRemoved { start, removed } => {
+            format!("set engine run {start:?} removed {removed}")
+        }
         Effect::IgcLog(write) => format!("IGC log {write:?}"),
     }
 }

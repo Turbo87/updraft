@@ -217,7 +217,7 @@ impl Trail {
     }
 }
 
-/// A confirmed engine run that the trail shows.
+/// A confirmed engine run. The trail shows it, unless the pilot removed it.
 ///
 /// The segments that end after the start and not after the stop belong to the engine run.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -685,10 +685,15 @@ pub enum Topic {
     Load(crate::PublishedLoad),
     /// `None` when no flight recording exists.
     Trail(Option<Trail>),
-    /// All confirmed engine runs of the flight recording in time order.
+    /// All confirmed engine runs of the flight recording in time order, also the removed ones.
     ///
     /// The list is empty when the active aircraft has no engine.
     TrailEngineRuns(Vec<TrailEngineRun>),
+    /// The starts of the engine runs that the pilot removed, as UTC in Unix milliseconds.
+    ///
+    /// The list can have runs that are not in [`Self::TrailEngineRuns`], for example after a replay
+    /// went back to a time before the run.
+    RemovedEngineRuns(#[cfg_attr(feature = "ts", ts(type = "number[]"))] Vec<i64>),
     /// `None` when no flight recording exists.
     Contest(Option<Contest>),
     /// `None` when no flight recording exists.

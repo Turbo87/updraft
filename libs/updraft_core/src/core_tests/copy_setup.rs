@@ -3,8 +3,8 @@ use super::support::*;
 use crate::{
     AirspaceCatalog, BuddyColor, ChangeLoad, ConnectionSpec, CopySetup, LoadChange,
     NavigationTarget, OpenNewTask, PinTarget, ReplaceWaypointCatalog, RestartWithSetup, RuleSet,
-    SetBuddyColor, SetNavigationTarget, TaskCommand, TaskId, TaskRules, UnpinTarget,
-    WaypointCatalog,
+    SetBuddyColor, SetEngineRunRemoved, SetNavigationTarget, TaskCommand, TaskId, TaskRules,
+    UnpinTarget, WaypointCatalog,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 
@@ -14,6 +14,13 @@ fn waypoint(name: &str, latitude_degrees: f64) -> NavigationTarget {
         latitude_degrees,
         longitude_degrees: 7.,
         elevation_meters: 100.,
+    }
+}
+
+fn remove_engine_run(start: i64) -> SetEngineRunRemoved {
+    SetEngineRunRemoved {
+        start: UtcInstant::from_unix_milliseconds(start),
+        removed: true,
     }
 }
 
@@ -62,6 +69,7 @@ fn core_in_flight() -> Core {
         color: Some(BuddyColor::Green),
     };
     core.apply(buddy, at(0));
+    core.apply(remove_engine_run(1_000), at(0));
 
     let data = [RMC, GGA, PFLAA_A].concat();
     core.apply(Bytes::new(device, data), at(1_000));
@@ -106,6 +114,7 @@ fn copy_has_the_setup_and_no_flight_data() {
                 | Topic::Traffic(_)
                 | Topic::Trail(_)
                 | Topic::TrailEngineRuns(_)
+                | Topic::RemovedEngineRuns(_)
                 | Topic::Contest(_)
                 | Topic::FlightBoundaryQuestion(_)
         )
@@ -187,10 +196,13 @@ fn restart_keeps_the_choices_of_the_pilot() {
         )
         .response;
     assert_ok!(setup.apply(UnpinTarget(1), at(5_000)).response);
+    setup.apply(remove_engine_run(2_000), at(5_000));
 
     let mut restarted = setup.apply(RestartWithSetup, at(6_000)).response;
 
     assert_eq!(restarted.topics(), setup.topics());
+    let removed = Topic::RemovedEngineRuns(vec![2_000]);
+    assert!(restarted.topics().contains(&removed));
     assert_eq!(pin_ids(&mut restarted), pin_ids(&mut setup));
     restarted.apply(Bytes::new(device, RMC), at(0));
     assert_some!(instruments(&restarted).gps);

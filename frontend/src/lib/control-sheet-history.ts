@@ -6,12 +6,24 @@ import { page } from '$app/state';
 
 /** The task editor and the weather view open and close in the same way as a control sheet. */
 type ControlSheetRoute =
-  '/(control-sheet)/performance' | '/(control-sheet)/qnh' | '/task' | '/weather';
+  | '/(control-sheet)/performance'
+  | '/(control-sheet)/qnh'
+  | '/(control-sheet)/task-panel'
+  | '/task'
+  | '/weather';
+
+/**
+ * Returns the route that shows the open task to the pilot: the task panel, or the task editor while the task
+ * has fewer than two points and the panel has nothing to show.
+ */
+export function taskRoute(pointCount: number) {
+  return pointCount < 2 ? '/task' : '/(control-sheet)/task-panel';
+}
 
 /**
  * Records in the history entry of the open page whether the entry before it is
  * the Flight View or the map inspector. Call this function after each
- * navigation to the Main Menu or the task editor.
+ * navigation to the Main Menu, the task panel, or the task editor.
  *
  * A return to the entry with the system Back keeps the recorded value.
  */

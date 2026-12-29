@@ -5,8 +5,11 @@ use crate::effect::Effect;
 use crate::fix::UtcInstant;
 use crate::input::private::Sealed;
 use crate::input::{Input, Update};
+use crate::task::TaskCommand;
 use crate::time::Timestamp;
 use crate::topic::Topic;
+use updraft_geo::LatLon;
+use updraft_units::Length;
 
 impl Core {
     /// Clears the navigation target when it is the task and the task has no next point. This is so with fewer
@@ -37,6 +40,27 @@ impl Core {
         let utc = UtcInstant::from_unix_milliseconds(start.unix_milliseconds);
         let flight = self.flight_state.as_ref()?;
         (follows_task && flight.is_in_free_flight_since(utc)).then_some(start)
+    }
+
+    pub(super) fn task_values(&self) -> crate::TaskValues {
+        let remaining_distance = self.gps.published().and_then(|gps| {
+            let crate::LatLon {
+                latitude_degrees,
+                longitude_degrees,
+            } = gps.position;
+            let position = LatLon::from_degrees(latitude_degrees, longitude_degrees);
+            let cache = &self.task_navigation_cache;
+            let distance = self.task.remaining_distance(position, cache)?;
+            Some(crate::RemainingDistance {
+                meters: distance.as_meters(),
+                stale: gps.stale,
+            })
+        });
+        crate::TaskValues {
+            distance_meters: self.task.distance().map(Length::as_meters),
+            remaining_distance,
+            last_start: self.task.last_start(),
+        }
     }
 
     fn other_tasks_topic(&self) -> Effect {
@@ -222,17 +246,17 @@ impl Input for UndoTaskRemoval {
 
 /// Changes the open task. The input fails when `task_id` is the ID of another task.
 ///
-/// The task becomes the navigation target when the pilot selects one of its points. Without another
-/// target, it also becomes the target when a change takes it from fewer than two points to at least
-/// two.
+/// [`TaskCommand::Select`] makes the task the navigation target. Without another target,
+/// [`TaskCommand::MakeNext`] and a change that takes the task from fewer than two points to at least two
+/// also do this.
 #[derive(Clone, Debug)]
 pub struct ChangeTask {
     task_id: crate::TaskId,
-    command: crate::TaskCommand,
+    command: TaskCommand,
 }
 
 impl ChangeTask {
-    pub fn new(task_id: crate::TaskId, command: crate::TaskCommand) -> Self {
+    pub fn new(task_id: crate::TaskId, command: TaskCommand) -> Self {
         Self { task_id, command }
     }
 }
@@ -245,7 +269,8 @@ impl Input for ChangeTask {
         if self.task_id != core.task.route().id {
             return Update::empty().with_response(Err("The task is not open"));
         }
-        let select = matches!(self.command, crate::TaskCommand::Select { .. });
+        let selects_task = matches!(self.command, TaskCommand::Select { .. });
+        let makes_next = matches!(self.command, TaskCommand::MakeNext { .. });
         let had_two_points = core.task.route().points.len() >= 2;
         let utc = core.device_utc_at(at);
         if let Err(error) = core.task.change(self.command, utc) {
@@ -253,7 +278,7 @@ impl Input for ChangeTask {
         }
         // The task has a target only with at least two points, and not after the finish.
         let is_new = !had_two_points && core.task.target().is_some();
-        if select || (is_new && core.navigation_target.is_none()) {
+        if selects_task || ((is_new || makes_next) && core.navigation_target.is_none()) {
             core.navigation_target = Some(crate::NavigationTarget::Task);
         }
         core.stop_task_navigation_without_next_point();

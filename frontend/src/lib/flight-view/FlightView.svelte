@@ -22,7 +22,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
 
-  import { openPerformanceFromMap } from '#lib/control-sheet-history.js';
+  import { openPerformanceFromMap, taskRoute } from '#lib/control-sheet-history.js';
   import { openNearby } from '#lib/map-inspector-history.js';
   import Map from '#lib/map/Map.svelte';
   import MapOverlayControl from '#lib/MapOverlayControl.svelte';
@@ -155,6 +155,8 @@
   const hasCenterControl = $derived(
     !sheetOpen && (audio !== undefined || dumping || hasTaskMessage),
   );
+  /** The page that the target bar and the pin of the task open. */
+  const taskHref = $derived(resolve(taskRoute(taskPoints?.length ?? 0)));
   const infoboxes = $derived(flightInfoboxes(instruments, units));
 </script>
 
@@ -166,8 +168,14 @@
       <p role="alert"><a href={resolve('/task')}>{m.task_failed()}</a></p>
     {/if}
     {#if !mapOnly}
-      {#if navigation}<TargetBar {navigation} {units} />{/if}
-      <PinnedTargets {pins} {units} hasPrimary={navigation !== null} />
+      {#if navigation}
+        <TargetBar
+          {navigation}
+          {units}
+          {...navigation.target.type === 'task' && { href: taskHref }}
+        />
+      {/if}
+      <PinnedTargets {pins} {units} hasPrimary={navigation !== null} {taskHref} />
     {/if}
     <div
       class={['map', { 'has-target': hasTarget, 'full-height': mapOnly }]}

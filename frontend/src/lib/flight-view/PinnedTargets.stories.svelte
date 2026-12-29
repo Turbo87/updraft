@@ -60,7 +60,12 @@
   const { Story } = preview.meta({
     title: 'Flight View/Pinned targets',
     component: PinnedTargets,
-    args: { pins: [waypoint, traffic, map], units: settingsFixture().units, hasPrimary: false },
+    args: {
+      taskHref: '/task-panel',
+      pins: [waypoint, traffic, map],
+      units: settingsFixture().units,
+      hasPrimary: false,
+    },
   });
 </script>
 

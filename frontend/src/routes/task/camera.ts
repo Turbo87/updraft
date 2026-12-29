@@ -34,7 +34,8 @@ export function releaseCamera(map: Map, mapState: MapState): () => void {
     zoom: map.getZoom(),
     bearing: map.getBearing(),
     pitch: map.getPitch(),
-    padding: map.getPadding(),
+    // No sheet covers the map after the editor. The padding of a control sheet can still animate away here.
+    padding: { top: 0, right: 0, bottom: 0, left: 0 },
   };
   let maxPitch = map.getMaxPitch();
   // The fit to the route and the distances of a tap are exact only without tilt.

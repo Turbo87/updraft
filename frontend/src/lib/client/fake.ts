@@ -73,7 +73,7 @@ import { previewPolarFixture } from '#lib/polar.fixture.js';
 import { replayProfileFixture } from '#lib/replay/profile.fixture.js';
 import { defaultSettings } from '#lib/settings.js';
 import { EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
-import { publishedTaskFixture } from '#lib/task/task.fixture.js';
+import { publishedTaskFixture, taskValuesFixture } from '#lib/task/task.fixture.js';
 import { calculateVneTableFixture } from '#lib/vne.fixture.js';
 
 /** Initial platform state for browser development. */
@@ -384,6 +384,7 @@ export class FakeClient implements UpdraftClient {
       task: publishedTaskFixture(),
       otherTasks: [],
       taskSaveFailed: false,
+      taskValues: taskValuesFixture(),
       detectedStart: null,
       flightBoundaryQuestion: null,
       pinnedTargets: [],

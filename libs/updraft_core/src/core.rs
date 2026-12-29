@@ -69,6 +69,8 @@ pub struct Core {
     navigation_report: Option<(crate::PublishedTrafficTarget, Timestamp)>,
     navigation_at: Timestamp,
     navigation_cache: NavigationCache,
+    /// The cache for the next point of the task, which also has a course during a goto.
+    task_navigation_cache: NavigationCache,
     pinned_targets: crate::pinned_targets::PinnedTargets,
     recent_targets: Vec<crate::RecentTarget>,
     task: crate::task::TaskState,
@@ -129,6 +131,7 @@ struct PublishedValues {
     navigation: Option<crate::Navigation>,
     pinned_targets: Vec<crate::PinnedTarget>,
     task: crate::PublishedTask,
+    task_values: crate::TaskValues,
     detected_start: Option<crate::TaskTime>,
 }
 
@@ -184,6 +187,7 @@ impl Core {
             navigation_report: None,
             navigation_at: Timestamp::default(),
             navigation_cache: NavigationCache::default(),
+            task_navigation_cache: NavigationCache::default(),
             settings,
             aircraft,
             pilots,
@@ -225,6 +229,7 @@ impl Core {
             navigation: self.navigation(),
             pinned_targets: self.pinned_targets(),
             task: self.task.snapshot(),
+            task_values: self.task_values(),
             detected_start: self.detected_start(),
         });
         let before_recents = self.recent_targets.clone();
@@ -268,6 +273,12 @@ impl Core {
             update.effects.push(Effect::Emit(Topic::Task(task.clone())));
             task
         };
+        let task_values = self.task_values();
+        if before.task_values != task_values {
+            update
+                .effects
+                .push(Effect::Emit(Topic::TaskValues(task_values)));
+        }
         let detected_start = self.detected_start();
         if before.detected_start != detected_start {
             let topic = Topic::DetectedStart(detected_start);
@@ -290,6 +301,7 @@ impl Core {
             navigation,
             pinned_targets,
             task,
+            task_values,
             detected_start,
         });
         update
@@ -420,6 +432,7 @@ impl Core {
             Topic::Task(self.task.snapshot()),
             Topic::OtherTasks(self.task.others()),
             Topic::TaskSaveFailed(self.task_save_failed),
+            Topic::TaskValues(self.task_values()),
             Topic::DetectedStart(self.detected_start()),
             Topic::FlightBoundaryQuestion(self.flight_boundary_question),
             Topic::Qnh(self.qnh),

@@ -5,7 +5,8 @@ with a few controls for the flight, such as the QNH.
 
 The map follows the ownship as without a sheet, and the ownship stays in the
 middle of the area that the sheet does not cover. The map takes no input, and a
-tap outside the sheet closes it.
+tap outside the sheet closes it. The second tap of a double tap that opened the
+sheet does not close it.
 -->
 
 <script lang="ts">
@@ -16,6 +17,7 @@ tap outside the sheet closes it.
   import { getAppContext } from '#lib/app-context.js';
   import { closeControlSheet } from '#lib/control-sheet-history.js';
   import { mapPadding, setPaddingInPlace } from '#lib/map-padding.js';
+  import { TapLock } from '#lib/tap-lock.js';
   import { setControlSheet } from './control-sheet';
 
   type Props = {
@@ -56,11 +58,18 @@ tap outside the sheet closes it.
     };
   });
 
+  const tapLock = new TapLock();
+  tapLock.lock();
+
+  function closeFromOutside(event: MouseEvent) {
+    if (!tapLock.ignores(event)) void closeControlSheet();
+  }
+
   setControlSheet({ setCoveredArea: (area) => (covered = area) });
 </script>
 
 <!-- The sheet has its own close button for the keyboard and for screen readers. -->
-<button class="outside" type="button" tabindex="-1" aria-hidden="true" onclick={closeControlSheet}
+<button class="outside" type="button" tabindex="-1" aria-hidden="true" onclick={closeFromOutside}
 ></button>
 {@render children()}
 

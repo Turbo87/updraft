@@ -1,3 +1,4 @@
+use crate::navigation_cache::NavigationCache;
 use crate::position_jump::{AcceptedFix, HeldBackFixes};
 use crate::{NavigationTarget, Sample, TaskPointElevation, UtcInstant};
 use updraft_geo::LatLon;
@@ -6,6 +7,7 @@ mod name;
 mod placed_zone;
 mod progress;
 mod rules;
+mod values;
 mod zone;
 pub use action::{TaskAction, TaskSelection};
 pub use name::TaskName;
@@ -13,6 +15,8 @@ use progress::{Course, DetectedStart, PositionReport, Progress};
 pub use rules::{MinimumMinutes, RuleSet, TaskRules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use updraft_units::Length;
+pub use values::{RemainingDistance, TaskValues};
 pub use zone::{RuleSetZones, Zone, ZoneStyle};
 
 /// The permanent ID of a [`Task`]. The shell creates it.
@@ -247,9 +251,13 @@ pub enum TaskCommand {
         points: Vec<TaskPoint>,
         rules: TaskRules,
     },
-    Select {
-        id: u32,
-    },
+    /// Makes a point the next one, and the task the primary navigation target.
+    Select { id: u32 },
+    /// Makes a point the next one, as [`Self::Select`] does. Another primary navigation target stays.
+    ///
+    /// When the start is the next point, the first point after it only accepts the last start, as
+    /// [`Self::AcceptStart`] does. If the glider already reached this point, a later one is thus the next point.
+    MakeNext { id: u32 },
     /// Makes the first point after the start the next one, from the time of the last start.
     AcceptStart,
     /// Hides the last start until the next one. A selection of another point still accepts it.
@@ -347,6 +355,27 @@ impl TaskState {
         let start = self.progress.detected_start()?;
         let is_ignored = Some(start.utc()) <= self.ignored_until;
         (!start.is_undone && !is_ignored).then(|| start.time())
+    }
+
+    /// Returns the time of [`TaskValues::last_start`].
+    pub fn last_start(&self) -> Option<TaskTime> {
+        let detected = self.progress.detected_start().map(DetectedStart::time);
+        detected.or_else(|| *self.progress.reached().first()?)
+    }
+
+    /// Returns [`TaskValues::distance_meters`].
+    pub fn distance(&self) -> Option<Length> {
+        self.course.distance_to_finish(0)
+    }
+
+    /// Returns the [remaining distance](RemainingDistance) from the position `from` of the glider, or `None`
+    /// without a next point and for an AAT.
+    pub fn remaining_distance(&self, from: LatLon, cache: &NavigationCache) -> Option<Length> {
+        let next = self.progress.next()?;
+        let after_next = self.course.distance_to_finish(next)?;
+        let center = placed_zone::position(&self.route.points[next])?;
+        let (to_next, _) = cache.distance_bearing(from, center);
+        Some(to_next + after_next)
     }
 
     /// Returns the elevation that a point of the route has at the same place.
@@ -623,7 +652,8 @@ impl TaskState {
                     self.derive_progress();
                 }
             }
-            TaskCommand::Select { id } => {
+            TaskCommand::MakeNext { id } if self.is_step_from_start(id) => self.accept_start()?,
+            TaskCommand::Select { id } | TaskCommand::MakeNext { id } => {
                 let index = self.route.points.iter().position(|point| point.id == id);
                 let index = index.ok_or("Unknown task point")?;
                 if self.route.points.len() < 2 {
@@ -642,16 +672,25 @@ impl TaskState {
                     self.progress.select(index, &self.course, &self.fixes);
                 }
             }
-            TaskCommand::AcceptStart => {
-                let start = self.progress.detected_start().ok_or("No start detected")?;
-                self.route.actions.push(start.accept_action());
-                self.progress.accept_start(&self.course, &self.fixes);
-            }
+            TaskCommand::AcceptStart => self.accept_start()?,
             TaskCommand::IgnoreStart => {
                 self.progress.detected_start().ok_or("No start detected")?;
                 self.ignored_until = self.fixes.last().map(|last| last.fix.utc);
             }
         }
+        Ok(())
+    }
+
+    /// Whether the point with this ID is the first one after a start that the pilot can accept.
+    fn is_step_from_start(&self, id: u32) -> bool {
+        let is_first = self.route.points.get(1).is_some_and(|point| point.id == id);
+        is_first && self.progress.detected_start().is_some()
+    }
+
+    fn accept_start(&mut self) -> Result<(), &'static str> {
+        let start = self.progress.detected_start().ok_or("No start detected")?;
+        self.route.actions.push(start.accept_action());
+        self.progress.accept_start(&self.course, &self.fixes);
         Ok(())
     }
 

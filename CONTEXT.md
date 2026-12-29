@@ -260,6 +260,9 @@ area reachable in glide from current position, terrain-aware.
 **Release**:
 the end of the launch, when the glider starts to fly free. On an aerotow or a winch launch, the rope leaves the glider.
 
+**Remaining distance**:
+the way from the glider to the center of the next point, and from there along the legs to the finish. An AAT has none.
+
 **Removable equipment**:
 items that the pilot can take out of the aircraft, such as a fin battery, an oxygen bottle, or the batteries of an electric engine. Each one is on board or not.
 
@@ -280,7 +283,7 @@ the person in the second seat, such as a guest, a student, or an instructor.
 _Avoid_: passenger, copilot
 
 **Selection**:
-the choice of another next point by the pilot, with **Fly here**. Updraft remembers it with the UTC of the last recorded fix until the next flight recording.
+the choice of another next point by the pilot, with **Fly here** or with the arrows of the task panel. Updraft remembers it with the UTC of the last recorded fix until the next flight recording.
 
 **Signed IGC file**:
 an IGC file with a signature and a certificate chain in its `G` records. They show that the file is unchanged, and that an official Updraft app wrote it on a phone with a locked bootloader and unchanged Android software.
@@ -319,6 +322,12 @@ a task point without a time that comes before the next point or before a reached
 
 **Task at takeoff**:
 a copy of the active task from the moment of the takeoff. Updraft keeps it until the landing.
+
+**Task distance**:
+the sum of the legs of a racing task between the centers of the points. It does not contain the way to the start.
+
+**Task panel**:
+the control sheet that shows the next point and the values of the active task in flight. Its arrows go to the previous and to the next point.
 
 **Task point**:
 one place of a task: the start, a turnpoint, or the finish. It is a waypoint or a free point.

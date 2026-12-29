@@ -16,7 +16,9 @@ task without a next point, such as a new task.
 Waypoint details, map inspection, and traffic details provide navigation
 actions. Selection returns to the Flight View and preserves the map camera
 and follow setting. The target bar reserves space above the map. The ten
-instrument boxes remain unchanged. Selecting the bar opens the navigation selection screen. Each row opens details.
+instrument boxes remain unchanged. Selecting the bar opens the navigation selection screen. While the
+task is the primary target, the bar opens the [task panel](tasks.md#task-panel) instead, and the pilot opens the
+navigation selection screen from the Main Menu. Each row of this screen opens details.
 A separate navigation-arrow button selects guidance. Pin buttons change pins
 without changing primary navigation. The screen also provides the stop action.
 Recent targets retain the latest 30 distinct standalone goto selections and

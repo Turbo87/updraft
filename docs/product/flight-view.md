@@ -209,8 +209,8 @@ There is no message in these cases:
 
 - **Start:** the [bar](#detected-start) shows each start that the pilot can accept. A start that
   [counts at once](tasks.md#progress) shows only in the list of the points.
-- **Action of the pilot:** an accepted start, **Fly here**, a route change, or another opened task can count points
-  that the glider reached earlier. The [list of the points](tasks.md#points) shows them.
+- **Action of the pilot:** an accepted start, a selection of the next point, a route change, or another opened task can
+  count points that the glider reached earlier. The [list of the points](tasks.md#points) shows them.
 - **Restart of the app, and start, end, or [seek](replay.md#seek) of a replay:** the points are not new.
 
 The message is above the bar for a detected start and above the replay bar. The sheets that hide the bar also hide the
@@ -243,12 +243,13 @@ A normal map tap opens the [map inspector](map-inspector.md), a sheet above the 
 
 ## Control sheets
 
-A control sheet shows a few controls above the flight view. The Main Menu shows
-the current values and opens the sheets:
+A control sheet shows a few controls above the flight view. The Main Menu opens the
+sheets. It also shows the current values of the first two:
 
 - `/performance`, the [performance sheet](#performance-sheet)
 - `/qnh`, which changes the [QNH](settings.md#navigation) in steps of 1 hPa and
   5 hPa
+- `/task-panel`, the [task panel](tasks.md#task-panel). The target bar and a task pin also open it.
 
 Each change applies immediately.
 
@@ -260,14 +261,16 @@ The map continues to follow the ownship, also when a map inspection was open
 before. The ownship stays in the middle of the map area that the sheet does not
 cover. When follow mode is off, the map does not move. While the sheet is open,
 the user cannot drag or zoom the map. A tap outside the sheet closes it and has
-no other effect.
+no other effect. For 600 ms after the sheet opens, such a tap does nothing, so that the
+second tap of a double tap does not close it.
 
 The sheet replaces the Main Menu in the history. The close button, a tap outside
 the sheet, and the system Back return to the screen that opened the Main Menu:
 the flight view or the map inspection. They return to the flight view when the
 [water dump](#water-dump) on the map opened the performance sheet, and when the
-user opened the Main Menu from another screen, such as the settings. For a
-direct URL or a reload, the flight view replaces the entry on close.
+user opened the Main Menu from another screen, such as the settings. When the target bar or a
+pin opened the task panel, they return to the screen with this bar: the flight view or the map
+inspection. For a direct URL or a reload, the flight view replaces the entry on close.
 
 ### Performance sheet
 

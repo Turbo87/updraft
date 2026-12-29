@@ -105,7 +105,7 @@ fn topics_include_settings_and_external_devices() {
     });
 
     let topics = core.topics();
-    assert_eq!(topics.len(), 25);
+    assert_eq!(topics.len(), 26);
     assert_eq!(topics[0], Topic::Instruments(Instruments::default()));
     assert_eq!(topics[1], Topic::Settings(settings));
     let Topic::ExternalDevices(devices) = &topics[4] else {
@@ -156,6 +156,7 @@ fn setting_locale_updates_the_topic_and_requests_persistence() {
             Topic::Task(Default::default()),
             Topic::OtherTasks(Vec::new()),
             Topic::TaskSaveFailed(false),
+            Topic::TaskValues(Default::default()),
             Topic::DetectedStart(None),
             Topic::FlightBoundaryQuestion(None),
             Topic::Qnh(Qnh::default()),
@@ -229,6 +230,7 @@ fn setting_units_updates_the_topic_and_requests_persistence() {
             Topic::Task(Default::default()),
             Topic::OtherTasks(Vec::new()),
             Topic::TaskSaveFailed(false),
+            Topic::TaskValues(Default::default()),
             Topic::DetectedStart(None),
             Topic::FlightBoundaryQuestion(None),
             Topic::Qnh(Qnh::default()),

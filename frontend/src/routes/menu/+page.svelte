@@ -4,7 +4,7 @@
   import { aircraftRegistration } from '#lib/aircraft-label.js';
   import { getAppContext } from '#lib/app-context.js';
   import ConfirmDialog from '#lib/ConfirmDialog.svelte';
-  import { openControlSheet, recordMapOrigin } from '#lib/control-sheet-history.js';
+  import { openControlSheet, recordMapOrigin, taskRoute } from '#lib/control-sheet-history.js';
   import MainMenuScreen from '#lib/MainMenuScreen.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
@@ -12,7 +12,7 @@
   import { formatTankVolume } from '#lib/tank-volume.js';
   import { aircraftSummary } from '../aircraft/configuration-label.js';
 
-  const { aircraft, client, glidePerformance, load, pilots, qnh, replay, settings } =
+  const { aircraft, client, glidePerformance, load, navigation, pilots, qnh, replay, settings } =
     getAppContext();
 
   afterNavigate(recordMapOrigin);
@@ -98,7 +98,7 @@
   onOpenPerformance={() => void openControlSheet('/(control-sheet)/performance')}
   qnh={qnh.current}
   onOpenQnh={() => void openControlSheet('/(control-sheet)/qnh')}
-  onOpenTask={() => void openControlSheet('/task')}
+  onOpenTask={() => void openControlSheet(taskRoute(navigation.task.points.length))}
   onOpenWeather={() => void openControlSheet('/weather')}
   {buildDate}
   onOpenReplay={() => void replay.open()}

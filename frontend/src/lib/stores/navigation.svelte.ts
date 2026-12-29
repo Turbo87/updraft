@@ -4,6 +4,7 @@ import type { PinnedTarget } from '#lib/protocol/generated/PinnedTarget.js';
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 import type { RecentTarget } from '#lib/protocol/generated/RecentTarget.js';
 import type { TaskTime } from '#lib/protocol/generated/TaskTime.js';
+import type { TaskValues } from '#lib/protocol/generated/TaskValues.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { Zone } from '#lib/protocol/generated/Zone.js';
 
@@ -32,6 +33,11 @@ export class NavigationStore {
   /** The tasks that are not open, in any order. */
   otherTasks = $state.raw<OtherTask[]>([]);
   taskSaveFailed = $state(false);
+  taskValues = $state.raw<TaskValues>({
+    distanceMeters: null,
+    remainingDistance: null,
+    lastStart: null,
+  });
   /** The start that the pilot can accept or ignore. */
   detectedStart = $state.raw<TaskTime | null>(null);
   recents = $state.raw<RecentTarget[]>([]);
@@ -39,6 +45,7 @@ export class NavigationStore {
   current = $state.raw<Navigation | null>(null);
   apply(topic: Topic): void {
     if (topic.topic === 'taskSaveFailed') this.taskSaveFailed = topic.value;
+    if (topic.topic === 'taskValues') this.taskValues = topic.value;
     if (topic.topic === 'detectedStart') this.detectedStart = topic.value;
     if (topic.topic === 'task') this.task = topic.value;
     if (topic.topic === 'otherTasks') this.otherTasks = topic.value;

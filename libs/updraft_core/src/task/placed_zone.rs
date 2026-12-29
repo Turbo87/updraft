@@ -161,7 +161,8 @@ impl PlacedZone {
     }
 }
 
-fn position(point: &TaskPoint) -> Option<LatLon> {
+/// Returns the center of the zone of a point.
+pub fn position(point: &TaskPoint) -> Option<LatLon> {
     let position = point.target.position()?;
     let (latitude, longitude) = (position.latitude_degrees, position.longitude_degrees);
     Some(LatLon::from_degrees(latitude, longitude))

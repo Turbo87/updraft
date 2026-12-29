@@ -17,6 +17,7 @@ const NO_ZONE: Zone = {
   a2Degrees: 0,
   a12Degrees: 0,
   line: false,
+  distanceToEdge: false,
 };
 
 export class NavigationStore {

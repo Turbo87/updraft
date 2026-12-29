@@ -12,6 +12,7 @@ export function zoneFixture(values: Partial<Zone> = {}): Zone {
     a2Degrees: 0,
     a12Degrees: 0,
     line: false,
+    distanceToEdge: false,
     ...values,
   };
 }

@@ -43,6 +43,7 @@ export function zonesMatch(a: Zone | undefined, b: Zone | undefined): boolean {
   return (
     a.style === b.style &&
     a.line === b.line &&
+    a.distanceToEdge === b.distanceToEdge &&
     isNear(a.r1Meters, b.r1Meters) &&
     isNear(a.a1Degrees, b.a1Degrees) &&
     isNear(a.r2Meters, b.r2Meters) &&

@@ -130,10 +130,12 @@ and R1, and an inner sector inside R2:
 | A2 | Half the angle of the inner sector. With 0°, the area inside R2 does not belong to the zone. | 0° to 180° |
 | A12 | Fixed direction of the center line from the zone to the point. The zone is on the opposite side. | 0° to less than 360° |
 | Line | The zone is a line, which ignores A1, R2, and A2. Their limits also apply to a line. | |
+| Distance to edge | The distances of the task end at the edge of the zone and not at its center. Only a finish with a cylinder uses this value. | |
 
 A cylinder has an A1 of 180°. The 10 km Keyhole has an R1 of 10 km, an A1 of 45°, an R2 of
 500 m, and an A2 of 180°. In contrast to a CUP file, R1 can be empty. The sector then has no outer limit, as
-in the DMSt and FAI rules. A line and a full circle always need an R1.
+in the DMSt and FAI rules. A line and a full circle always need an R1. The description of the CUP file does not
+have "Distance to edge", but contest files contain it as `Reduce`.
 
 The directions of the legs apply at the point itself, as in the rules. SeeYou uses the direction at the start
 of each leg, so its center line can differ by more than 1° for a long leg. A style without another place,
@@ -790,10 +792,13 @@ values depend on the phase of the task:
 | On the task | Remaining distance, start |
 | After the finish, or while the glider already reached the finish and it is still the next point | Start, finish, task distance |
 
-- **Task distance** is the sum of the legs between the centers of the points. It does not contain the way to the start.
+- **Task distance** is the sum of the legs between the centers of the points. The last leg ends at the center of the
+  finish, or at the edge of its cylinder when the [zone](#zone-of-a-point) tells this. The distance does not contain
+  the way to the start.
 - **Remaining distance** is the way from the glider to the center of the next point, and from there along the legs to the
-  center of the finish. It has the color of a stale value while the position of the glider is stale. Without a position,
-  a dash shows.
+  finish. It ends at the same place as the task distance. When this is the edge and the finish is the next
+  point, the distance is 0 inside of the finish cylinder. It has the color of a stale value while the position of the
+  glider is stale. Without a position, a dash shows.
 - **Last start** is the start that the next selection of another point [accepts](#start). The bar on the map does not show
   each of these starts, for example not after **Ignore** or for a start during the launch. While the pilot flies to the
   start again, it is the start of the earlier attempt until the glider starts again. Without a start, a dash shows.

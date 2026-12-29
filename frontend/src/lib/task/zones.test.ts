@@ -3,7 +3,7 @@ import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
-import { zoneOf, zoneText } from './zones';
+import { zoneOf, zonesMatch, zoneText } from './zones';
 import { DAEC_KEYHOLE, RACING_ZONES, zoneFixture } from './zones.fixture';
 
 afterEach(() => applyLocaleSetting('en'));
@@ -20,6 +20,15 @@ describe('zoneOf()', () => {
     expect(zones(a, b, c, d)).toEqual([start, turnpoint, turnpoint, finish]);
     let zone = zoneFixture();
     expect(zones(a, { ...b, zone }, c, { ...d, zone })).toEqual([start, zone, turnpoint, zone]);
+  });
+});
+
+describe('zonesMatch()', () => {
+  it('compares all values and accepts rounding errors', () => {
+    let zone = zoneFixture();
+    expect(zonesMatch(zone, { ...zone, r1Meters: 500.0001 })).toBe(true);
+    expect(zonesMatch(zone, { ...zone, r1Meters: 501 })).toBe(false);
+    expect(zonesMatch(zone, { ...zone, distanceToEdge: true })).toBe(false);
   });
 });
 

@@ -385,10 +385,9 @@ impl TaskState {
     /// without a next point and for an AAT.
     pub fn remaining_distance(&self, from: LatLon, cache: &NavigationCache) -> Option<Length> {
         let next = self.progress.next()?;
-        let after_next = self.course.distance_to_finish(next)?;
         let center = placed_zone::position(&self.route.points[next])?;
         let (to_next, _) = cache.distance_bearing(from, center);
-        Some(to_next + after_next)
+        self.course.distance_through(next, to_next)
     }
 
     /// Returns the elevation that a point of the route has at the same place.

@@ -41,4 +41,11 @@ a12Degrees: number,
  * Whether the zone is a line through the point, at a right angle to the center line. A line
  * ignores A1, R2, and A2. Only the start and the finish can have one.
  */
-line: boolean, };
+line: boolean, 
+/**
+ * Whether the distances of the task end at the edge of the zone and not at its center. Only a finish
+ * with a cylinder uses this value.
+ *
+ * The description of the CUP file does not have it, but contest files contain it as `Reduce`.
+ */
+distanceToEdge: boolean, };

@@ -2,6 +2,7 @@
 
 use super::rules::RuleSet;
 use serde::{Deserialize, Deserializer, Serialize};
+use updraft_units::Length;
 
 /// The area at a task point that the glider must reach or cross.
 ///
@@ -34,6 +35,11 @@ pub struct Zone {
     /// Whether the zone is a line through the point, at a right angle to the center line. A line
     /// ignores A1, R2, and A2. Only the start and the finish can have one.
     pub(super) line: bool,
+    /// Whether the distances of the task end at the edge of the zone and not at its center. Only a finish
+    /// with a cylinder uses this value.
+    ///
+    /// The description of the CUP file does not have it, but contest files contain it as `Reduce`.
+    pub(super) distance_to_edge: bool,
 }
 
 /// Tells where the center line of a [`Zone`] points. The zone is on the opposite side of the point.
@@ -87,6 +93,7 @@ impl Zone {
         a2_degrees: 180.,
         a12_degrees: 0.,
         line: false,
+        distance_to_edge: false,
     };
 
     /// The turnpoint zone of the DMSt and FAI rules: a sector of 90° without an outer limit, together
@@ -107,6 +114,7 @@ impl Zone {
             a2_degrees: 0.,
             a12_degrees: 0.,
             line: false,
+            distance_to_edge: false,
         }
     }
 
@@ -115,6 +123,17 @@ impl Zone {
         Self {
             line: true,
             ..Self::cylinder(length_meters / 2.)
+        }
+    }
+
+    /// Returns the length by which this zone at the finish makes the distances of the task shorter than those
+    /// to its center. This is the radius of a cylinder with [`Self::distance_to_edge`], and otherwise 0.
+    pub(super) fn distance_reduction(&self) -> Length {
+        let is_circle = self.r2_meters == 0. || self.a2_degrees == 180.;
+        let is_cylinder = !self.line && self.a1_degrees == 180. && is_circle;
+        match self.r1_meters {
+            Some(radius) if is_cylinder && self.distance_to_edge => Length::from_meters(radius),
+            _ => Length::ZERO,
         }
     }
 }
@@ -134,6 +153,7 @@ impl<'de> Deserialize<'de> for Zone {
             a2_degrees: f64,
             a12_degrees: f64,
             line: bool,
+            distance_to_edge: bool,
         }
 
         let fields = Fields::deserialize(deserializer)?;
@@ -145,6 +165,7 @@ impl<'de> Deserialize<'de> for Zone {
             a2_degrees: fields.a2_degrees,
             a12_degrees: fields.a12_degrees,
             line: fields.line,
+            distance_to_edge: fields.distance_to_edge,
         };
         zone.validate().map_err(serde::de::Error::custom)?;
         Ok(zone)

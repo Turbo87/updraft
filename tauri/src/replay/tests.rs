@@ -1224,7 +1224,7 @@ fn flight_to_the_north() -> String {
 #[tokio::test(flavor = "multi_thread")]
 async fn backward_seek_keeps_the_actions_of_the_pilot_before_the_new_time() {
     let app = TestApp::new(Terrain::default());
-    let zone = json!({ "style": "symmetrical", "r1Meters": 500., "a1Degrees": 180., "r2Meters": 0., "a2Degrees": 0., "a12Degrees": 0., "line": false });
+    let zone = json!({ "style": "symmetrical", "r1Meters": 500., "a1Degrees": 180., "r2Meters": 0., "a2Degrees": 0., "a12Degrees": 0., "line": false, "distanceToEdge": false });
     let point = |id: u32| {
         let latitude = 50. + 0.1 * f64::from(id);
         let place =

@@ -95,7 +95,7 @@ describe('reachedInFlight', () => {
     after: (number | null)[],
     changes: Partial<PublishedTask> = {},
   ) {
-    return reachedInFlight(taskWith(before, 11), { ...taskWith(after, 12), ...changes });
+    return reachedInFlight(taskWith(before, 11), { ...taskWith(after, 12), ...changes }, 27.2);
   }
 
   it('returns a turnpoint and the finish', () => {
@@ -103,11 +103,13 @@ describe('reachedInFlight', () => {
       index: 1,
       count: 4,
       time: localTime(2),
+      taskSpeed: 27.2,
     });
     expect(reached([1, 2, 3, null], [1, 2, 3, 4])).toEqual({
       index: 3,
       count: 4,
       time: localTime(4),
+      taskSpeed: 27.2,
     });
   });
 
@@ -140,13 +142,20 @@ describe('reachedInFlight', () => {
 });
 
 describe('reachedPointText', () => {
-  it('names a turnpoint, and gives the time of the finish without seconds', () => {
-    expect(reachedPointText({ index: 1, count: 4, time: localTime(14, 3, 27) })).toBe(
-      'Turnpoint 1 reached',
-    );
-    expect(reachedPointText({ index: 3, count: 4, time: localTime(16, 20, 41) })).toBe(
-      'Finish 4:20 PM',
-    );
+  let turnpoint = { index: 1, count: 4, time: localTime(14, 3, 27), taskSpeed: 27.2 };
+  let finish = { index: 3, count: 4, time: localTime(16, 20, 41), taskSpeed: 27.2 };
+
+  it('names a turnpoint', () => {
+    expect(reachedPointText(turnpoint, 'km/h')).toBe('Turnpoint 1 reached');
+  });
+
+  it('gives the time without seconds and the speed at the finish', () => {
+    expect(reachedPointText(finish, 'km/h')).toBe('Finish 4:20 PM · 98 km/h');
+    expect(reachedPointText(finish, 'kt')).toBe('Finish 4:20 PM · 53 kt');
+  });
+
+  it('gives only the time at the finish without a speed', () => {
+    expect(reachedPointText({ ...finish, taskSpeed: null }, 'km/h')).toBe('Finish 4:20 PM');
   });
 });
 

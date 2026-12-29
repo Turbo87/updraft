@@ -2,7 +2,7 @@ import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { localTime, publishedTaskFixture } from '#lib/task/task.fixture.js';
+import { localTime, publishedTaskFixture, taskValuesFixture } from '#lib/task/task.fixture.js';
 import { ReachedPointStore } from './reached-point.svelte';
 
 beforeEach(() => {
@@ -27,11 +27,23 @@ it('has a reached point for 10 seconds', () => {
   publish(store, 1, null, null);
   expect(store.current).toBeNull();
   publish(store, 1, 2, null);
-  expect(store.current).toEqual({ index: 1, count: 3, time: localTime(2) });
+  expect(store.current).toEqual({ index: 1, count: 3, time: localTime(2), taskSpeed: null });
   vi.advanceTimersByTime(9_999);
   expect(store.current).not.toBeNull();
   vi.advanceTimersByTime(1);
   expect(store.current).toBeNull();
+});
+
+it('has the task speed from before the task topic', () => {
+  let store = new ReachedPointStore();
+  let timing = { elapsedSeconds: 7_200, speedMetersPerSecond: 27.2, stale: false };
+  publish(store, 1, 2, null);
+  store.apply({ topic: 'taskValues', value: taskValuesFixture({ timing }) });
+  publish(store, 1, 2, 3);
+  expect(store.current).toMatchObject({ index: 2, taskSpeed: 27.2 });
+  // The pilot selects an earlier point again.
+  store.apply({ topic: 'taskValues', value: taskValuesFixture() });
+  expect(store.current).toMatchObject({ index: 2, taskSpeed: 27.2 });
 });
 
 it('starts the time again for the next point', () => {

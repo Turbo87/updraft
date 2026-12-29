@@ -2,7 +2,11 @@ import type { Topic } from '#lib/protocol/generated/Topic';
 
 import { expect } from '@playwright/test';
 
-import { localTime, publishedTaskFixture } from '../../frontend/src/lib/task/task.fixture';
+import {
+  localTime,
+  publishedTaskFixture,
+  taskValuesFixture,
+} from '../../frontend/src/lib/task/task.fixture';
 import { test } from './app';
 import { box, expectApart } from './layout';
 
@@ -34,11 +38,14 @@ test('tells when the glider reaches a turnpoint and the finish', async ({ page, 
   await app.emit(reached(11));
   let message = page.getByText('Turnpoint 10 reached');
   await expect(message).toBeVisible();
+  let timing = { elapsedSeconds: 14_016, speedMetersPerSecond: 27.2, stale: false };
+  await app.emit({ topic: 'taskValues', value: taskValuesFixture({ timing }) });
   await app.emit(reached(12));
   await expect(message).toBeHidden();
-  await expect(page.getByText('Finish 4:20 PM')).toBeVisible();
+  let finish = page.getByText('Finish 4:20 PM · 98 km/h');
+  await expect(finish).toBeVisible();
   await page.clock.runFor(10_000);
-  await expect(page.getByText('Finish 4:20 PM')).toBeHidden();
+  await expect(finish).toBeHidden();
 });
 
 test('hides the message while a sheet is open, and its time continues', async ({ page, app }) => {

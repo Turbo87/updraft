@@ -2570,6 +2570,25 @@ fn an_aat_has_the_time_since_the_start_but_no_speed() {
 }
 
 #[test]
+fn the_task_values_arrive_before_the_finish() {
+    // The message for the finish shows the speed.
+    let mut core = route();
+    fix(&mut core, 0., 50_000);
+    fix(&mut core, 0.006, 100_000);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    let update = fix_with_utc(&mut core, 0., 0.04, Some(200_000), 200_000);
+    let topics = update
+        .effects
+        .into_iter()
+        .filter_map(|effect| match effect {
+            Effect::Emit(Topic::Task(_)) => Some("task"),
+            Effect::Emit(Topic::TaskValues(_)) => Some("task values"),
+            _ => None,
+        });
+    assert_eq!(topics.collect::<Vec<_>>(), ["task values", "task"]);
+}
+
+#[test]
 fn a_new_position_changes_the_task_values_but_not_the_task() {
     let emitted = |update: Update<()>| {
         let topics = update

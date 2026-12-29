@@ -76,6 +76,11 @@ export type ReachedPoint = {
   /** The number of points of the task. */
   count: number;
   time: TaskTime;
+  /**
+   * The task speed in meters per second. At the finish, this is the speed of the complete task. `null` for an AAT
+   * and without a start.
+   */
+  taskSpeed: number | null;
 };
 
 /**
@@ -84,8 +89,14 @@ export type ReachedPoint = {
  *
  * It returns `null` when the pilot opened another task, changed the points or the rules, accepted a start,
  * or selected a point. Such a change can count points that the glider reached earlier.
+ *
+ * `taskSpeed` is the speed that belongs to the second state.
  */
-export function reachedInFlight(before: PublishedTask, after: PublishedTask): ReachedPoint | null {
+export function reachedInFlight(
+  before: PublishedTask,
+  after: PublishedTask,
+  taskSpeed: number | null,
+): ReachedPoint | null {
   let earlier = before.progress.reached;
   let { reached } = after.progress;
   let index = reached.findLastIndex(
@@ -93,7 +104,7 @@ export function reachedInFlight(before: PublishedTask, after: PublishedTask): Re
   );
   let time = reached[index];
   if (index < 1 || !time || pilotValues(before) !== pilotValues(after)) return null;
-  return { index, count: reached.length, time };
+  return { index, count: reached.length, time, taskSpeed };
 }
 
 /** Returns the values of a task that the pilot changes, as a text for a comparison. */
@@ -101,8 +112,17 @@ function pilotValues({ id, points, rules, actions }: PublishedTask): string {
   return JSON.stringify([id, points, rules, actions]);
 }
 
-/** Returns the message for a reached point, such as `Turnpoint 1 reached` or `Finish 16:20`. */
-export function reachedPointText({ index, count, time }: ReachedPoint): string {
-  if (index === count - 1) return m.task_finish_reached({ time: taskTimeText(time, 'short') });
-  return m.task_point_reached({ point: pointRole(index, count) });
+/**
+ * Returns the message for a reached point, such as `Turnpoint 1 reached` or `Finish 16:20 · 98 km/h`. Without a
+ * task speed, the message for the finish has only the time.
+ */
+export function reachedPointText(
+  { index, count, time, taskSpeed }: ReachedPoint,
+  speedUnit: SpeedUnit,
+): string {
+  if (index < count - 1) return m.task_point_reached({ point: pointRole(index, count) });
+  let text = m.task_finish_reached({ time: taskTimeText(time, 'short') });
+  return taskSpeed === null
+    ? text
+    : `${text} · ${taskSpeedText(taskSpeed, speedUnit)} ${speedUnit}`;
 }

@@ -199,7 +199,8 @@ When the glider reaches a turnpoint or the finish of the task in flight, a messa
 for 10 seconds:
 
 - "Turnpoint 1 reached", also for an area of an AAT.
-- "Finish 16:20" with the time of the finish in local time.
+- "Finish 16:20 · 98 km/h" with the time of the finish in local time and the [task speed](tasks.md#task-panel) of the
+  complete task. An AAT and a task without a start have no speed.
 
 A new message replaces the earlier one. When several points count at the same moment, the message shows only the last
 one. The message also shows while the pilot flies to another target, because the task still

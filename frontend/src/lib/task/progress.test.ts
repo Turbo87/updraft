@@ -2,7 +2,13 @@ import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 
 import { describe, expect, it } from 'vitest';
 
-import { pointProgressText, reachedInFlight, reachedPointText } from './progress';
+import {
+  elapsedTimeText,
+  pointProgressText,
+  reachedInFlight,
+  reachedPointText,
+  skippedPoints,
+} from './progress';
 import { localTime, publishedTaskFixture } from './task.fixture';
 import { zoneRole } from './zones';
 
@@ -89,7 +95,7 @@ describe('reachedInFlight', () => {
     after: (number | null)[],
     changes: Partial<PublishedTask> = {},
   ) {
-    return reachedInFlight(taskWith(before, 11), { ...taskWith(after, 12), ...changes });
+    return reachedInFlight(taskWith(before, 11), { ...taskWith(after, 12), ...changes }, 27.2);
   }
 
   it('returns a turnpoint and the finish', () => {
@@ -97,11 +103,13 @@ describe('reachedInFlight', () => {
       index: 1,
       count: 4,
       time: localTime(2),
+      taskSpeed: 27.2,
     });
     expect(reached([1, 2, 3, null], [1, 2, 3, 4])).toEqual({
       index: 3,
       count: 4,
       time: localTime(4),
+      taskSpeed: 27.2,
     });
   });
 
@@ -134,12 +142,32 @@ describe('reachedInFlight', () => {
 });
 
 describe('reachedPointText', () => {
-  it('names a turnpoint, and gives the time of the finish without seconds', () => {
-    expect(reachedPointText({ index: 1, count: 4, time: localTime(14, 3, 27) })).toBe(
-      'Turnpoint 1 reached',
-    );
-    expect(reachedPointText({ index: 3, count: 4, time: localTime(16, 20, 41) })).toBe(
-      'Finish 4:20 PM',
-    );
+  let turnpoint = { index: 1, count: 4, time: localTime(14, 3, 27), taskSpeed: 27.2 };
+  let finish = { index: 3, count: 4, time: localTime(16, 20, 41), taskSpeed: 27.2 };
+
+  it('names a turnpoint', () => {
+    expect(reachedPointText(turnpoint, 'km/h')).toBe('Turnpoint 1 reached');
   });
+
+  it('gives the time without seconds and the speed at the finish', () => {
+    expect(reachedPointText(finish, 'km/h')).toBe('Finish 4:20 PM · 98 km/h');
+    expect(reachedPointText(finish, 'kt')).toBe('Finish 4:20 PM · 53 kt');
+  });
+
+  it('gives only the time at the finish without a speed', () => {
+    expect(reachedPointText({ ...finish, taskSpeed: null }, 'km/h')).toBe('Finish 4:20 PM');
+  });
+});
+
+it('returns the skipped points', () => {
+  expect(skippedPoints(taskWith([1, null, null, 4], null))).toEqual([1, 2]);
+  expect(skippedPoints(taskWith([null, 2, null, null], 12))).toEqual([0]);
+  expect(skippedPoints(taskWith([null, null, null, null], 10))).toEqual([]);
+});
+
+it('gives the elapsed time in hours', () => {
+  expect(elapsedTimeText(14_016)).toBe('3:53:36');
+  expect(elapsedTimeText(14_016, 'short')).toBe('3:53');
+  expect(elapsedTimeText(5)).toBe('0:00:05');
+  expect(elapsedTimeText(3_659, 'short')).toBe('1:00');
 });

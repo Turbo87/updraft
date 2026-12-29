@@ -73,6 +73,9 @@ a route through recorded fixes that obeys the rules of an online contest, such a
 **Control sheet**:
 a sheet over the Flight View with a few controls for the flight, such as MC or the QNH, opened by the Main Menu.
 
+**Covered distance**:
+the part of a racing task that the glider has behind it: the way from the start over all points to the finish minus the remaining distance, but not below 0. The way begins at the center of a start line and of the start of a DMSt task, and at the place of the start for another start zone. The task panel does not show it.
+
 **CUP**:
 SeeYou waypoint/task file format.
 
@@ -337,6 +340,9 @@ the reached task points and their times, derived from the flight recording, the 
 
 **Task shape**:
 the form of the route of a racing task, such as an out and return or a triangle. Updraft finds it from the places of the task points. An AAT has none.
+
+**Task speed**:
+the covered distance divided by the time since the start. After the finish, it is the task distance divided by the duration. An AAT has none.
 
 **Trail**:
 the map rendering of the current flight recording. Also called snail trail.

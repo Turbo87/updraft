@@ -266,6 +266,13 @@ impl Core {
                 self.recent_targets.clone(),
             )));
         }
+        // The frontend shows the speed at the finish as soon as it gets the task with the finish.
+        let task_values = self.task_values();
+        if before.task_values != task_values {
+            update
+                .effects
+                .push(Effect::Emit(Topic::TaskValues(task_values)));
+        }
         let task = if self.task.is_published_as(&before.task) {
             before.task
         } else {
@@ -273,12 +280,6 @@ impl Core {
             update.effects.push(Effect::Emit(Topic::Task(task.clone())));
             task
         };
-        let task_values = self.task_values();
-        if before.task_values != task_values {
-            update
-                .effects
-                .push(Effect::Emit(Topic::TaskValues(task_values)));
-        }
         let detected_start = self.detected_start();
         if before.detected_start != detected_start {
             let topic = Topic::DetectedStart(detected_start);

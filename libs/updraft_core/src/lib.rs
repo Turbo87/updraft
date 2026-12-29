@@ -122,5 +122,5 @@ mod task;
 pub use task::{
     MinimumMinutes, OtherTask, PublishedTask, RemainingDistance, RuleSet, RuleSetZones, Task,
     TaskAction, TaskCommand, TaskId, TaskName, TaskPoint, TaskProgress, TaskRules, TaskSelection,
-    TaskTime, TaskValues, Tasks, Zone, ZoneStyle,
+    TaskTime, TaskTiming, TaskValues, Tasks, Zone, ZoneStyle,
 };

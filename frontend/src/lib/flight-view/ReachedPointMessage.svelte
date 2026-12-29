@@ -4,6 +4,7 @@ Tells the pilot on the map which point of the task the glider reached.
 -->
 
 <script lang="ts">
+  import type { SpeedUnit } from '#lib/protocol/generated/SpeedUnit.js';
   import type { ReachedPoint } from '#lib/task/progress.js';
 
   import { reachedPointText } from '#lib/task/progress.js';
@@ -11,16 +12,17 @@ Tells the pilot on the map which point of the task the glider reached.
   type Props = {
     /** Each new object is a new message, also for the same point. `null` hides the message. */
     point: ReachedPoint | null;
+    speedUnit: SpeedUnit;
   };
 
-  let { point }: Props = $props();
+  let { point, speedUnit }: Props = $props();
 </script>
 
 <!-- Screen readers announce a message reliably only when its region exists before it. -->
 <p role="status">
   <!-- They also announce a message with the same text only when its element is new. -->
   {#key point}
-    {#if point}<span>{reachedPointText(point)}</span>{/if}
+    {#if point}<span>{reachedPointText(point, speedUnit)}</span>{/if}
   {/key}
 </p>
 

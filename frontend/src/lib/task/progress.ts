@@ -1,9 +1,11 @@
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
+import type { SpeedUnit } from '#lib/protocol/generated/SpeedUnit.js';
 import type { TaskTime } from '#lib/protocol/generated/TaskTime.js';
 
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
+import { convertSpeed } from '#lib/units.js';
 import { pointRole } from './points.js';
 import { zoneRole } from './zones.js';
 
@@ -18,27 +20,52 @@ export function taskTimeText(
   return new Intl.DateTimeFormat(getLocale(), { timeStyle }).format(unixMilliseconds);
 }
 
+/** Returns the time since the start of the task, such as `3:53:36`, or `3:53` for the style `short`. */
+export function elapsedTimeText(
+  elapsedSeconds: number,
+  timeStyle: 'medium' | 'short' = 'medium',
+): string {
+  let twoDigits = (value: number) => String(value).padStart(2, '0');
+  let minutes = Math.floor(elapsedSeconds / 60);
+  let text = `${Math.floor(minutes / 60)}:${twoDigits(minutes % 60)}`;
+  return timeStyle === 'short' ? text : `${text}:${twoDigits(elapsedSeconds % 60)}`;
+}
+
+/** Returns a task speed as a whole number in the selected unit, without the unit itself. */
+export function taskSpeedText(metersPerSecond: number, unit: SpeedUnit): string {
+  return convertSpeed(metersPerSecond, unit).toFixed(0);
+}
+
 /**
- * Returns the time at which the glider reached the point with this ID, or `Not reached` for a skipped point.
+ * Returns the indexes of the skipped points in the route, from 0 for the start.
+ *
  * A skipped point has no time and comes before the next point or before a reached one, but is not the next point.
- * A skipped start is `No start`. All other points have no text.
+ */
+export function skippedPoints({ points, target, progress: { reached } }: PublishedTask): number[] {
+  let next = points.findIndex((point) => point.id === target);
+  let lastReached = reached.findLastIndex((time) => time !== null);
+  let end = Math.max(next, lastReached);
+  return [...points.keys()].filter((index) => index < end && index !== next && !reached[index]);
+}
+
+/**
+ * Returns the time at which the glider reached the point with this ID, or `Not reached` for a
+ * [skipped point]{@link skippedPoints}. A skipped start is `No start`. All other points have no text.
  *
  * `role` is the role of the point in the task editor. The core can still have another role for it, or not know
  * the point yet. The point then has no text, because a time counts only for its role.
  */
 export function pointProgressText(
-  { points, target, progress: { reached } }: PublishedTask,
+  task: PublishedTask,
   id: number,
   role: keyof RuleSetZones,
 ): string | null {
+  let { points, progress } = task;
   let index = points.findIndex((point) => point.id === id);
   if (index < 0 || zoneRole(index, points.length) !== role) return null;
-  let time = reached[index];
+  let time = progress.reached[index];
   if (time) return taskTimeText(time);
-  let next = points.findIndex((point) => point.id === target);
-  let lastReached = reached.findLastIndex((time) => time !== null);
-  let isSkipped = index !== next && index < Math.max(next, lastReached);
-  if (!isSkipped) return null;
+  if (!skippedPoints(task).includes(index)) return null;
   return role === 'start' ? m.task_no_start() : m.task_not_reached();
 }
 
@@ -49,6 +76,11 @@ export type ReachedPoint = {
   /** The number of points of the task. */
   count: number;
   time: TaskTime;
+  /**
+   * The task speed in meters per second. At the finish, this is the speed of the complete task. `null` for an AAT
+   * and without a start.
+   */
+  taskSpeed: number | null;
 };
 
 /**
@@ -57,8 +89,14 @@ export type ReachedPoint = {
  *
  * It returns `null` when the pilot opened another task, changed the points or the rules, accepted a start,
  * or selected a point. Such a change can count points that the glider reached earlier.
+ *
+ * `taskSpeed` is the speed that belongs to the second state.
  */
-export function reachedInFlight(before: PublishedTask, after: PublishedTask): ReachedPoint | null {
+export function reachedInFlight(
+  before: PublishedTask,
+  after: PublishedTask,
+  taskSpeed: number | null,
+): ReachedPoint | null {
   let earlier = before.progress.reached;
   let { reached } = after.progress;
   let index = reached.findLastIndex(
@@ -66,7 +104,7 @@ export function reachedInFlight(before: PublishedTask, after: PublishedTask): Re
   );
   let time = reached[index];
   if (index < 1 || !time || pilotValues(before) !== pilotValues(after)) return null;
-  return { index, count: reached.length, time };
+  return { index, count: reached.length, time, taskSpeed };
 }
 
 /** Returns the values of a task that the pilot changes, as a text for a comparison. */
@@ -74,8 +112,17 @@ function pilotValues({ id, points, rules, actions }: PublishedTask): string {
   return JSON.stringify([id, points, rules, actions]);
 }
 
-/** Returns the message for a reached point, such as `Turnpoint 1 reached` or `Finish 16:20`. */
-export function reachedPointText({ index, count, time }: ReachedPoint): string {
-  if (index === count - 1) return m.task_finish_reached({ time: taskTimeText(time, 'short') });
-  return m.task_point_reached({ point: pointRole(index, count) });
+/**
+ * Returns the message for a reached point, such as `Turnpoint 1 reached` or `Finish 16:20 · 98 km/h`. Without a
+ * task speed, the message for the finish has only the time.
+ */
+export function reachedPointText(
+  { index, count, time, taskSpeed }: ReachedPoint,
+  speedUnit: SpeedUnit,
+): string {
+  if (index < count - 1) return m.task_point_reached({ point: pointRole(index, count) });
+  let text = m.task_finish_reached({ time: taskTimeText(time, 'short') });
+  return taskSpeed === null
+    ? text
+    : `${text} · ${taskSpeedText(taskSpeed, speedUnit)} ${speedUnit}`;
 }

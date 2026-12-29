@@ -24,6 +24,7 @@
   {task}
   values={navigation.taskValues}
   distanceUnit={settings.current.units.distance}
+  speedUnit={settings.current.units.speed}
   guiding={navigation.current?.target.type === 'task'}
   disabled={replay.current !== null && replay.current.seek !== null}
   onSelect={(id) => client.changeTask(task.id, { type: 'makeNext', id })}

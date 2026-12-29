@@ -27,6 +27,9 @@ pub struct Course {
     distances_to_finish: Vec<Length>,
     /// See [`Zone::distance_reduction()`](super::Zone::distance_reduction).
     finish_reduction: Length,
+    /// The center of the first point after the start when [`Self::distance_from_start()`] begins at the place
+    /// of the start. `None` when it begins at the center.
+    point_after_start: Option<LatLon>,
 }
 
 impl Course {
@@ -36,11 +39,16 @@ impl Course {
         let points = if has_distances { &task.points[..] } else { &[] };
         let finish_zone = task.point_zones().last();
         let finish_reduction = finish_zone.map_or(Length::ZERO, |zone| zone.distance_reduction());
+        // The scoring measures the way from the center of a start line, and of the start of a DMSt task.
+        let has_start_line = task.point_zones().next().is_some_and(|zone| zone.line);
+        let counts_from_center = has_start_line || task.rules.rule_set == RuleSet::Dmst;
+        let second = points.get(1).filter(|_| !counts_from_center);
         Self {
             zones: PlacedZone::of_task(task),
             has_areas,
             distances_to_finish: distances_to_finish(points, finish_reduction),
             finish_reduction,
+            point_after_start: second.and_then(position),
         }
     }
 
@@ -61,6 +69,18 @@ impl Course {
             to_center
         };
         Some(to_point + self.distance_to_finish(index)?)
+    }
+
+    /// Returns the length of the way from a start at this place over all points to the finish. `None` as for
+    /// [`Self::distance_to_finish()`].
+    ///
+    /// The way begins at the center of the start when the start has a line, and in a DMSt task. The place does
+    /// not count then.
+    fn distance_from_start(&self, place: LatLon) -> Option<Length> {
+        match self.point_after_start {
+            Some(center) => self.distance_through(1, place.distance(center)),
+            None => self.distance_to_finish(0),
+        }
     }
 
     fn is_area(&self, index: usize) -> bool {
@@ -112,9 +132,9 @@ pub struct DetectedStart {
 }
 
 impl DetectedStart {
-    fn new(count: usize, time: TaskTime) -> Self {
-        let mut attempt = Attempt::new(count);
-        attempt.reached[0] = Some(time);
+    fn new(course: &Course, place: LatLon, time: TaskTime) -> Self {
+        let mut attempt = Attempt::new(course.zones.len());
+        attempt.start(course, place, time);
         Self {
             attempt,
             is_undone: false,
@@ -182,6 +202,12 @@ impl Progress {
         &self.attempt.reached
     }
 
+    /// Returns the way from the start without the `remaining` distance to the finish, but not less than 0.
+    /// `None` without a start and for an AAT.
+    pub fn covered_distance(&self, remaining: Length) -> Option<Length> {
+        Some(shorten(self.attempt.distance_from_start?, remaining))
+    }
+
     /// Returns the last start since the start became the next point.
     pub fn detected_start(&self) -> Option<&DetectedStart> {
         self.detected_start.as_ref()
@@ -246,8 +272,9 @@ impl Progress {
         };
         let fraction = zone.last_start(from.position, to.position);
         if let Some(fraction) = fraction {
+            let place = place_between(from, to, fraction);
             let time = time_between(from, to, fraction);
-            self.detected_start = Some(DetectedStart::new(self.reached().len(), time));
+            self.detected_start = Some(DetectedStart::new(course, place, time));
         }
         if let Some(start) = &mut self.detected_start {
             start.attempt.advance(course, from, to, fraction);
@@ -263,6 +290,9 @@ impl Progress {
 struct Attempt {
     next: Option<usize>,
     reached: Vec<Option<TaskTime>>,
+    /// The length of the way from the start of this attempt to the finish, see
+    /// [`Course::distance_from_start()`]. `None` without a start and for an AAT.
+    distance_from_start: Option<Length>,
 }
 
 impl Attempt {
@@ -272,6 +302,7 @@ impl Attempt {
         Self {
             next: (count >= 2).then_some(1),
             reached: vec![None; count],
+            distance_from_start: None,
         }
     }
 
@@ -368,7 +399,12 @@ impl Attempt {
             };
             after = Some(fraction);
             last_index = Some(index);
-            self.reach(course, index, time_between(from, to, fraction));
+            let time = time_between(from, to, fraction);
+            if index == 0 {
+                self.start(course, place_between(from, to, fraction), time);
+            } else {
+                self.reach(course, index, time);
+            }
         }
     }
 
@@ -393,6 +429,12 @@ impl Attempt {
         is_last_reached && (course.is_area(index) || course.is_finish(index))
     }
 
+    /// Begins this attempt at a place, without reached points after the start.
+    fn start(&mut self, course: &Course, place: LatLon, time: TaskTime) {
+        self.distance_from_start = course.distance_from_start(place);
+        self.reach(course, 0, time);
+    }
+
     /// Marks a point as reached and all later ones as not reached. The following point becomes the next
     /// one. An area stays the next point, because the pilot decides how far to fly into it.
     fn reach(&mut self, course: &Course, index: usize, time: TaskTime) {
@@ -402,6 +444,12 @@ impl Attempt {
             self.next = (!course.is_finish(index)).then_some(index + 1);
         }
     }
+}
+
+/// Returns the place at a fraction of the way between two fixes.
+fn place_between(from: PositionReport, to: PositionReport, fraction: f64) -> LatLon {
+    let (distance, bearing) = from.position.distance_bearing(to.position);
+    from.position.destination(bearing, distance * fraction)
 }
 
 /// Returns the time at a fraction of the way between two fixes.

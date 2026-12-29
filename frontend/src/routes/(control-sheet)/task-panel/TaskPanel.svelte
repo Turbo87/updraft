@@ -12,6 +12,7 @@ point.
   import type { ComponentProps } from 'svelte';
   import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
   import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
+  import type { SpeedUnit } from '#lib/protocol/generated/SpeedUnit.js';
   import type { TaskTime } from '#lib/protocol/generated/TaskTime.js';
   import type { TaskValues } from '#lib/protocol/generated/TaskValues.js';
 
@@ -20,8 +21,13 @@ point.
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { TapLock } from '#lib/tap-lock.js';
-  import { pointRole } from '#lib/task/points.js';
-  import { taskTimeText } from '#lib/task/progress.js';
+  import { pointRole, pointSymbol } from '#lib/task/points.js';
+  import {
+    elapsedTimeText,
+    skippedPoints,
+    taskSpeedText,
+    taskTimeText,
+  } from '#lib/task/progress.js';
   import { formatDistance } from '#lib/units.js';
   import { pointName } from '../../task/free-point';
 
@@ -29,6 +35,7 @@ point.
     task: PublishedTask;
     values: TaskValues;
     distanceUnit: DistanceUnit;
+    speedUnit: SpeedUnit;
     /** Whether the task is the primary navigation target. */
     guiding: boolean;
     /** The next point and the last start can change, so the arrows must have no effect. */
@@ -47,6 +54,7 @@ point.
     task,
     values,
     distanceUnit,
+    speedUnit,
     guiding,
     disabled = false,
     onSelect,
@@ -56,7 +64,7 @@ point.
     onClose,
   }: Props = $props();
 
-  /** A value with its name. Without a unit, the text is a dash, a time, or a word. */
+  /** A value with its name. Without a unit, the text is a dash, a time, a duration, or a word. */
   type NamedValue = { name: string; text: string; unit?: string; stale?: boolean };
 
   const tapLock = new TapLock();
@@ -69,29 +77,61 @@ point.
   const finish = $derived(task.progress.reached.at(-1) ?? null);
   const previousPoint = $derived(finished ? points.at(-1) : points[next - 1]);
   const nextPoint = $derived(next < 0 ? undefined : points[next + 1]);
+  // A finish that the pilot selects stays the next point when it counts at once.
+  const isReachedFinish = $derived(next === points.length - 1 && finish !== null);
+  const showsResult = $derived(finished || isReachedFinish);
   const shownValues = $derived(flyable ? phaseValues() : []);
+  /** The skipped points in the result. The value of the start tells when the start is one of them. */
+  const notReached = $derived(
+    showsResult
+      ? skippedPoints(task)
+          .filter((index) => index > 0)
+          .map((index) => `${pointSymbol(index, points.length)} · ${pointName(points[index])}`)
+      : [],
+  );
 
   /** Returns the values of the present phase: before the start, on the task, or after the finish. */
   function phaseValues(): NamedValue[] {
-    let { distanceMeters, remainingDistance, lastStart } = values;
-    // An AAT has no distances.
+    let { distanceMeters, remainingDistance, lastStart, timing } = values;
+    // An AAT has no distances and no speeds.
     let hasDistances = distanceMeters !== null;
     let total = hasDistances ? [distanceValue(m.task_distance(), distanceMeters)] : [];
     if (next === 0) return [timeValue(m.task_last_start(), lastStart), ...total];
 
-    let start = timeValue(m.task_start(), lastStart, m.task_no_start());
-    // A finish that the pilot selects stays the next point when it counts at once.
-    let isReachedFinish = next === points.length - 1 && finish !== null;
-    if (finished || isReachedFinish) return [start, timeValue(m.task_finish(), finish), ...total];
+    let stale = timing?.stale;
+    let speed = hasDistances
+      ? [{ ...speedValue(timing?.speedMetersPerSecond ?? null), stale }]
+      : [];
+    if (showsResult) {
+      let duration = timing ? elapsedTimeText(timing.elapsedSeconds) : '–';
+      return [
+        ...speed,
+        { name: m.task_duration(), text: duration },
+        timeValue(m.task_start(), lastStart, m.task_no_start()),
+        timeValue(m.task_finish(), finish),
+        ...total,
+      ];
+    }
 
+    let missing = lastStart ? '–' : m.task_no_start();
+    let sinceStart = timing ? elapsedTimeText(timing.elapsedSeconds, 'short') : missing;
     let remaining = distanceValue(m.task_remaining(), remainingDistance?.meters ?? null);
-    let stale = remainingDistance?.stale;
-    return hasDistances ? [{ ...remaining, stale }, start] : [start];
+    return [
+      ...(hasDistances ? [{ ...remaining, stale: remainingDistance?.stale }] : []),
+      ...speed,
+      { name: m.task_since_start(), text: sinceStart, stale },
+    ];
   }
 
   function distanceValue(name: string, meters: number | null): NamedValue {
     if (meters === null) return { name, text: '–' };
     return { name, text: formatDistance(meters, distanceUnit), unit: distanceUnit };
+  }
+
+  function speedValue(metersPerSecond: number | null): NamedValue {
+    let name = m.task_speed();
+    if (metersPerSecond === null) return { name, text: '–' };
+    return { name, text: taskSpeedText(metersPerSecond, speedUnit), unit: speedUnit };
   }
 
   /** Shows `AM` and `PM` as a unit, so that a time needs less space. */
@@ -156,6 +196,9 @@ point.
     </SheetHeader>
   {/snippet}
   <div class="content">
+    {#if notReached.length > 0}
+      <p class="not-reached">{m.task_points_not_reached({ points: notReached.join(', ') })}</p>
+    {/if}
     {#if shownValues.length > 0}
       <dl>
         {#each shownValues as { name, text, unit, stale } (name)}
@@ -304,6 +347,13 @@ point.
   .stale,
   .stale small {
     color: var(--color-value-stale);
+  }
+
+  .not-reached {
+    margin: 0;
+    color: var(--color-caution-text);
+    font: 600 1.0625rem / 1.3 var(--font-ui);
+    overflow-wrap: anywhere;
   }
 
   .error {

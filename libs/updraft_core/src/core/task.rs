@@ -43,23 +43,30 @@ impl Core {
     }
 
     pub(super) fn task_values(&self) -> crate::TaskValues {
-        let remaining_distance = self.gps.published().and_then(|gps| {
+        let gps = self.gps.published();
+        let position_stale = gps.map(|gps| gps.stale);
+        let remaining = gps.and_then(|gps| {
             let crate::LatLon {
                 latitude_degrees,
                 longitude_degrees,
             } = gps.position;
             let position = LatLon::from_degrees(latitude_degrees, longitude_degrees);
             let cache = &self.task_navigation_cache;
-            let distance = self.task.remaining_distance(position, cache)?;
-            Some(crate::RemainingDistance {
-                meters: distance.as_meters(),
-                stale: gps.stale,
-            })
+            self.task.remaining_distance(position, cache)
         });
+        let remaining_distance = remaining.zip(position_stale);
         crate::TaskValues {
             distance_meters: self.task.distance().map(Length::as_meters),
-            remaining_distance,
+            remaining_distance: remaining_distance.map(|(distance, stale)| {
+                crate::RemainingDistance {
+                    meters: distance.as_meters(),
+                    stale,
+                }
+            }),
             last_start: self.task.last_start(),
+            timing: self
+                .task
+                .timing(position_stale, remaining, || self.aircraft.active_vne()),
         }
     }
 

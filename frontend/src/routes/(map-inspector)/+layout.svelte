@@ -14,6 +14,7 @@ get the state from `getMapInspector()`.
   import type { AirspaceFeature } from '#lib/airspace.js';
   import type { MapPadding } from '#lib/map-padding.js';
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
+  import type { TrailEngineRun } from '#lib/protocol/generated/TrailEngineRun.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
 
   import { untrack } from 'svelte';
@@ -43,6 +44,11 @@ get the state from `getMapInspector()`.
    * contains their symbols and labels, and the menu button at the top.
    */
   const TRAFFIC_MARGIN: MapPadding = { top: 124, right: 64, bottom: 64, left: 64 };
+  /**
+   * The space between a fitted engine run and the edges of the visible map area, in CSS pixels. It
+   * contains the markers and the menu button at the top right.
+   */
+  const ENGINE_RUN_MARGIN: MapPadding = { top: 56, right: 56, bottom: 56, left: 56 };
   /** The camera shows only a target farther away, because both gliders would need a low zoom. */
   const MAX_BOTH_GLIDERS_METERS = 60_000;
 
@@ -55,7 +61,7 @@ get the state from `getMapInspector()`.
   let { children }: Props = $props();
 
   const app = getAppContext();
-  const { client, airspace, instruments, mapState, traffic, waypoints } = app;
+  const { client, airspace, instruments, mapState, traffic, trail, waypoints } = app;
   let lastPositionKey: string | null = null;
   /**
    * The coordinates of the last nearby route as text, so that equal positions
@@ -112,11 +118,20 @@ get the state from `getMapInspector()`.
     generation: () => waypoints.current.generation,
   });
 
+  const engineRunOpen = $derived(page.route.id === '/(map-inspector)/engine-runs/[id]');
+  const engineRun = $derived(
+    engineRunOpen
+      ? trail.engineRuns.find(({ start }) => String(start) === page.params.id)
+      : undefined,
+  );
+
   /**
-   * Identifies the loaded airspace or traffic target with open details, or `undefined` without one.
-   * It stays the same while a traffic target moves.
+   * Identifies the loaded airspace, traffic target, or engine run with open details, or `undefined`
+   * without one. It stays the same while a traffic target moves and when an engine run stops.
    */
-  const openObject = $derived(mapState.selectedAirspace ?? mapState.selectedTraffic?.id);
+  const openObject = $derived(
+    mapState.selectedAirspace ?? mapState.selectedTraffic?.id ?? engineRun?.start,
+  );
 
   /** A traffic target moves, so the selected position does not show where it is. */
   const trafficOpen = $derived(page.route.id === '/(map-inspector)/traffic/[id]');
@@ -126,9 +141,11 @@ get the state from `getMapInspector()`.
   let sheetInset = $state.raw({ bottom: 0, left: 0 });
   /**
    * Tells whether the sheet covers almost all of the map, as at full size in
-   * portrait. In landscape, the sheet covers only the left side of the map.
+   * portrait. In landscape, the sheet covers only the left side of the map. The
+   * sheet of an engine run does not use `size`, because it is only as high as
+   * its content.
    */
-  const mapCovered = $derived(size === 'full' && sheetInset.left === 0);
+  const mapCovered = $derived(size === 'full' && sheetInset.left === 0 && !engineRunOpen);
   let listScrollTop = $state(0);
   let listExpandedHeaderHeight = $state(0);
   /** Tells whether the user dragged the map after the last selection. */
@@ -193,6 +210,20 @@ get the state from `getMapInspector()`.
     fitBounds(map, bounds, { padding: mapPadding(map, sheetInset), margin });
   }
 
+  /**
+   * Shows the part of an engine run that is in the trail. Without such a part, the map stays in
+   * place.
+   */
+  function fitEngineRun(map: MapLibreMap, run: TrailEngineRun) {
+    let bounds = new LngLatBounds();
+    for (let [longitude, latitude] of trail.segments.engineRunPoints(run)) {
+      bounds.extend([longitude, latitude]);
+    }
+    let padding = mapPadding(map, sheetInset);
+    if (bounds.isEmpty()) setPaddingInPlace(map, padding);
+    else fitBounds(map, bounds, { padding, margin: ENGINE_RUN_MARGIN });
+  }
+
   /** Changes between the whole flight and both gliders, also after a move of the map by the user. */
   function changeMapView(map: MapLibreMap) {
     mapState.wholeFlight = !mapState.wholeFlight;
@@ -201,8 +232,8 @@ get the state from `getMapInspector()`.
   }
 
   /**
-   * Shows the airspace or the traffic target with open details. The map stays in place for a target
-   * from before a seek, because its position is from another time of the replay.
+   * Shows the airspace, the traffic target, or the engine run with open details. The map stays in
+   * place for a target from before a seek, because its position is from another time of the replay.
    */
   function fitDetails(map: MapLibreMap) {
     let { selectedAirspace, selectedTraffic } = mapState;
@@ -210,6 +241,7 @@ get the state from `getMapInspector()`.
     else if (selectedTraffic && traffic.isFromBeforeSeek(selectedTraffic)) {
       setPaddingInPlace(map, mapPadding(map, sheetInset));
     } else if (selectedTraffic) fitTraffic(map, selectedTraffic.position);
+    else if (engineRun) fitEngineRun(map, engineRun);
   }
 
   /** Animates the map to a camera from before the details. */
@@ -243,8 +275,8 @@ get the state from `getMapInspector()`.
     if (page.params.id !== undefined) movedSinceDetails = false;
   });
 
-  // Fits the camera to the airspace or the traffic when the details open, and restores the camera
-  // when they close.
+  // Fits the camera to the airspace, the traffic, or the engine run when the details open, and
+  // restores the camera when they close.
   $effect(() => {
     let map = mapState.map;
     if (!map || !openObject) return;
@@ -263,9 +295,9 @@ get the state from `getMapInspector()`.
     };
   });
 
-  // A new sheet inset fits the open airspace or the open traffic target again.
-  // Without one, it keeps the selected position in the middle of the visible map
-  // area. While the sheet covers almost all of the map, the camera stays.
+  // A new sheet inset fits the object with open details again. Without one, it
+  // keeps the selected position in the middle of the visible map area. While
+  // the sheet covers almost all of the map, the camera stays.
   $effect(() => {
     let map = mapState.map;
     void sheetInset;
@@ -366,6 +398,9 @@ get the state from `getMapInspector()`.
     positionInspector,
     inspection,
     arrivals,
+    get engineRun() {
+      return engineRun;
+    },
     setInset,
   });
 </script>

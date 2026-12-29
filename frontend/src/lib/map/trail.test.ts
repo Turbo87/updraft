@@ -329,6 +329,49 @@ describe('TrailSegments engine runs', () => {
     let after = segments.featureCollection().features;
     expect(after.map(({ geometry }) => geometry)).toEqual(before.map(({ geometry }) => geometry));
   });
+
+  it('returns the points of an engine run', () => {
+    let segments = new TrailSegments();
+    for (let minutes of [0, 1, 2, 3, 4]) segments.apply(trail(minutes));
+
+    expect(segments.engineRunPoints(engineRunFixture(utc(1), utc(3)))).toEqual([
+      [6, 50.001],
+      [6, 50.002],
+      [6, 50.003],
+    ]);
+    expect(segments.engineRunPoints(engineRunFixture(utc(3), null))).toEqual([
+      [6, 50.003],
+      [6, 50.004],
+    ]);
+  });
+
+  it('returns the points of an engine run where the map shows them with drift', () => {
+    let segments = new TrailSegments();
+    for (let minutes of [0, 1]) segments.apply(trail(minutes));
+    segments.drift(NORTH_WIND);
+    // The points of the source stay for 30 s, so the map also moves the trail.
+    let position = { latitudeDegrees: 50.001, longitudeDegrees: 6 };
+    segments.apply(trail(1.25, { position }));
+
+    // The wind blew for 75 s since the first sample and for 15 s since the second one.
+    let points = segments.engineRunPoints(engineRunFixture(utc(0), utc(1)));
+    expect(points).toEqual([
+      [6, expect.closeTo(50 - 750 * METER_DEGREES, 9)],
+      [6, expect.closeTo(50.001 - 150 * METER_DEGREES, 9)],
+    ]);
+  });
+
+  it('returns only the points of an engine run inside the trail length', () => {
+    let segments = new TrailSegments();
+    segments.resize(2);
+    for (let minutes of [0, 1, 2, 3]) segments.apply(trail(minutes));
+
+    expect(segments.engineRunPoints(engineRunFixture(utc(0), utc(2)))).toEqual([
+      [6, 50.001],
+      [6, 50.002],
+    ]);
+    expect(segments.engineRunPoints(engineRunFixture(utc(0), utc(1)))).toEqual([]);
+  });
 });
 
 describe('TrailSegments drift', () => {

@@ -247,6 +247,20 @@ export class TrailSegments {
     return changed.length > 0 ? { add: changed } : null;
   }
 
+  /**
+   * Returns the points of an engine run in the trail, where the map shows them with the drift. The
+   * list is empty when the trail starts after the engine run.
+   */
+  engineRunPoints(run: TrailEngineRun): GeoJSON.Position[] {
+    let segments = this.#segments.filter(({ to }) => isInRun(run, to));
+    let samples = [
+      ...segments.slice(0, 1).map(({ from }) => from),
+      ...segments.map(({ to }) => to),
+    ];
+    let drift = this.#shownDrift();
+    return samples.map((sample) => coordinates(sample, drift));
+  }
+
   /** Returns `null` without drift. */
   translation(): TrailTranslation | null {
     let newest = this.#previous;
@@ -311,6 +325,15 @@ export class TrailSegments {
 
   featureCollection(): GeoJSON.FeatureCollection<GeoJSON.LineString, TrailSegmentProperties> {
     return { type: 'FeatureCollection', features: this.#segments.map(({ feature }) => feature) };
+  }
+
+  /**
+   * Returns the drift relative to the newest sample. It contains the translation of the trail, so it
+   * gives the points that the map shows.
+   */
+  #shownDrift(): Drift | null {
+    let newest = this.#previous;
+    return this.#drift && newest && { ...this.#drift, reference: newest.unixMilliseconds };
   }
 
   /** Ignores a sample that is not newer than the previous sample. */
@@ -399,15 +422,20 @@ function segment(
   };
 }
 
+/** Returns whether the segment that ends at `to` belongs to the engine run. */
+function isInRun({ start, stop }: TrailEngineRun, { unixMilliseconds: to }: TrailSample): boolean {
+  return to > start && (stop === null || to <= stop);
+}
+
 function engineProperties(
   { unixMilliseconds: from }: TrailSample,
-  { unixMilliseconds: to }: TrailSample,
+  to: TrailSample,
   runs: TrailEngineRun[],
 ): Pick<TrailSegmentProperties, 'engineRunning' | 'engineMarker'> {
   let starts = runs.some(({ start }) => start === from);
   let stops = runs.some(({ stop }) => stop === from);
   return {
-    engineRunning: runs.some(({ start, stop }) => to > start && (stop === null || to <= stop)),
+    engineRunning: runs.some((run) => isInRun(run, to)),
     engineMarker: starts ? 'start' : stops ? 'stop' : null,
   };
 }

@@ -10,6 +10,7 @@ point.
 
 <script lang="ts">
   import type { ComponentProps } from 'svelte';
+  import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
   import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
   import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
   import type { SpeedUnit } from '#lib/protocol/generated/SpeedUnit.js';
@@ -28,13 +29,14 @@ point.
     taskSpeedText,
     taskTimeText,
   } from '#lib/task/progress.js';
-  import { formatDistance } from '#lib/units.js';
+  import { formatArrivalHeight, formatDistance } from '#lib/units.js';
   import { pointName } from '../../task/free-point';
 
   type Props = {
     task: PublishedTask;
     values: TaskValues;
     distanceUnit: DistanceUnit;
+    altitudeUnit: AltitudeUnit;
     speedUnit: SpeedUnit;
     /** Whether the task is the primary navigation target. */
     guiding: boolean;
@@ -54,6 +56,7 @@ point.
     task,
     values,
     distanceUnit,
+    altitudeUnit,
     speedUnit,
     guiding,
     disabled = false,
@@ -116,7 +119,9 @@ point.
     let remaining = distanceValue(m.task_remaining(), remainingDistance?.meters ?? null);
     let lastHour = speedValue(m.task_last_hour(), timing?.lastHourSpeedMetersPerSecond ?? null);
     return [
-      ...(hasDistances ? [{ ...remaining, stale: remainingDistance?.stale }, speed, lastHour] : []),
+      ...(hasDistances
+        ? [{ ...remaining, stale: remainingDistance?.stale }, arrivalValue(), speed, lastHour]
+        : []),
       { name: m.task_since_start(), text: sinceStart, stale },
     ];
   }
@@ -124,6 +129,18 @@ point.
   function distanceValue(name: string, meters: number | null): NamedValue {
     if (meters === null) return { name, text: '–' };
     return { name, text: formatDistance(meters, distanceUnit), unit: distanceUnit };
+  }
+
+  function arrivalValue(): NamedValue {
+    let name = m.arrival_label();
+    if (!values.arrival) return { name, text: '–' };
+    let { marginMeters, stale } = values.arrival;
+    return {
+      name,
+      text: formatArrivalHeight(marginMeters, altitudeUnit),
+      unit: altitudeUnit,
+      stale,
+    };
   }
 
   function speedValue(name: string, metersPerSecond: number | null): NamedValue {

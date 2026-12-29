@@ -24,6 +24,7 @@
   {task}
   values={navigation.taskValues}
   distanceUnit={settings.current.units.distance}
+  altitudeUnit={settings.current.units.altitude}
   speedUnit={settings.current.units.speed}
   guiding={navigation.current?.target.type === 'task'}
   disabled={replay.current !== null && replay.current.seek !== null}

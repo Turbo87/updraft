@@ -53,6 +53,7 @@ function taskTo(target: number | null, values: Partial<PublishedTask> = {}): Pub
 const VALUES = taskValuesFixture({
   distanceMeters: 381_400,
   remainingDistance: { meters: 236_200, stale: false },
+  arrival: { marginMeters: -5_640, stale: false },
   lastStart: START,
   timing: taskTimingFixture({
     elapsedSeconds: 5_279,
@@ -63,6 +64,7 @@ const VALUES = taskValuesFixture({
 const FINISHED: TaskValues = {
   ...VALUES,
   remainingDistance: null,
+  arrival: null,
   timing: taskTimingFixture({ elapsedSeconds: 14_016, speedMetersPerSecond: 27.2 }),
 };
 
@@ -77,6 +79,7 @@ async function renderPanel(task: PublishedTask, values: TaskValues = VALUES) {
     task,
     values,
     distanceUnit: 'km',
+    altitudeUnit: 'm',
     speedUnit: 'km/h',
     guiding: true,
     onCoveredArea: () => {},
@@ -123,11 +126,12 @@ it('shows the last start and the task distance before the start', async () => {
   expect(shownValues()[0]).toEqual(['Last start', '–']);
 });
 
-it('shows the remaining distance, the speeds, and the time since the start on the task', async () => {
+it('shows the values from the remaining distance to the time since the start on the task', async () => {
   let { rerender } = await renderPanel(taskTo(12));
   await expect.element(sheet).toHaveTextContent('Next: Turnpoint 2 Trier');
   let values = [
     ['Remaining', '236 km'],
+    ['Arrival', '−5640 m'],
     ['Task speed', '99 km/h'],
     ['Last 60 min', '104 km/h'],
     ['Since start', '1:27'],
@@ -139,27 +143,43 @@ it('shows the remaining distance, the speeds, and the time since the start on th
     values: {
       ...VALUES,
       remainingDistance: { meters: 236_200, stale: true },
+      arrival: { marginMeters: -5_640, stale: true },
       timing: { ...VALUES.timing!, stale: true },
     },
   });
   expect(shownValues()).toEqual(values);
-  expect(staleValues()).toEqual(['236 km', '99 km/h', '104 km/h', '1:27']);
+  expect(staleValues()).toEqual(['236 km', '−5640 m', '99 km/h', '104 km/h', '1:27']);
 
-  await rerender({ speedUnit: 'kt' });
-  expect(shownValues()[1]).toEqual(['Task speed', '53 kt']);
-  expect(shownValues()[2]).toEqual(['Last 60 min', '56 kt']);
+  await rerender({ speedUnit: 'kt', altitudeUnit: 'ft' });
+  expect(shownValues()[1]).toEqual(['Arrival', '−18504 ft']);
+  expect(shownValues()[2]).toEqual(['Task speed', '53 kt']);
+  expect(shownValues()[3]).toEqual(['Last 60 min', '56 kt']);
+
+  // The altitude can become stale before the position.
+  let arrival = { marginMeters: 320, stale: true };
+  await rerender({ altitudeUnit: 'm', values: { ...VALUES, arrival } });
+  expect(shownValues()[1]).toEqual(['Arrival', '+320 m']);
+  expect(staleValues()).toEqual(['+320 m']);
 });
 
 it('shows a dash for each missing value on the task', async () => {
   let timing = taskTimingFixture({ elapsedSeconds: 200 });
-  let { rerender } = await renderPanel(taskTo(12), { ...VALUES, timing });
-  expect(shownValues()[1]).toEqual(['Task speed', '–']);
-  expect(shownValues()[2]).toEqual(['Last 60 min', '–']);
+  let { rerender } = await renderPanel(taskTo(12), { ...VALUES, arrival: null, timing });
+  expect(shownValues()).toEqual([
+    ['Remaining', '236 km'],
+    ['Arrival', '–'],
+    ['Task speed', '–'],
+    ['Last 60 min', '–'],
+    ['Since start', '0:03'],
+  ]);
 
   // There is no position, for example after a restart.
-  await rerender({ values: { ...VALUES, remainingDistance: null, timing: null } });
+  await rerender({
+    values: { ...VALUES, remainingDistance: null, arrival: null, timing: null },
+  });
   expect(shownValues()).toEqual([
     ['Remaining', '–'],
+    ['Arrival', '–'],
     ['Task speed', '–'],
     ['Last 60 min', '–'],
     ['Since start', '–'],
@@ -168,6 +188,7 @@ it('shows a dash for each missing value on the task', async () => {
   await rerender({ values: { ...VALUES, lastStart: null, timing: null } });
   expect(shownValues()).toEqual([
     ['Remaining', '236 km'],
+    ['Arrival', '−5640 m'],
     ['Task speed', '–'],
     ['Last 60 min', '–'],
     ['Since start', 'No start'],
@@ -224,7 +245,7 @@ it('shows the result also when the finish is still the next point', async () => 
   expect(shownValues().map(([name]) => name)).toEqual(names);
 
   await rerender({ task: taskTo(12, { progress }), values: VALUES });
-  names = ['Remaining', 'Task speed', 'Last 60 min', 'Since start'];
+  names = ['Remaining', 'Arrival', 'Task speed', 'Last 60 min', 'Since start'];
   expect(shownValues().map(([name]) => name)).toEqual(names);
 });
 
@@ -357,6 +378,20 @@ it('shows the result in two rows in the side panel of a small phone', async () =
   let names = [...page.getByRole('region').element().querySelectorAll('dt')];
   let expected = ['Schnitt', 'Zeit', 'Start', 'Ziel', 'Aufgabe'];
   expect(names.map((it) => it.textContent)).toEqual(expected);
+  let rows = names.map((it) => it.getBoundingClientRect().top);
+  expect(new Set(rows).size).toBe(2);
+});
+
+it('shows a very low arrival height in two rows on a narrow phone', async () => {
+  await page.viewport(360, 740);
+  vi.mocked(getLocale).mockReturnValue('de');
+  let arrival = { marginMeters: -11_720, stale: false };
+  let { rerender } = await renderPanel(taskTo(12), { ...VALUES, arrival });
+  await rerender({ altitudeUnit: 'ft' });
+  await loadFonts();
+  let sheet = page.getByRole('region');
+  await expect.element(sheet).toHaveTextContent('Ankunft −38451 ft');
+  let names = [...sheet.element().querySelectorAll('dt')];
   let rows = names.map((it) => it.getBoundingClientRect().top);
   expect(new Set(rows).size).toBe(2);
 });

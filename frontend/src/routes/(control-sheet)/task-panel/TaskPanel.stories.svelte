@@ -31,6 +31,7 @@
   const values = taskValuesFixture({
     distanceMeters: 381_400,
     remainingDistance: { meters: 236_200, stale: false },
+    arrival: { marginMeters: -5_640, stale: false },
     lastStart: start,
     timing,
   });
@@ -48,6 +49,7 @@
       task: onTask,
       values,
       distanceUnit: 'km',
+      altitudeUnit: 'm',
       speedUnit: 'km/h',
       guiding: true,
       onSelect: async () => {},
@@ -65,6 +67,17 @@
 
 <Story name="On the task" />
 <Story
+  name="On the final glide"
+  args={{
+    task: { ...onTask, target: 3 },
+    values: {
+      ...values,
+      remainingDistance: { meters: 41_300, stale: false },
+      arrival: { marginMeters: 320, stale: false },
+    },
+  }}
+/>
+<Story
   name="Before the start"
   args={{
     task: { ...onTask, target: 0, progress: { reached: [null, null, null, null] } },
@@ -79,6 +92,7 @@
     values: {
       ...values,
       remainingDistance: { meters: 236_200, stale: true },
+      arrival: { marginMeters: -5_640, stale: true },
       timing: { ...timing, stale: true },
     },
   }}
@@ -94,6 +108,7 @@
     values: {
       ...values,
       remainingDistance: null,
+      arrival: null,
       timing: taskTimingFixture({ elapsedSeconds: 14_016, speedMetersPerSecond: 27.2 }),
     },
   }}

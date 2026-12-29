@@ -14,6 +14,7 @@ the tap counts, also when a slow phone handles the tap later.
   import { m } from '#lib/paraglide/messages.js';
   import { TapLock } from '#lib/tap-lock.js';
   import { taskTimeText } from '#lib/task/progress.js';
+  import QuestionBar from './QuestionBar.svelte';
 
   type Props = {
     start: TaskTime;
@@ -51,77 +52,29 @@ the tap counts, also when a slow phone handles the tap later.
   });
 </script>
 
-<div class="bar" role="group" aria-label={m.task_start_detected()}>
-  <p class="start" role="status">{m.task_start_detected()} <strong>{time}</strong></p>
-  <div class="actions">
+<QuestionBar label={m.task_start_detected()}>
+  {#snippet text()}{m.task_start_detected()} <strong>{time}</strong>{/snippet}
+  {#snippet actions()}
     <Button size="large" variant="secondary" {disabled} onclick={(event) => tap(event, onIgnore)}>
       {m.task_start_ignore()}
     </Button>
     <Button size="large" {disabled} onclick={(event) => tap(event, onAccept)}>
       {m.task_start_accept()}
     </Button>
-  </div>
+  {/snippet}
   {#if failed}<p class="error" role="alert">{m.task_failed()}</p>{/if}
-</div>
+</QuestionBar>
 
 <style>
-  /*
-    The text and the buttons are in one row when there is space for both. The sizes follow large text only
-    up to a limit, because the bar must not cover the target bar and the Main Menu control.
-  */
-  .bar {
-    container-type: inline-size;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 34rem;
-    padding: 12px;
-    border-radius: var(--radius-card);
-    background: var(--color-map-overlay-surface);
-    box-shadow: var(--shadow-overlay);
-    color: var(--color-map-overlay-text);
-    user-select: none;
-  }
-
-  p {
-    margin: 0;
-  }
-
-  .start {
-    display: flex;
-    flex: 1 0 auto;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0 8px;
-    max-width: 100%;
-    font: 600 min(1.125rem, 24px, 7.5cqi) / 1.2 var(--font-ui);
-  }
-
   strong {
     font: 700 min(1.625rem, 32px, 12cqi) / 1.1 var(--font-numeric);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 
-  .actions {
-    display: grid;
-    flex: 1 1 240px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .actions > :global(button) {
-    height: min(var(--button-height-flight), 64px);
-    padding-inline: 4px;
-    font-size: min(1.125rem, 24px, 7.5cqi);
-  }
-
   .error {
     flex-basis: 100%;
+    margin: 0;
     color: var(--color-error-text);
     font: var(--text-caption);
   }

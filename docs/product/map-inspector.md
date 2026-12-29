@@ -105,7 +105,8 @@ is no longer available.
 [altitude graph](replay.md#altitude-graph) of a replay then ignore the run:
 
 - **Undo:** the details stay open and show a button to undo this. When the details close, the removal is
-  final, because the map no longer shows a marker that opens the run.
+  final, because the map no longer shows a marker that opens the run. Only an open
+  [question about this run](flight-view.md#detected-engine-run) still offers the undo for a short time.
 - **One run:** the removal applies only to this run and not to later ones. It also applies to a run whose
   engine still runs.
 - **Restart:** the removal stays after a restart, until a [new recording](flight-recording.md#recording)

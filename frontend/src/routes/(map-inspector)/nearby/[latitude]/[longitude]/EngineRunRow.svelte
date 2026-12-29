@@ -8,8 +8,8 @@ A result row that opens the details of an engine run. It shows the start and the
 
   import { resolve } from '$app/paths';
 
+  import { formatRunDuration, formatRunTime } from '#lib/engine-run-format.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { formatRunDuration, formatRunTime } from '../../../engine-runs/[id]/engine-run-format';
 
   type Props = {
     run: TrailEngineRun;

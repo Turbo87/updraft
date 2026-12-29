@@ -14,6 +14,7 @@
   import type { TaskTime } from '#lib/protocol/generated/TaskTime.js';
   import type { TrafficRecords } from '#lib/protocol/generated/TrafficRecords.js';
   import type { WaypointStatus } from '#lib/protocol/generated/WaypointStatus.js';
+  import type { EngineRunPromptStore } from '#lib/stores/engine-run-prompt.svelte.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { TrailStore } from '#lib/stores/trail.svelte.js';
   import type { ReachedPoint } from '#lib/task/progress.js';
@@ -31,6 +32,7 @@
   import AudioControl from './AudioControl.svelte';
   import DebugPanel from './DebugPanel.svelte';
   import DetectedStartBar from './DetectedStartBar.svelte';
+  import EngineRunBar from './EngineRunBar.svelte';
   import { flightInfoboxes } from './infobox/fields';
   import InfoboxDock from './infobox/InfoboxDock.svelte';
   import PinnedTargets from './PinnedTargets.svelte';
@@ -52,6 +54,8 @@
     detectedStart?: TaskTime | null;
     /** The point of the task that the map shows as reached. */
     reachedPoint?: ReachedPoint | null;
+    /** The question to the pilot about a detected engine run. */
+    engineRunPrompt: EngineRunPromptStore;
     navigation?: NavigationState | null;
     client: UpdraftClient;
     audio?: AudioStatus;
@@ -92,6 +96,7 @@
     taskSaveFailed = false,
     detectedStart = null,
     reachedPoint = null,
+    engineRunPrompt,
     navigation = null,
     pins = [],
     client,
@@ -134,6 +139,15 @@
 
   function warnReplayFailure(error: unknown) {
     console.warn('Could not control the replay', error);
+  }
+
+  /** Removes the engine run of the prompt, or brings it back. */
+  function setEngineRunRemoved(removed: boolean) {
+    let run = engineRunPrompt.current?.run;
+    if (!run) return;
+    client
+      .setEngineRunRemoved(run.start, removed)
+      .catch((error) => console.warn('Could not change the engine run', error));
   }
 
   function toggleDebugPanel(event: KeyboardEvent) {
@@ -236,6 +250,14 @@
       {#if !sheetOpen}
         <div class={['controls', { 'beside-control': hasReturnControl }]}>
           <ReachedPointMessage point={reachedPoint} />
+          {#if engineRunPrompt.current}
+            <EngineRunBar
+              prompt={engineRunPrompt.current}
+              onConfirm={() => engineRunPrompt.close()}
+              onRemove={() => setEngineRunRemoved(true)}
+              onUndo={() => setEngineRunRemoved(false)}
+            />
+          {/if}
           {#if detectedStart}
             <DetectedStartBar
               start={detectedStart}

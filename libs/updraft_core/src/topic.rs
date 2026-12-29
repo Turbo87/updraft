@@ -238,16 +238,23 @@ pub struct TrailEngineRun {
     pub stop_altitude_msl_meters: Option<f64>,
     /// Whether the engine run is a part of a self-launch, which ends with the release.
     pub is_self_launch: bool,
+    /// Whether the engine run started after the release of the present flight. With an unknown
+    /// release, the takeoff counts, or the first sample when the recording starts in the air.
+    ///
+    /// This is `false` before the takeoff is confirmed, after a confirmed landing, and for a
+    /// self-launch.
+    pub is_in_free_flight: bool,
 }
 
-impl From<&crate::EngineRun> for TrailEngineRun {
-    fn from(run: &crate::EngineRun) -> Self {
+impl TrailEngineRun {
+    pub(crate) fn new(run: &crate::EngineRun, is_in_free_flight: bool) -> Self {
         Self {
             start: run.start.utc.unix_milliseconds(),
             start_altitude_msl_meters: altitude_msl_meters(&run.start),
             stop: run.stop.map(|sample| sample.utc.unix_milliseconds()),
             stop_altitude_msl_meters: run.stop.as_ref().and_then(altitude_msl_meters),
             is_self_launch: run.is_self_launch,
+            is_in_free_flight,
         }
     }
 }
@@ -1011,6 +1018,7 @@ mod tests {
             stop: Some(2_000),
             stop_altitude_msl_meters: Some(950.),
             is_self_launch: true,
+            is_in_free_flight: false,
         };
         let running = TrailEngineRun {
             start: 3_000,
@@ -1018,6 +1026,7 @@ mod tests {
             stop: None,
             stop_altitude_msl_meters: None,
             is_self_launch: false,
+            is_in_free_flight: true,
         };
         let topic = Topic::TrailEngineRuns(vec![stopped, running]);
         insta::assert_json_snapshot!(topic, @r#"
@@ -1029,14 +1038,16 @@ mod tests {
               "startAltitudeMslMeters": 800.0,
               "stop": 2000,
               "stopAltitudeMslMeters": 950.0,
-              "isSelfLaunch": true
+              "isSelfLaunch": true,
+              "isInFreeFlight": false
             },
             {
               "start": 3000,
               "startAltitudeMslMeters": null,
               "stop": null,
               "stopAltitudeMslMeters": null,
-              "isSelfLaunch": false
+              "isSelfLaunch": false,
+              "isInFreeFlight": true
             }
           ]
         }

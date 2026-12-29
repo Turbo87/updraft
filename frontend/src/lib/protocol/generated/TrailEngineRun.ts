@@ -27,4 +27,12 @@ stopAltitudeMslMeters: number | null,
 /**
  * Whether the engine run is a part of a self-launch, which ends with the release.
  */
-isSelfLaunch: boolean, };
+isSelfLaunch: boolean, 
+/**
+ * Whether the engine run started after the release of the present flight. With an unknown
+ * release, the takeoff counts, or the first sample when the recording starts in the air.
+ *
+ * This is `false` before the takeoff is confirmed, after a confirmed landing, and for a
+ * self-launch.
+ */
+isInFreeFlight: boolean, };

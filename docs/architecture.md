@@ -83,7 +83,10 @@ flight state. The `flightState` topic publishes each change. The `trailEngineRun
 publishes the list of all confirmed engine runs for the trail, also of the removed ones, with the
 altitudes at the start and the stop. The frontend cannot always read them from the trail, because a
 short trail can start later than the engine run. The list is separate from the samples, because the
-core confirms an engine run after it published its first samples. Each run also shows whether it is a part of a self-launch.
+core confirms an engine run after it published its first samples. Each run also shows whether it is a
+part of a self-launch, and whether it started in the present free flight. The frontend
+[asks the pilot](product/flight-view.md#detected-engine-run) about a new run in free flight. It does not
+save an answer, because a run counts until the pilot removes it.
 
 `SetEngineRunRemoved` removes an engine run or brings it back. The core identifies the run by the UTC of
 its first sample, because the detection gives the same start after a restart and after a seek of a

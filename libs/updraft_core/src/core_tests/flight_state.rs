@@ -188,6 +188,7 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
             stop: stop.map(|sample| sample.utc.unix_milliseconds()),
             stop_altitude_msl_meters: stop.as_ref().and_then(altitude),
             is_self_launch: true,
+            is_in_free_flight: false,
         }]
     };
     let stop = samples[ENGINE_STOP - 1].sample;
@@ -244,6 +245,44 @@ fn new_recording_clears_the_trail_engine_runs() {
 
     assert!(effects.contains(&Effect::emit(Topic::TrailEngineRuns(Vec::new()))));
     assert_eq!(trail_engine_runs(&core), []);
+}
+
+#[test]
+fn engine_run_is_in_free_flight_from_the_release_to_the_landing() {
+    // The seconds, the ground speed in m/s, and the climb in m/s of each part of a winch flight.
+    let parts = [
+        (10, 0., 0.),
+        (30, 28., 12.),
+        (60, 28., 0.),
+        (40, 28., -9.),
+        (3, 21., 0.),
+        (3, 14., 0.),
+        (3, 7., 0.),
+        (20, 0., 0.),
+    ];
+    // Returns the distinct values of the only engine run, whose noise lasts 40 s.
+    let values = |noise_start: i64| {
+        let mut core = core_with_engine();
+        let (mut second, mut north, mut altitude) = (0, 0., 100.);
+        let mut values = Vec::new();
+        for (seconds, speed, climb) in parts {
+            for _ in 0..seconds {
+                let is_loud = (noise_start..noise_start + 40).contains(&second);
+                let noise = if is_loud { 999 } else { 20 };
+                let utc = UTC + second * 1_000;
+                record(&mut core, utc, (north, 0.), altitude, Some(noise));
+                let runs = trail_engine_runs(&core);
+                values.extend(runs.iter().map(|run| run.is_in_free_flight));
+                second += 1;
+                north += speed;
+                altitude += climb;
+            }
+        }
+        values.dedup();
+        values
+    };
+    assert_eq!(values(50), [true, false]);
+    assert_eq!(values(25), [false]);
 }
 
 #[test]

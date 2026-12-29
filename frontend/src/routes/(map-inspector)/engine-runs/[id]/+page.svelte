@@ -1,11 +1,11 @@
 <script lang="ts">
   import { getAppContext } from '#lib/app-context.js';
+  import { formatRunPeriod } from '#lib/engine-run-format.js';
   import { canGoBackToList, goBackToList, returnToMap } from '#lib/map-inspector-history.js';
   import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { getMapInspector } from '../../map-inspector';
-  import { formatRunPeriod } from './engine-run-format';
   import EngineRunDetails from './EngineRunDetails.svelte';
   import EngineRunRemoveBar from './EngineRunRemoveBar.svelte';
 

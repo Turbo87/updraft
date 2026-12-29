@@ -2,16 +2,20 @@ import type { AirspaceFeature, AirspaceLimit } from '#lib/airspace.js';
 import type { NearbyFeatures, UpdraftClient } from '#lib/client/index.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
+import type { TrailEngineRun } from '#lib/protocol/generated/TrailEngineRun.js';
 import type { WaypointFeature } from '#lib/waypoints.js';
 
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeClient } from '#lib/client/fake.js';
+import { engineRunFixture } from '#lib/engine-run.fixture.js';
 import { AirspaceStore } from '#lib/stores/airspace.svelte.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
+import { TrailStore } from '#lib/stores/trail.svelte.js';
 import { WaypointsStore } from '#lib/stores/waypoints.svelte.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
+import { trailSampleFixture } from '#lib/trail.fixture.js';
 import { WAYPOINT_KIND } from '#lib/waypoints.js';
 import { MapInspection } from './inspection.svelte';
 
@@ -19,6 +23,7 @@ const POSITION: LatLon = { latitudeDegrees: 50.823, longitudeDegrees: 6.186 };
 const OTHER_POSITION: LatLon = { latitudeDegrees: 50.84, longitudeDegrees: 6.19 };
 const WAYPOINT_RADIUS_METERS = 800;
 const TRAFFIC_RADIUS_METERS = 1000;
+const ENGINE_RUN_RADIUS_METERS = 100;
 const METERS_PER_DEGREE = 111_195;
 const LOADING = { type: 'loading' };
 
@@ -30,6 +35,7 @@ function setup() {
   let waypoints = new WaypointsStore();
   let traffic = new TrafficStore();
   let client = new FakeClient();
+  let trail = new TrailStore(client);
   /** The searches in call order, which the tests answer. */
   let searches: PromiseWithResolvers<NearbyFeatures>[] = [];
   let nearbyFeatures = vi
@@ -43,6 +49,7 @@ function setup() {
     position: LatLon | null;
     waypointRadius: number | undefined;
     trafficRadius: number | undefined;
+    engineRunRadius: number | undefined;
     /** The position inspection, like the route page passes it. */
     ground: { elevation: number | null } | undefined;
     modeNumber: number;
@@ -50,6 +57,7 @@ function setup() {
     position: POSITION,
     waypointRadius: WAYPOINT_RADIUS_METERS,
     trafficRadius: TRAFFIC_RADIUS_METERS,
+    engineRunRadius: ENGINE_RUN_RADIUS_METERS,
     ground: { elevation: null },
     modeNumber: 1,
   });
@@ -60,15 +68,17 @@ function setup() {
       position: () => inputs.position,
       waypointRadiusMeters: () => inputs.waypointRadius,
       trafficRadiusMeters: () => inputs.trafficRadius,
+      engineRunRadiusMeters: () => inputs.engineRunRadius,
       groundElevation: () => inputs.ground?.elevation,
       modeNumber: () => inputs.modeNumber,
       airspace,
       waypoints,
       traffic,
+      trail,
     });
   });
   flushSync();
-  return { airspace, waypoints, traffic, inputs, inspection, nearbyFeatures, searches };
+  return { airspace, waypoints, traffic, trail, inputs, inspection, nearbyFeatures, searches };
 }
 
 /** Sets up an inspection that waits for the result of its first search. */
@@ -360,5 +370,67 @@ describe('traffic', () => {
     inputs.position = OTHER_POSITION;
     flushSync();
     expect(trafficSummary(inspection)).toEqual([{ id: '000002', altitude: 200, available: true }]);
+  });
+});
+
+describe('MapInspection engine runs', () => {
+  /** Shows a trail with one sample at `POSITION` for each time. */
+  async function showTrail(trail: TrailStore, times: number[]) {
+    for (let unixMilliseconds of times) {
+      let sample = trailSampleFixture({ unixMilliseconds, position: POSITION });
+      let value = {
+        recordingStart: 0,
+        sample,
+        maxAltitudeMslMeters: null,
+        maxAltitudeAglMeters: null,
+      };
+      trail.apply({ topic: 'trail', value });
+    }
+    await vi.waitFor(() => expect(trail.segments.featureCollection().features).not.toEqual([]));
+  }
+
+  function setRuns(trail: TrailStore, runs: TrailEngineRun[]) {
+    trail.apply({ topic: 'trailEngineRuns', value: runs });
+    flushSync();
+  }
+
+  it('keeps the found engine runs and updates them', async () => {
+    let { inputs, inspection, trail } = setup();
+    await showTrail(trail, [0, 1_000, 2_000, 3_000]);
+    let running = engineRunFixture(1_000, null);
+    setRuns(trail, [running]);
+    // The selection was before the engine run.
+    expect(inspection.engineRuns).toEqual([]);
+
+    inputs.position = { ...POSITION };
+    flushSync();
+    expect(inspection.engineRuns).toEqual([running]);
+
+    let stopped = engineRunFixture(1_000, 2_000);
+    setRuns(trail, [stopped]);
+    expect(inspection.engineRuns).toEqual([stopped]);
+
+    // A seek and the end of a replay can remove a run.
+    setRuns(trail, []);
+    expect(inspection.engineRuns).toEqual([]);
+  });
+
+  it('finds only the engine runs within the radius around the position', async () => {
+    let { inputs, inspection, trail } = setup();
+    await showTrail(trail, [0, 1_000, 2_000]);
+    let run = engineRunFixture(1_000, null);
+    setRuns(trail, [run]);
+    inputs.position = { ...POSITION };
+    flushSync();
+    expect(inspection.engineRuns).toEqual([run]);
+
+    inputs.engineRunRadius = undefined;
+    flushSync();
+    expect(inspection.engineRuns).toEqual([]);
+
+    inputs.engineRunRadius = ENGINE_RUN_RADIUS_METERS;
+    inputs.position = OTHER_POSITION;
+    flushSync();
+    expect(inspection.engineRuns).toEqual([]);
   });
 });

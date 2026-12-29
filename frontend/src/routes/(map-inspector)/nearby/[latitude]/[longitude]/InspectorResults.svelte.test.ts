@@ -8,6 +8,7 @@ import { metricUnits } from '#lib/settings.fixture.js';
 
 import '../../../../../app.css';
 
+import { engineRunFixture } from '#lib/engine-run.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
@@ -37,9 +38,10 @@ const empty = { type: 'ready' as const, items: [] };
 
 type Props = ComponentProps<typeof InspectorResults>;
 
-function renderResults(results: Pick<Props, 'waypoints' | 'airspaces' | 'traffic'>) {
+function renderResults(
+  results: Pick<Props, 'waypoints' | 'airspaces' | 'traffic'> & Partial<Props>,
+) {
   return render(InspectorResults, {
-    ...results,
     trafficStore: new TrafficStore(),
     arrivals: new Map(),
     position,
@@ -47,6 +49,9 @@ function renderResults(results: Pick<Props, 'waypoints' | 'airspaces' | 'traffic
     ownship: null,
     units: metricUnits,
     climbAverageMethod: 'smoothed20s',
+    engineRuns: [],
+    now: 0,
+    ...results,
   });
 }
 
@@ -89,6 +94,26 @@ describe('InspectorResults.svelte', () => {
     });
 
     expect(headings()).toEqual(['Airspaces', 'Traffic']);
+  });
+
+  it('shows the engine runs above the other results', async () => {
+    let start = Date.UTC(2026, 6, 4, 12, 32, 5);
+    let results = await renderResults({
+      waypoints: { type: 'ready', items: [waypoint] },
+      airspaces: empty,
+      traffic: empty,
+      engineRuns: [engineRunFixture(start, null)],
+      now: start + 70_000,
+    });
+
+    let time = new Intl.DateTimeFormat('en', { timeStyle: 'short' }).format(start);
+    expect(headings()).toEqual(['Engine runs', 'Waypoints']);
+    let row = page.getByRole('link', { name: 'Engine run' });
+    await expect.element(row).toHaveTextContent(`${time} · 1:10 min`);
+    await expect.element(row).toHaveAttribute('href', `/engine-runs/${start}`);
+
+    await results.rerender({ waypoints: empty });
+    expect(headings()).toEqual(['Engine runs']);
   });
 
   it('shows a placeholder when nothing is at the position', async () => {

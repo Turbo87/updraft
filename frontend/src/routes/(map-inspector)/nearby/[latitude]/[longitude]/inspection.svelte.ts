@@ -2,8 +2,10 @@ import type { AirspaceFeature, AirspaceLimit } from '#lib/airspace.js';
 import type { NearbyFeatures, UpdraftClient } from '#lib/client/index.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
+import type { TrailEngineRun } from '#lib/protocol/generated/TrailEngineRun.js';
 import type { AirspaceStore } from '#lib/stores/airspace.svelte.js';
 import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
+import type { TrailStore } from '#lib/stores/trail.svelte.js';
 import type { WaypointsStore } from '#lib/stores/waypoints.svelte.js';
 import type { WaypointFeature } from '#lib/waypoints.js';
 
@@ -39,6 +41,11 @@ type Inputs = {
   /** The search radius for traffic in meters. `undefined` until it is known. */
   trafficRadiusMeters: () => number | undefined;
   /**
+   * The search radius for engine markers in meters. `undefined` until it is known, and at a zoom
+   * without markers.
+   */
+  engineRunRadiusMeters: () => number | undefined;
+  /**
    * The terrain elevation at the selected position in meters MSL, `null`
    * without terrain, or `undefined` until it is known.
    */
@@ -48,6 +55,7 @@ type Inputs = {
   airspace: AirspaceStore;
   waypoints: WaypointsStore;
   traffic: TrafficStore;
+  trail: TrailStore;
 };
 
 type FeatureSearch =
@@ -56,11 +64,12 @@ type FeatureSearch =
 const LOADING = { type: 'loading' } as const;
 
 /**
- * Finds the airspaces, waypoints, and traffic at one selected map position.
+ * Finds the engine runs, airspaces, waypoints, and traffic at one selected map
+ * position.
  *
- * The backend finds the airspaces and the waypoints. The traffic comes from
- * the traffic store, which already has all targets. No search depends on the
- * rendered map.
+ * The backend finds the airspaces and the waypoints. The traffic and the engine
+ * runs come from their stores, which already have all of them. No search
+ * depends on the rendered map.
  *
  * Create it during component initialization. Its effects search again when the
  * position, the radius, or a catalog generation changes. They also search the
@@ -69,6 +78,8 @@ const LOADING = { type: 'loading' } as const;
 export class MapInspection {
   #search = $state.raw<FeatureSearch>(LOADING);
   #traffic = $state.raw<InspectionResult<RetainedTraffic>>(LOADING);
+  /** The starts of the found engine runs. A start identifies its run. */
+  #engineRunStarts = $state.raw<number[]>([]);
   #inputs: Inputs;
   #airspaceGeneration = $derived.by(() => this.#inputs.airspace.current.generation);
   #waypointGeneration = $derived.by(() => this.#inputs.waypoints.current.generation);
@@ -98,6 +109,12 @@ export class MapInspection {
     return { type: 'ready', items: search.features.waypoints.toSorted(compareLandableFirst) };
   });
 
+  #engineRuns = $derived.by(() => {
+    let { engineRuns } = this.#inputs.trail;
+    let runs = this.#engineRunStarts.map((start) => engineRuns.find((run) => run.start === start));
+    return runs.filter((run) => run !== undefined);
+  });
+
   constructor(inputs: Inputs) {
     this.#inputs = inputs;
 
@@ -120,6 +137,24 @@ export class MapInspection {
       if (!position || radius === undefined || !inputs.traffic.initialized) return;
       return untrack(() => this.#captureTraffic(position, radius));
     });
+
+    $effect(() => {
+      let position = inputs.position();
+      let radius = inputs.engineRunRadiusMeters();
+      this.#engineRunStarts =
+        position && radius !== undefined
+          ? inputs.trail.segments.engineRunsNear(position, radius)
+          : [];
+    });
+  }
+
+  /**
+   * The engine runs with a marker at the position, the closest marker first. The list keeps the runs
+   * of the first search while the trail moves with the wind. It gets the later stop of a run, and it
+   * loses a run that the flight recording does not have any more, also after the end of a replay.
+   */
+  get engineRuns(): TrailEngineRun[] {
+    return this.#engineRuns;
   }
 
   get traffic(): InspectionResult<RetainedTraffic> {

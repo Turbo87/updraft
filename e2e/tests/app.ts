@@ -22,6 +22,7 @@ import type {
   SettingsCommand,
 } from '#lib/client/fake';
 import type { InternalGpsStatus } from '#lib/client/internal-gps-status';
+import type { DerivedWindInstruments } from '#lib/protocol/generated/DerivedWindInstruments';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments';
 import type { Navigation } from '#lib/protocol/generated/Navigation';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget';
@@ -33,7 +34,9 @@ import type { TrailSample } from '#lib/protocol/generated/TrailSample';
 
 import { test as base } from '@playwright/test';
 
+import { instrumentsFixture } from '../../frontend/src/lib/instruments.fixture';
 import { settingsFixture } from '../../frontend/src/lib/settings.fixture';
+import { EMPTY_DERIVED_INSTRUMENTS } from '../../frontend/src/lib/stores/instruments.svelte';
 
 declare global {
   interface Window {
@@ -95,6 +98,11 @@ function createApp(page: Page) {
           solarPosition: null,
         },
       });
+    },
+    /** Publishes instruments that have only the wind. */
+    async emitWind(wind: DerivedWindInstruments) {
+      let derived = { ...EMPTY_DERIVED_INSTRUMENTS, wind };
+      await this.emit({ topic: 'instruments', value: instrumentsFixture({ derived }) });
     },
     async emitTraffic(value: TrafficUpdate) {
       await this.emit({ topic: 'traffic', value });

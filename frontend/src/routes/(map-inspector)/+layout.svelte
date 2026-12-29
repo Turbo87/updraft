@@ -30,6 +30,7 @@ get the state from `getMapInspector()`.
   import { fitBounds } from '#lib/map/fit-bounds.js';
   import { FLIGHT_MARGIN } from '#lib/map/flight-route.js';
   import { hitRadiusMeters, waypointRadiusMeters } from '#lib/map/hit-radius.js';
+  import { ENGINE_MARKER_MIN_ZOOM } from '#lib/map/trail.js';
   import { setMapInspector } from './map-inspector';
   import MapViewButton from './MapViewButton.svelte';
   import { InspectionArrivals } from './nearby/[latitude]/[longitude]/arrivals.svelte';
@@ -90,10 +91,12 @@ get the state from `getMapInspector()`.
     // The open details have another page state, but must not change the results.
     let zoom = untrack(() => page.state.tapZoom) ?? map.getZoom();
     let { latitudeDegrees } = selectedPosition;
+    let hitRadius = hitRadiusMeters(latitudeDegrees, zoom);
     return {
       waypoints: waypointRadiusMeters(latitudeDegrees, zoom),
       // The map shows traffic at each zoom, so a tap finds what the finger covers.
-      traffic: hitRadiusMeters(latitudeDegrees, zoom),
+      traffic: hitRadius,
+      engineRuns: zoom >= ENGINE_MARKER_MIN_ZOOM ? hitRadius : undefined,
     };
   });
   const positionInspector = new PositionInspector({
@@ -106,11 +109,13 @@ get the state from `getMapInspector()`.
     position: () => selectedPosition,
     waypointRadiusMeters: () => selectedRadii?.waypoints,
     trafficRadiusMeters: () => selectedRadii?.traffic,
+    engineRunRadiusMeters: () => selectedRadii?.engineRuns,
     groundElevation: () => positionInspector.current?.terrainElevationMeters,
     modeNumber: () => app.modeNumber,
     airspace,
     waypoints,
     traffic,
+    trail,
   });
   const arrivals = new InspectionArrivals({
     client,

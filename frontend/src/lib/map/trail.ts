@@ -1,12 +1,14 @@
 import type * as GeoJSON from 'geojson';
 import type { ExpressionSpecification, GeoJSONSourceDiff } from 'maplibre-gl';
 import type { DerivedWindInstruments } from '#lib/protocol/generated/DerivedWindInstruments.js';
+import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { Trail } from '#lib/protocol/generated/Trail.js';
 import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
 import type { TrailEngineRun } from '#lib/protocol/generated/TrailEngineRun.js';
 import type { TrailLength } from '#lib/protocol/generated/TrailLength.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
 
+import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
 import { preferredValue } from '#lib/preferred-value.js';
 import { defaultSettings } from '#lib/settings.js';
 import {
@@ -37,6 +39,9 @@ const MIN_WIND_CHANGE_METERS_PER_SECOND = 0.5;
  * leave its tiles.
  */
 const MAX_DRIFT_REFERENCE_AGE_MILLISECONDS = 30 * 1000;
+
+/** The smallest zoom with the engine markers. At a lower zoom, they would hide too much of the trail. */
+export const ENGINE_MARKER_MIN_ZOOM = 10;
 
 /** The colour of the outline, the marker borders, and the icon of an engine run. */
 export const ENGINE_COLOR = COLOR_SLATE_900;
@@ -245,6 +250,29 @@ export class TrailSegments {
       changed.push(feature);
     }
     return changed.length > 0 ? { add: changed } : null;
+  }
+
+  /**
+   * Returns the starts of the engine runs with a marker within a radius around a position, the closest
+   * first. A marker counts at the place where the map shows it, which contains the drift.
+   */
+  engineRunsNear(position: LatLon, radiusMeters: number): number[] {
+    let drift = this.#shownDrift();
+    let distanceTo = ({ from }: WindowedSegment) => {
+      let [longitudeDegrees, latitudeDegrees] = coordinates(from, drift);
+      let marker = { latitudeDegrees, longitudeDegrees };
+      return calculateDistanceAndBearing(position, marker).distanceMeters;
+    };
+    return this.#engineRuns
+      .map(({ start, stop }) => {
+        let markers = this.#segments.filter(
+          ({ from: { unixMilliseconds: time } }) => time === start || time === stop,
+        );
+        return { start, distance: Math.min(...markers.map(distanceTo)) };
+      })
+      .filter(({ distance }) => distance <= radiusMeters)
+      .sort((a, b) => a.distance - b.distance)
+      .map(({ start }) => start);
   }
 
   /**

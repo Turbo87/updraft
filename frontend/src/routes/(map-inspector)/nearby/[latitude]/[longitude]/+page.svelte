@@ -11,7 +11,7 @@
   import InspectorHeader from './InspectorHeader.svelte';
   import InspectorResults from './InspectorResults.svelte';
 
-  const { instruments, settings, traffic, trafficRecords } = getAppContext();
+  const { instruments, settings, traffic, trafficRecords, trail } = getAppContext();
   const inspector = getMapInspector();
 
   const locale = $derived(settings.current.locale ?? getLocale());
@@ -46,6 +46,8 @@
   {#if inspector.position}
     <InspectorResults
       position={inspector.position}
+      engineRuns={inspector.inspection.engineRuns}
+      now={trail.newest?.unixMilliseconds ?? 0}
       waypoints={inspector.inspection.waypoints}
       arrivals={inspector.arrivals.current}
       airspaces={inspector.inspection.airspaces}

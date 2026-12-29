@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import { engineRunFixture } from '#lib/engine-run.fixture.js';
   import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
@@ -20,6 +21,7 @@
       notes: '',
     },
   };
+  const ENGINE_START = Date.UTC(2026, 6, 4, 12, 32, 5);
   const empty = { type: 'ready' as const, items: [] };
 
   const { Story } = preview.meta({
@@ -29,7 +31,7 @@
       docs: {
         description: {
           component:
-            'The inspector results list the waypoints, airspaces and traffic at the selected position, in this order. A kind without results has no section. One loading line shows until all three results are ready, so that no row moves while the user taps it. When nothing is at the position, a centered placeholder shows.',
+            'The inspector results list the engine runs, waypoints, airspaces, and traffic at the selected position, in this order. A kind without results has no section. One loading line shows until the waypoints, the airspaces, and the traffic are ready, so that no row moves while the user taps it. When nothing is at the position, a centered placeholder shows.',
         },
       },
     },
@@ -41,6 +43,8 @@
       ownship: null,
       units: metricUnits,
       climbAverageMethod: 'smoothed20s',
+      engineRuns: [],
+      now: ENGINE_START,
     },
   });
 </script>
@@ -48,6 +52,7 @@
 <Story
   name="All kinds"
   args={{
+    engineRuns: [engineRunFixture(ENGINE_START, ENGINE_START + 250_000)],
     waypoints: { type: 'ready', items: [waypoint] },
     airspaces: { type: 'ready', items: [AIRSPACE_BROWSER_FIXTURE.features[0]] },
     traffic: {

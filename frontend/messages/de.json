@@ -450,6 +450,7 @@
   "seat_arm_rear": "Hebelarm des hinteren Sitzes",
   "seat_arm_both": "Hebelarm beider Sitze",
   "baggage_arm_label": "Hebelarm des Gepäcks",
+  "engine_runs_heading": "Motorläufe",
   "engine_run_label": "Motorlauf",
   "engine_run_since": "seit {time}",
   "engine_run_start": "Start",

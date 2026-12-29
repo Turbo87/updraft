@@ -330,6 +330,53 @@ describe('TrailSegments engine runs', () => {
     expect(after.map(({ geometry }) => geometry)).toEqual(before.map(({ geometry }) => geometry));
   });
 
+  it('finds an engine run near its start and near its stop, the closest first', () => {
+    let segments = new TrailSegments();
+    for (let minutes of [0, 1, 2, 3, 4, 5]) segments.apply(trail(minutes));
+    segments.setEngineRuns([
+      engineRunFixture(utc(1), utc(2)),
+      engineRunFixture(utc(3), utc(4)),
+      // The map shows no marker at the newest sample.
+      engineRunFixture(utc(5), null),
+    ]);
+    let near = (latitudeDegrees: number, radiusMeters: number) =>
+      segments.engineRunsNear({ latitudeDegrees, longitudeDegrees: 6 }, radiusMeters);
+
+    // One minute is 0.001° or 111 m.
+    expect(near(50.001, 50)).toEqual([utc(1)]);
+    expect(near(50.002, 50)).toEqual([utc(1)]);
+    expect(near(50.0026, 100)).toEqual([utc(3), utc(1)]);
+    expect(near(50.005, 50)).toEqual([]);
+  });
+
+  it('finds an engine run where the map shows its marker with drift', () => {
+    let segments = new TrailSegments();
+    for (let minutes of [0, 1]) segments.apply(trail(minutes));
+    segments.drift(NORTH_WIND);
+    segments.setEngineRuns([engineRunFixture(utc(0), null)]);
+    let near = (metersSouth: number) => {
+      let latitudeDegrees = 50 - metersSouth * METER_DEGREES;
+      return segments.engineRunsNear({ latitudeDegrees, longitudeDegrees: 6 }, 10);
+    };
+    expect(near(0)).toEqual([]);
+    expect(near(600)).toEqual([utc(0)]);
+
+    // The points of the source stay for 30 s, so the map also moves the trail.
+    segments.apply(trail(1.25));
+    expect(near(600)).toEqual([]);
+    expect(near(750)).toEqual([utc(0)]);
+  });
+
+  it('finds no engine run whose markers are not in the trail', () => {
+    let segments = new TrailSegments();
+    segments.resize(1);
+    for (let minutes of [0, 1, 2, 3]) segments.apply(trail(minutes));
+    segments.setEngineRuns([engineRunFixture(utc(0), utc(1))]);
+
+    let position = { latitudeDegrees: 50.001, longitudeDegrees: 6 };
+    expect(segments.engineRunsNear(position, 50)).toEqual([]);
+  });
+
   it('returns the points of an engine run', () => {
     let segments = new TrailSegments();
     for (let minutes of [0, 1, 2, 3, 4]) segments.apply(trail(minutes));

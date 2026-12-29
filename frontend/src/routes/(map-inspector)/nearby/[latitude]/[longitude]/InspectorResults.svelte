@@ -5,6 +5,7 @@
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
   import type { TrafficRecords } from '#lib/protocol/generated/TrafficRecords.js';
+  import type { TrailEngineRun } from '#lib/protocol/generated/TrailEngineRun.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { WaypointArrival } from './arrivals.svelte';
@@ -16,12 +17,16 @@
 
   import { m } from '#lib/paraglide/messages.js';
   import AirspaceRow from './AirspaceRow.svelte';
+  import EngineRunRow from './EngineRunRow.svelte';
   import TrafficRow from './TrafficRow.svelte';
   import WaypointRow from './WaypointRow.svelte';
 
   type Props = {
     /** The selected position. */
     position: LatLon;
+    engineRuns: TrailEngineRun[];
+    /** The UTC of the newest sample of the flight recording in Unix milliseconds. */
+    now: number;
     waypoints: WaypointInspectionResult;
     /** The arrivals at the landable waypoints, by waypoint ID. */
     arrivals: ReadonlyMap<string, WaypointArrival>;
@@ -39,6 +44,8 @@
 
   let {
     position,
+    engineRuns,
+    now,
     waypoints,
     arrivals,
     airspaces,
@@ -66,13 +73,23 @@
 
 {#if loading}
   <p class="status">{m.inspector_loading()}</p>
-{:else if !showWaypoints && !showAirspaces && !showTraffic}
+{:else if engineRuns.length === 0 && !showWaypoints && !showAirspaces && !showTraffic}
   <div class="empty">
     <span aria-hidden="true" class="i-mdi-map-marker-off-outline empty-icon"></span>
     <p class="empty-title">{m.inspector_empty_title()}</p>
     <p class="status">{m.inspector_empty_detail()}</p>
   </div>
 {:else}
+  {#if engineRuns.length > 0}
+    <section aria-labelledby={`${sectionId}-engine-runs`}>
+      <h2 id={`${sectionId}-engine-runs`}>{m.engine_runs_heading()}</h2>
+      <ul>
+        {#each engineRuns as run (run.start)}
+          <li><EngineRunRow {run} {now} /></li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
   {#if showWaypoints}
     <section aria-labelledby={`${sectionId}-waypoints`}>
       <h2 id={`${sectionId}-waypoints`}>{m.waypoints_heading()}</h2>

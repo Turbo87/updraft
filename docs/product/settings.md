@@ -528,6 +528,11 @@ Developer page.
 The page `/debug-recordings` records the data from devices and sensors, and manages the
 files. It links back to the Developer page.
 
+When Updraft cannot start or write a debug recording, for example because the storage is full,
+it tries again with a new file every 30 s. The new file also starts a new segment of the
+microphone audio if that switch is on. The data from the time between is lost. The page shows
+the error until an attempt succeeds or the recording goes off. No other page shows a warning.
+
 While developer mode is off, no debug recording runs, even if its switch is on. Updraft
 closes the current debug recording when the mode goes off. The switches for the debug
 recording and its [microphone audio](../development/android.md#microphone-audio-in-debug-recordings)

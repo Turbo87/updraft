@@ -1166,7 +1166,7 @@
   "debug_recording_starting": "Starting…",
   "debug_recording_stopping": "Stopping…",
   "debug_recording_switch_error": "Could not change the debug recording.",
-  "debug_recording_failed": "The debug recording stopped: {error}. Turn it off and on to try again.",
+  "debug_recording_failed": "The debug recording stopped: {error}. Updraft tries again automatically.",
   "debug_recording_privacy": "Files contain your positions and the FLARM IDs of nearby aircraft. Share them only with people you trust.",
   "debug_recordings_files": "Files",
   "debug_recordings_loading": "Loading debug recordings…",

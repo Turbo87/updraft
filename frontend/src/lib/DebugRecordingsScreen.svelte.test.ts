@@ -63,7 +63,7 @@ describe('DebugRecordingsScreen.svelte', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent(
-        'The debug recording stopped: No space left on device. Turn it off and on to try again.',
+        'The debug recording stopped: No space left on device. Updraft tries again automatically.',
       );
   });
 

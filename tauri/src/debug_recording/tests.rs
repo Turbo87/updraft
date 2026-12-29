@@ -1,5 +1,5 @@
 use super::*;
-use claims::{assert_err, assert_ok, assert_ok_eq, assert_some};
+use claims::{assert_err, assert_ok, assert_ok_eq, assert_some, assert_some_eq};
 use flate2::read::GzDecoder;
 use pcap_file::pcapng::blocks::interface_description::InterfaceDescriptionOption;
 use pcap_file::pcapng::{Block, PcapNgReader};
@@ -27,6 +27,16 @@ fn recorder(directory: &Path) -> DebugRecorder {
     assert_ok!(DebugRecorder::spawn(
         directory.to_owned(),
         "Updraft 1.2.3".to_owned()
+    ))
+}
+
+/// Returns a recorder that tries again soon after an error.
+fn retrying_recorder(directory: &Path) -> DebugRecorder {
+    assert_ok!(DebugRecorder::spawn_with_intervals(
+        directory.to_owned(),
+        "Updraft 1.2.3".to_owned(),
+        FLUSH_INTERVAL,
+        Duration::from_millis(50),
     ))
 }
 
@@ -229,10 +239,11 @@ fn a_file_that_cannot_be_created_stops_the_recording_until_the_next_start() {
 #[test]
 fn recording_is_flushed_while_it_runs() {
     let directory = assert_ok!(tempfile::tempdir());
-    let recorder = assert_ok!(DebugRecorder::spawn_with_flush_interval(
+    let recorder = assert_ok!(DebugRecorder::spawn_with_intervals(
         directory.path().to_owned(),
         "Updraft".to_owned(),
         Duration::from_millis(10),
+        RETRY_INTERVAL,
     ));
     let tcp = recorder.external_device(&tcp(), 0);
     recorder.start();
@@ -464,27 +475,126 @@ async fn status_names_the_file_that_is_being_written() {
 
 #[tokio::test]
 #[traced_test]
-async fn status_keeps_a_start_error_until_the_next_start() {
+async fn status_shows_a_start_error_until_the_stop() {
     let parent = assert_ok!(tempfile::tempdir());
     let directory = parent.path().join("debug-recordings");
     assert_ok!(std::fs::write(&directory, b"not a directory"));
+    let cause = assert_err!(std::fs::create_dir_all(&directory));
     let recorder = recorder(&directory);
     let mut status = recorder.status();
 
     recorder.start();
     let failed = next_status(&mut status).await;
     assert_ok!(recorder.stop().await);
-    let stopped = status.borrow_and_update().clone();
+    let stopped = next_status(&mut status).await;
     assert_ok!(std::fs::remove_file(&directory));
     recorder.start();
     let started = next_status(&mut status).await;
     assert_ok!(recorder.stop().await);
 
     assert_eq!(failed.active_file, None);
-    assert_some!(&failed.last_error);
-    assert_eq!(stopped, failed);
+    let expected = format!("I/O error during writing: {cause}");
+    assert_some_eq!(&failed.last_error, &expected);
+    assert!(logs_contain(&expected));
+    assert_eq!(stopped, DebugRecordingStatus::default());
     assert_some!(started.active_file);
     assert_eq!(started.last_error, None);
+}
+
+#[tokio::test]
+#[traced_test]
+async fn a_failed_start_is_tried_again() {
+    let parent = assert_ok!(tempfile::tempdir());
+    let directory = parent.path().join("debug-recordings");
+    assert_ok!(std::fs::write(&directory, b"not a directory"));
+    let recorder = retrying_recorder(&directory);
+    let tcp = recorder.external_device(&tcp(), 0);
+    let mut status = recorder.status();
+
+    recorder.start();
+    assert_some!(next_status(&mut status).await.last_error);
+    // Several attempts fail before the directory becomes available.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_ok!(std::fs::remove_file(&directory));
+    let started = next_status(&mut status).await;
+    tcp.record(b"kept");
+    assert_ok!(recorder.stop().await);
+
+    assert_eq!(started.last_error, None);
+    let name = assert_some!(started.active_file);
+    assert!(summarize(&directory.join(name)).contains(r#"data="kept""#));
+    logs_assert(|lines| {
+        let message = "Could not start the debug recording";
+        match lines.iter().filter(|line| line.contains(message)).count() {
+            1 => Ok(()),
+            count => Err(format!("{count} warnings for the same error")),
+        }
+    });
+}
+
+#[tokio::test]
+#[traced_test]
+async fn a_write_error_starts_a_new_file() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let recorder = retrying_recorder(directory.path());
+    let tcp = recorder.external_device(&tcp(), 0);
+    let mut status = recorder.status();
+
+    recorder.start();
+    let first = next_status(&mut status).await;
+    tcp.record(b"before");
+    // The writer rejects a timestamp that does not fit into 64 bits of microseconds.
+    tcp.record_at(Duration::from_secs(u64::MAX / 2), b"invalid");
+    let restarted = status
+        .wait_for(|status| status.active_file.is_some() && status.active_file != first.active_file);
+    let restarted = tokio::time::timeout(Duration::from_secs(5), restarted).await;
+    let second = assert_ok!(assert_ok!(restarted)).clone();
+    tcp.record(b"after");
+    assert_ok!(recorder.stop().await);
+
+    assert!(logs_contain("Could not write the debug recording"));
+    assert_eq!(second.last_error, None);
+    let first = summarize(&directory.path().join(assert_some!(first.active_file)));
+    let second = summarize(&directory.path().join(assert_some!(second.active_file)));
+    assert!(first.contains(r#"data="before""#));
+    assert!(second.contains(r#"data="after""#));
+}
+
+#[tokio::test]
+#[traced_test]
+async fn stop_ends_the_attempts_to_start() {
+    let parent = assert_ok!(tempfile::tempdir());
+    let directory = parent.path().join("debug-recordings");
+    assert_ok!(std::fs::write(&directory, b"not a directory"));
+    let recorder = retrying_recorder(&directory);
+    let mut status = recorder.status();
+
+    recorder.start();
+    assert_some!(next_status(&mut status).await.last_error);
+    assert_ok!(recorder.stop().await);
+    assert_ok!(std::fs::remove_file(&directory));
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    assert!(!recorder.is_active());
+    assert!(!directory.exists());
+}
+
+#[tokio::test]
+#[traced_test]
+async fn a_failed_start_leaves_no_file() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let recorder = recorder(directory.path());
+    let mut status = recorder.status();
+    // The length of a pcapng option has 16 bits, so the file cannot contain this description.
+    let _source = recorder.source("x".repeat(70_000), Dissector::Json);
+
+    recorder.start();
+    let failed = next_status(&mut status).await;
+    assert_ok!(recorder.stop().await);
+
+    assert!(logs_contain("Could not start the debug recording"));
+    assert_some!(failed.last_error);
+    assert_eq!(recording_names(directory.path()), Vec::<String>::new());
 }
 
 #[test]

@@ -28,6 +28,9 @@ pub(crate) mod tests;
 /// A file that is cut by a crash keeps the data up to the last flush.
 const FLUSH_INTERVAL: Duration = Duration::from_secs(5);
 
+/// The time between a failed start or write and the next attempt with a new file.
+const RETRY_INTERVAL: Duration = Duration::from_secs(30);
+
 const FILE_EXTENSION: &str = ".pcapng.gz";
 
 /// The longest time that an app exit waits for the debug recording to close.
@@ -108,7 +111,7 @@ pub struct DebugRecordingStatus {
     /// The name of the file that is being written.
     pub active_file: Option<String>,
     /// The error that prevented or stopped the last recording. It stays
-    /// until the next start.
+    /// until a new attempt succeeds or the recording is stopped.
     pub last_error: Option<String>,
     /// Available only on platforms that support microphone recording.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -132,13 +135,14 @@ impl DebugRecorder {
     /// `user_application` names the application in each file, for example
     /// `Updraft 1.2.3`.
     pub fn spawn(directory: PathBuf, user_application: String) -> io::Result<Self> {
-        Self::spawn_with_flush_interval(directory, user_application, FLUSH_INTERVAL)
+        Self::spawn_with_intervals(directory, user_application, FLUSH_INTERVAL, RETRY_INTERVAL)
     }
 
-    fn spawn_with_flush_interval(
+    fn spawn_with_intervals(
         directory: PathBuf,
         user_application: String,
         flush_interval: Duration,
+        retry_interval: Duration,
     ) -> io::Result<Self> {
         let (commands, receiver) = mpsc::channel();
         let active = Arc::new(AtomicBool::new(false));
@@ -147,6 +151,8 @@ impl DebugRecorder {
             directory: directory.clone(),
             user_application,
             flush_interval,
+            retry_interval,
+            next_retry: None,
             active: active.clone(),
             sources: BTreeMap::new(),
             microphone: None,
@@ -169,7 +175,9 @@ impl DebugRecorder {
     /// Starts a new file.
     ///
     /// A file that is open already is closed first. If the file can't be
-    /// created, the recording stops and the next call tries again.
+    /// created or a later write fails, the recorder tries again with a new file
+    /// every 30 s until [`Self::stop()`]. It drops the data that arrives
+    /// between an error and the next successful start.
     pub fn start(&self) {
         // The start time is taken here and not in the worker, so that data which
         // arrives after this call is not older than the file. Only the first
@@ -184,8 +192,8 @@ impl DebugRecorder {
     /// Stops the recording.
     ///
     /// The recorder accepts no new data, writes the data that is already
-    /// queued, and closes the file. The returned receiver completes when the
-    /// file is closed.
+    /// queued, and closes the file. After an error, it does not try again. The
+    /// returned receiver completes when the file is closed.
     pub fn stop(&self) -> oneshot::Receiver<()> {
         self.active.store(false, Ordering::Relaxed);
         let (done, receiver) = oneshot::channel();
@@ -352,6 +360,9 @@ struct Worker {
     directory: PathBuf,
     user_application: String,
     flush_interval: Duration,
+    retry_interval: Duration,
+    /// The time of the next start attempt after an error.
+    next_retry: Option<Instant>,
     active: Arc<AtomicBool>,
     /// The interface description of each source that exists.
     sources: BTreeMap<SourceKey, String>,
@@ -376,12 +387,13 @@ struct Recording {
 impl Worker {
     fn run(mut self, receiver: mpsc::Receiver<Command>) {
         loop {
-            let received = match &self.recording {
-                Some(recording) => {
-                    let timeout = recording
-                        .next_flush
-                        .saturating_duration_since(Instant::now());
-                    receiver.recv_timeout(timeout)
+            let deadline = match &self.recording {
+                Some(recording) => Some(recording.next_flush),
+                None => self.next_retry,
+            };
+            let received = match deadline {
+                Some(deadline) => {
+                    receiver.recv_timeout(deadline.saturating_duration_since(Instant::now()))
                 }
                 None => receiver
                     .recv()
@@ -389,7 +401,10 @@ impl Worker {
             };
             match received {
                 Ok(command) => self.handle(command),
-                Err(mpsc::RecvTimeoutError::Timeout) => self.flush(),
+                Err(mpsc::RecvTimeoutError::Timeout) if self.recording.is_some() => self.flush(),
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    self.start(OffsetDateTime::now_utc(), monotonic_now());
+                }
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
             }
         }
@@ -411,43 +426,16 @@ impl Worker {
             }
             Command::Start { utc, started_at } => {
                 self.finish();
-                match self.begin(utc, started_at) {
-                    Ok(recording) => {
-                        let path = recording.path.display();
-                        tracing::info!(%path, "Debug recording started");
-                        let active_file = recording
-                            .path
-                            .file_name()
-                            .map(|name| name.to_string_lossy().into_owned());
-                        self.recording = Some(recording);
-                        self.active.store(true, Ordering::Relaxed);
-                        self.publish(DebugRecordingStatus {
-                            audio: self.audio_status(),
-                            active_file,
-                            last_error: None,
-                        });
-                        self.start_audio();
-                    }
-                    Err(error) => {
-                        let directory = self.directory.display();
-                        tracing::warn!(%error, %directory, "Could not start the debug recording");
-                        self.active.store(false, Ordering::Relaxed);
-                        self.publish(DebugRecordingStatus {
-                            audio: self.audio_status(),
-                            active_file: None,
-                            last_error: Some(error.to_string()),
-                        });
-                    }
-                }
+                self.start(utc, started_at);
             }
             Command::Stop(done) => {
                 self.finish();
+                self.next_retry = None;
                 self.active.store(false, Ordering::Relaxed);
-                let last_error = self.status.borrow().last_error.clone();
                 self.publish(DebugRecordingStatus {
                     audio: self.audio_status(),
                     active_file: None,
-                    last_error,
+                    last_error: None,
                 });
                 let _ = done.send(());
             }
@@ -492,6 +480,38 @@ impl Worker {
         }
     }
 
+    /// Starts a new file, or plans the next attempt if this fails.
+    fn start(&mut self, utc: OffsetDateTime, started_at: Duration) {
+        self.next_retry = None;
+        match self.begin(utc, started_at) {
+            Ok(recording) => {
+                let path = recording.path.display();
+                tracing::info!(%path, "Debug recording started");
+                let active_file = recording
+                    .path
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned());
+                self.recording = Some(recording);
+                self.active.store(true, Ordering::Relaxed);
+                self.publish(DebugRecordingStatus {
+                    audio: self.audio_status(),
+                    active_file,
+                    last_error: None,
+                });
+                self.start_audio();
+            }
+            Err(error) => {
+                let error = describe(error);
+                // Full storage would otherwise repeat the warning at each attempt.
+                if self.status.borrow().last_error.as_ref() != Some(&error) {
+                    let directory = self.directory.display();
+                    tracing::warn!(%error, %directory, "Could not start the debug recording");
+                }
+                self.retry_later(error);
+            }
+        }
+    }
+
     fn begin(
         &self,
         utc: OffsetDateTime,
@@ -501,17 +521,38 @@ impl Worker {
         let started_utc = Duration::try_from(utc - OffsetDateTime::UNIX_EPOCH)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
         let (file, path) = create_recording_file(&self.directory, utc)?;
+        let recording = self.write_header(file, &path, started_utc, started_at);
+        // On a full disk, each attempt would otherwise leave an empty file.
+        if recording.is_err()
+            && let Err(error) = std::fs::remove_file(&path)
+        {
+            let path = path.display();
+            tracing::warn!(%error, %path, "Could not remove an unused debug recording");
+        }
+        recording
+    }
 
+    /// Writes the section header and the interfaces of all sources to `file`.
+    ///
+    /// The flush shows immediately if the disk is full.
+    fn write_header(
+        &self,
+        file: File,
+        path: &Path,
+        started_utc: Duration,
+        started_at: Duration,
+    ) -> Result<Recording, PcapNgWriteError> {
         let file = Arc::new(file);
         let mut writer = Writer::new(file.clone(), &self.user_application)?;
         let mut interfaces = BTreeMap::new();
         for (&source, description) in &self.sources {
             interfaces.insert(source, writer.add_interface(description)?);
         }
+        writer.flush()?;
         Ok(Recording {
             writer,
             file,
-            path,
+            path: path.to_owned(),
             started_utc,
             started_at,
             interfaces,
@@ -542,19 +583,28 @@ impl Worker {
         }
     }
 
-    /// Stops the recording after a write error. The file keeps the data up to
-    /// the last flush.
+    /// Ends the file after a write error. The file keeps the data up to the
+    /// last flush.
+    ///
+    /// The next attempt uses a new file, because the old one can end with an
+    /// incomplete block.
     fn fail(&mut self, error: PcapNgWriteError) {
+        let error = describe(error);
         if let Some(recording) = self.recording.take() {
             let path = recording.path.display();
             tracing::warn!(%error, %path, "Could not write the debug recording");
         }
         self.finish_audio();
+        self.retry_later(error);
+    }
+
+    fn retry_later(&mut self, error: String) {
+        self.next_retry = Some(Instant::now() + self.retry_interval);
         self.active.store(false, Ordering::Relaxed);
         self.publish(DebugRecordingStatus {
             audio: self.audio_status(),
             active_file: None,
-            last_error: Some(error.to_string()),
+            last_error: Some(error),
         });
     }
 
@@ -565,6 +615,11 @@ impl Worker {
             modified
         });
     }
+}
+
+/// Returns the message of `error` with its causes, for example a full disk.
+fn describe(error: PcapNgWriteError) -> String {
+    format!("{:#}", anyhow::Error::from(error))
 }
 
 /// Creates and locks a new file whose name contains `start` in UTC.

@@ -16,7 +16,7 @@ impl Core {
             point.and_then(|it| self.task.terrain_elevation(it)),
             None,
             self.navigation_at,
-            &self.navigation_cache,
+            &self.task_navigation_cache,
         );
         navigation.target = crate::NavigationTarget::Task;
         navigation

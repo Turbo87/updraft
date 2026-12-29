@@ -1,10 +1,11 @@
 //! The rule that gives the next point and the reached points of a task.
 
-use super::placed_zone::PlacedZone;
-use super::{RuleSet, Task, TaskAction, TaskTime};
+use super::placed_zone::{PlacedZone, position};
+use super::{RuleSet, Task, TaskAction, TaskPoint, TaskTime};
 use crate::UtcInstant;
 use crate::position_jump::AcceptedFix;
 use updraft_geo::LatLon;
+use updraft_units::Length;
 
 type Fixes = [AcceptedFix<PositionReport>];
 
@@ -15,21 +16,33 @@ pub struct PositionReport {
     pub utc: UtcInstant,
 }
 
-/// The values of a task that the rule needs for each track.
+/// The values of a task that change only with its points and rules.
 #[derive(Debug, Default)]
 pub struct Course {
     /// The zone of each point, from [`PlacedZone::of_task()`].
     zones: Vec<Option<PlacedZone>>,
     /// Whether the turnpoints are the areas of an AAT.
     has_areas: bool,
+    /// See [`Self::distance_to_finish()`].
+    distances_to_finish: Vec<Length>,
 }
 
 impl Course {
     pub fn of_task(task: &Task) -> Self {
+        let has_areas = task.rules.rule_set == RuleSet::Aat;
+        let has_distances = !has_areas && task.points.len() >= 2;
+        let points = if has_distances { &task.points[..] } else { &[] };
         Self {
             zones: PlacedZone::of_task(task),
-            has_areas: task.rules.rule_set == RuleSet::Aat,
+            has_areas,
+            distances_to_finish: distances_to_finish(points),
         }
+    }
+
+    /// Returns the length of the legs from the point at `index` to the finish, between the centers of the
+    /// points. `None` for an AAT and for a task with fewer than two points.
+    pub fn distance_to_finish(&self, index: usize) -> Option<Length> {
+        self.distances_to_finish.get(index).copied()
     }
 
     fn is_area(&self, index: usize) -> bool {
@@ -39,6 +52,17 @@ impl Course {
     fn is_finish(&self, index: usize) -> bool {
         index + 1 == self.zones.len()
     }
+}
+
+/// Returns [`Course::distance_to_finish()`] for each point.
+fn distances_to_finish(points: &[TaskPoint]) -> Vec<Length> {
+    let mut distances = vec![Length::ZERO; points.len()];
+    for index in (1..points.len()).rev() {
+        let leg = position(&points[index - 1]).zip(position(&points[index]));
+        let leg = leg.map_or(Length::ZERO, |(from, to)| from.distance(to));
+        distances[index - 1] = distances[index] + leg;
+    }
+    distances
 }
 
 /// The next point and the reached points of a task.

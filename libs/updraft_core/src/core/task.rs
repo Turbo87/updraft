@@ -7,6 +7,8 @@ use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::time::Timestamp;
 use crate::topic::Topic;
+use updraft_geo::LatLon;
+use updraft_units::Length;
 
 impl Core {
     /// Clears the navigation target when it is the task and the task has no next point. This is so with fewer
@@ -37,6 +39,27 @@ impl Core {
         let utc = UtcInstant::from_unix_milliseconds(start.unix_milliseconds);
         let flight = self.flight_state.as_ref()?;
         (follows_task && flight.is_in_free_flight_since(utc)).then_some(start)
+    }
+
+    pub(super) fn task_values(&self) -> crate::TaskValues {
+        let remaining_distance = self.gps.published().and_then(|gps| {
+            let crate::LatLon {
+                latitude_degrees,
+                longitude_degrees,
+            } = gps.position;
+            let position = LatLon::from_degrees(latitude_degrees, longitude_degrees);
+            let cache = &self.task_navigation_cache;
+            let distance = self.task.remaining_distance(position, cache)?;
+            Some(crate::RemainingDistance {
+                meters: distance.as_meters(),
+                stale: gps.stale,
+            })
+        });
+        crate::TaskValues {
+            distance_meters: self.task.distance().map(Length::as_meters),
+            remaining_distance,
+            last_start: self.task.last_start(),
+        }
     }
 
     fn other_tasks_topic(&self) -> Effect {

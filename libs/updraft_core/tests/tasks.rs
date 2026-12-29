@@ -1,11 +1,13 @@
+use approx::assert_abs_diff_eq;
 use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_core::{
     ChangeTask, CopyTask, Core, Effect, GetNavigationTarget, GetRecentTargets, NavigationTarget,
     OpenNewTask, OpenTask, OtherTask, PublishedTask, RemoveTask, RenameTask, RestoreTasks, RuleSet,
     SetNavigationTarget, SettingsSnapshot, StartNewFlight, Task, TaskCommand, TaskId, TaskName,
-    TaskPoint, TaskProgress, TaskRules, Tasks, Tick, Timestamp, Topic, TrafficTargetId,
+    TaskPoint, TaskProgress, TaskRules, TaskValues, Tasks, Tick, Timestamp, Topic, TrafficTargetId,
     TrafficTargetIdType, UndoTaskRemoval, Update, UtcInstant, UtcTick,
 };
+use updraft_geo::LatLon;
 
 fn waypoint(name: &str) -> NavigationTarget {
     NavigationTarget::Waypoint {
@@ -2192,4 +2194,130 @@ fn a_removal_of_the_start_keeps_the_second_attempt() {
     set_points(&mut core, &[1, 2, 3]);
     assert_eq!(times(&mut core)[1..], [None, None]);
     assert_some_eq!(task(&mut core).target, 2);
+}
+
+fn task_values(core: &Core) -> TaskValues {
+    let mut topics = core.topics().into_iter();
+    let values = topics.find_map(|topic| match topic {
+        Topic::TaskValues(values) => Some(values),
+        _ => None,
+    });
+    assert_some!(values)
+}
+
+/// Returns the length of a way along the equator in meters, as the sum of its legs.
+fn way(longitudes: &[f64]) -> f64 {
+    let places = longitudes.iter().map(|it| LatLon::from_degrees(0., *it));
+    let places: Vec<_> = places.collect();
+    let legs = places.windows(2).map(|leg| leg[0].distance(leg[1]));
+    legs.map(|leg| leg.as_meters()).sum()
+}
+
+#[test]
+fn the_task_values_have_the_task_distance_and_the_remaining_distance() {
+    let mut core = route();
+    let distance_meters = Some(way(&[0., 0.02, 0.04]));
+    let values = task_values(&core);
+    assert_eq!(values.distance_meters, distance_meters);
+    assert_none!(values.remaining_distance);
+
+    let assert_remaining = |core: &Core, meters: f64| {
+        let values = task_values(core);
+        assert_eq!(values.distance_meters, distance_meters);
+        let remaining = assert_some!(values.remaining_distance);
+        assert_abs_diff_eq!(remaining.meters, meters, epsilon = 1e-6);
+        assert!(!remaining.stale);
+    };
+    fix(&mut core, -0.002, 50_000);
+    assert_remaining(&core, way(&[-0.002, 0., 0.02, 0.04]));
+    fix(&mut core, 0.006, 100_000);
+    accept(&mut core);
+    assert_remaining(&core, way(&[0.006, 0.02, 0.04]));
+    // The way back to a missed turnpoint counts too.
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fix(&mut core, 0.03, 150_000);
+    assert_remaining(&core, way(&[0.03, 0.04]));
+    change(&mut core, TaskCommand::Select { id: 1 });
+    assert_remaining(&core, way(&[0.03, 0.02, 0.04]));
+
+    core.apply(Tick, Timestamp::from_millis(200_000));
+    assert!(assert_some!(task_values(&core).remaining_distance).stale);
+
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fix(&mut core, 0.04, 250_000);
+    assert_none!(task(&mut core).target);
+    let finished = task_values(&core);
+    assert_eq!(finished.distance_meters, distance_meters);
+    assert_none!(finished.remaining_distance);
+}
+
+#[test]
+fn the_task_values_follow_an_edit() {
+    let mut core = route();
+    fix(&mut core, 0., 1000);
+    set_points(&mut core, &[0, 1]);
+    let values = task_values(&core);
+    assert_some_eq!(values.distance_meters, way(&[0., 0.02]));
+    let remaining = assert_some!(values.remaining_distance);
+    assert_eq!(remaining.meters, way(&[0., 0.02]));
+
+    set_points(&mut core, &[0]);
+    assert_eq!(task_values(&core), TaskValues::default());
+}
+
+#[test]
+fn an_aat_has_no_distances() {
+    let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
+    fix(&mut core, 0.01, 1000);
+    assert_some!(task(&mut core).target);
+    let values = task_values(&core);
+    assert_none!(values.distance_meters);
+    assert_none!(values.remaining_distance);
+}
+
+#[test]
+fn the_task_values_have_the_start_that_the_next_selection_accepts() {
+    let last_start = |core: &Core| Some(task_values(core).last_start?.unix_milliseconds);
+    let mut core = route();
+    fix(&mut core, 0., 1000);
+    assert_none!(last_start(&core));
+    fix(&mut core, 0.006, 2000);
+    assert_some_eq!(last_start(&core), 1749);
+    change(&mut core, TaskCommand::IgnoreStart);
+    assert_some_eq!(last_start(&core), 1749);
+    // The app does not ask about this start while the glider is back in the start zone.
+    fix(&mut core, 0.004, 2500);
+    assert_some_eq!(last_start(&core), 1749);
+    accept(&mut core);
+    assert_some_eq!(last_start(&core), 1749);
+
+    // The start of the earlier attempt stays until the glider starts again.
+    change(&mut core, TaskCommand::Select { id: 0 });
+    fix(&mut core, 0., 3000);
+    assert_some_eq!(last_start(&core), 1749);
+    fix(&mut core, 0.006, 4000);
+    assert_some_eq!(last_start(&core), 3749);
+    change(&mut core, TaskCommand::Select { id: 1 });
+    assert_some_eq!(last_start(&core), 3749);
+    assert_some_eq!(times(&mut core)[0], 3749);
+}
+
+#[test]
+fn a_new_position_changes_the_task_values_but_not_the_task() {
+    let emitted = |update: Update<()>| {
+        let topics = update
+            .effects
+            .into_iter()
+            .filter_map(|effect| match effect {
+                Effect::Emit(topic @ (Topic::Task(_) | Topic::TaskValues(_))) => Some(topic),
+                _ => None,
+            });
+        topics.collect::<Vec<_>>()
+    };
+    let mut core = route();
+    fix(&mut core, 0., 1000);
+    let update = fix_with_utc(&mut core, 0., 0.001, Some(2000), 2000);
+    assert_eq!(emitted(update), [Topic::TaskValues(task_values(&core))]);
+    let tick = core.apply(Tick, Timestamp::from_millis(2100));
+    assert_eq!(emitted(tick), []);
 }

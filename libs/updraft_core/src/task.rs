@@ -1,3 +1,4 @@
+use crate::navigation_cache::NavigationCache;
 use crate::position_jump::{AcceptedFix, HeldBackFixes};
 use crate::{NavigationTarget, Sample, TaskPointElevation, UtcInstant};
 use updraft_geo::LatLon;
@@ -6,6 +7,7 @@ mod name;
 mod placed_zone;
 mod progress;
 mod rules;
+mod values;
 mod zone;
 pub use action::{TaskAction, TaskSelection};
 pub use name::TaskName;
@@ -13,6 +15,8 @@ use progress::{Course, DetectedStart, PositionReport, Progress};
 pub use rules::{MinimumMinutes, RuleSet, TaskRules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use updraft_units::Length;
+pub use values::{RemainingDistance, TaskValues};
 pub use zone::{RuleSetZones, Zone, ZoneStyle};
 
 /// The permanent ID of a [`Task`]. The shell creates it.
@@ -347,6 +351,27 @@ impl TaskState {
         let start = self.progress.detected_start()?;
         let is_ignored = Some(start.utc()) <= self.ignored_until;
         (!start.is_undone && !is_ignored).then(|| start.time())
+    }
+
+    /// Returns the time of [`TaskValues::last_start`].
+    pub fn last_start(&self) -> Option<TaskTime> {
+        let detected = self.progress.detected_start().map(DetectedStart::time);
+        detected.or_else(|| *self.progress.reached().first()?)
+    }
+
+    /// Returns [`TaskValues::distance_meters`].
+    pub fn distance(&self) -> Option<Length> {
+        self.course.distance_to_finish(0)
+    }
+
+    /// Returns the [remaining distance](RemainingDistance) from the position `from` of the glider, or `None`
+    /// without a next point and for an AAT.
+    pub fn remaining_distance(&self, from: LatLon, cache: &NavigationCache) -> Option<Length> {
+        let next = self.progress.next()?;
+        let after_next = self.course.distance_to_finish(next)?;
+        let center = placed_zone::position(&self.route.points[next])?;
+        let (to_next, _) = cache.distance_bearing(from, center);
+        Some(to_next + after_next)
     }
 
     /// Returns the elevation that a point of the route has at the same place.

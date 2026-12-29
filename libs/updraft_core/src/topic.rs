@@ -666,6 +666,7 @@ pub enum Topic {
     /// The tasks that are not open, in any order. A replay has none.
     OtherTasks(Vec<crate::OtherTask>),
     TaskSaveFailed(bool),
+    TaskValues(crate::TaskValues),
     /// The time of the start that the pilot can accept or ignore, or `None` when the app must not ask.
     DetectedStart(Option<crate::TaskTime>),
     /// `None` when no question is open.

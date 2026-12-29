@@ -801,7 +801,7 @@ values depend on the phase of the task:
 | Phase | Values |
 | --- | --- |
 | The next point is the start | Last start, task distance |
-| On the task | Remaining distance, task speed, speed of the last 60 minutes, time since the start |
+| On the task | Remaining distance, arrival height, task speed, speed of the last 60 minutes, time since the start |
 | After the finish, or while the glider already reached the finish and it is still the next point | Task speed, duration, start, finish, task distance |
 
 - **Task distance** is the sum of the legs between the centers of the points. The last leg ends at the center of the
@@ -811,6 +811,8 @@ values depend on the phase of the task:
   finish. It ends at the same place as the task distance. When this is the edge and the finish is the next
   point, the distance is 0 inside of the finish cylinder. It has the color of a stale value while the position of the
   glider is stale. Without a position, a dash shows.
+- **Arrival height** is the height at the center of the finish [after a glide along all remaining legs](#arrival-height),
+  above the elevation of the finish and the [arrival reserve](settings.md). A negative value has a minus sign.
 - **Last start** is the start that the next selection of another point [accepts](#start). The bar on the map does not show
   each of these starts, for example not after **Ignore** or for a start during the launch. While the pilot flies to the
   start again, it is the start of the earlier attempt until the glider starts again. Without a start, a dash shows.
@@ -830,8 +832,28 @@ After the finish, the [skipped](#points) turnpoints and areas show above the val
 The speeds and the time since the start have the color of a stale value while the position of the glider is stale.
 Without a position, they are a dash. The values after the finish need no position.
 
-An AAT has no distances and no speeds in the panel, because they depend on the places that the glider reaches in the
-areas. It shows only the times and the skipped points.
+An AAT has no distances, no arrival height, and no speeds in the panel, because they depend on the places that the glider
+reaches in the areas. It shows only the times and the skipped points.
+
+### Arrival height
+
+The glide begins at the present altitude. It goes to the center of the next point and from there along the legs to the
+center of the finish. It is the same calculation as for the [arrival margin](waypoints.md#arrival-margins) of a waypoint,
+but each leg has its own headwind, tailwind, and crosswind from the direction of the leg. The air density is that of the
+present altitude for all legs. On the last leg, the value is thus the same as in the target bar while the task is the
+primary navigation target.
+
+- **Terrain:** the calculation does not include the terrain and the height at a turnpoint. A positive value thus does not
+  tell that the glider can reach each turnpoint.
+- **Climbs:** the value assumes that the glider does not climb any more. A long way before the finish, it is thus some
+  thousand meters below 0.
+- **Edge of the finish:** the glide goes to the center also when the [distances](#distances) end at the edge. A positive
+  value at the edge of a large cylinder could otherwise hide that the glider does not reach the airfield.
+
+The value has the color of a stale value while the position or the altitude of the glider is stale. A dash shows without a
+position, an altitude, or a polar, and while the elevation of the finish is not known. A
+[free point](#storage) without terrain data has no elevation. A dash also shows when the wind prevents the glide on a leg,
+but this needs a wind of about 400 km/h.
 
 ### Task speed
 
@@ -1061,7 +1083,8 @@ task has two points again.
 A free point has no elevation of its own. When the [offline terrain](terrain.md) covers its place,
 Updraft stores this elevation with the point. Otherwise, Updraft adds it as soon as such terrain data is
 there and the task is open. After this, it stays the same until the pilot moves the point, also when the terrain data
-changes. The next point needs it for the [arrival margin](navigation.md#target-lifetime).
+changes. The next point needs it for the [arrival margin](navigation.md#target-lifetime), and the finish for the
+[arrival height](#arrival-height) of the task.
 A waypoint with an [unknown elevation](waypoints.md#unknown-elevations) follows the current
 terrain data instead.
 

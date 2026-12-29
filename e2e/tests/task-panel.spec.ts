@@ -36,6 +36,7 @@ async function openTask(app: TestApp, target: NavigationTarget | null = { type: 
   let value = taskValuesFixture({
     distanceMeters: 22_200,
     remainingDistance,
+    arrival: { marginMeters: 320, stale: false },
     lastStart: localTime(13),
     timing: taskTimingFixture({
       elapsedSeconds: 3_780,
@@ -62,6 +63,7 @@ test('opens from the target bar and shows the values', async ({ page, app }) => 
   await expect(panel(page)).toContainText('Next: Turnpoint 1');
   await expect(panel(page)).toContainText('Bravo');
   await expect(panel(page)).toContainText(/Remaining\s*18\s*km/);
+  await expect(panel(page)).toContainText(/Arrival\s*\+320\s*m/);
   await expect(panel(page)).toContainText(/Task speed\s*98\s*km\/h/);
   await expect(panel(page)).toContainText(/Last 60 min\s*104\s*km\/h/);
   await expect(panel(page)).toContainText(/Since start\s*1:03/);

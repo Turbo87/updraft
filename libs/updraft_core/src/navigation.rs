@@ -1,7 +1,7 @@
 use crate::navigation_cache::NavigationCache;
 use crate::{
     AltitudeInstrument, GlideSnapshot, LatLon, PublishedTrafficTarget, Timestamp, TrafficState,
-    TrafficTargetId,
+    TrafficTargetId, WaypointArrival,
 };
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -96,7 +96,7 @@ impl NavigationTarget {
 
     /// Returns the elevation for the arrival height. `terrain_meters` is the terrain elevation at the
     /// target above MSL, or `None` when it is not known.
-    fn elevation(&self, terrain_meters: Option<f64>) -> Option<MslAltitude> {
+    pub(crate) fn elevation(&self, terrain_meters: Option<f64>) -> Option<MslAltitude> {
         let terrain = terrain_meters.map(msl);
         match *self {
             Self::MapPosition { .. } => terrain,
@@ -187,6 +187,15 @@ pub struct NavigationArrival {
     pub stale: bool,
 }
 
+impl From<WaypointArrival> for NavigationArrival {
+    fn from(arrival: WaypointArrival) -> Self {
+        Self {
+            margin_meters: arrival.margin.as_meters(),
+            stale: arrival.stale,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -261,11 +270,8 @@ impl Navigation {
         let arrival = target.elevation(terrain_elevation).zip(course);
         let arrival = arrival.and_then(|(elevation, (_, distance, bearing))| {
             let elevation = elevation.into_inner();
-            let arrival = glide.arrival_after(distance, bearing, elevation, Some(cache))?;
-            Some(NavigationArrival {
-                margin_meters: arrival.margin.as_meters(),
-                stale: arrival.stale,
-            })
+            let arrival = glide.arrival_after([(distance, bearing)], elevation, Some(cache))?;
+            Some(arrival.into())
         });
         Self {
             traffic_name: report.and_then(|(report, _)| report.identity.name().map(Into::into)),

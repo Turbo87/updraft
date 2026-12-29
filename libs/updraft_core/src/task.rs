@@ -16,7 +16,7 @@ pub use rules::{MinimumMinutes, RuleSet, TaskRules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::time::Duration;
-use updraft_units::{Length, Speed};
+use updraft_units::{Angle, Length, Speed};
 pub use values::{RemainingDistance, TaskTiming, TaskValues};
 pub use zone::{RuleSetZones, Zone, ZoneStyle};
 
@@ -404,6 +404,19 @@ impl TaskState {
         let center = placed_zone::position(&self.route.points[next])?;
         let (to_next, _) = cache.distance_bearing(from, center);
         self.course.distance_through(next, to_next)
+    }
+
+    /// Returns the distance and the initial bearing of each leg from the position `from` of the glider over the
+    /// center of the next point to the center of the finish. `None` as for [`Self::remaining_distance()`].
+    pub fn remaining_legs(
+        &self,
+        from: LatLon,
+        cache: &NavigationCache,
+    ) -> Option<impl Iterator<Item = (Length, Angle)>> {
+        let next = self.progress.next()?;
+        let center = placed_zone::position(&self.route.points[next])?;
+        let later_legs = self.course.legs_to_finish(next)?.iter().copied();
+        Some(std::iter::once(cache.distance_bearing(from, center)).chain(later_legs))
     }
 
     /// Returns [`TaskValues::timing`].

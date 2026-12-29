@@ -5,7 +5,7 @@ use super::{RuleSet, Task, TaskAction, TaskPoint, TaskTime};
 use crate::UtcInstant;
 use crate::position_jump::AcceptedFix;
 use updraft_geo::LatLon;
-use updraft_units::Length;
+use updraft_units::{Angle, Length};
 
 type Fixes = [AcceptedFix<PositionReport>];
 
@@ -23,6 +23,9 @@ pub struct Course {
     zones: Vec<Option<PlacedZone>>,
     /// The center of each point.
     centers: Vec<Option<LatLon>>,
+    /// The distance and the initial bearing of the leg after each point except the finish. The last leg goes to
+    /// the center of the finish. Empty for an AAT.
+    legs: Vec<(Length, Angle)>,
     /// Whether the turnpoints are the areas of an AAT.
     has_areas: bool,
     /// See [`Self::distance_to_finish()`].
@@ -45,11 +48,14 @@ impl Course {
         let has_start_line = task.point_zones().next().is_some_and(|zone| zone.line);
         let counts_from_center = has_start_line || task.rules.rule_set == RuleSet::Dmst;
         let second = points.get(1).filter(|_| !counts_from_center);
+        let legs: Vec<_> = points.windows(2).map(leg).collect();
+        let distances = has_distances.then(|| distances_to_finish(&legs, finish_reduction));
         Self {
             zones: PlacedZone::of_task(task),
             centers: task.points.iter().map(position).collect(),
             has_areas,
-            distances_to_finish: distances_to_finish(points, finish_reduction),
+            distances_to_finish: distances.unwrap_or_default(),
+            legs,
             finish_reduction,
             point_after_start: second.and_then(position),
         }
@@ -61,6 +67,13 @@ impl Course {
     /// The legs go between the centers of the points, but the last one can end at the edge of the finish.
     pub fn distance_to_finish(&self, index: usize) -> Option<Length> {
         self.distances_to_finish.get(index).copied()
+    }
+
+    /// Returns the distance and the initial bearing of each leg from the center of the point at `index` to the
+    /// center of the finish. `None` as for [`Self::distance_to_finish()`].
+    pub fn legs_to_finish(&self, index: usize) -> Option<&[(Length, Angle)]> {
+        self.distance_to_finish(index)?;
+        self.legs.get(index..)
     }
 
     /// Returns the length of a way over the center of the point at `index` to the finish. `to_center` is the
@@ -95,16 +108,23 @@ impl Course {
     }
 }
 
+/// Returns the distance and the initial bearing between two points. The distance is 0 when a point has no
+/// position.
+fn leg(points: &[TaskPoint]) -> (Length, Angle) {
+    match (position(&points[0]), position(&points[1])) {
+        (Some(from), Some(to)) => from.distance_bearing(to),
+        _ => (Length::ZERO, Angle::ZERO),
+    }
+}
+
 /// Returns [`Course::distance_to_finish()`] for each point.
-fn distances_to_finish(points: &[TaskPoint], finish_reduction: Length) -> Vec<Length> {
-    let mut distances = vec![Length::ZERO; points.len()];
-    for index in (1..points.len()).rev() {
-        let leg = position(&points[index - 1]).zip(position(&points[index]));
-        let mut leg = leg.map_or(Length::ZERO, |(from, to)| from.distance(to));
-        if index + 1 == points.len() {
+fn distances_to_finish(legs: &[(Length, Angle)], finish_reduction: Length) -> Vec<Length> {
+    let mut distances = vec![Length::ZERO; legs.len() + 1];
+    for (index, &(mut leg, _)) in legs.iter().enumerate().rev() {
+        if index + 1 == legs.len() {
             leg = shorten(leg, finish_reduction);
         }
-        distances[index - 1] = distances[index] + leg;
+        distances[index] = distances[index + 1] + leg;
     }
     distances
 }

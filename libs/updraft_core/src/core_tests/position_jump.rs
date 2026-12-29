@@ -2,50 +2,18 @@ use super::super::*;
 use super::support::*;
 use crate::connection::ConnectionSpec;
 use crate::{
-    DeleteExternalDevice, EditExternalDevice, FlightBoundaryQuestion, RestoreRecording, Sample,
-    SetExternalDeviceEnabled, StoredSample, Velocity,
+    DeleteExternalDevice, EditExternalDevice, FlightBoundaryQuestion, SetExternalDeviceEnabled,
 };
 use claims::{assert_none, assert_some, assert_some_eq};
 use updraft_geo::LatLon;
-use updraft_units::Speed;
 
 /// 2026-01-01T12:00:00Z
 const UTC: i64 = 1_767_268_800_000;
 
 fn core_with_wind() -> Core {
     let mut core = Core::new(SettingsSnapshot::default());
-    restore_wind(&mut core);
+    restore_wind(&mut core, UTC);
     core
-}
-
-/// Restores a recording with a wind at 2026-01-01T12:00:00Z.
-fn restore_wind(core: &mut Core) {
-    let sample = Sample {
-        utc: UtcInstant::from_unix_milliseconds(UTC),
-        position: LatLon::from_degrees(50.0, 6.0),
-        altitude_msl: None,
-        vario: None,
-        vertical_speed: None,
-        netto: None,
-        relative_vario: None,
-        estimated_netto: None,
-        estimated_relative_vario: None,
-        engine_noise_level: None,
-        wind: Some(Velocity {
-            east: Speed::from_meters_per_second(-3.0),
-            north: Speed::from_meters_per_second(4.0),
-        }),
-    };
-    let input = RestoreRecording {
-        samples: vec![StoredSample {
-            sample,
-            terrain_elevation_meters: None,
-        }],
-        stored_utc: Some(sample.utc),
-        utc: sample.utc,
-        removed_engine_runs: Default::default(),
-    };
-    core.apply(input, at(0));
 }
 
 /// Applies one internal fix per second after the restored sample.
@@ -154,7 +122,7 @@ fn fly_device(core: &mut Core, device_id: ExternalDeviceId, seconds: std::ops::R
 
 fn wind_after_gps_source_change<I: Input>(change: impl FnOnce(ExternalDeviceId) -> I) {
     let (mut core, device_id) = core_with_external_device();
-    restore_wind(&mut core);
+    restore_wind(&mut core, UTC);
     fly_device(&mut core, device_id, 1..3);
     core.apply(change(device_id), at(3_000));
     fly(&mut core, 3..5, 50.0);
@@ -165,7 +133,7 @@ fn wind_after_gps_source_change<I: Input>(change: impl FnOnce(ExternalDeviceId) 
 #[test]
 fn internal_gps_takeover_keeps_the_wind() {
     let (mut core, device_id) = core_with_external_device();
-    restore_wind(&mut core);
+    restore_wind(&mut core, UTC);
     fly_device(&mut core, device_id, 1..3);
     fly(&mut core, 3..7, 50.0);
 
@@ -192,7 +160,7 @@ fn deleting_the_selected_gps_device_keeps_the_wind() {
 #[test]
 fn airspeed_source_change_keeps_the_wind() {
     let (mut core, first_device, second_device) = core_with_two_external_devices();
-    restore_wind(&mut core);
+    restore_wind(&mut core, UTC);
     // This TAS agrees with the restored wind and the ground velocity of `fly()`.
     let true_airspeed = b"$LXWP0,Y,119.7\r\n";
     for second in 1..3 {
@@ -212,7 +180,7 @@ fn airspeed_source_change_keeps_the_wind() {
 #[test]
 fn ticks_do_not_confirm_one_bad_fix_without_a_fix_time() {
     let (mut core, device_id) = core_with_external_device();
-    restore_wind(&mut core);
+    restore_wind(&mut core, UTC);
     for (second, latitude) in [(1, "5000.00"), (2, "5000.00"), (3, "5100.00")] {
         let sentence = format!("$GPGGA,,{latitude},N,00600.00,E,1,08,0.9,200.0,M,0.0,M,,\r\n");
         core.apply(Bytes::new(device_id, sentence), at(second * 1_000));
@@ -230,7 +198,7 @@ fn ticks_do_not_confirm_one_bad_fix_without_a_fix_time() {
 #[test]
 fn position_jump_in_one_input_is_confirmed() {
     let (mut core, device_id) = core_with_external_device();
-    restore_wind(&mut core);
+    restore_wind(&mut core, UTC);
     fly_device(&mut core, device_id, 1..3);
     let sentences = (3..7).map(|second| {
         format!("$GPRMC,1200{second:02}.00,A,5100.00,N,00600.00,E,58.3,90.0,010126,,,A\r\n")
@@ -246,7 +214,7 @@ fn position_jump_in_one_input_is_confirmed() {
 #[test]
 fn position_jump_in_one_input_with_gga_sentences_is_confirmed() {
     let (mut core, device_id) = core_with_external_device();
-    restore_wind(&mut core);
+    restore_wind(&mut core, UTC);
     fly_device(&mut core, device_id, 1..3);
     let sentences = (3..7).map(|second| {
         format!("$GPGGA,1200{second:02}.00,5100.00,N,00600.00,E,1,08,0.9,200.0,M,0.0,M,,\r\n")

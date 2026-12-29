@@ -8,9 +8,8 @@
 
   import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { convertAltitude, formatDistance } from '#lib/units.js';
+  import { convertAltitude, formatArrivalHeight, formatDistance } from '#lib/units.js';
   import WaypointSymbol from '#lib/WaypointSymbol.svelte';
-  import { formatArrivalHeight } from './format';
 
   type Props = {
     waypoint: WaypointFeature;

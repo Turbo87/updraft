@@ -6,6 +6,7 @@ import {
   convertDistance,
   convertSpeed,
   convertVerticalSpeed,
+  formatArrivalHeight,
   formatBearing,
   formatDistance,
 } from './units.js';
@@ -38,6 +39,18 @@ describe('convertVerticalSpeed', () => {
     expect(convertVerticalSpeed(1, 'm/s')).toBe(1);
     expect(convertVerticalSpeed(1, 'ft/min')).toBeCloseTo(196.85);
     expect(convertVerticalSpeed(1, 'kt')).toBeCloseTo(1.944);
+  });
+});
+
+describe('formatArrivalHeight()', () => {
+  it.each([
+    [410.4, 'm', '+410'],
+    [0, 'm', '+0'],
+    [-0.4, 'm', '+0'],
+    [-120.6, 'm', '−121'],
+    [100, 'ft', '+328'],
+  ] as const)('formats %d in %s as %s', (meters, unit, expected) => {
+    expect(formatArrivalHeight(meters, unit)).toBe(expected);
   });
 });
 

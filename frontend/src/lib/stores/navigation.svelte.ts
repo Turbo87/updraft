@@ -37,6 +37,7 @@ export class NavigationStore {
   taskValues = $state.raw<TaskValues>({
     distanceMeters: null,
     remainingDistance: null,
+    arrival: null,
     lastStart: null,
     timing: null,
   });

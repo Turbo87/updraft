@@ -9,10 +9,10 @@ the duration and the altitude change go up to the newest sample of the flight re
   import type { TrailEngineRun } from '#lib/protocol/generated/TrailEngineRun.js';
   import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
 
+  import { formatRunDuration, formatRunTime } from '#lib/engine-run-format.js';
   import { m } from '#lib/paraglide/messages.js';
   import { formatSigned } from '#lib/quantity.js';
   import { convertAltitude } from '#lib/units.js';
-  import { formatRunDuration, formatRunTime } from './engine-run-format';
 
   type Props = {
     run: TrailEngineRun;

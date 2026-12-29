@@ -42,6 +42,7 @@
     aircraft,
     airspace,
     basemaps,
+    engineRunPrompt,
     flightBoundaryQuestion,
     glidePerformance,
     instruments,
@@ -105,6 +106,7 @@
     taskSaveFailed={navigation.taskSaveFailed}
     detectedStart={navigation.detectedStart}
     reachedPoint={reachedPoint.current}
+    {engineRunPrompt}
     taskPoints={taskEditor.points}
     taskZones={navigation.task.zones}
     nextTaskPointId={navigation.task.target}

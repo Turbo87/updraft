@@ -7,6 +7,7 @@ import { AircraftStore } from '#lib/stores/aircraft.svelte.js';
 import { AirspaceStore } from '#lib/stores/airspace.svelte.js';
 import { BasemapsStore } from '#lib/stores/basemaps.svelte.js';
 import { DataActivation } from '#lib/stores/data-activation.svelte.js';
+import { EngineRunPromptStore } from '#lib/stores/engine-run-prompt.svelte.js';
 import { EnrouteCatalogStore } from '#lib/stores/enroute-catalog.svelte.js';
 import { EnrouteDownloadsStore } from '#lib/stores/enroute-downloads.svelte.js';
 import { ExternalDevicesStore } from '#lib/stores/external-devices.svelte.js';
@@ -36,6 +37,7 @@ export class AppState {
   readonly aircraft = new AircraftStore();
   readonly airspace = new AirspaceStore();
   readonly basemaps = new BasemapsStore();
+  readonly engineRunPrompt = new EngineRunPromptStore();
   readonly enrouteCatalog = new EnrouteCatalogStore();
   readonly enrouteDownloads = new EnrouteDownloadsStore();
   readonly externalDevices = new ExternalDevicesStore();
@@ -150,6 +152,7 @@ export class AppState {
       this.trail.clear();
       this.traffic.clearHistory();
       this.reachedPoint.clear();
+      this.engineRunPrompt.clear();
     }
     if (newMode) {
       if (this.modeNumber > 0) this.mapState.startFollow();
@@ -181,6 +184,7 @@ export class AppState {
     this.trail.apply(topic);
     this.navigation.apply(topic);
     this.reachedPoint.apply(topic);
+    this.engineRunPrompt.apply(topic);
     // This reads the navigation store, so it needs the topic first.
     this.taskEditor.apply(topic);
     this.flightBoundaryQuestion.apply(topic);

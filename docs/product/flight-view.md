@@ -216,6 +216,35 @@ There is no message in these cases:
 The message is above the bar for a detected start and above the replay bar. The sheets that hide the bar also hide the
 message, and its time continues. A message can thus end before the pilot sees it.
 
+## Detected engine run
+
+When Updraft confirms an [engine run](flight-state.md) after the release, a bar at the bottom of the map asks the
+pilot whether it is one. Other noise, such as open vents, can also show as an engine run. The bar shows the start of
+the run in local time, and also the stop when the engine stopped, above the buttons **No** and **Yes**:
+
+- **Yes:** the bar closes, and the engine run counts.
+- **No answer:** after 1 minute, the bar closes, and the engine run counts. The background of **Yes** fills during
+  this time.
+- **No:** Updraft removes the engine run, as **Remove** in the
+  [engine run details](map-inspector.md#engine-run-details) does. The bar then offers **Undo** for 10 seconds. The
+  undo shows the question again, with a new minute for the answer.
+
+An answer applies only to one engine run. The next one asks again and replaces an open question, and the earlier run
+then counts. After **Yes** or no answer, the pilot can still remove the run in its details.
+
+There is no question in these cases:
+
+- **Launch and ground:** the pilot cannot reject a self-launch, and noise during an aerotow or on the ground is not a
+  part of the free flight. When the release is unknown, for example after a gap in the positions, Updraft asks about
+  each engine run after the takeoff.
+- **Aircraft without an engine:** Updraft [ignores](settings.md#map-settings) its engine runs.
+- **Replay:** the start and the end of a [replay](replay.md) also close an open question.
+- **Restart of the app:** an engine run from before the restart counts without a question.
+
+The sheets that hide the bar for a [detected start](#detected-start) also hide this bar, and its time continues. When
+both bars show, the one for the engine run is above. A removal or an undo in the engine run details also changes an
+open bar. The bar ignores taps for 600 ms after it opens, after each tap, and after each new question or undo.
+
 ## Debug panel
 
 The debug panel shows developers the values that no infobox shows directly:

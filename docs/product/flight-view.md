@@ -260,7 +260,8 @@ The map continues to follow the ownship, also when a map inspection was open
 before. The ownship stays in the middle of the map area that the sheet does not
 cover. When follow mode is off, the map does not move. While the sheet is open,
 the user cannot drag or zoom the map. A tap outside the sheet closes it and has
-no other effect.
+no other effect. For 600 ms after the sheet opens, such a tap does nothing, so that the
+second tap of a double tap does not close it.
 
 The sheet replaces the Main Menu in the history. The close button, a tap outside
 the sheet, and the system Back return to the screen that opened the Main Menu:

@@ -231,6 +231,10 @@ test.describe('map input', () => {
   test('closes on a tap on the map without an inspection', async ({ page, app }) => {
     await app.open('/');
     await openFromMenu(page);
+    // The second tap of a double tap does not close the sheet.
+    await page.touchscreen.tap(100, 200);
+    await expect(qnhSheet(page)).toBeVisible();
+    await page.waitForTimeout(600);
     await page.touchscreen.tap(100, 200);
     await expect(page).toHaveURL((url) => url.pathname === '/');
     await expect(qnhSheet(page)).not.toBeAttached();

@@ -893,7 +893,7 @@
   "climb_average_label": "Mittelwert für das Steigen",
   "climb_average_change_failed": "Die Methode für das Steigen konnte nicht geändert werden.",
   "engine_noise_label": "Motorgeräusch messen",
-  "engine_noise_description": "Schreibt den Motorgeräuschpegel (ENL) in die IGC-Datei jedes Flugs. Updraft misst ihn mit dem Mikrofon und speichert den Ton nicht.",
+  "engine_noise_description": "Hilft, Motorläufe zu erkennen, und schreibt den Motorgeräuschpegel (ENL) in die IGC-Datei jedes Flugs. Updraft misst den Pegel mit dem Mikrofon und speichert den Ton nicht.",
   "engine_noise_permission_denied": "Updraft darf das Mikrofon nicht nutzen. Erlaube es in den Android-Einstellungen.",
   "traffic_settings_heading": "Verkehr",
   "relative_altitude_distance_label": "Relative Höhe bis",

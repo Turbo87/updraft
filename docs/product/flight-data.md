@@ -224,14 +224,19 @@ retains the selected value's freshness state.
 The core accepts the engine noise level (ENL) from a `$PCAID` sentence of a
 Cambridge device. A [replay](replay.md) of an IGC file with an `ENL` extension
 also supplies this sentence. Each device stores its latest candidate. The first
-fresh candidate in external-device order wins. Without a fresh candidate, the
-level is empty. An empty value or a value above 999 does not replace the
-candidate.
+fresh candidate in external-device order wins. An empty value or a value above
+999 does not replace the candidate.
+
+Without a fresh candidate of a device, the level comes from the
+[microphone](igc-log.md#engine-noise-level) of the phone. This fallback uses the
+latest level of the microphone while it is less than three seconds old. Without
+such a level, the level is empty.
 
 The samples of the [flight recording](flight-recording.md) contain the level without
 a change of the scale. The [flight state](flight-state.md) derives from them whether
 the engine runs. A level of 0 also stays as it is. The IGC specification says that a
-constant 0 shows a broken sensor, but some recorders give 0 in quiet flight.
+constant 0 shows a broken sensor, but some recorders give 0 in quiet flight. A
+device that always sends 0 therefore also replaces the microphone.
 
 ## Frontend projection
 

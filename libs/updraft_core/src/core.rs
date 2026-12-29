@@ -110,6 +110,8 @@ pub struct Core {
     flarmnet: Arc<FlarmnetDatabase>,
     terrain_elevation: Option<(crate::LatLon, f64)>,
     device_utc: Option<Timed<UtcInstant>>,
+    /// The last engine noise level of the microphone.
+    microphone_engine_noise: Option<Timed<u16>>,
     /// The solar position and the UTC of its calculation, in full minutes since the Unix epoch.
     solar_position: Option<(i64, updraft_sun::SolarPosition)>,
     /// The values after the last input, or `None` before the first input.
@@ -199,6 +201,7 @@ impl Core {
             flarmnet: Arc::default(),
             terrain_elevation: None,
             device_utc: None,
+            microphone_engine_noise: None,
             solar_position: None,
             published: None,
         }
@@ -640,11 +643,13 @@ impl Core {
         }
     }
 
-    /// The current engine noise level of the first enabled device that has one.
+    /// Returns the current engine noise level of the first enabled device that has one, and otherwise
+    /// the one of the microphone.
     fn engine_noise_level(&self, at: Timestamp) -> Option<u16> {
         let devices = &self.external_devices;
         let selected = devices.select(|device| device.engine_noise_level, at);
-        selected.map(|selected| selected.value)
+        let device_level = selected.map(|selected| selected.value);
+        device_level.or_else(|| self.microphone_engine_noise?.fresh_value(at))
     }
 
     fn instruments(&self) -> Instruments {

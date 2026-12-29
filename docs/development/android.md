@@ -136,7 +136,8 @@ the prompts for location and Nearby Devices.
 
 The permissions are independent. A denied Bluetooth permission does not disable
 internal GNSS. A denied location permission does not invalidate a saved Bluetooth
-configuration. Without the microphone, the IGC files have no engine noise level.
+configuration. Without the microphone, the IGC files have no engine noise level, and
+Updraft detects engine runs only with the level of an external device.
 
 The Settings interface reports whether bonded Bluetooth devices are
 unsupported, unavailable because permission is denied, unavailable because
@@ -152,8 +153,9 @@ Android audio source `UNPROCESSED` when available. Otherwise it requests
 time while the measurement is on.
 
 For the engine noise level, the plugin sends the sound in blocks of 0.25 s through
-a Tauri channel. Rust calculates one level for each block, and the core uses it
-only for the [IGC log](../product/igc-log.md#engine-noise-level). A block has the
+a Tauri channel. Rust calculates one level for each block. The core uses it for the
+[IGC log](../product/igc-log.md#engine-noise-level) and as a fallback for the
+[flight recording](../product/flight-data.md#engine-noise-level). A block has the
 `elapsedRealtimeNanos` time of its end, as fixes and barometer samples do.
 
 Android gives samples of 0 when it withholds the sound, for example during a call.

@@ -77,7 +77,7 @@ debugRecording: boolean,
  */
 audioVario: boolean, 
 /**
- * Whether the shell measures the engine noise for the IGC log with the microphone of the
- * phone. The core doesn't use this value.
+ * Whether the shell measures the engine noise with the microphone of the phone. The core
+ * doesn't use this value.
  */
 microphoneEngineNoise: boolean, locale: Locale | null, arrivalReserve: ArrivalReserve, units: UnitSettings, };

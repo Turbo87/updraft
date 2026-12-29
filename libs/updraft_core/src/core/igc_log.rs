@@ -7,7 +7,7 @@ use crate::effect::Effect;
 use crate::igc_log::{HeaderNames, IgcLogger, LastIgcLog};
 use crate::input::private::Sealed;
 use crate::input::{Input, Update};
-use crate::ownship::{GpsSnapshot, Selected};
+use crate::ownship::{GpsSnapshot, Selected, Timed};
 use crate::time::Timestamp;
 use std::time::Duration;
 use updraft_nmea::Message;
@@ -88,7 +88,9 @@ impl Input for InternalBarometer {
 
 /// New engine noise levels from the microphone of the phone.
 ///
-/// Only the IGC log of the internal GNSS uses them. The engine run detection does not.
+/// The IGC log of the internal GNSS uses all of them. The samples of the flight recording use the
+/// last one while no external device has a current level. The engine run detection reads these
+/// samples.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MicrophoneEngineNoise(pub Vec<EngineNoiseSample>);
 
@@ -111,6 +113,9 @@ impl Input for MicrophoneEngineNoise {
         let logger = core.igc_logger.as_mut();
         if let Some(logger) = logger.filter(|it| !it.uses_navigation_sources()) {
             logger.observe_engine_noise(&samples, at);
+        }
+        if let Some(sample) = samples.last() {
+            core.microphone_engine_noise = Some(Timed::new(sample.level, at));
         }
         Update::empty()
     }

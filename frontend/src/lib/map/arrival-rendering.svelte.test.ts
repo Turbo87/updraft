@@ -7,6 +7,7 @@ import { render } from 'vitest-browser-svelte';
 import { FakeClient } from '#lib/client/fake.js';
 import { MapState } from '#lib/map-state.svelte.js';
 import { metricUnits, settingsFixture } from '#lib/settings.fixture.js';
+import { RACING_ZONES } from '#lib/task/zones.fixture.js';
 import { arrivalFixture } from './arrival.fixture';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
@@ -217,6 +218,7 @@ it('hides the labels of the waypoints whose names the task editor shows', async 
     waypoints: { generation: 1, sources: [{ type: 'active', ...source }] },
     testWaypointData: arrivalFixture,
     taskPoints: [{ id: 0, target: { type: 'waypoint', ...target } }],
+    taskZones: RACING_ZONES,
     showTaskLabels: true,
   });
   let names = (layer: string) => {

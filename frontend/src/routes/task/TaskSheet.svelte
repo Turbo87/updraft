@@ -95,7 +95,7 @@ point, reverse the order, and open other tasks.
   const title = $derived(replaying ? m.replay_task_heading() : m.task_heading());
   const points = $derived(taskEditor.points);
   const ruleSet = $derived(taskEditor.rules.ruleSet);
-  const legs = $derived(taskLegs(points));
+  const legs = $derived(taskLegs(points, task.zones));
   const historyInHeader = $derived(showsHistory && taskEditor.hasSteps);
   const shape = $derived(points.length < 2 ? undefined : shapeText(points, ruleSet));
   /**

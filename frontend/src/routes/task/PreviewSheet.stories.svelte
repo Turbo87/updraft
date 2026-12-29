@@ -41,7 +41,7 @@
     change: Parameters<typeof taskFixture>[1] = {},
   ): Pick<ComponentProps<typeof PreviewSheet>, 'point' | 'task' | 'taskEditor'> {
     let { task, taskEditor } = taskFixture(targets, change);
-    let insertion = new InsertionPreview(taskEditor);
+    let insertion = new InsertionPreview(taskEditor, () => task.zones);
     insertion.show(target);
     return { point: insertion.current!, task, taskEditor };
   }

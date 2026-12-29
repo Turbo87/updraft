@@ -8,8 +8,8 @@ import type { Zone } from '#lib/protocol/generated/Zone.js';
 import { routeCoordinates } from '#lib/map/task-route.js';
 import { zoneAxis, zoneOutline } from '#lib/map/task-zones.js';
 import { formatDistance } from '#lib/units.js';
-import { legBetween, taskLegs, totalDistance } from './legs.js';
-import { zoneOf } from './zones.js';
+import { legBetween, shorten, taskLegs, totalDistance } from './legs.js';
+import { finishReduction, zoneOf } from './zones.js';
 
 const EARTH_RADIUS = 6_371_000;
 
@@ -42,7 +42,7 @@ type Area = {
 
 /**
  * Finds the range of the distance of an AAT. Each route goes from the center of the start through one
- * place of each area to the center of the finish.
+ * place of each area to the finish. It ends at the same place as the last leg of `taskLegs()`.
  *
  * The longest route turns at the edges of the areas. The shortest route also turns at an edge or
  * crosses it, unless it is already inside of an area at its last place. This place then counts for both
@@ -62,7 +62,8 @@ export function distanceRange(points: TaskPoint[], zones: RuleSetZones): Distanc
     let places = area ? [...area.edge, ...lastPlaces.filter(area.contains)] : [route[index]];
     ends = places.map((place) => extendRoutes(ends, place));
   }
-  let { shortestMeters, longestMeters } = extendRoutes(ends, route.at(-1)!);
+  let reduction = finishReduction(points, zones);
+  let { shortestMeters, longestMeters } = extendRoutes(ends, route.at(-1)!, reduction);
   return { shortestMeters, longestMeters };
 }
 
@@ -76,7 +77,7 @@ export function distanceText(
   zones: RuleSetZones,
   unit: DistanceUnit,
 ): string {
-  let ends = [totalDistance(taskLegs(points))];
+  let ends = [totalDistance(taskLegs(points, zones))];
   if (ruleSet === 'aat') {
     let { shortestMeters, longestMeters } = distanceRange(points, zones);
     ends = [shortestMeters, longestMeters];
@@ -85,13 +86,16 @@ export function distanceText(
   return `${[...texts].join('–')}\u00a0${unit}`;
 }
 
-/** Extends the shortest and the longest of all routes to another place. */
-function extendRoutes(ends: RouteEnd[], position: Position): RouteEnd {
+/**
+ * Extends the shortest and the longest of all routes to another place. At the finish, `reduction` is its
+ * `finishReduction()`.
+ */
+function extendRoutes(ends: RouteEnd[], position: Position, reduction = 0): RouteEnd {
   let vector = toVector(position);
   let shortestMeters = Infinity;
   let longestMeters = 0;
   for (let end of ends) {
-    let distance = distanceBetween(end.vector, vector);
+    let distance = shorten(distanceBetween(end.vector, vector), reduction);
     shortestMeters = Math.min(shortestMeters, end.shortestMeters + distance);
     longestMeters = Math.max(longestMeters, end.longestMeters + distance);
   }

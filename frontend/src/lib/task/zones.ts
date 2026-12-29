@@ -57,6 +57,17 @@ export function isCylinder({ a1Degrees, r2Meters, a2Degrees }: Zone): boolean {
   return a1Degrees === 180 && (r2Meters === 0 || a2Degrees === 180);
 }
 
+/**
+ * Returns the length in meters by which the finish makes the distances of a task shorter than those to its
+ * center: the radius of a cylinder with `distanceToEdge`, or 0. The task has at least one point.
+ */
+export function finishReduction(points: TaskPoint[], zones: RuleSetZones): number {
+  let last = points.length - 1;
+  let zone = zoneOf(points[last], last, points.length, zones);
+  let endsAtEdge = zone.distanceToEdge && !zone.line && isCylinder(zone);
+  return endsAtEdge ? (zone.r1Meters ?? 0) : 0;
+}
+
 /** Tells whether a zone that is not a line is a sector of 90° with a cylinder around the point. */
 export function isKeyhole({ a1Degrees, r2Meters, a2Degrees }: Zone): boolean {
   return a1Degrees === 45 && r2Meters > 0 && a2Degrees === 180;

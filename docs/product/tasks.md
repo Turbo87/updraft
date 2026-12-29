@@ -674,12 +674,16 @@ The header shows the total distance of a task with at least two points. Each leg
 part of the total distance, and the true direction at its start, for example "185 km · 39 % · 087°".
 The total is the sum of the legs between the centers of the points. It is not a scored distance.
 
+The last leg ends at the center of the finish, or at the edge of its cylinder when the [zone](#zone-of-a-point)
+tells this. The last leg and the total are then shorter by the radius of the cylinder. A leg that starts inside of the
+cylinder has a length of 0. The list and the map show only the shorter length. The route on the map still goes to the
+center, as the guidance does.
+
 For an AAT, the header shows the distance range instead, for example "331–411 km". These are the lengths of the
 shortest and of the longest route. Each route starts at the center of the start, goes through one place of each
-area, and ends at the center of the finish.
+area, and ends at the same place as the last leg: at the center or at the edge of the finish.
 
-- The range is not a scored distance. A task sheet often subtracts the radius of the finish cylinder, so its
-  values can be smaller, for example by 5 km for the finish of the [rules](#rules).
+- The range is not a scored distance.
 - A place inside of an area counts too. When the start and the finish are inside of the only area, the shortest
   distance is thus the direct way between them.
 - An AAT shows only one distance when both ends of the range have the same text, for example without an area.

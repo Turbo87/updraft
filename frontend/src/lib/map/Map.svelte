@@ -81,6 +81,7 @@
   const TASK_LABEL_ANCHOR = 'task-label-anchor';
   type Props = {
     taskPoints?: TaskPoint[];
+    /** The zones of the rule set. The map shows no zones and no labels of the task without them. */
     taskZones?: RuleSetZones;
     /** The ID of the next point, or `null` without one. Its zone has a thicker line. */
     nextTaskPointId?: number | null;
@@ -446,9 +447,10 @@
             />
           {/if}
           <BackgroundLayer id={TASK_LABEL_ANCHOR} layout={{ visibility: 'none' }} />
-          {#if showTaskLabels}
+          {#if showTaskLabels && taskZones}
             <TaskLabels
               points={taskPoints}
+              zones={taskZones}
               distanceUnit={units.distance}
               zoom={mapState.zoom}
               showDots={mapState.showLegDots}

@@ -1,11 +1,13 @@
 import type { Position } from 'geojson';
 import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
+import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 
 import { Geodesic } from 'geographiclib-geodesic';
 
 import { routeCoordinates } from '#lib/map/task-route.js';
 import { formatBearing, formatDistance } from '#lib/units.js';
+import { finishReduction } from './zones.js';
 
 /** The line between two places, such as two task points that follow each other. */
 export type Leg = {
@@ -26,10 +28,21 @@ export function legBetween(from: Position, to: Position): Leg {
   return { distanceMeters: s12, bearingDegrees: (azi1 + 360) % 360 };
 }
 
-/** Calculates the legs between the centers of the task points. A leg has the index of its first point. */
-export function taskLegs(points: TaskPoint[]): Leg[] {
+/**
+ * Calculates the legs between the centers of the task points. A leg has the index of its first point. The
+ * last leg can end at the edge of the finish, see `finishReduction()`. `zones` has the zones of the rule set.
+ */
+export function taskLegs(points: TaskPoint[], zones: RuleSetZones): Leg[] {
   let route = routeCoordinates(points);
-  return route.slice(1).map((position, index) => legBetween(route[index], position));
+  let legs = route.slice(1).map((position, index) => legBetween(route[index], position));
+  let last = legs.at(-1);
+  if (last) last.distanceMeters = shorten(last.distanceMeters, finishReduction(points, zones));
+  return legs;
+}
+
+/** Returns a distance to the center of the finish without its last part, but not less than 0. */
+export function shorten(meters: number, finishReduction: number): number {
+  return Math.max(0, meters - finishReduction);
 }
 
 export function totalDistance(legs: Leg[]): number {

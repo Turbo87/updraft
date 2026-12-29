@@ -1,9 +1,13 @@
+import type { Position } from 'geojson';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
+import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { TaskEditor } from '#lib/stores/task-editor.svelte.js';
 
+import { routeCoordinates } from '#lib/map/task-route.js';
 import { areAtSamePlace } from '#lib/navigation-target.js';
-import { taskLegs, totalDistance } from '#lib/task/legs.js';
+import { legBetween, shorten } from '#lib/task/legs.js';
+import { finishReduction } from '#lib/task/zones.js';
 
 /** A point that the task does not have yet. */
 export type PreviewedPoint = {
@@ -25,7 +29,11 @@ export type PreviewedPoint = {
 export class InsertionPreview {
   #shown = $state.raw<{ points: TaskPoint[]; index: number } | null>(null);
 
-  constructor(private taskEditor: TaskEditor) {}
+  /** `zones` returns the zones of the rule set, which the detour before the finish needs. */
+  constructor(
+    private taskEditor: TaskEditor,
+    private zones: () => RuleSetZones,
+  ) {}
 
   /** The new point, or `null` without a preview. */
   get current(): PreviewedPoint | null {
@@ -38,8 +46,8 @@ export class InsertionPreview {
     return {
       id: point.id,
       index,
-      detourMeters: detour(others, point, index),
-      hasOtherLeg: insertionIndexes(others, point).some((other) => other !== index),
+      detourMeters: detour(others, point, index, this.zones()),
+      hasOtherLeg: insertionIndexes(others, point, this.zones()).some((other) => other !== index),
     };
   }
 
@@ -49,7 +57,7 @@ export class InsertionPreview {
    */
   show(target: NavigationTarget): void {
     this.cancel();
-    let [index] = insertionIndexes(this.taskEditor.points, { id: -1, target });
+    let [index] = insertionIndexes(this.taskEditor.points, { id: -1, target }, this.zones());
     this.#preview(target, index);
   }
 
@@ -65,7 +73,7 @@ export class InsertionPreview {
     if (!current) return;
     let { points } = this.taskEditor;
     let point = points[current.index];
-    let indexes = insertionIndexes(points.toSpliced(current.index, 1), point);
+    let indexes = insertionIndexes(points.toSpliced(current.index, 1), point, this.zones());
     let next = (indexes.indexOf(current.index) + 1) % indexes.length;
     this.#preview(point.target, indexes[next]);
   }
@@ -96,21 +104,23 @@ export class InsertionPreview {
  * When two detours are equal, the later leg is the first one, as for the dots of `legDots()`. In an
  * out-and-return task, a new point thus goes on the way back.
  */
-function insertionIndexes(points: TaskPoint[], point: TaskPoint): number[] {
+function insertionIndexes(points: TaskPoint[], point: TaskPoint, zones: RuleSetZones): number[] {
   let differs = (other: TaskPoint) => !areAtSamePlace(other.target, point.target);
   let insertions = points.slice(1).flatMap((next, leg) => {
     let index = leg + 1;
     // Equal detours can have different rounding errors.
-    let meters = Math.round(detour(points, point, index));
+    let meters = Math.round(detour(points, point, index, zones));
     return differs(points[leg]) && differs(next) ? [{ index, meters }] : [];
   });
   insertions.sort((a, b) => a.meters - b.meters || b.index - a.index);
   return insertions.map(({ index }) => index);
 }
 
-/** Returns how much longer `points` get in meters when the point goes to this index. */
-function detour(points: TaskPoint[], point: TaskPoint, index: number): number {
-  let [previous, next] = points.slice(index - 1, index + 1);
-  let through = totalDistance(taskLegs([previous, point, next]));
-  return Math.max(0, through - totalDistance(taskLegs([previous, next])));
+/** Returns how much longer the task gets in meters when the point goes to this index of `points`. */
+function detour(points: TaskPoint[], point: TaskPoint, index: number, zones: RuleSetZones): number {
+  let [previous, place, next] = routeCoordinates([points[index - 1], point, points[index]]);
+  let reduction = index === points.length - 1 ? finishReduction(points, zones) : 0;
+  let toNext = (from: Position) => shorten(legBetween(from, next).distanceMeters, reduction);
+  let toPlace = legBetween(previous, place).distanceMeters;
+  return Math.max(0, toPlace + toNext(place) - toNext(previous));
 }

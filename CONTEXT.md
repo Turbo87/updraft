@@ -109,7 +109,7 @@ the circles at fixed distances around the ownship on the map.
 _Avoid_: range circles, range rings, because the range is how far the glider can glide
 
 **Distance range**:
-the lengths of the shortest and of the longest route through the areas of an AAT, from the center of the start to the center of the finish.
+the lengths of the shortest and of the longest route through the areas of an AAT, from the center of the start to the finish. They end at the same place as the last leg.
 _Avoid_: range without another word, because the range is how far the glider can glide
 
 **Empty mass**:
@@ -188,7 +188,7 @@ the end of a flight, at the end of flying speed and not at the standstill.
 _Avoid_: touchdown, as the name of the published time
 
 **Leg**:
-the line between two task points that follow each other. Its length and its direction apply to the centers of the points.
+the line between two task points that follow each other. Its length and its direction apply to the centers of the points. The length of the last leg can end at the edge of the finish cylinder.
 
 **Log file**:
 the text file with the technical messages of the app for one UTC day. Not an IGC log.

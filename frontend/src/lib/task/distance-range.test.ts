@@ -7,11 +7,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
 import { distanceRange, distanceText } from './distance-range';
 import { legBetween, taskLegs, totalDistance } from './legs';
-import { AAT_ZONES, RACING_ZONES, zoneFixture } from './zones.fixture';
+import { AAT_ZONES, zoneFixture } from './zones.fixture';
 
 type Place = { latitudeDegrees: number; longitudeDegrees: number };
 
 const HOME = { latitudeDegrees: 50, longitudeDegrees: 7 };
+
+/** The zones of an AAT whose range ends at the center of the finish. */
+const ZONES = { ...AAT_ZONES, finish: zoneFixture() };
 
 afterEach(() => applyLocaleSetting('en'));
 
@@ -38,8 +41,8 @@ function task(start: Place, areas: [place: Place, zone?: Zone][], finish: Place)
 }
 
 /** Returns the range in kilometers with a precision of 10 m. */
-function range(points: TaskPoint[]): [shortest: number, longest: number] {
-  let { shortestMeters, longestMeters } = distanceRange(points, AAT_ZONES);
+function range(points: TaskPoint[], zones = ZONES): [shortest: number, longest: number] {
+  let { shortestMeters, longestMeters } = distanceRange(points, zones);
   let km = (meters: number) => Math.round(meters / 10) / 100;
   return [km(shortestMeters), km(longestMeters)];
 }
@@ -131,10 +134,22 @@ describe('distanceRange()', () => {
     ]);
   });
 
+  it('ends at the edge of the finish cylinder', () => {
+    let toEdge = (r1Meters: number) => zoneFixture({ r1Meters, distanceToEdge: true });
+    let zones = { ...ZONES, finish: toEdge(5_000) };
+    let points = task(HOME, [[placeFrom(HOME, 100, 0)]], HOME);
+    expect(range(points, zones)).toEqual([155, 235]);
+    expect(range(task(HOME, [], placeFrom(HOME, 100, 0)), zones)).toEqual([95, 95]);
+
+    // A part of the area is inside of the finish cylinder. The route is 0 there, and never negative.
+    let near = task(HOME, [[placeFrom(HOME, 30, 0), zoneFixture({ r1Meters: 10_000 })]], HOME);
+    expect(range(near, { ...ZONES, finish: toEdge(25_000) })).toEqual([20, 55]);
+  });
+
   it('is the total distance without an area', () => {
     let points = task(HOME, [], placeFrom(HOME, 500, 60));
     expect(range(points)).toEqual([500, 500]);
-    expect(totalDistance(taskLegs(points))).toBeCloseTo(500_000, 3);
+    expect(totalDistance(taskLegs(points, ZONES))).toBeCloseTo(500_000, 3);
   });
 
   it('takes the short way across the antimeridian', () => {
@@ -154,17 +169,17 @@ describe('distanceText()', () => {
   let points = task(HOME, [[turnpoint]], HOME);
 
   it('shows the range of an AAT', () => {
-    expect(distanceText(points, 'aat', AAT_ZONES, 'km')).toBe('160–240\u00a0km');
-    expect(distanceText(points, 'aat', AAT_ZONES, 'nm')).toBe('86–130\u00a0nm');
+    expect(distanceText(points, 'aat', ZONES, 'km')).toBe('160–240\u00a0km');
+    expect(distanceText(points, 'aat', ZONES, 'nm')).toBe('86–130\u00a0nm');
 
     applyLocaleSetting('de');
     let atHome = task(HOME, [[HOME]], HOME);
-    expect(distanceText(atHome, 'aat', AAT_ZONES, 'km')).toBe('0,0–40\u00a0km');
+    expect(distanceText(atHome, 'aat', ZONES, 'km')).toBe('0,0–40\u00a0km');
   });
 
   it('shows one distance for a racing task and for an AAT without an area', () => {
-    expect(distanceText(points, 'racing', RACING_ZONES, 'km')).toBe('200\u00a0km');
+    expect(distanceText(points, 'racing', ZONES, 'km')).toBe('200\u00a0km');
     let goalFlight = task(HOME, [], turnpoint);
-    expect(distanceText(goalFlight, 'aat', AAT_ZONES, 'km')).toBe('100\u00a0km');
+    expect(distanceText(goalFlight, 'aat', ZONES, 'km')).toBe('100\u00a0km');
   });
 });

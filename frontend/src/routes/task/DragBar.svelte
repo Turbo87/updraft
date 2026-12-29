@@ -26,7 +26,7 @@ The bar is at the bottom only while the point is near the top, so that it never 
     points: TaskPoint[];
     /** The rule set of the task, which the shape and the distance need. */
     ruleSet: RuleSet;
-    /** The zones of the rule set, which the distance range of an AAT needs. */
+    /** The zones of the rule set, which the distances need. */
     zones: RuleSetZones;
     /** The ID of the dragged point. */
     id: number;
@@ -54,7 +54,7 @@ The bar is at the bottom only while the point is near the top, so that it never 
 
   const index = $derived(points.findIndex((point) => point.id === id));
   const place = $derived(freePointPlace(points[index], waypoints, distanceUnit));
-  const legs = $derived(taskLegs(points));
+  const legs = $derived(taskLegs(points, zones));
   const total = $derived(totalDistance(legs));
   const adjacentLegs = $derived([
     ...(index > 0 ? [{ text: m.task_leg_from, neighbor: index - 1, leg: legs[index - 1] }] : []),

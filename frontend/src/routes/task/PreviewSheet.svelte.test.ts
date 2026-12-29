@@ -29,7 +29,7 @@ const AAT = { rules: AAT_RULES, zones: AAT_ZONES };
 
 async function renderPreview(targets = [AACHEN, MARBURG, PADERBORN], change = {}) {
   let { task, taskEditor } = taskFixture(targets, change);
-  let preview = new InsertionPreview(taskEditor);
+  let preview = new InsertionPreview(taskEditor, () => task.zones);
   preview.show(KORBACH);
   let props = {
     point: preview.current!,

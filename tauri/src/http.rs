@@ -1,6 +1,25 @@
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
-/// Returns a client builder that trusts the bundled Mozilla root certificates.
+/// The version of the app for the `User-Agent` header, after [`set_app_version()`].
+static APP_VERSION: OnceLock<String> = OnceLock::new();
+
+/// Sets the version of the app that all later clients send in the `User-Agent` header.
+///
+/// Only the first call has an effect. Without a call, as in unit tests, the clients send the
+/// version of this crate, which is `0.0.0` in all builds.
+pub fn set_app_version(version: String) {
+    APP_VERSION.get_or_init(|| version);
+}
+
+/// Returns the `User-Agent` header, which gives server operators the app version and a contact link.
+///
+/// It does not contain the platform or the device, to protect the privacy of the pilot.
+fn user_agent(version: &str) -> String {
+    format!("Updraft/{version} (+https://github.com/Turbo87/updraft)")
+}
+
+/// Returns a client builder that identifies the app in the `User-Agent` header and trusts the
+/// bundled Mozilla root certificates.
 ///
 /// The certificate verifier of the platform would need a setup through the JVM on Android.
 pub fn client() -> reqwest::ClientBuilder {
@@ -13,7 +32,10 @@ pub fn client() -> reqwest::ClientBuilder {
         .expect("`aws-lc-rs` supports the default TLS versions")
         .with_root_certificates(roots)
         .with_no_client_auth();
-    reqwest::Client::builder().use_preconfigured_tls(tls)
+    let version = APP_VERSION.get().map_or(env!("CARGO_PKG_VERSION"), |v| v);
+    reqwest::Client::builder()
+        .use_preconfigured_tls(tls)
+        .user_agent(user_agent(version))
 }
 
 pub async fn read_bounded_body(
@@ -59,6 +81,24 @@ mod tests {
         let url = format!("http://{address}/");
         let response = assert_ok!(assert_ok!(client().build()).get(url).send().await);
         (assert_ok!(server.await), response)
+    }
+
+    #[tokio::test]
+    async fn identifies_the_app_in_each_request() {
+        let (request, _) = exchange("Content-Length: 0", Vec::new()).await;
+        let user_agent = request
+            .lines()
+            .find_map(|line| line.strip_prefix("user-agent: "));
+        let expected = "Updraft/0.0.0 (+https://github.com/Turbo87/updraft)";
+        claims::assert_some_eq!(user_agent, expected);
+    }
+
+    #[test]
+    fn names_the_commit_of_a_nightly_build() {
+        assert_eq!(
+            user_agent("0.0.0-nightly.20261222+76b4eac"),
+            "Updraft/0.0.0-nightly.20261222+76b4eac (+https://github.com/Turbo87/updraft)"
+        );
     }
 
     #[tokio::test]

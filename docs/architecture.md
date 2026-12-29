@@ -341,6 +341,12 @@ The shell owns the files that the app downloads, and their storage, requests, an
   which tiles or blocks they have. The frontend requests the map tiles of the rain again after each
   change of the blocks.
 
+All HTTP requests to external servers use the client builder in `http`. It sends the same
+`User-Agent` header with each request, for example
+`Updraft/0.0.0-nightly.20261222+76b4eac (+https://github.com/Turbo87/updraft)`. The header gives
+server operators the app version and a contact link. For privacy, it does not contain the platform
+or the device.
+
 These rules apply to the basemaps and the terrain:
 
 - SQLite access and decompression run on blocking workers, outside the driver thread.

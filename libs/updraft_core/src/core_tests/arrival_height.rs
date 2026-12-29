@@ -2,12 +2,14 @@ use super::super::*;
 use super::support::*;
 use crate::{
     ChangeAircraft, ChangePilot, InternalGps, NavigationElevation, NavigationTarget, PilotChange,
-    PinTarget, PinnedTargetElevation, RestoreValuesOfTheDay, SelectAircraft, SetNavigationTarget,
-    StartNewFlight, TaskCommand, TaskPoint, TaskPointElevation, TaskRules,
+    PinTarget, PinnedTargetElevation, RestoreValuesOfTheDay, RuleSet, SelectAircraft,
+    SetNavigationTarget, StartNewFlight, TaskCommand, TaskPoint, TaskPointElevation, TaskRules,
 };
 use approx::assert_abs_diff_eq;
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use serde_json::{Value, json};
+use updraft_geo::LatLon;
+use updraft_units::Length;
 use uuid::Uuid;
 
 const PILOT: PilotId = PilotId(Uuid::from_u128(1));
@@ -351,4 +353,118 @@ fn target_at_the_same_position_keeps_the_terrain_elevation() {
     );
 
     assert_some_eq!(assert_some!(core.navigation()).arrival, margin);
+}
+
+fn task_waypoint(id: u32, latitude_degrees: f64, elevation_meters: f64) -> TaskPoint {
+    let target = NavigationTarget::Waypoint {
+        name: format!("Point {id}"),
+        latitude_degrees,
+        longitude_degrees: 6. + f64::from(id) / 10.,
+        elevation_meters,
+    };
+    TaskPoint::new(id, target)
+}
+
+/// Returns a core with a wind, an altitude, and a task from 50.1° N, 6.0° E over 50.2° N, 6.1° E to
+/// 49.9° N, 6.2° E. The first turnpoint is the next point, and the task is the navigation target.
+fn core_on_task(rule_set: RuleSet) -> Core {
+    let mut core = core();
+    restore_wind(&mut core, 1_767_268_800_000);
+    let points = vec![
+        task_waypoint(0, 50.1, 300.),
+        task_waypoint(1, 50.2, 700.),
+        task_waypoint(2, 49.9, 150.),
+    ];
+    let rules = TaskRules {
+        rule_set,
+        ..TaskRules::default()
+    };
+    change_task(&mut core, TaskCommand::Edit { points, rules }, at(0));
+    change_task(&mut core, TaskCommand::Select { id: 1 }, at(0));
+    core.apply(InternalGps::new(fix(50., 6.)), at(1_000));
+    core
+}
+
+#[test]
+fn arrival_height_of_the_task_is_a_glide_along_all_remaining_legs() {
+    let places = [(50., 6.), (50.2, 6.1), (49.9, 6.2)];
+    let [glider, turnpoint, finish] = places.map(|(lat, lon)| LatLon::from_degrees(lat, lon));
+    let legs = [
+        glider.distance_bearing(turnpoint),
+        turnpoint.distance_bearing(finish),
+    ];
+    let elevation = Length::from_meters(150.);
+    // The distances of a racing task end at the edge of the finish, and those of a DMSt task at its center.
+    for rule_set in [RuleSet::Racing, RuleSet::Dmst] {
+        let mut core = core_on_task(rule_set);
+        let snapshot = core.glide_snapshot();
+        assert_some!(assert_some!(snapshot.instruments.derived.as_ref()).wind);
+        let expected = assert_some!(snapshot.arrival_after(legs, elevation, None));
+        let arrival = assert_some!(core.task_values().arrival);
+        let expected = expected.margin.as_meters();
+        assert_abs_diff_eq!(arrival.margin_meters, expected, epsilon = 1e-9);
+        assert!(!arrival.stale);
+
+        change_task(&mut core, TaskCommand::Select { id: 2 }, at(1_000));
+        let target_bar = assert_some!(core.navigation()).arrival;
+        assert_eq!(core.task_values().arrival, target_bar);
+        assert_some!(target_bar);
+    }
+}
+
+#[test]
+fn arrival_height_of_the_task_uses_the_elevation_of_the_finish_and_the_reserve() {
+    let mut core = core_on_task(RuleSet::Racing);
+    let margin = |core: &Core| Some(core.task_values().arrival?.margin_meters);
+    let before = assert_some!(margin(&core));
+
+    let mut points = core.task.route().points.clone();
+    points[2].target = NavigationTarget::MapPosition {
+        latitude_degrees: 49.9,
+        longitude_degrees: 6.2,
+    };
+    let rules = TaskRules::default();
+    change_task(&mut core, TaskCommand::Edit { points, rules }, at(1_000));
+    assert_none!(margin(&core));
+    let elevation = TaskPointElevation {
+        id: 2,
+        position: crate::LatLon {
+            latitude_degrees: 49.9,
+            longitude_degrees: 6.2,
+        },
+        meters: Some(250.),
+    };
+    let effects = core.apply(elevation, at(1_000)).effects;
+    assert!(effects.contains(&Effect::emit(Topic::TaskValues(core.task_values()))));
+    let higher_finish = assert_some!(margin(&core));
+    assert_abs_diff_eq!(higher_finish, before - 100., epsilon = 1e-9);
+
+    core.settings.arrival_reserve = assert_ok!(crate::ArrivalReserve::try_from(300.));
+    let higher_reserve = assert_some!(margin(&core));
+    assert_abs_diff_eq!(higher_reserve, before - 200., epsilon = 1e-9);
+}
+
+#[test]
+fn arrival_height_of_the_task_needs_its_inputs_and_can_be_stale() {
+    let mut core = core_on_task(RuleSet::Racing);
+    let before = assert_some!(core.task_values().arrival);
+    core.apply(Tick, at(10_000));
+    let stale = assert_some!(core.task_values().arrival);
+    assert_eq!(
+        stale,
+        crate::navigation::NavigationArrival {
+            stale: true,
+            ..before
+        }
+    );
+
+    let mut aat = core_on_task(RuleSet::Aat);
+    for id in [0, 1] {
+        change_task(&mut aat, TaskCommand::Select { id }, at(1_000));
+        assert_none!(aat.task_values().arrival);
+    }
+
+    core.glide_polar = None;
+    assert_none!(core.task_values().arrival);
+    assert_some!(core.task_values().remaining_distance);
 }

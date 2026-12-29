@@ -5,6 +5,7 @@ use crate::effect::Effect;
 use crate::fix::UtcInstant;
 use crate::input::private::Sealed;
 use crate::input::{Input, Update};
+use crate::navigation::NavigationArrival;
 use crate::task::TaskCommand;
 use crate::time::Timestamp;
 use crate::topic::Topic;
@@ -45,15 +46,15 @@ impl Core {
     pub(super) fn task_values(&self) -> crate::TaskValues {
         let gps = self.gps.published();
         let position_stale = gps.map(|gps| gps.stale);
-        let remaining = gps.and_then(|gps| {
+        let position = gps.map(|gps| {
             let crate::LatLon {
                 latitude_degrees,
                 longitude_degrees,
             } = gps.position;
-            let position = LatLon::from_degrees(latitude_degrees, longitude_degrees);
-            let cache = &self.task_navigation_cache;
-            self.task.remaining_distance(position, cache)
+            LatLon::from_degrees(latitude_degrees, longitude_degrees)
         });
+        let cache = &self.task_navigation_cache;
+        let remaining = position.and_then(|it| self.task.remaining_distance(it, cache));
         let remaining_distance = remaining.zip(position_stale);
         crate::TaskValues {
             distance_meters: self.task.distance().map(Length::as_meters),
@@ -63,11 +64,25 @@ impl Core {
                     stale,
                 }
             }),
+            arrival: position.and_then(|it| self.task_arrival(it)),
             last_start: self.task.last_start(),
             timing: self
                 .task
                 .timing(position_stale, remaining, || self.aircraft.active_vne()),
         }
+    }
+
+    /// Returns [`TaskValues::arrival`](crate::TaskValues::arrival) for this position of the glider.
+    fn task_arrival(&self, position: LatLon) -> Option<NavigationArrival> {
+        let cache = &self.task_navigation_cache;
+        let legs = self.task.remaining_legs(position, cache)?;
+        let finish = self.task.route().points.last()?;
+        let elevation = finish
+            .target
+            .elevation(self.task.terrain_elevation(finish))?;
+        let glide = self.glide_snapshot();
+        let arrival = glide.arrival_after(legs, elevation.into_inner(), Some(cache))?;
+        Some(arrival.into())
     }
 
     fn other_tasks_topic(&self) -> Effect {

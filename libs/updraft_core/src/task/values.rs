@@ -1,4 +1,5 @@
 use super::TaskTime;
+use crate::navigation::NavigationArrival;
 use serde::Serialize;
 use updraft_units::Length;
 
@@ -18,6 +19,15 @@ pub struct TaskValues {
     pub distance_meters: Option<f64>,
     /// `None` without a position, without a next point, and for an AAT.
     pub remaining_distance: Option<RemainingDistance>,
+    /// The arrival height at the center of the finish, above its elevation and the arrival reserve.
+    ///
+    /// The glide begins at the present altitude and goes over the center of the next point and of each later
+    /// one, also when the distances end at the edge of the finish. It includes neither the terrain nor the
+    /// height at a turnpoint.
+    ///
+    /// `None` without a remaining distance, without the altitude, the polar, or the elevation of the finish, and
+    /// when the wind prevents the glide on a leg.
+    pub arrival: Option<NavigationArrival>,
     /// The time of the last start, or `None` without one.
     ///
     /// While the start is the next point, the pilot did not accept this start yet, unless it is from an

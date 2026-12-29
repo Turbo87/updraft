@@ -36,6 +36,7 @@ async function openTask(app: TestApp, target: NavigationTarget | null = { type: 
     distanceMeters: 22_200,
     remainingDistance,
     lastStart: localTime(13),
+    timing: { elapsedSeconds: 180, speedMetersPerSecond: 27.2, stale: false },
   });
   await app.emit({ topic: 'taskValues', value });
   await app.emitNavigation(target);
@@ -56,6 +57,8 @@ test('opens from the target bar and shows the values', async ({ page, app }) => 
   await expect(panel(page)).toContainText('Next: Turnpoint 1');
   await expect(panel(page)).toContainText('Bravo');
   await expect(panel(page)).toContainText(/Remaining\s*18\s*km/);
+  await expect(panel(page)).toContainText(/Task speed\s*98\s*km\/h/);
+  await expect(panel(page)).toContainText(/Since start\s*0:03/);
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === '/');
   await expect(panel(page)).toBeHidden();

@@ -801,8 +801,8 @@ values depend on the phase of the task:
 | Phase | Values |
 | --- | --- |
 | The next point is the start | Last start, task distance |
-| On the task | Remaining distance, start |
-| After the finish, or while the glider already reached the finish and it is still the next point | Start, finish, task distance |
+| On the task | Remaining distance, task speed, time since the start |
+| After the finish, or while the glider already reached the finish and it is still the next point | Task speed, duration, start, finish, task distance |
 
 - **Task distance** is the sum of the legs between the centers of the points. The last leg ends at the center of the
   finish, or at the edge of its cylinder, as [**Distance to**](#distances) tells. The distance does not contain the way
@@ -814,9 +814,38 @@ values depend on the phase of the task:
 - **Last start** is the start that the next selection of another point [accepts](#start). The bar on the map does not show
   each of these starts, for example not after **Ignore** or for a start during the launch. While the pilot flies to the
   start again, it is the start of the earlier attempt until the glider starts again. Without a start, a dash shows.
+- **Task speed** is the [covered distance](#task-speed) divided by the time since the start. After the finish, it is the
+  task distance divided by the duration.
+- **Time since the start** is in hours and minutes. It ends at the last recorded fix, so it stops while the position is stale.
+  Without a start, it shows "No start", and the speed is a dash.
+- **Duration** is the time from the start to the finish, in hours, minutes, and seconds.
 - **Start** is the time at which the task started, or "No start" when the pilot skipped the start.
 
-An AAT has no distances in the panel, because they depend on the places that the glider reaches in the areas.
+After the finish, the [skipped](#points) turnpoints and areas show above the values, for example "Not reached:
+2 · Trier". A skipped start shows only as "No start".
+
+The speed and the time since the start have the color of a stale value while the position of the glider is stale. Without
+a position, they are a dash. The values after the finish need no position.
+
+An AAT has no distances and no speeds in the panel, because they depend on the places that the glider reaches in the
+areas. It shows only the times and the skipped points.
+
+### Task speed
+
+The covered distance is the way from the start over all points to the finish minus the remaining distance, but not below
+0. The panel does not show it. The start zone tells where this way begins:
+
+- **Start line, and each start of a DMSt task:** at the center of the start. The contest rules measure from the
+  center of a start line. The declared distance of the DMSt also counts from the center.
+- **Each other start zone:** at the place where the glider left the zone. The FAI rules for a start cylinder also measure
+  from the place of the start.
+
+In a DMSt task, the way from the center to the edge of the start thus counts as covered at the moment of the start. The
+speed is then too high for some minutes. In the first 5 minutes, a dash shows while the speed is above
+[VNE](aircraft.md#speeds) of the active aircraft. Without a VNE, there is no such limit. There is also none after the 5
+minutes, because a real speed over the ground can be above VNE in high wave with a tailwind.
+
+With a skipped point, the covered distance still contains the legs to and from this point.
 
 ### Arrows
 

@@ -326,7 +326,8 @@ without a question:
 
 The page at `/aircraft/<id>/configurations/<id>/speeds` shows the limits and the other
 speeds of one configuration. Speeds, altitudes, and the mass use the [display
-units](settings.md#display-units). No other part of Updraft uses these speeds yet.
+units](settings.md#display-units). The task panel hides an impossible [task speed](tasks.md#task-speed)
+with VNE at low altitude. No other part of Updraft uses these speeds yet.
 
 A scale shows the markings of the airspeed indicator. Each marking shows one value of
 the page:

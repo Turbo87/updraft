@@ -49,7 +49,13 @@ const VALUES = taskValuesFixture({
   distanceMeters: 381_400,
   remainingDistance: { meters: 236_200, stale: false },
   lastStart: START,
+  timing: { elapsedSeconds: 5_279, speedMetersPerSecond: 27.5, stale: false },
 });
+const FINISHED: TaskValues = {
+  ...VALUES,
+  remainingDistance: null,
+  timing: { elapsedSeconds: 14_016, speedMetersPerSecond: 27.2, stale: false },
+};
 
 /** Renders the panel and waits for the tap lock to end. */
 async function renderPanel(task: PublishedTask, values: TaskValues = VALUES) {
@@ -62,6 +68,7 @@ async function renderPanel(task: PublishedTask, values: TaskValues = VALUES) {
     task,
     values,
     distanceUnit: 'km',
+    speedUnit: 'km/h',
     guiding: true,
     onCoveredArea: () => {},
     onClose: () => {},
@@ -89,6 +96,12 @@ function shownValues() {
   return texts.flatMap((text, index) => (index % 2 ? [] : [[text, texts[index + 1]]]));
 }
 
+/** Returns the values that have the color of a stale value. */
+function staleValues() {
+  let stale = [...sheet.element().querySelectorAll('dd.stale')];
+  return stale.map((it) => it.textContent.trim().replace(/\s+/g, ' '));
+}
+
 it('shows the last start and the task distance before the start', async () => {
   let { rerender } = await renderPanel(taskTo(10));
   await expect.element(sheet).toHaveTextContent('Next: Start Merzbrück');
@@ -101,55 +114,116 @@ it('shows the last start and the task distance before the start', async () => {
   expect(shownValues()[0]).toEqual(['Last start', '–']);
 });
 
-it('shows the remaining distance and the start on the task', async () => {
+it('shows the remaining distance, the speed, and the time since the start on the task', async () => {
   let { rerender } = await renderPanel(taskTo(12));
   await expect.element(sheet).toHaveTextContent('Next: Turnpoint 2 Trier');
-  expect(shownValues()).toEqual([
+  let values = [
     ['Remaining', '236 km'],
-    ['Start', '1:04:27 PM'],
-  ]);
-  await expect.element(page.getByText('236')).not.toHaveClass('stale');
+    ['Task speed', '99 km/h'],
+    ['Since start', '1:27'],
+  ];
+  expect(shownValues()).toEqual(values);
+  expect(staleValues()).toEqual([]);
 
-  let remainingDistance = { meters: 236_200, stale: true };
-  await rerender({ values: { ...VALUES, remainingDistance, lastStart: null } });
-  expect(shownValues()).toEqual([
-    ['Remaining', '236 km'],
-    ['Start', 'No start'],
-  ]);
-  await expect.element(page.getByText('236')).toHaveClass('stale');
+  await rerender({
+    values: {
+      ...VALUES,
+      remainingDistance: { meters: 236_200, stale: true },
+      timing: { ...VALUES.timing!, stale: true },
+    },
+  });
+  expect(shownValues()).toEqual(values);
+  expect(staleValues()).toEqual(['236 km', '99 km/h', '1:27']);
 
-  await rerender({ values: { ...VALUES, remainingDistance: null } });
-  expect(shownValues()[0]).toEqual(['Remaining', '–']);
+  await rerender({ speedUnit: 'kt' });
+  expect(shownValues()[1]).toEqual(['Task speed', '53 kt']);
 });
 
-it('shows the times and the task distance after the finish', async () => {
-  let progress = { reached: [START, null, START, FINISH] };
-  await renderPanel(taskTo(null, { progress }), { ...VALUES, remainingDistance: null });
+it('shows a dash for each missing value on the task', async () => {
+  let timing = { ...VALUES.timing!, speedMetersPerSecond: null };
+  let { rerender } = await renderPanel(taskTo(12), { ...VALUES, timing });
+  expect(shownValues()[1]).toEqual(['Task speed', '–']);
+
+  // There is no position, for example after a restart.
+  await rerender({ values: { ...VALUES, remainingDistance: null, timing: null } });
+  expect(shownValues()).toEqual([
+    ['Remaining', '–'],
+    ['Task speed', '–'],
+    ['Since start', '–'],
+  ]);
+
+  await rerender({ values: { ...VALUES, lastStart: null, timing: null } });
+  expect(shownValues()).toEqual([
+    ['Remaining', '236 km'],
+    ['Task speed', '–'],
+    ['Since start', 'No start'],
+  ]);
+});
+
+it('shows the result after the finish', async () => {
+  let progress = { reached: [START, START, START, FINISH] };
+  let { rerender } = await renderPanel(taskTo(null, { progress }), FINISHED);
   await expect.element(sheet).toHaveTextContent('Task finished');
   expect(shownValues()).toEqual([
+    ['Task speed', '98 km/h'],
+    ['Duration', '3:53:36'],
     ['Start', '1:04:27 PM'],
+    ['Finish', '4:58:03 PM'],
+    ['Task distance', '381 km'],
+  ]);
+
+  let withoutStart = { reached: [null, START, START, FINISH] };
+  let values = { ...FINISHED, lastStart: null, timing: null };
+  await rerender({ task: taskTo(null, { progress: withoutStart }), values });
+  expect(shownValues()).toEqual([
+    ['Task speed', '–'],
+    ['Duration', '–'],
+    ['Start', 'No start'],
     ['Finish', '4:58:03 PM'],
     ['Task distance', '381 km'],
   ]);
 });
 
-it('shows the times also when the finish is still the next point', async () => {
-  // The pilot selected the finish too late, or again for the guidance to the airfield.
+it('shows the skipped points only after the finish', async () => {
+  let notReached = page.getByText('Not reached');
   let progress = { reached: [START, null, null, FINISH] };
-  let { rerender } = await renderPanel(taskTo(13, { progress }));
-  await expect.element(sheet).toHaveTextContent('Next: Finish Merzbrück');
-  expect(shownValues().map(([name]) => name)).toEqual(['Start', 'Finish', 'Task distance']);
+  let { rerender } = await renderPanel(taskTo(null, { progress }), FINISHED);
+  await expect.element(notReached).toHaveTextContent('Not reached: 1 · Siegen, 2 · Trier');
 
-  await rerender({ task: taskTo(12, { progress }) });
-  expect(shownValues().map(([name]) => name)).toEqual(['Remaining', 'Start']);
+  // The start has a text of its own.
+  await rerender({ task: taskTo(null, { progress: { reached: [null, START, null, FINISH] } }) });
+  await expect.element(notReached).toHaveTextContent(/^Not reached: 2 · Trier$/);
+
+  await rerender({ task: taskTo(12, { progress: { reached: [START, null, null, null] } }) });
+  await expect.element(notReached).not.toBeInTheDocument();
+  await rerender({ task: taskTo(null, { progress: { reached: [START, START, START, FINISH] } }) });
+  await expect.element(notReached).not.toBeInTheDocument();
 });
 
-it('shows no distances for an AAT', async () => {
-  let values = taskValuesFixture({ lastStart: START });
+it('shows the result also when the finish is still the next point', async () => {
+  // The pilot selected the finish too late, or again for the guidance to the airfield.
+  let progress = { reached: [START, null, START, FINISH] };
+  let { rerender } = await renderPanel(taskTo(13, { progress }), FINISHED);
+  await expect.element(sheet).toHaveTextContent('Next: Finish Merzbrück');
+  await expect.element(sheet).toHaveTextContent('Not reached: 1 · Siegen');
+  let names = ['Task speed', 'Duration', 'Start', 'Finish', 'Task distance'];
+  expect(shownValues().map(([name]) => name)).toEqual(names);
+
+  await rerender({ task: taskTo(12, { progress }), values: VALUES });
+  names = ['Remaining', 'Task speed', 'Since start'];
+  expect(shownValues().map(([name]) => name)).toEqual(names);
+});
+
+it('shows only the times for an AAT', async () => {
+  let timing = { elapsedSeconds: 5_279, speedMetersPerSecond: null, stale: false };
+  let values = taskValuesFixture({ lastStart: START, timing });
   let { rerender } = await renderPanel(taskTo(10), values);
   expect(shownValues()).toEqual([['Last start', '1:04:27 PM']]);
   await rerender({ task: taskTo(12) });
-  expect(shownValues()).toEqual([['Start', '1:04:27 PM']]);
+  expect(shownValues()).toEqual([['Since start', '1:27']]);
+  let progress = { reached: [START, START, START, FINISH] };
+  await rerender({ task: taskTo(null, { progress }) });
+  expect(shownValues().map(([name]) => name)).toEqual(['Duration', 'Start', 'Finish']);
 });
 
 it('shows no values and no next point with fewer than two points', async () => {
@@ -260,15 +334,17 @@ it('opens the editor', async () => {
   expect(onEdit).toHaveBeenCalledOnce();
 });
 
-it('shows two times and a distance in one row in the side panel of a small phone', async () => {
+it('shows the result in two rows in the side panel of a small phone', async () => {
   await page.viewport(740, 360);
   vi.mocked(getLocale).mockReturnValue('de');
   let progress = { reached: [START, null, START, FINISH] };
-  await renderPanel(taskTo(null, { progress }));
+  await renderPanel(taskTo(null, { progress }), FINISHED);
   await loadFonts();
   let names = [...page.getByRole('region').element().querySelectorAll('dt')];
-  expect(names.map((it) => it.textContent)).toEqual(['Start', 'Ziel', 'Aufgabe']);
-  expect(new Set(names.map((it) => it.getBoundingClientRect().top)).size).toBe(1);
+  let expected = ['Schnitt', 'Zeit', 'Start', 'Ziel', 'Aufgabe'];
+  expect(names.map((it) => it.textContent)).toEqual(expected);
+  let rows = names.map((it) => it.getBoundingClientRect().top);
+  expect(new Set(rows).size).toBe(2);
 });
 
 it('fits on a narrow phone, also with large text', async () => {

@@ -22,6 +22,7 @@
     distanceMeters: 381_400,
     remainingDistance: { meters: 236_200, stale: false },
     lastStart: start,
+    timing: { elapsedSeconds: 5_279, speedMetersPerSecond: 27.5, stale: false },
   });
   const onTask = publishedTaskFixture({
     points,
@@ -37,6 +38,7 @@
       task: onTask,
       values,
       distanceUnit: 'km',
+      speedUnit: 'km/h',
       guiding: true,
       onSelect: async () => {},
       onFly: async () => true,
@@ -56,15 +58,19 @@
   name="Before the start"
   args={{
     task: { ...onTask, target: 0, progress: { reached: [null, null, null, null] } },
-    values: { ...values, lastStart: null },
+    values: { ...values, lastStart: null, timing: null },
   }}
 />
-<Story name="Without a start" args={{ values: { ...values, lastStart: null } }} />
+<Story name="Without a start" args={{ values: { ...values, lastStart: null, timing: null } }} />
 <Story
   name="Goto another target with a stale position"
   args={{
     guiding: false,
-    values: { ...values, remainingDistance: { meters: 236_200, stale: true } },
+    values: {
+      ...values,
+      remainingDistance: { meters: 236_200, stale: true },
+      timing: { elapsedSeconds: 5_279, speedMetersPerSecond: 27.5, stale: true },
+    },
   }}
 />
 <Story
@@ -73,12 +79,24 @@
     task: {
       ...onTask,
       target: null,
-      progress: { reached: [start, localTime(14, 31), localTime(15, 50), localTime(16, 58, 3)] },
+      progress: { reached: [start, localTime(14, 31), null, localTime(16, 58, 3)] },
     },
-    values: { ...values, remainingDistance: null },
+    values: {
+      ...values,
+      remainingDistance: null,
+      timing: { elapsedSeconds: 14_016, speedMetersPerSecond: 27.2, stale: false },
+    },
   }}
 />
-<Story name="AAT" args={{ values: taskValuesFixture({ lastStart: start }) }} />
+<Story
+  name="AAT"
+  args={{
+    values: taskValuesFixture({
+      lastStart: start,
+      timing: { elapsedSeconds: 5_279, speedMetersPerSecond: null, stale: false },
+    }),
+  }}
+/>
 
 <style>
   .map-placeholder {

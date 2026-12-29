@@ -2,7 +2,13 @@ import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 
 import { describe, expect, it } from 'vitest';
 
-import { pointProgressText, reachedInFlight, reachedPointText } from './progress';
+import {
+  elapsedTimeText,
+  pointProgressText,
+  reachedInFlight,
+  reachedPointText,
+  skippedPoints,
+} from './progress';
 import { localTime, publishedTaskFixture } from './task.fixture';
 import { zoneRole } from './zones';
 
@@ -142,4 +148,17 @@ describe('reachedPointText', () => {
       'Finish 4:20 PM',
     );
   });
+});
+
+it('returns the skipped points', () => {
+  expect(skippedPoints(taskWith([1, null, null, 4], null))).toEqual([1, 2]);
+  expect(skippedPoints(taskWith([null, 2, null, null], 12))).toEqual([0]);
+  expect(skippedPoints(taskWith([null, null, null, null], 10))).toEqual([]);
+});
+
+it('gives the elapsed time in hours', () => {
+  expect(elapsedTimeText(14_016)).toBe('3:53:36');
+  expect(elapsedTimeText(14_016, 'short')).toBe('3:53');
+  expect(elapsedTimeText(5)).toBe('0:00:05');
+  expect(elapsedTimeText(3_659, 'short')).toBe('1:00');
 });

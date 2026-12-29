@@ -166,33 +166,18 @@ impl GlideSnapshot {
         self.arrival_after([position.distance_bearing(destination)], elevation, None)
     }
 
-    /// Calculates the arrival at the end of a way from the ownship. Each leg of the way has a
-    /// distance and an initial bearing, which gives its own head wind and crosswind.
+    /// Calculates the arrival at the end of a way from the ownship, see [`Self::altitude_after()`].
     ///
-    /// All legs use the air density at the present altitude, as a direct glide does. The division of a
-    /// way into legs with the same bearing thus does not change the arrival height.
-    ///
-    /// Returns `None` in the same cases as [`Self::arrival_at()`]. The optional cache keeps the glide
-    /// solutions for the next calculation to the same target.
+    /// Returns `None` in the same cases as [`Self::arrival_at()`].
     pub(crate) fn arrival_after(
         &self,
         legs: impl IntoIterator<Item = (Length, Angle)>,
         elevation: Length,
         cache: Option<&NavigationCache>,
     ) -> Option<WaypointArrival> {
-        let gps = self.instruments.gps?;
-        let (_, altitude) = self.ownship()?;
-        let mut height_loss = Length::ZERO;
-        for (index, (distance, bearing)) in legs.into_iter().enumerate() {
-            let cache = cache.map(|cache| (cache, index));
-            let glide = self.solve_glide(distance, bearing, altitude, cache)?;
-            height_loss += glide.height_loss;
-        }
+        let (altitude, stale) = self.altitude_after(legs, cache)?;
         let reserve = self.arrival_reserve.meters();
-        let margin = altitude.altitude_msl_meters
-            - height_loss.as_meters()
-            - elevation.as_meters()
-            - reserve;
+        let margin = altitude.as_meters() - elevation.as_meters() - reserve;
         let status = if margin >= 0. {
             ArrivalStatus::Reachable
         } else if margin + reserve > 0. {
@@ -203,8 +188,34 @@ impl GlideSnapshot {
         Some(WaypointArrival {
             margin: Length::from_meters(margin),
             status,
-            stale: gps.stale || altitude.stale,
+            stale,
         })
+    }
+
+    /// Calculates the altitude above MSL at the end of a way from the ownship, and whether the position or
+    /// the present altitude is stale. Each leg of the way has a distance and an initial bearing, which gives its
+    /// own head wind and crosswind.
+    ///
+    /// All legs use the air density at the present altitude, as a direct glide does. The division of a
+    /// way into legs with the same bearing thus does not change the result.
+    ///
+    /// Returns `None` for a missing position, fused altitude, or polar, or an unsolvable glide. The optional
+    /// cache keeps the glide solutions for the next calculation to the same target.
+    pub(crate) fn altitude_after(
+        &self,
+        legs: impl IntoIterator<Item = (Length, Angle)>,
+        cache: Option<&NavigationCache>,
+    ) -> Option<(Length, bool)> {
+        let gps = self.instruments.gps?;
+        let (_, altitude) = self.ownship()?;
+        let mut height_loss = Length::ZERO;
+        for (index, (distance, bearing)) in legs.into_iter().enumerate() {
+            let cache = cache.map(|cache| (cache, index));
+            let glide = self.solve_glide(distance, bearing, altitude, cache)?;
+            height_loss += glide.height_loss;
+        }
+        let altitude_after = Length::from_meters(altitude.altitude_msl_meters) - height_loss;
+        Some((altitude_after, gps.stale || altitude.stale))
     }
 
     /// Returns the glide on one leg. The optional cache comes with the index of the leg.

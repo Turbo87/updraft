@@ -810,8 +810,9 @@ values depend on the phase of the task:
   finish. It ends at the same place as the task distance. When this is the edge and the finish is the next
   point, the distance is 0 inside of the finish cylinder. It has the color of a stale value while the position of the
   glider is stale. Without a position, a dash shows.
-- **Arrival height** is the height at the center of the finish [after a glide along all remaining legs](#arrival-height),
-  above the elevation of the finish and the [arrival reserve](settings.md). A negative value has a minus sign.
+- **Arrival height** is the height at the finish [after a glide along all remaining legs](#arrival-height). It is the
+  height above the [minimum finish height](#rules). Without one, it is the height above the elevation of the finish and
+  the [arrival reserve](settings.md). A negative value has a minus sign.
 - **Last start** is the start that the next selection of another point [accepts](#start). The bar on the map does not show
   each of these starts, for example not after **Ignore** or for a start during the launch. While the pilot flies to the
   start again, it is the start of the earlier attempt until the glider starts again. Without a start, a dash shows.
@@ -837,21 +838,29 @@ reaches in the areas. It shows only the times and the skipped points.
 ### Arrival height
 
 The glide begins at the present altitude. It goes to the center of the next point and from there along the legs to the
-center of the finish. It is the same calculation as for the [arrival margin](waypoints.md#arrival-margins) of a waypoint,
+finish. The [minimum finish height](#rules) of the task tells where the glide ends and what the value counts from:
+
+- **Without a minimum finish height:** the glide ends at the center of the finish, also when the [distances](#distances)
+  end at the edge. The value is the height above the elevation of the finish and the [arrival reserve](settings.md). A
+  positive value at the edge of a large cylinder could otherwise hide that the glider does not reach the airfield.
+- **With a minimum finish height:** the glide ends where the distances end, which is the edge or the center. The value is
+  the height above the minimum finish height at this place. The elevation of the finish and the arrival reserve do not
+  count. In the finish cylinder, a last leg to the edge has a length of 0, so the value is the present altitude minus
+  the minimum finish height.
+
+The calculation is the same as for the [arrival margin](waypoints.md#arrival-margins) of a waypoint,
 but each leg has its own headwind, tailwind, and crosswind from the direction of the leg. The air density is that of the
-present altitude for all legs. On the last leg, the value is thus the same as in the target bar while the task is the
-primary navigation target.
+present altitude for all legs. Without a minimum finish height, the value on the last leg is thus the same as in the target
+bar while the task is the primary navigation target. The target bar does not use the minimum finish height.
 
 - **Terrain:** the calculation does not include the terrain and the height at a turnpoint. A positive value thus does not
   tell that the glider can reach each turnpoint.
 - **Climbs:** the value assumes that the glider does not climb any more. A long way before the finish, it is thus some
   thousand meters below 0.
-- **Edge of the finish:** the glide goes to the center also when the [distances](#distances) end at the edge. A positive
-  value at the edge of a large cylinder could otherwise hide that the glider does not reach the airfield.
 
 The value has the color of a stale value while the position or the altitude of the glider is stale. A dash shows without a
-position, an altitude, or a polar, and while the elevation of the finish is not known. A
-[free point](#storage) without terrain data has no elevation. A dash also shows when the wind prevents the glide on a leg,
+position, an altitude, or a polar. Without a minimum finish height, it also shows while the elevation of the finish is not
+known. A [free point](#storage) without terrain data has no elevation. A dash also shows when the wind prevents the glide on a leg,
 but this needs a wind of about 400 km/h.
 
 ### Task speed

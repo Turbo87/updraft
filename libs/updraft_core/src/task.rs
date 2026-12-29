@@ -406,8 +406,12 @@ impl TaskState {
         self.course.distance_through(next, to_next)
     }
 
-    /// Returns the distance and the initial bearing of each leg from the position `from` of the glider over the
-    /// center of the next point to the center of the finish. `None` as for [`Self::remaining_distance()`].
+    /// Returns the distance and the initial bearing of each leg of the glide that gives [`TaskValues::arrival`].
+    /// The first leg goes from the position `from` of the glider to the center of the next point. `None` as for
+    /// [`Self::remaining_distance()`].
+    ///
+    /// The last leg ends at the center of the finish. With a minimum finish height, it ends where the
+    /// distances end, because the height counts there.
     pub fn remaining_legs(
         &self,
         from: LatLon,
@@ -416,7 +420,15 @@ impl TaskState {
         let next = self.progress.next()?;
         let center = placed_zone::position(&self.route.points[next])?;
         let later_legs = self.course.legs_to_finish(next)?.iter().copied();
-        Some(std::iter::once(cache.distance_bearing(from, center)).chain(later_legs))
+        let legs = std::iter::once(cache.distance_bearing(from, center)).chain(later_legs);
+        let ends_with_distances = self.route.rules.minimum_finish_height_meters.is_some();
+        Some((next..).zip(legs).map(move |(index, (distance, bearing))| {
+            if ends_with_distances {
+                (self.course.shorten_way_to(index, distance), bearing)
+            } else {
+                (distance, bearing)
+            }
+        }))
     }
 
     /// Returns [`TaskValues::timing`].

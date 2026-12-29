@@ -444,6 +444,73 @@ fn arrival_height_of_the_task_uses_the_elevation_of_the_finish_and_the_reserve()
     assert_abs_diff_eq!(higher_reserve, before - 200., epsilon = 1e-9);
 }
 
+/// Sets the minimum finish height of the task in meters above MSL.
+fn set_minimum_finish_height(core: &mut Core, meters: f64) {
+    let route = core.task.route();
+    let points = route.points.clone();
+    let rules = TaskRules {
+        minimum_finish_height_meters: assert_ok!(serde_json::from_value(json!(meters))),
+        ..route.rules
+    };
+    change_task(core, TaskCommand::Edit { points, rules }, at(1_000));
+}
+
+#[test]
+fn arrival_height_above_the_minimum_ends_where_the_distances_end() {
+    let places = [(50., 6.), (50.2, 6.1), (49.9, 6.2)];
+    let [glider, turnpoint, finish] = places.map(|(lat, lon)| LatLon::from_degrees(lat, lon));
+    let to_turnpoint = glider.distance_bearing(turnpoint);
+    // A racing task ends at the edge of its finish cylinder of 5 km, and a DMSt task at the center.
+    for (rule_set, radius) in [(RuleSet::Racing, 5.), (RuleSet::Dmst, 0.)] {
+        let to_finish = |from: LatLon| {
+            let (distance, bearing) = from.distance_bearing(finish);
+            (distance - Length::from_kilometers(radius), bearing)
+        };
+        let mut core = core_on_task(rule_set);
+        change_task(&mut core, TaskCommand::Select { id: 2 }, at(1_000));
+        let target_bar = assert_some!(core.navigation()).arrival;
+        set_minimum_finish_height(&mut core, 550.);
+        let snapshot = core.glide_snapshot();
+        let assert_arrival = |core: &Core, legs: &[_]| {
+            let elevation = Length::from_meters(550.);
+            let above_reserve = snapshot.arrival_after(legs.iter().copied(), elevation, None);
+            let expected = assert_some!(above_reserve).margin.as_meters();
+            let expected = expected + snapshot.arrival_reserve.meters();
+            let arrival = assert_some!(core.task_values().arrival);
+            assert_abs_diff_eq!(arrival.margin_meters, expected, epsilon = 1e-9);
+            assert!(!arrival.stale);
+        };
+        assert_arrival(&core, &[to_finish(glider)]);
+        assert_eq!(assert_some!(core.navigation()).arrival, target_bar);
+        assert_some!(target_bar);
+
+        change_task(&mut core, TaskCommand::Select { id: 1 }, at(1_000));
+        assert_arrival(&core, &[to_turnpoint, to_finish(turnpoint)]);
+    }
+}
+
+#[test]
+fn arrival_height_above_the_minimum_needs_no_elevation_and_no_glide_in_the_finish() {
+    let mut core = core_on_task(RuleSet::Racing);
+    let mut points = core.task.route().points.clone();
+    // The glider is about 1 km from the finish, and the shell has no terrain data for it.
+    points[2].target = NavigationTarget::MapPosition {
+        latitude_degrees: 50.01,
+        longitude_degrees: 6.,
+    };
+    let rules = TaskRules::default();
+    change_task(&mut core, TaskCommand::Edit { points, rules }, at(1_000));
+    change_task(&mut core, TaskCommand::Select { id: 2 }, at(1_000));
+    assert_none!(core.task_values().arrival);
+
+    set_minimum_finish_height(&mut core, 150.);
+    let altitude = assert_some!(assert_some!(instruments(&core).derived).altitude);
+    let arrival = assert_some!(core.task_values().arrival);
+    assert_eq!(arrival.margin_meters, altitude.altitude_msl_meters - 150.);
+    core.apply(Tick, at(10_000));
+    assert!(assert_some!(core.task_values().arrival).stale);
+}
+
 #[test]
 fn arrival_height_of_the_task_needs_its_inputs_and_can_be_stale() {
     let mut core = core_on_task(RuleSet::Racing);

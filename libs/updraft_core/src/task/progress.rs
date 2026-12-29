@@ -79,12 +79,18 @@ impl Course {
     /// Returns the length of a way over the center of the point at `index` to the finish. `to_center` is the
     /// length of its first part, which ends at this center. `None` as for [`Self::distance_to_finish()`].
     pub fn distance_through(&self, index: usize, to_center: Length) -> Option<Length> {
-        let to_point = if self.is_finish(index) {
+        let to_point = self.shorten_way_to(index, to_center);
+        Some(to_point + self.distance_to_finish(index)?)
+    }
+
+    /// Returns the length of a way that ends where [`Self::distance_to_finish()`] ends when the point at `index`
+    /// is the finish. Each other way ends at the center of its point and keeps the length `to_center`.
+    pub fn shorten_way_to(&self, index: usize, to_center: Length) -> Length {
+        if self.is_finish(index) {
             shorten(to_center, self.finish_reduction)
         } else {
             to_center
-        };
-        Some(to_point + self.distance_to_finish(index)?)
+        }
     }
 
     /// Returns the length of the way from a start at this place over all points to the finish. `None` as for

@@ -76,11 +76,21 @@ impl Core {
     fn task_arrival(&self, position: LatLon) -> Option<NavigationArrival> {
         let cache = &self.task_navigation_cache;
         let legs = self.task.remaining_legs(position, cache)?;
-        let finish = self.task.route().points.last()?;
+        let glide = self.glide_snapshot();
+        let route = self.task.route();
+        if let Some(minimum) = route.rules.minimum_finish_height_meters {
+            let (altitude, stale) = glide.altitude_after(legs, Some(cache))?;
+            let margin = altitude - minimum.altitude().into_inner();
+            let margin_meters = margin.as_meters();
+            return Some(NavigationArrival {
+                margin_meters,
+                stale,
+            });
+        }
+        let finish = route.points.last()?;
         let elevation = finish
             .target
             .elevation(self.task.terrain_elevation(finish))?;
-        let glide = self.glide_snapshot();
         let arrival = glide.arrival_after(legs, elevation.into_inner(), Some(cache))?;
         Some(arrival.into())
     }

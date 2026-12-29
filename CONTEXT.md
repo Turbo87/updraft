@@ -109,7 +109,7 @@ the circles at fixed distances around the ownship on the map.
 _Avoid_: range circles, range rings, because the range is how far the glider can glide
 
 **Distance range**:
-the lengths of the shortest and of the longest route through the areas of an AAT, from the center of the start to the center of the finish.
+the lengths of the shortest and of the longest route through the areas of an AAT, from the center of the start to the finish. They end at the same place as the last leg.
 _Avoid_: range without another word, because the range is how far the glider can glide
 
 **Empty mass**:
@@ -188,7 +188,7 @@ the end of a flight, at the end of flying speed and not at the standstill.
 _Avoid_: touchdown, as the name of the published time
 
 **Leg**:
-the line between two task points that follow each other. Its length and its direction apply to the centers of the points.
+the line between two task points that follow each other. Its length and its direction apply to the centers of the points. The length of the last leg can end at the edge of the finish cylinder.
 
 **Log file**:
 the text file with the technical messages of the app for one UTC day. Not an IGC log.
@@ -261,7 +261,7 @@ area reachable in glide from current position, terrain-aware.
 the end of the launch, when the glider starts to fly free. On an aerotow or a winch launch, the rope leaves the glider.
 
 **Remaining distance**:
-the way from the glider to the center of the next point, and from there along the legs to the finish. An AAT has none.
+the way from the glider to the center of the next point, and from there along the legs to the finish. It ends at the same place as the task distance. An AAT has none.
 
 **Removable equipment**:
 items that the pilot can take out of the aircraft, such as a fin battery, an oxygen bottle, or the batteries of an electric engine. Each one is on board or not.
@@ -324,7 +324,7 @@ a task point without a time that comes before the next point or before a reached
 a copy of the active task from the moment of the takeoff. Updraft keeps it until the landing.
 
 **Task distance**:
-the sum of the legs of a racing task between the centers of the points. It does not contain the way to the start.
+the sum of the legs of a racing task between the centers of the points. The last leg can end at the edge of the finish cylinder. It does not contain the way to the start.
 
 **Task panel**:
 the control sheet that shows the next point and the values of the active task in flight. Its arrows go to the previous and to the next point.

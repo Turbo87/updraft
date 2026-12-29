@@ -139,6 +139,19 @@ impl Task {
         valid
     }
 
+    /// Returns the zone of each point: its own one, or that of the rule set for its role.
+    fn point_zones(&self) -> impl Iterator<Item = Zone> {
+        let zones = self.rules.rule_set.zones();
+        let last = self.points.len().saturating_sub(1);
+        self.points.iter().enumerate().map(move |(index, point)| {
+            point.zone.unwrap_or(match index {
+                0 => zones.start,
+                _ if index == last => zones.finish,
+                _ => zones.turnpoint,
+            })
+        })
+    }
+
     /// Returns the points between the start and the finish.
     fn turnpoints_mut(&mut self) -> &mut [TaskPoint] {
         match &mut self.points[..] {
@@ -372,10 +385,9 @@ impl TaskState {
     /// without a next point and for an AAT.
     pub fn remaining_distance(&self, from: LatLon, cache: &NavigationCache) -> Option<Length> {
         let next = self.progress.next()?;
-        let after_next = self.course.distance_to_finish(next)?;
         let center = placed_zone::position(&self.route.points[next])?;
         let (to_next, _) = cache.distance_bearing(from, center);
-        Some(to_next + after_next)
+        self.course.distance_through(next, to_next)
     }
 
     /// Returns the elevation that a point of the route has at the same place.

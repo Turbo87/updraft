@@ -95,7 +95,7 @@
   let removedTasks = $state.raw<RemovedTask[]>([]);
 
   /** The preview of a new point. It starts with a waypoint that the pilot tapped. */
-  const insertion = new InsertionPreview(taskEditor);
+  const insertion = new InsertionPreview(taskEditor, () => task.zones);
   const previewed = $derived(insertion.current);
   const previewing = $derived(previewed !== null);
 

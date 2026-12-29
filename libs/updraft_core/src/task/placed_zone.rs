@@ -29,17 +29,8 @@ impl PlacedZone {
     /// When the other points are at the same place, a line is `None`, and so is a sector without a fixed
     /// direction. Only the full circles of such a sector stay.
     pub fn of_task(task: &Task) -> Vec<Option<Self>> {
-        let zones = task.rules.rule_set.zones();
-        let last = task.points.len().saturating_sub(1);
-        let points = task.points.iter().enumerate();
-        let zones = points.map(|(index, point)| {
-            let zone = point.zone.unwrap_or(match index {
-                0 => zones.start,
-                _ if index == last => zones.finish,
-                _ => zones.turnpoint,
-            });
-            Self::new(&task.points, index, &zone)
-        });
+        let zones = task.point_zones().enumerate();
+        let zones = zones.map(|(index, zone)| Self::new(&task.points, index, &zone));
         zones.collect()
     }
 

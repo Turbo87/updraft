@@ -62,7 +62,7 @@ It replaces `TaskSheet` while the preview shows. The list has the new point, but
   }: Props = $props();
 
   const points = $derived(taskEditor.points);
-  const legs = $derived(taskLegs(points));
+  const legs = $derived(taskLegs(points, task.zones));
   const place = $derived(freePointPlace(points[point.index], waypoints, distanceUnit));
   const leg = $derived.by(() => {
     let [previous, next] = [point.index - 1, point.index + 1].map((index) =>

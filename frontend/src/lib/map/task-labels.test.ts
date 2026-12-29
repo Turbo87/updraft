@@ -2,7 +2,11 @@ import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 
 import { describe, expect, it } from 'vitest';
 
+import { RACING_ZONES, zoneFixture } from '#lib/task/zones.fixture.js';
 import { legDots, legLabels, pointGroups, pointLabels } from './task-labels';
+
+/** The distances of these zones end at the center of the finish. */
+const ZONES = { ...RACING_ZONES, finish: zoneFixture() };
 
 /** Returns points with these names, latitudes, and longitudes. */
 function task(...places: [name: string, latitude: number, longitude: number][]): TaskPoint[] {
@@ -87,7 +91,7 @@ describe('pointLabels() with a marked point', () => {
 describe('legLabels()', () => {
   it('shows the length and the share in the middle of the drawn line', () => {
     let points = task(AACHEN, MARBURG, ['North', 60, 8.817]);
-    let { features } = legLabels(points, 'km');
+    let { features } = legLabels(points, ZONES, 'km');
     expect(features.map(({ properties }) => properties)).toEqual([
       { text: '185\u00a0km · 15\u00a0%' },
       { text: '1016\u00a0km · 85\u00a0%' },
@@ -98,13 +102,24 @@ describe('legLabels()', () => {
     expect(latitude).toBeCloseTo(55.704127, 6);
   });
 
+  it('ends the last leg at the edge of the finish cylinder', () => {
+    let finish = zoneFixture({ r1Meters: 5_000, distanceToEdge: true });
+    let labels = (points: TaskPoint[]) =>
+      legLabels(points, { ...ZONES, finish }, 'km').features.map(
+        ({ properties }) => properties!.text,
+      );
+    expect(labels(task(AACHEN, MARBURG))).toEqual(['180\u00a0km · 100\u00a0%']);
+    expect(labels(task(MARBURG, AACHEN, NEAR_AACHEN)).at(-1)).toBe('0.0\u00a0km · 0\u00a0%');
+  });
+
   it('leaves out a leg without a length', () => {
-    expect(legLabels(task(AACHEN, AACHEN, MARBURG), 'km').features).toHaveLength(1);
-    expect(legLabels(task(AACHEN), 'km').features).toEqual([]);
+    expect(legLabels(task(AACHEN, AACHEN, MARBURG), ZONES, 'km').features).toHaveLength(1);
+    expect(legLabels(task(AACHEN), ZONES, 'km').features).toEqual([]);
   });
 
   it('stays on a leg across the antimeridian', () => {
-    let { features } = legLabels(task(['West', 50, 179], ['East', 50, -179]), 'km');
+    let points = task(['West', 50, 179], ['East', 50, -179]);
+    let { features } = legLabels(points, ZONES, 'km');
     expect(features[0].geometry.coordinates[0]).toBeCloseTo(180, 9);
   });
 });
@@ -115,7 +130,7 @@ describe('legDots()', () => {
   it('puts a dot into the middle of each drawn leg', () => {
     let points = task(AACHEN, MARBURG, ['North', 60, 8.817]);
     let dots = legDots(points, 8);
-    let labels = legLabels(points, 'km').features;
+    let labels = legLabels(points, ZONES, 'km').features;
     expect(dots).toEqual([
       { leg: 0, position: labels[0].geometry.coordinates },
       { leg: 1, position: labels[1].geometry.coordinates },

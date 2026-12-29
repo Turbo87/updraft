@@ -1,5 +1,6 @@
 use approx::assert_abs_diff_eq;
 use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
+use serde_json::{Value, json};
 use updraft_core::{
     ChangeTask, CopyTask, Core, Effect, GetNavigationTarget, GetRecentTargets, NavigationTarget,
     OpenNewTask, OpenTask, OtherTask, PublishedTask, RemoveTask, RenameTask, RestoreTasks, RuleSet,
@@ -2263,6 +2264,103 @@ fn the_task_values_follow_an_edit() {
 
     set_points(&mut core, &[0]);
     assert_eq!(task_values(&core), TaskValues::default());
+}
+
+/// Returns `route()` with a finish cylinder of 1 km whose distances end at its edge. `values` replaces the
+/// values of this zone.
+fn route_to_the_edge(values: Value) -> Core {
+    let mut zone = json!({
+        "style": "symmetrical", "r1Meters": 1000., "a1Degrees": 180., "r2Meters": 0.,
+        "a2Degrees": 0., "a12Degrees": 0., "line": false, "distanceToEdge": true,
+    });
+    for (field, value) in values.as_object().unwrap() {
+        zone[field] = value.clone();
+    }
+    let mut core = route();
+    let mut points = task(&mut core).route.points;
+    points[2].zone = Some(assert_ok!(serde_json::from_value(zone)));
+    change(&mut core, edit(points));
+    core
+}
+
+#[test]
+fn the_task_values_can_end_at_the_edge_of_the_finish_cylinder() {
+    let mut core = route_to_the_edge(json!({}));
+    let distance_meters = way(&[0., 0.02, 0.04]) - 1000.;
+    let assert_values = |core: &Core, remaining_meters: f64| {
+        let values = task_values(core);
+        let distance = assert_some!(values.distance_meters);
+        assert_abs_diff_eq!(distance, distance_meters, epsilon = 1e-6);
+        let remaining = assert_some!(values.remaining_distance);
+        assert_abs_diff_eq!(remaining.meters, remaining_meters, epsilon = 1e-6);
+    };
+    fix(&mut core, 0., 50_000);
+    assert_values(&core, distance_meters);
+    fix(&mut core, 0.006, 100_000);
+    accept(&mut core);
+    assert_values(&core, way(&[0.006, 0.02, 0.04]) - 1000.);
+    fix(&mut core, 0.02, 150_000);
+    assert_values(&core, way(&[0.02, 0.04]) - 1000.);
+}
+
+#[test]
+fn the_way_to_the_edge_is_never_negative() {
+    // The turnpoint and the start are inside of the finish cylinder.
+    let mut core = route_to_the_edge(json!({"r1Meters": 10_000.}));
+    let values = task_values(&core);
+    assert_some_eq!(values.distance_meters, way(&[0., 0.02]));
+    fix(&mut core, 0., 50_000);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    let remaining = assert_some!(task_values(&core).remaining_distance);
+    assert_eq!(remaining.meters, 0.);
+}
+
+#[test]
+fn only_a_finish_cylinder_can_shorten_the_last_leg() {
+    let keyhole = json!({"a1Degrees": 45., "r2Meters": 500., "a2Degrees": 180.});
+    for (values, reduction) in [
+        (json!({"distanceToEdge": false}), 0.),
+        (json!({"line": true}), 0.),
+        (json!({"a1Degrees": 45.}), 0.),
+        (keyhole, 0.),
+        // A ring is no cylinder, but a cylinder can consist of two parts.
+        (json!({"r2Meters": 500.}), 0.),
+        (json!({"r2Meters": 500., "a2Degrees": 180.}), 1000.),
+    ] {
+        let core = route_to_the_edge(values);
+        let distance = assert_some!(task_values(&core).distance_meters);
+        let expected = way(&[0., 0.02, 0.04]) - reduction;
+        assert_abs_diff_eq!(distance, expected, epsilon = 1e-6);
+    }
+
+    // The start and the turnpoint have no edge that counts.
+    let to_edge = task(&mut route_to_the_edge(json!({}))).route.points[2].zone;
+    let mut core = route_to_the_edge(json!({"distanceToEdge": false}));
+    let mut points = task(&mut core).route.points;
+    points[0].zone = to_edge;
+    points[1].zone = to_edge;
+    change(&mut core, edit(points));
+    assert_some_eq!(task_values(&core).distance_meters, way(&[0., 0.02, 0.04]));
+}
+
+#[test]
+fn the_german_contest_rules_measure_to_the_edge_of_the_finish() {
+    for (rule_set, reduction) in [
+        (RuleSet::Racing, 5000.),
+        (RuleSet::Dmst, 0.),
+        (RuleSet::Fai, 0.),
+        (RuleSet::GrandPrix, 0.),
+    ] {
+        let core = zone_route(rule_set, &[(0., 0.), (0., 1.), (0., 2.)]);
+        let distance = assert_some!(task_values(&core).distance_meters);
+        assert_abs_diff_eq!(distance, way(&[0., 1., 2.]) - reduction, epsilon = 1e-6);
+    }
+
+    // An AAT has no distances in flight, but the editor shows its range.
+    let finish = task(&mut zone_route(RuleSet::Aat, &RIGHT_ANGLE))
+        .zones
+        .finish;
+    assert_eq!(finish, RuleSet::Racing.zones().finish);
 }
 
 #[test]

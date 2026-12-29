@@ -1,5 +1,6 @@
 import type { Feature, FeatureCollection, Point, Position } from 'geojson';
 import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
+import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 
 import { MercatorCoordinate } from 'maplibre-gl';
@@ -96,14 +97,18 @@ export function pointLabels(
 
 /**
  * Returns a text in the middle of each leg. The property `text` has the length of the leg and its share
- * of the total distance.
+ * of the total distance. A leg between two points at the same place has no text.
  */
-export function legLabels(points: TaskPoint[], unit: DistanceUnit): FeatureCollection<Point> {
+export function legLabels(
+  points: TaskPoint[],
+  zones: RuleSetZones,
+  unit: DistanceUnit,
+): FeatureCollection<Point> {
   let route = routeCoordinates(points);
-  let legs = taskLegs(points);
+  let legs = taskLegs(points, zones);
   let total = totalDistance(legs);
   let labels = legs.flatMap((leg, index) => {
-    if (leg.distanceMeters === 0) return [];
+    if (areAtSamePlace(points[index].target, points[index + 1].target)) return [];
     let position = middle(route[index], route[index + 1]);
     return [pointFeature(position, { text: formatLegLength(leg, total, unit) })];
   });

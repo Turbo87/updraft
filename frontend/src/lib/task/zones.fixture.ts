@@ -12,6 +12,7 @@ export function zoneFixture(values: Partial<Zone> = {}): Zone {
     a2Degrees: 0,
     a12Degrees: 0,
     line: false,
+    distanceToEdge: false,
     ...values,
   };
 }
@@ -30,7 +31,7 @@ export const RACING_RULES: TaskRules = { ruleSet: 'racing', minimumMinutes: 180 
 export const RACING_ZONES: RuleSetZones = {
   start: zoneFixture({ r1Meters: 10_000, line: true }),
   turnpoint: DAEC_KEYHOLE,
-  finish: zoneFixture({ r1Meters: 5_000 }),
+  finish: zoneFixture({ r1Meters: 5_000, distanceToEdge: true }),
 };
 
 export const AAT_RULES: TaskRules = { ruleSet: 'aat', minimumMinutes: 180 };

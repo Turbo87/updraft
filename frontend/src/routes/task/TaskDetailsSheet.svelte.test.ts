@@ -40,7 +40,7 @@ it('saves a changed name after Enter and after the pilot leaves the field', asyn
   await expect
     .element(sheet)
     .toHaveTextContent(
-      '205 km · Goal flight Racing · DAeC SWO · Today Aachen Merzbrück, Paderborn Haxterberg',
+      '200 km · Goal flight Racing · DAeC SWO · Today Aachen Merzbrück, Paderborn Haxterberg',
     );
 
   await field.fill('  Club championship ');

@@ -1,7 +1,10 @@
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
+import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
 
 import { expect, it } from 'vitest';
 
+import { taskLegs, totalDistance } from '#lib/task/legs.js';
+import { RACING_ZONES, zoneFixture } from '#lib/task/zones.fixture.js';
 import { InsertionPreview } from './insertion-preview.svelte';
 import { AACHEN, MARBURG, PADERBORN, taskFixture } from './task.fixture';
 
@@ -11,8 +14,12 @@ const KORBACH = { ...AACHEN, name: 'Korbach', latitudeDegrees: 51.3, longitudeDe
 const SIEGEN = { ...AACHEN, name: 'Siegen', latitudeDegrees: 50.9, longitudeDegrees: 8 };
 
 function setup(...targets: NavigationTarget[]) {
+  return setupWithZones(RACING_ZONES, targets);
+}
+
+function setupWithZones(zones: RuleSetZones, targets: NavigationTarget[]) {
   let { taskEditor } = taskFixture(targets);
-  let preview = new InsertionPreview(taskEditor);
+  let preview = new InsertionPreview(taskEditor, () => zones);
   let names = () =>
     taskEditor.points
       .map(({ target }) => (target.type === 'waypoint' ? target.name[0] : '?'))
@@ -38,6 +45,22 @@ it('shows a waypoint in the leg with the smallest detour and inserts it', () => 
   expect(taskEditor.lastChange).toEqual({ change: 'insert', by: 'edit' });
   taskEditor.undo();
   expect(names()).toBe('AMPA');
+});
+
+it('uses the total distance to the edge of the finish cylinder for the detour', () => {
+  let finish = zoneFixture({ r1Meters: 20_000, distanceToEdge: true });
+  let zones = { ...RACING_ZONES, finish };
+  let { preview, taskEditor } = setupWithZones(zones, [MARBURG, PADERBORN, AACHEN]);
+  let total = () => totalDistance(taskLegs(taskEditor.points, zones));
+  let before = total();
+  // The new point is inside of the finish cylinder, so the last leg is 0.
+  preview.show({ ...AACHEN, latitudeDegrees: 50.9 });
+  expect(preview.current!.index).toBe(2);
+  expect(preview.current!.detourMeters).toBeCloseTo(total() - before);
+  // The leg to Paderborn does not end at the edge.
+  preview.show({ ...PADERBORN, latitudeDegrees: 51.65 });
+  expect(preview.current!.index).toBe(1);
+  expect(preview.current!.detourMeters).toBeCloseTo(total() - before);
 });
 
 it('goes through all legs from the smallest to the largest detour', () => {

@@ -10,7 +10,8 @@ import type { TaskTime } from "./TaskTime";
  */
 export type TaskValues = { 
 /**
- * The task distance in meters: the sum of the legs between the centers of the points.
+ * The task distance in meters: the sum of the legs between the centers of the points. The last leg can
+ * end at the edge of the finish, see [`Zone::distance_to_edge`](super::Zone::distance_to_edge).
  *
  * `None` with fewer than two points, and for an AAT, because its distance depends on the places that
  * the glider reaches in the areas.

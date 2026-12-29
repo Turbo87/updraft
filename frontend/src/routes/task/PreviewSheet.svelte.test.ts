@@ -29,7 +29,7 @@ const AAT = { rules: AAT_RULES, zones: AAT_ZONES };
 
 async function renderPreview(targets = [AACHEN, MARBURG, PADERBORN], change = {}) {
   let { task, taskEditor } = taskFixture(targets, change);
-  let preview = new InsertionPreview(taskEditor);
+  let preview = new InsertionPreview(taskEditor, () => task.zones);
   preview.show(KORBACH);
   let props = {
     point: preview.current!,
@@ -51,21 +51,21 @@ async function renderPreview(targets = [AACHEN, MARBURG, PADERBORN], change = {}
 it('shows the leg, the detour, and the total distance', async () => {
   let { preview, rerender } = await renderPreview();
   await expect.element(sheet.getByRole('heading')).toHaveTextContent('Korbach');
-  await expect.element(sheet.getByText('Between 1 and F · +1.2 km · 277 km')).toBeVisible();
+  await expect.element(sheet.getByText('Between 1 and F · +1.2 km · 272 km')).toBeVisible();
 
   preview.showOtherLeg();
   await rerender({ point: preview.current! });
-  await expect.element(sheet.getByText('Between S and 2 · +59 km · 335 km')).toBeVisible();
+  await expect.element(sheet.getByText('Between S and 2 · +59 km · 330 km')).toBeVisible();
 });
 
 it('shows the range of an AAT instead of the detour', async () => {
   await renderPreview([AACHEN, MARBURG, PADERBORN], AAT);
-  let text = sheet.getByText('Between 1 and F · 249–314 km', { exact: true });
+  let text = sheet.getByText('Between 1 and F · 244–309 km', { exact: true });
   await expect.element(text).toBeVisible();
   // The legs go through the centers of the areas.
   await expect
     .element(sheet.getByRole('listitem').nth(1))
-    .toHaveTextContent('185 km · 67 % · 087°');
+    .toHaveTextContent('185 km · 68 % · 087°');
 });
 
 it('shows where a free point is', async () => {

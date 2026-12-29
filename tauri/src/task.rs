@@ -358,7 +358,7 @@ mod tests {
         );
         let app = task_app(directory.path(), &driver);
         let point = |id, name| json!({"id":id,"target":{"type":"waypoint","name":name,"latitudeDegrees":50.,"longitudeDegrees":6.,"elevationMeters":100.}});
-        let mut zone = json!({"style":"symmetrical","r1Meters":3000.,"a1Degrees":180.,"r2Meters":0.,"a2Degrees":0.,"a12Degrees":0.,"line":false});
+        let mut zone = json!({"style":"symmetrical","r1Meters":3000.,"a1Degrees":180.,"r2Meters":0.,"a2Degrees":0.,"a12Degrees":0.,"line":false,"distanceToEdge":false});
         let free_point = json!({"id":1,"target":{"type":"mapPosition","latitudeDegrees":51.,"longitudeDegrees":6.},"elevationMeters":210.,"zone":zone});
         let points = [point(0, "Start"), free_point];
         let rules = json!({"ruleSet":"aat","minimumMinutes":150});
@@ -681,7 +681,7 @@ mod tests {
     fn an_invalid_zone_is_left_out_and_its_point_stays() {
         let directory = assert_ok!(tempfile::tempdir());
         let file = TaskFile::new(directory.path().to_owned());
-        let keyhole = json!({"style":"symmetrical","r1Meters":5000.,"a1Degrees":45.,"r2Meters":500.,"a2Degrees":180.,"a12Degrees":0.,"line":false});
+        let keyhole = json!({"style":"symmetrical","r1Meters":5000.,"a1Degrees":45.,"r2Meters":500.,"a2Degrees":180.,"a12Degrees":0.,"line":false,"distanceToEdge":false});
         let zones = [
             ("r1Meters", None),
             ("r1Meters", Some(json!("invalid"))),

@@ -63,6 +63,7 @@ PublishedTask {
             a2_degrees: 0.0,
             a12_degrees: 0.0,
             line: true,
+            distance_to_edge: false,
         },
         turnpoint: Zone {
             style: Symmetrical,
@@ -74,6 +75,7 @@ PublishedTask {
             a2_degrees: 180.0,
             a12_degrees: 0.0,
             line: false,
+            distance_to_edge: false,
         },
         finish: Zone {
             style: Symmetrical,
@@ -85,6 +87,7 @@ PublishedTask {
             a2_degrees: 0.0,
             a12_degrees: 0.0,
             line: false,
+            distance_to_edge: true,
         },
     },
     at_takeoff: None,

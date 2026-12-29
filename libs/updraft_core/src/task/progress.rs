@@ -25,6 +25,8 @@ pub struct Course {
     has_areas: bool,
     /// See [`Self::distance_to_finish()`].
     distances_to_finish: Vec<Length>,
+    /// See [`Zone::distance_reduction()`](super::Zone::distance_reduction).
+    finish_reduction: Length,
 }
 
 impl Course {
@@ -32,17 +34,33 @@ impl Course {
         let has_areas = task.rules.rule_set == RuleSet::Aat;
         let has_distances = !has_areas && task.points.len() >= 2;
         let points = if has_distances { &task.points[..] } else { &[] };
+        let finish_zone = task.point_zones().last();
+        let finish_reduction = finish_zone.map_or(Length::ZERO, |zone| zone.distance_reduction());
         Self {
             zones: PlacedZone::of_task(task),
             has_areas,
-            distances_to_finish: distances_to_finish(points),
+            distances_to_finish: distances_to_finish(points, finish_reduction),
+            finish_reduction,
         }
     }
 
-    /// Returns the length of the legs from the point at `index` to the finish, between the centers of the
-    /// points. `None` for an AAT and for a task with fewer than two points.
+    /// Returns the length of the legs from the center of the point at `index` to the finish. `None` for an
+    /// AAT and for a task with fewer than two points.
+    ///
+    /// The legs go between the centers of the points, but the last one can end at the edge of the finish.
     pub fn distance_to_finish(&self, index: usize) -> Option<Length> {
         self.distances_to_finish.get(index).copied()
+    }
+
+    /// Returns the length of a way over the center of the point at `index` to the finish. `to_center` is the
+    /// length of its first part, which ends at this center. `None` as for [`Self::distance_to_finish()`].
+    pub fn distance_through(&self, index: usize, to_center: Length) -> Option<Length> {
+        let to_point = if self.is_finish(index) {
+            shorten(to_center, self.finish_reduction)
+        } else {
+            to_center
+        };
+        Some(to_point + self.distance_to_finish(index)?)
     }
 
     fn is_area(&self, index: usize) -> bool {
@@ -55,14 +73,22 @@ impl Course {
 }
 
 /// Returns [`Course::distance_to_finish()`] for each point.
-fn distances_to_finish(points: &[TaskPoint]) -> Vec<Length> {
+fn distances_to_finish(points: &[TaskPoint], finish_reduction: Length) -> Vec<Length> {
     let mut distances = vec![Length::ZERO; points.len()];
     for index in (1..points.len()).rev() {
         let leg = position(&points[index - 1]).zip(position(&points[index]));
-        let leg = leg.map_or(Length::ZERO, |(from, to)| from.distance(to));
+        let mut leg = leg.map_or(Length::ZERO, |(from, to)| from.distance(to));
+        if index + 1 == points.len() {
+            leg = shorten(leg, finish_reduction);
+        }
         distances[index - 1] = distances[index] + leg;
     }
     distances
+}
+
+/// Returns `way` without its last part, but not less than 0.
+fn shorten(way: Length, last_part: Length) -> Length {
+    Length::from_meters((way - last_part).as_meters().max(0.))
 }
 
 /// The next point and the reached points of a task.

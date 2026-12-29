@@ -77,15 +77,11 @@ impl RuleSet {
     /// Returns the zones of the points that have no zone of their own.
     pub fn zones(self) -> RuleSetZones {
         let (start, turnpoint, finish) = match self {
-            Self::Racing => (
-                Zone::line(20_000.),
-                Zone::DAEC_KEYHOLE,
-                Zone::cylinder(5_000.),
-            ),
+            Self::Racing => (Zone::line(20_000.), Zone::DAEC_KEYHOLE, Zone::DAEC_FINISH),
             Self::Aat => (
                 Zone::line(20_000.),
                 Zone::cylinder(20_000.),
-                Zone::cylinder(5_000.),
+                Zone::DAEC_FINISH,
             ),
             Self::Dmst => (
                 Zone::cylinder(1_000.),

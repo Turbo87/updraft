@@ -24,10 +24,10 @@ function listed(
 
 it('gives the distance and the shape of a task', () => {
   let triangle = listed(AACHEN, MARBURG, PADERBORN, AACHEN);
-  expect(routeText(triangle, 'km')).toBe('480\u00a0km · Triangle');
-  expect(routeText(triangle, 'nm')).toBe('259\u00a0nm · Triangle');
+  expect(routeText(triangle, 'km')).toBe('475\u00a0km · Triangle');
+  expect(routeText(triangle, 'nm')).toBe('257\u00a0nm · Triangle');
   let aat = { ...listed(AACHEN, MARBURG, AACHEN), rules: AAT_RULES, zones: AAT_ZONES };
-  expect(routeText(aat, 'km')).toBe('331–411\u00a0km · 1 area');
+  expect(routeText(aat, 'km')).toBe('326–406\u00a0km · 1 area');
   expect(routeText(listed(AACHEN), 'km')).toBe('Aachen Merzbrück');
 });
 

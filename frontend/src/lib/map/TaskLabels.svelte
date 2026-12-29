@@ -6,6 +6,7 @@ each waypoint, and the length, the share, and the dot of each leg.
 
 <script lang="ts">
   import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
+  import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
   import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 
   import { CircleLayer, GeoJSONSource, SymbolLayer } from 'svelte-maplibre-gl';
@@ -30,6 +31,8 @@ each waypoint, and the length, the share, and the dot of each leg.
 
   type Props = {
     points: TaskPoint[];
+    /** The zones of the rule set, which the length of the last leg needs. */
+    zones: RuleSetZones;
     distanceUnit: DistanceUnit;
     /** The zoom of the map. It decides which points share a circle. */
     zoom: number;
@@ -39,7 +42,7 @@ each waypoint, and the length, the share, and the dot of each leg.
     markedId: number | null;
   };
 
-  let { points, distanceUnit, zoom, showDots, markedId }: Props = $props();
+  let { points, zones, distanceUnit, zoom, showDots, markedId }: Props = $props();
 
   const zoomStep = $derived(circleZoom(zoom));
 
@@ -54,7 +57,7 @@ each waypoint, and the length, the share, and the dot of each leg.
 MapLibre places the texts of the upper layers first. The names thus avoid the circles, and the texts of
 the legs avoid both.
 -->
-<GeoJSONSource id="task-legs" data={legLabels(points, distanceUnit)}>
+<GeoJSONSource id="task-legs" data={legLabels(points, zones, distanceUnit)}>
   <SymbolLayer
     id="task-leg-labels"
     layout={{

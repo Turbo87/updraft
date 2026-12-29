@@ -12,6 +12,7 @@ the tap counts, also when a slow phone handles the tap later.
 
   import Button from '#lib/Button.svelte';
   import { m } from '#lib/paraglide/messages.js';
+  import { TapLock } from '#lib/tap-lock.js';
   import { taskTimeText } from '#lib/task/progress.js';
 
   type Props = {
@@ -26,22 +27,15 @@ the tap counts, also when a slow phone handles the tap later.
 
   let { start, disabled = false, onAccept, onIgnore }: Props = $props();
 
-  /** The time for which the bar ignores taps, in milliseconds. */
-  const TAP_LOCK_MS = 600;
-
-  let lockedUntil = 0;
+  const tapLock = new TapLock();
   let failed = $state(false);
 
   const milliseconds = $derived(start.unixMilliseconds);
   const time = $derived(taskTimeText(start));
 
-  function lock() {
-    lockedUntil = performance.now() + TAP_LOCK_MS;
-  }
-
-  async function tap({ timeStamp }: MouseEvent, action: () => Promise<unknown>) {
-    if (timeStamp < lockedUntil) return;
-    lock();
+  async function tap(event: MouseEvent, action: () => Promise<unknown>) {
+    if (tapLock.ignores(event)) return;
+    tapLock.lock();
     failed = false;
     try {
       await action();
@@ -52,7 +46,7 @@ the tap counts, also when a slow phone handles the tap later.
 
   $effect(() => {
     void milliseconds;
-    lock();
+    tapLock.lock();
     failed = false;
   });
 </script>

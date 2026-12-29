@@ -317,7 +317,8 @@ test('asks for the microphone before the engine noise measurement turns on', asy
     .poll(app.settingsCommands)
     .toEqual([['changeSetting', { type: 'microphoneEngineNoise', enabled: true }]]);
   await app.emitSettings({ microphoneEngineNoise: true });
-  await expect(page.getByRole('status')).toContainText('not allowed to use the microphone');
+  let hint = page.getByRole('status').filter({ hasText: 'not allowed to use the microphone' });
+  await expect(hint).toBeVisible();
 });
 
 test('the Data library handles live statuses, file details, and removal', async ({ page, app }) => {

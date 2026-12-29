@@ -7,13 +7,14 @@ import type { TrailEngineRun } from '#lib/protocol/generated/TrailEngineRun.js';
 export function engineRunFixture(
   start: number,
   stop: number | null,
-  altitudes: Partial<TrailEngineRun> = {},
+  overrides: Partial<TrailEngineRun> = {},
 ): TrailEngineRun {
   return {
     start,
     startAltitudeMslMeters: null,
     stop,
     stopAltitudeMslMeters: null,
-    ...altitudes,
+    isSelfLaunch: false,
+    ...overrides,
   };
 }

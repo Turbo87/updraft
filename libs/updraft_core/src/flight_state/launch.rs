@@ -260,6 +260,12 @@ impl LaunchDetection {
         Some(LaunchMethod { value, status })
     }
 
+    /// Returns whether the present engine run is a part of a confirmed self-launch.
+    pub fn is_self_launch_run(&self) -> bool {
+        let is_visible = matches!(self.release, Release::Pending(_));
+        is_visible && self.has_engine_run && self.method == Some(LaunchMethodValue::SelfLaunch)
+    }
+
     /// Returns the confirmed release.
     pub fn release(&self) -> Option<UtcInstant> {
         match self.release {

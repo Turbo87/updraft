@@ -12,11 +12,19 @@ use updraft_core::{
     Timestamp, UtcInstant, UtcTick,
 };
 
-/// Returns the replay positions of all confirmed engine runs in time order.
+/// A confirmed engine run in the file.
+pub struct FileEngineRun {
+    /// The fix UTC of the first sample, which identifies the run in the flight recording.
+    pub id: UtcInstant,
+    /// The replay positions of the start and the stop.
+    pub positions: Range<Duration>,
+}
+
+/// Returns all confirmed engine runs in time order.
 ///
 /// This plays the complete file in a temporary core. The core has no terrain elevations and does not
 /// have the setup of the pilot, because the detection of engine runs does not use them.
-pub fn engine_runs(timeline: &Arc<Timeline>) -> Vec<Range<Duration>> {
+pub fn engine_runs(timeline: &Arc<Timeline>) -> Vec<FileEngineRun> {
     let mut core = Core::new(SettingsSnapshot::default());
     let device_ids = add_devices(&mut core, timeline);
     let mut player = Player::new(String::new(), timeline.clone(), device_ids);
@@ -47,7 +55,7 @@ struct Search {
     /// The replay position of the newest sample.
     newest: Duration,
     /// The engine runs of the finished flight recordings.
-    runs: Vec<Range<Duration>>,
+    runs: Vec<FileEngineRun>,
 }
 
 impl Search {
@@ -94,7 +102,9 @@ impl Search {
             let stop = run
                 .stop
                 .map_or(self.newest, |stop| self.positions[&stop.utc]);
-            self.runs.push(self.positions[&run.start.utc]..stop);
+            let id = run.start.utc;
+            let positions = self.positions[&id]..stop;
+            self.runs.push(FileEngineRun { id, positions });
         }
         self.positions.clear();
     }
@@ -140,8 +150,9 @@ mod tests {
         format!("AXXXABC\r\nHFDTEDATE:010126,01\r\nI013638ENL\r\n{records}")
     }
 
-    /// Returns the engine runs in the profile in seconds after 12:00:00.
-    fn loaded_runs(name: &str, contents: impl Into<Vec<u8>>) -> Vec<(f64, f64)> {
+    /// Returns the ID, the start, and the stop of the engine runs in the profile, in seconds after
+    /// 12:00:00.
+    fn loaded_runs(name: &str, contents: impl Into<Vec<u8>>) -> Vec<[f64; 3]> {
         let (_, profile) = assert_ok!(load(PickedFileBytes {
             display_name: Some(name.to_owned()),
             bytes: contents.into(),
@@ -149,7 +160,7 @@ mod tests {
         let seconds = |time: &Value| (time.as_i64().unwrap() - START) as f64 / 1_000.;
         let runs = json!(profile)["engineRuns"].as_array().unwrap().clone();
         let runs = runs.iter();
-        runs.map(|run| (seconds(&run["start"]), seconds(&run["stop"])))
+        runs.map(|run| ["id", "start", "stop"].map(|field| seconds(&run[field])))
             .collect()
     }
 
@@ -161,7 +172,8 @@ mod tests {
             (400..700, 500..560),
         ]);
 
-        assert_eq!(loaded_runs("a.igc", flight), [(60., 118.), (500., 558.)]);
+        let expected = [[60., 60., 118.], [500., 500., 558.]];
+        assert_eq!(loaded_runs("a.igc", flight), expected);
     }
 
     #[test]
@@ -172,7 +184,7 @@ mod tests {
             (later..later + 200, later + 100..later + 200),
         ]);
 
-        let expected = [(100., 198.), (14_500., 14_598.)];
+        let expected = [[100., 100., 198.], [14_500., 14_500., 14_598.]];
         assert_eq!(loaded_runs("a.igc", flight), expected);
     }
 
@@ -198,6 +210,7 @@ mod tests {
 
         let file = recording(&[TCP_0], &packets);
 
-        assert_eq!(loaded_runs("a.pcapng.gz", file), [(90., 138.)]);
+        // The ID is the GPS time, because it identifies the run in the flight recording.
+        assert_eq!(loaded_runs("a.pcapng.gz", file), [[150., 90., 138.]]);
     }
 }

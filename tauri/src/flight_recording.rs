@@ -1,4 +1,5 @@
 use rusqlite::{Connection, OpenFlags, Transaction};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use updraft_core::{Sample, StoredSample, TrailSample, UtcInstant, Velocity};
 use updraft_geo::LatLon;
@@ -38,6 +39,7 @@ ALTER TABLE samples_2 RENAME TO samples;",
     "ALTER TABLE samples ADD COLUMN estimated_netto_mps REAL;
 ALTER TABLE samples ADD COLUMN estimated_relative_vario_mps REAL;",
     "ALTER TABLE samples ADD COLUMN engine_noise_level INTEGER",
+    "CREATE TABLE removed_engine_runs (start_utc_ms INTEGER PRIMARY KEY) STRICT",
 ];
 
 #[derive(Clone, Copy, Debug)]
@@ -45,6 +47,11 @@ pub enum RecordingWrite {
     StartRecording(StoredSample),
     RecordSample(StoredSample),
     DiscardRecording,
+    /// See [`Effect::SetEngineRunRemoved`](updraft_core::Effect::SetEngineRunRemoved).
+    SetEngineRunRemoved {
+        start: UtcInstant,
+        removed: bool,
+    },
 }
 
 /// Stores the current flight recording in `state.sqlite`.
@@ -70,17 +77,21 @@ impl FlightRecording {
         write: &RecordingWrite,
         system_utc: UtcInstant,
     ) -> rusqlite::Result<()> {
-        let (deletes_samples, stored) = match write {
-            RecordingWrite::StartRecording(stored) => (true, Some(stored)),
-            RecordingWrite::RecordSample(stored) => (false, Some(stored)),
-            RecordingWrite::DiscardRecording => (true, None),
-        };
         let transaction = self.connection.transaction()?;
-        if deletes_samples {
-            transaction.execute("DELETE FROM samples", [])?;
-        }
-        if let Some(stored) = stored {
-            insert(&transaction, stored, system_utc)?;
+        match write {
+            RecordingWrite::StartRecording(stored) => {
+                delete_all(&transaction)?;
+                insert(&transaction, stored, system_utc)?;
+            }
+            RecordingWrite::RecordSample(stored) => insert(&transaction, stored, system_utc)?,
+            RecordingWrite::DiscardRecording => delete_all(&transaction)?,
+            RecordingWrite::SetEngineRunRemoved { start, removed } => {
+                let sql = match removed {
+                    true => "INSERT OR IGNORE INTO removed_engine_runs VALUES (?1)",
+                    false => "DELETE FROM removed_engine_runs WHERE start_utc_ms = ?1",
+                };
+                transaction.execute(sql, [start.unix_milliseconds()])?;
+            }
         }
         transaction.commit()
     }
@@ -105,7 +116,10 @@ impl FlightRecording {
         let mut statement = self.connection.prepare(&format!(
             "SELECT {SAMPLE_COLUMNS}, terrain_elevation_m, system_utc_ms FROM samples ORDER BY rowid"
         ))?;
-        let mut recording = StoredRecording::default();
+        let mut recording = StoredRecording {
+            removed_engine_runs: self.removed_engine_runs()?,
+            ..StoredRecording::default()
+        };
         let mut rows = statement.query([])?;
         while let Some(row) = rows.next()? {
             recording.samples.push(StoredSample {
@@ -116,6 +130,14 @@ impl FlightRecording {
         }
         Ok(recording)
     }
+
+    fn removed_engine_runs(&self) -> rusqlite::Result<BTreeSet<UtcInstant>> {
+        let sql = "SELECT start_utc_ms FROM removed_engine_runs";
+        let mut statement = self.connection.prepare(sql)?;
+        let starts = statement.query_map([], |row| row.get(0))?;
+        let starts = starts.map(|start| start.map(UtcInstant::from_unix_milliseconds));
+        starts.collect()
+    }
 }
 
 /// The flight recording that `load()` reads for the restore.
@@ -125,6 +147,8 @@ pub struct StoredRecording {
     pub samples: Vec<StoredSample>,
     /// The shell UTC at which the shell stored the last sample.
     pub stored_utc: Option<UtcInstant>,
+    /// The starts of the engine runs that the pilot removed.
+    pub removed_engine_runs: BTreeSet<UtcInstant>,
 }
 
 /// The columns that `sample()` reads, in order.
@@ -212,6 +236,10 @@ pub fn trail_samples(path: &Path, since: i64) -> rusqlite::Result<Vec<TrailSampl
         .collect()
 }
 
+fn delete_all(transaction: &Transaction<'_>) -> rusqlite::Result<()> {
+    transaction.execute_batch("DELETE FROM samples; DELETE FROM removed_engine_runs;")
+}
+
 fn insert(
     transaction: &Transaction<'_>,
     stored: &StoredSample,
@@ -247,7 +275,7 @@ fn insert(
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use RecordingWrite::{DiscardRecording, RecordSample, StartRecording};
+    use RecordingWrite::{DiscardRecording, RecordSample, SetEngineRunRemoved, StartRecording};
     use claims::{assert_err, assert_ok};
 
     pub const SYSTEM_UTC: UtcInstant = UtcInstant::from_unix_milliseconds(9_000);
@@ -289,6 +317,11 @@ pub mod tests {
         }
     }
 
+    fn set_removed(start: i64, removed: bool) -> RecordingWrite {
+        let start = UtcInstant::from_unix_milliseconds(start);
+        SetEngineRunRemoved { start, removed }
+    }
+
     /// Reads the committed rows through a separate connection.
     fn rows(path: &Path) -> Vec<Vec<rusqlite::types::Value>> {
         let connection = assert_ok!(Connection::open(path));
@@ -301,7 +334,7 @@ pub mod tests {
     }
 
     #[test]
-    fn migrates_a_new_database_in_a_new_directory_to_version_5() {
+    fn migrates_a_new_database_in_a_new_directory_to_version_6() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("data/state.sqlite");
         assert_ok!(FlightRecording::open(&path));
@@ -309,7 +342,7 @@ pub mod tests {
         let connection = assert_ok!(Connection::open(&path));
         let version: u32 =
             assert_ok!(connection.pragma_query_value(None, "user_version", |row| row.get(0)));
-        assert_eq!(version, 5);
+        assert_eq!(version, 6);
         let journal_mode: String =
             assert_ok!(connection.pragma_query_value(None, "journal_mode", |row| row.get(0)));
         assert_eq!(journal_mode, "wal");
@@ -336,7 +369,7 @@ pub mod tests {
 
         assert_ok!(FlightRecording::open(&path));
 
-        assert_eq!(user_version(&path), 5);
+        assert_eq!(user_version(&path), 6);
         insta::assert_debug_snapshot!(rows(&path));
     }
 
@@ -355,7 +388,7 @@ pub mod tests {
 
         let (restored, _) = load(path.clone());
 
-        assert_eq!(user_version(&path), 5);
+        assert_eq!(user_version(&path), 6);
         let mut expected = sample(1_000, POSITION);
         expected.vertical_speed = None;
         expected.estimated_netto = None;
@@ -431,7 +464,24 @@ pub mod tests {
     }
 
     #[test]
-    fn load_reads_the_samples_in_recording_order_and_the_last_stored_utc() {
+    fn start_recording_and_discard_recording_delete_the_removed_engine_runs() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("state.sqlite");
+        let mut recording = assert_ok!(FlightRecording::open(&path));
+        for write in [StartRecording(stored(1_000)), DiscardRecording] {
+            assert_ok!(recording.write(&set_removed(1_000, true), SYSTEM_UTC));
+            let removed = assert_ok!(recording.stored_recording()).removed_engine_runs;
+            assert_eq!(removed.len(), 1);
+
+            assert_ok!(recording.write(&write, SYSTEM_UTC));
+
+            let removed = assert_ok!(recording.stored_recording()).removed_engine_runs;
+            assert_eq!(removed, BTreeSet::new());
+        }
+    }
+
+    #[test]
+    fn load_reads_the_samples_in_recording_order_and_the_other_values() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("state.sqlite");
         let mut recording = assert_ok!(FlightRecording::open(&path));
@@ -442,6 +492,9 @@ pub mod tests {
         assert_ok!(recording.write(&StartRecording(stored(1_000)), SYSTEM_UTC));
         let stored_utc = UtcInstant::from_unix_milliseconds(9_500);
         assert_ok!(recording.write(&RecordSample(without_terrain(partial)), stored_utc));
+        for (start, removed) in [(1_000, true), (2_000, true), (2_000, false)] {
+            assert_ok!(recording.write(&set_removed(start, removed), SYSTEM_UTC));
+        }
         drop(recording);
 
         let (restored, _) = load(path);
@@ -451,6 +504,7 @@ pub mod tests {
             StoredRecording {
                 samples: vec![stored(1_000), without_terrain(partial),],
                 stored_utc: Some(stored_utc),
+                removed_engine_runs: [UtcInstant::from_unix_milliseconds(1_000)].into(),
             }
         );
     }
@@ -504,7 +558,7 @@ pub mod tests {
 
         assert_eq!(restored, StoredRecording::default());
         assert_eq!(rows(&path), Vec::<Vec<rusqlite::types::Value>>::new());
-        assert_eq!(user_version(&path), 5);
+        assert_eq!(user_version(&path), 6);
         logs_assert(|lines| {
             only_logs(lines, &[("WARN", "Deleting the unusable flight recording")])
         });
@@ -519,14 +573,14 @@ pub mod tests {
         assert_ok!(recording.write(&StartRecording(stored(1_000)), SYSTEM_UTC));
         drop(recording);
         let connection = assert_ok!(Connection::open(&path));
-        assert_ok!(connection.pragma_update(None, "user_version", 6));
+        assert_ok!(connection.pragma_update(None, "user_version", 7));
         drop(connection);
 
         let (restored, _) = load(path.clone());
 
         assert_eq!(restored, StoredRecording::default());
         assert_eq!(rows(&path), Vec::<Vec<rusqlite::types::Value>>::new());
-        assert_eq!(user_version(&path), 5);
+        assert_eq!(user_version(&path), 6);
         logs_assert(|lines| {
             only_logs(lines, &[("WARN", "Deleting the unusable flight recording")])
         });

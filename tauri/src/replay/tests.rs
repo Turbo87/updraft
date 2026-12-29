@@ -165,6 +165,7 @@ impl TestApp {
                 crate::ipc::subscribe,
                 crate::ipc::set_qnh,
                 crate::ipc::change_setting,
+                crate::ipc::set_engine_run_removed,
                 crate::ipc::start_new_flight,
                 crate::ipc::continue_flight,
                 crate::igc_log::commands::stop_igc_log,
@@ -1185,6 +1186,27 @@ async fn backward_seek_applies_the_choices_of_the_pilot_from_the_start() {
         .overlay_trail(assert_ok!("1".parse()));
     assert_eq!(assert_some!(trail).len(), 1);
     assert_eq!(app.saved().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn removal_of_an_engine_run_lasts_until_the_replay_ends() {
+    let app = TestApp::new(Terrain::default());
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+    app.next_state(1);
+    app.pause(1);
+    let removal = json!({ "start": START, "removed": true });
+    assert_ok!(app.in_mode(1, "set_engine_run_removed", removal));
+    let removed = |mode| value(&app.next_state(mode), "removedEngineRuns").clone();
+
+    for time in [START + 3_600_000, START] {
+        app.seek(1, time);
+        assert_eq!(removed(1), json!([START]));
+    }
+
+    assert_ok!(app.in_mode(1, "stop_replay", json!({})));
+    assert_eq!(removed(0), json!([]));
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+    assert_eq!(removed(2), json!([]));
 }
 
 /// Returns a flight that goes 0.35° to the north from 50° in 350 seconds, with one fix every 10 seconds.

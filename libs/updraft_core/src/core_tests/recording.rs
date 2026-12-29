@@ -391,6 +391,7 @@ fn restore_stored(core: &mut Core, last_utc: i64, stored_utc: i64, utc: i64) -> 
         samples,
         stored_utc: Some(UtcInstant::from_unix_milliseconds(stored_utc)),
         utc: UtcInstant::from_unix_milliseconds(utc),
+        removed_engine_runs: Default::default(),
     };
     core.apply(input, at(0)).effects
 }
@@ -462,6 +463,7 @@ fn restore_flight(core: &mut Core) {
         samples: samples.into(),
         stored_utc: Some(UtcInstant::from_unix_milliseconds(UTC + 121_000)),
         utc: UtcInstant::from_unix_milliseconds(UTC + HOURS),
+        removed_engine_runs: Default::default(),
     };
     core.apply(input, at(0));
 }
@@ -588,6 +590,7 @@ fn restart(core: &Core, samples: &[StoredSample]) -> Core {
         samples: samples.into(),
         stored_utc,
         utc: assert_some!(stored_utc),
+        removed_engine_runs: Default::default(),
     };
     restarted.apply(recording, at(0));
     restarted.apply(RestoreTasks(core.task.tasks()), at(0));

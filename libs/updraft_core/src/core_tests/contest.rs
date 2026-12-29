@@ -120,6 +120,7 @@ fn restore(core: &mut Core, age: i64) {
         samples: samples.collect(),
         stored_utc: Some(UtcInstant::from_unix_milliseconds(UTC)),
         utc: UtcInstant::from_unix_milliseconds(UTC + age),
+        removed_engine_runs: Default::default(),
     };
     core.apply(input, at(0));
 }

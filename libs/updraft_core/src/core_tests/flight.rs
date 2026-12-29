@@ -76,6 +76,7 @@ impl Flight {
             samples: self.samples.clone(),
             stored_utc: Some(stored_utc),
             utc: UtcInstant::from_unix_milliseconds(utc),
+            removed_engine_runs: Default::default(),
         };
         self.core.apply(recording, at(0));
         self.core.apply(RestoreTasks(tasks), at(0));

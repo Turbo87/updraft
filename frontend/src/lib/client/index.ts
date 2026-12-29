@@ -70,8 +70,12 @@ export type ReplayProfile = {
    * MSL, or pressure altitudes when the GPS altitude is missing.
    */
   points: { unixMilliseconds: number; altitudeMeters: number }[];
-  /** The confirmed engine runs in time order, also when the active aircraft has no engine. */
-  engineRuns: { start: number; stop: number }[];
+  /**
+   * The confirmed engine runs in time order, also the removed ones and when the active aircraft has no
+   * engine. `id` is the `start` of the `TrailEngineRun`. In a debug recording, it can differ from `start`,
+   * which is a time of the replay clock.
+   */
+  engineRuns: { id: number; start: number; stop: number }[];
 };
 /** Unwrapped map bounds: west, south, east, north, with east at least west. */
 export type MapViewport = [number, number, number, number];
@@ -551,6 +555,11 @@ export interface UpdraftClient {
     configurationId: AircraftConfigurationId,
   ): Promise<void>;
   setMacCready(macCready: number): Promise<void>;
+  /**
+   * Removes the engine run with this start in Unix milliseconds from the trail and the contest scores, or
+   * brings it back. Rejects when the mode has ended.
+   */
+  setEngineRunRemoved(start: number, removed: boolean): Promise<void>;
   /** Answers the flight boundary question with New flight. */
   startNewFlight(): Promise<void>;
   /** Answers the flight boundary question with Continue flight. */

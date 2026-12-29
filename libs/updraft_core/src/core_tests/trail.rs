@@ -140,6 +140,7 @@ fn restore_samples(core: &mut Core, samples: Vec<StoredSample>, utc: i64) -> Vec
         samples,
         stored_utc: last_utc,
         utc: UtcInstant::from_unix_milliseconds(utc),
+        removed_engine_runs: Default::default(),
     };
     core.apply(input, at(0)).effects
 }

@@ -217,7 +217,7 @@ impl Trail {
     }
 }
 
-/// A confirmed engine run that the trail shows.
+/// A confirmed engine run. The trail shows it, unless the pilot removed it.
 ///
 /// The segments that end after the start and not after the stop belong to the engine run.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -236,6 +236,8 @@ pub struct TrailEngineRun {
     /// The MSL altitude of the sample at the stop, or `None` while the engine runs and without a
     /// fresh altitude.
     pub stop_altitude_msl_meters: Option<f64>,
+    /// Whether the engine run is a part of a self-launch, which ends with the release.
+    pub is_self_launch: bool,
 }
 
 impl From<&crate::EngineRun> for TrailEngineRun {
@@ -245,6 +247,7 @@ impl From<&crate::EngineRun> for TrailEngineRun {
             start_altitude_msl_meters: altitude_msl_meters(&run.start),
             stop: run.stop.map(|sample| sample.utc.unix_milliseconds()),
             stop_altitude_msl_meters: run.stop.as_ref().and_then(altitude_msl_meters),
+            is_self_launch: run.is_self_launch,
         }
     }
 }
@@ -682,10 +685,15 @@ pub enum Topic {
     Load(crate::PublishedLoad),
     /// `None` when no flight recording exists.
     Trail(Option<Trail>),
-    /// All confirmed engine runs of the flight recording in time order.
+    /// All confirmed engine runs of the flight recording in time order, also the removed ones.
     ///
     /// The list is empty when the active aircraft has no engine.
     TrailEngineRuns(Vec<TrailEngineRun>),
+    /// The starts of the engine runs that the pilot removed, as UTC in Unix milliseconds.
+    ///
+    /// The list can have runs that are not in [`Self::TrailEngineRuns`], for example after a replay
+    /// went back to a time before the run.
+    RemovedEngineRuns(#[cfg_attr(feature = "ts", ts(type = "number[]"))] Vec<i64>),
     /// `None` when no flight recording exists.
     Contest(Option<Contest>),
     /// `None` when no flight recording exists.
@@ -1001,12 +1009,14 @@ mod tests {
             start_altitude_msl_meters: Some(800.),
             stop: Some(2_000),
             stop_altitude_msl_meters: Some(950.),
+            is_self_launch: true,
         };
         let running = TrailEngineRun {
             start: 3_000,
             start_altitude_msl_meters: None,
             stop: None,
             stop_altitude_msl_meters: None,
+            is_self_launch: false,
         };
         let topic = Topic::TrailEngineRuns(vec![stopped, running]);
         insta::assert_json_snapshot!(topic, @r#"
@@ -1017,13 +1027,15 @@ mod tests {
               "start": 1000,
               "startAltitudeMslMeters": 800.0,
               "stop": 2000,
-              "stopAltitudeMslMeters": 950.0
+              "stopAltitudeMslMeters": 950.0,
+              "isSelfLaunch": true
             },
             {
               "start": 3000,
               "startAltitudeMslMeters": null,
               "stop": null,
-              "stopAltitudeMslMeters": null
+              "stopAltitudeMslMeters": null,
+              "isSelfLaunch": false
             }
           ]
         }

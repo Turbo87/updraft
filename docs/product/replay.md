@@ -97,8 +97,9 @@ of 10 hours, the interval is 30 seconds, so a short peak can be missing.
 Where the [engine](flight-state.md) ran, the area below the line has a deeper shade. The graph shows
 the confirmed engine runs of the complete file from the start, so the pilot can go to them. The trail
 shows a run only after the replay has reached it. When the active aircraft has
-[no engine](aircraft.md#engine), the graph shows no engine runs. A short run is at least 3 CSS pixels
-wide, so that it stays visible.
+[no engine](aircraft.md#engine), the graph shows no engine runs. It also does not show a run that the
+pilot [removed](map-inspector.md#engine-run-details), so it agrees with the trail. A short run is at least
+3 CSS pixels wide, so that it stays visible.
 
 Before the first GPS position, the graph shows "No position yet" and hatches this time. At
 the end of the file, it shows "End of file". The collapsed badge shows the same texts.
@@ -134,6 +135,7 @@ settings, the installed data, and the choices of the pilot:
   the new time stay, and the later ones are deleted. The time of the start counts, so a start stays also when the
   pilot accepted it after the new time. Updraft derives the next point and the reached points again.
 - The QNH, MC, bugs, and the load keep their current values.
+- The [removed engine runs](map-inspector.md#engine-run-details) stay removed.
 - A water dump that started during the replay ends. The water is the amount that the pilot last
   entered.
 

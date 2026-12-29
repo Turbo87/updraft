@@ -56,7 +56,7 @@ impl ContestWorker {
                 RecordingWrite::StartRecording(_) | RecordingWrite::DiscardRecording => {
                     replacements.fetch_add(1, Ordering::Relaxed);
                 }
-                RecordingWrite::RecordSample(_) => {}
+                RecordingWrite::RecordSample(_) | RecordingWrite::SetEngineRunRemoved { .. } => {}
             }
             let _ = sender.send(write);
         };
@@ -148,6 +148,8 @@ impl ContestWorker {
                         handled_replacements += 1;
                     }
                     RecordingWrite::RecordSample(stored) => append(&mut recording, stored.sample),
+                    // The next calculation gets the engine runs from the core.
+                    RecordingWrite::SetEngineRunRemoved { .. } => {}
                     RecordingWrite::DiscardRecording => {
                         recording = None;
                         handled_replacements += 1;
@@ -200,6 +202,7 @@ mod tests {
         StoredRecording {
             samples: (0..10).map(stored_sample).collect(),
             stored_utc: None,
+            removed_engine_runs: Default::default(),
         }
     }
 

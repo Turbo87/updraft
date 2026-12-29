@@ -75,6 +75,55 @@ test('opens an engine run from the place of its marker in the wind drift', async
     });
 });
 
+test('removes an engine run and undoes this while the details are open', async ({ page, app }) => {
+  await app.open('/');
+  await app.setFlightRecording(
+    Array.from({ length: NEWEST + 1 }, (_, index) => trailSample(index)),
+  );
+  for (let topic of trailTopics([RUN])) await app.emit(topic);
+  await waitForTrail(page);
+  let { latitudeDegrees, longitudeDegrees } = trailSample(20).position;
+  await tapMap(page, latitudeDegrees, longitudeDegrees);
+  await page.getByRole('link', { name: 'Engine run' }).click();
+  let details = page.getByRole('region', { name: 'Engine run' });
+  let remove = details.getByRole('button', { name: 'Remove' });
+  await expect(remove).toBeVisible();
+  let camera = await readCamera(page);
+
+  // The bar ignores a tap directly after it opens.
+  await page.waitForTimeout(600);
+  await remove.click();
+  await app.emit({ topic: 'removedEngineRuns', value: [RUN.start] });
+  await expect(details.getByRole('status')).toHaveText('Engine run removed');
+  await expect(details.getByText('0:40 min')).toBeVisible();
+  expect(await engineSegments(page)).toBe(0);
+  expect(await readCamera(page)).toEqual(camera);
+
+  await page.waitForTimeout(600);
+  await details.getByRole('button', { name: 'Undo' }).click();
+  await app.emit({ topic: 'removedEngineRuns', value: [] });
+  await expect(remove).toBeVisible();
+  expect(await engineSegments(page)).toBe(40);
+  expect(await app.flightCommands()).toEqual([
+    ['setEngineRunRemoved', RUN.start, true],
+    ['setEngineRunRemoved', RUN.start, false],
+  ]);
+
+  await app.emit({ topic: 'removedEngineRuns', value: [RUN.start] });
+  await details.getByRole('button', { name: 'Back', exact: true }).click();
+  let list = page.getByRole('region', { name: 'Nearby' });
+  await expect(list.getByText('Nothing at this point')).toBeVisible();
+});
+
+test('offers no removal of a self-launch', async ({ page, app }) => {
+  await app.open(`/engine-runs/${RUN.start}`);
+  for (let topic of trailTopics([{ ...RUN, isSelfLaunch: true }])) await app.emit(topic);
+  let details = page.getByRole('region', { name: 'Engine run' });
+  await expect(details.getByText('0:40 min')).toBeVisible();
+  await expect(details.getByRole('button', { name: 'Remove' })).toHaveCount(0);
+  await expect(details.getByText('if the engine was off')).toHaveCount(0);
+});
+
 test('shows an engine run of a replay until a seek removes it', async ({ page, app }) => {
   await app.open('/');
   await app.setFlightRecording(
@@ -115,6 +164,14 @@ async function waitForTrail(page: Page) {
     let features = trail.segments.featureCollection().features;
     return features.length === count && mapState.map?.getLayer('trail-engine-markers');
   }, NEWEST);
+}
+
+/** Returns the number of trail segments with a running engine. */
+function engineSegments(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    let { features } = window.__updraftApp!.trail.segments.featureCollection();
+    return features.filter(({ properties }) => properties.engineRunning).length;
+  });
 }
 
 async function waitForCamera(page: Page) {

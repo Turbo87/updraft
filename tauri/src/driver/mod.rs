@@ -532,6 +532,9 @@ impl DriverState {
             Effect::StartRecording(sample) => self.record(sample, true, at),
             Effect::RecordSample(sample) => self.record(sample, false, at),
             Effect::DiscardRecording => (self.callbacks.record)(RecordingWrite::DiscardRecording),
+            Effect::SetEngineRunRemoved { start, removed } => {
+                (self.callbacks.record)(RecordingWrite::SetEngineRunRemoved { start, removed });
+            }
             Effect::IgcLog(write) => (self.callbacks.write_igc_log)(write),
         }
     }
@@ -688,6 +691,7 @@ impl Driver {
                 samples: recording.samples,
                 stored_utc: recording.stored_utc,
                 utc,
+                removed_engine_runs: recording.removed_engine_runs,
             };
             state.apply(restore, at);
             if let Some(igc_log) = igc_log {

@@ -12,6 +12,7 @@ use crate::ownship::{DomainState, GpsSnapshot};
 use crate::time::Timestamp;
 use crate::topic::Topic;
 use crate::{Engine, GlidePerformance, Load, Qnh};
+use std::collections::BTreeSet;
 
 impl Core {
     /// Observes the selected fix if it is new.
@@ -132,6 +133,11 @@ impl Core {
         self.engine_runs().iter().map(Into::into).collect()
     }
 
+    pub(super) fn removed_engine_runs_topic(&self) -> Topic {
+        let starts = self.removed_engine_runs.iter();
+        Topic::RemovedEngineRuns(starts.map(|start| start.unix_milliseconds()).collect())
+    }
+
     /// Opens the question unless a question is open already.
     pub(super) fn ask(&mut self, question: crate::FlightBoundaryQuestion) {
         self.flight_boundary_question.get_or_insert(question);
@@ -191,6 +197,8 @@ pub struct RestoreRecording {
     pub stored_utc: Option<crate::UtcInstant>,
     /// The shell UTC at startup.
     pub utc: crate::UtcInstant,
+    /// The starts of the engine runs that the pilot removed.
+    pub removed_engine_runs: BTreeSet<UtcInstant>,
 }
 
 impl Sealed for RestoreRecording {}
@@ -216,6 +224,7 @@ impl Input for RestoreRecording {
         for stored in &self.samples {
             core.observe_sample(stored);
         }
+        core.removed_engine_runs = self.removed_engine_runs;
         core.contest = Some(crate::Contest::calculating(first.sample.utc));
         if let Some(wind) = last.sample.wind {
             core.sensor_fusion.restore_wind(wind);
@@ -270,10 +279,43 @@ impl Input for ContinueFlight {
     }
 }
 
+/// Sets whether the pilot removed an engine run, for example because the noise came from open vents.
+///
+/// The contest scores ignore a removed engine run, and [`Topic::RemovedEngineRuns`] tells the trail to
+/// ignore it. The flight state does not change.
+///
+/// The core accepts each start, because a core that keeps the setup of a replay has no flight data.
+#[derive(Clone, Copy, Debug)]
+pub struct SetEngineRunRemoved {
+    /// The UTC of the first sample of the engine run.
+    pub start: UtcInstant,
+    pub removed: bool,
+}
+
+impl Sealed for SetEngineRunRemoved {}
+
+impl Input for SetEngineRunRemoved {
+    type Response = ();
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        let Self { start, removed } = self;
+        let is_changed = match removed {
+            true => core.removed_engine_runs.insert(start),
+            false => core.removed_engine_runs.remove(&start),
+        };
+        if !is_changed {
+            return Update::empty();
+        }
+        Update::effects(vec![
+            Effect::SetEngineRunRemoved { start, removed },
+            Effect::emit(core.removed_engine_runs_topic()),
+        ])
+    }
+}
+
 /// Asks for the part of the flight recording that the contest scores use.
 ///
-/// The response has no engine runs when the active aircraft has no engine, because other noise,
-/// such as open vents, then caused them.
+/// The response has no engine runs that the pilot removed. It also has none when the active aircraft
+/// has no engine, because other noise, such as open vents, then caused them.
 #[derive(Clone, Copy, Debug)]
 pub struct GetScoredFlight;
 
@@ -285,12 +327,15 @@ impl Input for GetScoredFlight {
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         let flight = core.flight_state.as_ref().map(|it| it.scored_flight());
         let mut flight = flight.unwrap_or_default();
-        flight.engine_runs = core.engine_runs().to_vec();
+        let removed = &core.removed_engine_runs;
+        let runs = core.engine_runs().iter().copied();
+        let runs = runs.filter(|run| !removed.contains(&run.start.utc));
+        flight.engine_runs = runs.collect();
         Update::empty().with_response(flight)
     }
 }
 
-/// Asks for the confirmed engine runs of the flight recording in time order.
+/// Asks for the confirmed engine runs of the flight recording in time order, also the removed ones.
 ///
 /// In contrast to [`Topic::TrailEngineRuns`], the response does not depend on the active aircraft.
 #[derive(Clone, Copy, Debug)]

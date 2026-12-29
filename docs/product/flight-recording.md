@@ -12,14 +12,15 @@ Each new fix of the selected source with a UTC value adds one sample. A sample
 contains the UTC, the position, the MSL altitude, vario, vertical speed, netto,
 relative vario, Estimated netto, Estimated relative vario,
 [engine noise level](flight-data.md#engine-noise-level), terrain elevation, and
-wind. A stale or unavailable value is empty.
+wind. A stale or unavailable value is empty. The recording also contains which
+engine runs the pilot [removed](map-inspector.md#engine-run-details).
 
 A fix starts a new recording when no recording exists. A fix also starts a new
 recording when the system time is more than 3 hours after the system time of
 the last sample. This covers a restart, a crash, and an app that was suspended
 overnight. While the app runs, this rule also resets the wind and the other
-fused values. A new recording replaces the previous recording and resets task
-progress.
+fused values. A new recording replaces the previous recording with its removed
+engine runs and resets task progress.
 
 A fix with the same UTC as the last sample, or up to 30 seconds before it, is
 not recorded. When the fix UTC jumps more than 3 hours forward or more than 30
@@ -67,6 +68,8 @@ measurement at the restart time. Without an airspeed source, it stays
 available until a new wind estimate replaces it. With an airspeed source, it
 stays available for 30 minutes without a new wind measurement. The circling wind and the 20-second average
 vario are not restored. They fill again in about 60 seconds and 20 seconds.
+
+A removed engine run stays removed after the restart.
 
 The core derives task progress from the restored recording, the task route, and the stored
 accepted starts and selections of the pilot. The next point is the same as before the restart. See

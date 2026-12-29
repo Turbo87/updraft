@@ -21,6 +21,7 @@ The time of the tap counts, also when a slow phone handles the tap later.
 
   import Button from '#lib/Button.svelte';
   import { m } from '#lib/paraglide/messages.js';
+  import { TapLock } from '#lib/tap-lock.js';
 
   type Props = {
     /** `null` if the warnings are not ignored. */
@@ -42,10 +43,7 @@ The time of the tap counts, also when a slow phone handles the tap later.
     { value: 'always', label: m.airspace_ignore_always },
   ];
 
-  /** The time for which the bar ignores taps, in milliseconds. */
-  const TAP_LOCK_MS = 600;
-
-  let lockedUntil = 0;
+  const tapLock = new TapLock();
   const duration = $derived(ignored?.duration);
 
   const status = $derived.by(() => {
@@ -56,19 +54,15 @@ The time of the tap counts, also when a slow phone handles the tap later.
     return m.airspace_ignored_until({ time });
   });
 
-  function lock() {
-    lockedUntil = performance.now() + TAP_LOCK_MS;
-  }
-
-  function tap({ timeStamp }: MouseEvent, action: () => void) {
-    if (timeStamp < lockedUntil) return;
-    lock();
+  function tap(event: MouseEvent, action: () => void) {
+    if (tapLock.ignores(event)) return;
+    tapLock.lock();
     action();
   }
 
   $effect(() => {
     void duration;
-    lock();
+    tapLock.lock();
   });
 </script>
 

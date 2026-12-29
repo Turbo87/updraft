@@ -233,7 +233,8 @@ runs. It therefore appears about 30 s after the start of the engine noise and th
 older segments. After the engine stops, it continues for about 8 s and then goes back to the
 stop. An unknown engine state has no outline. When the active aircraft has
 [no engine](aircraft.md#engine), the trail shows no engine runs. This also applies to the
-example aircraft of a new installation.
+example aircraft of a new installation. An engine run that the pilot
+[removed](map-inspector.md#engine-run-details) has no outline and no markers.
 
 The Map page also sets the trail length in whole minutes from 0 to 1440. The
 presets are Off, 15 min, 60 min, 3 h, 5 h, and 10 h. The default is 60 min.

@@ -561,6 +561,10 @@ export class TauriClient implements UpdraftClient {
     return this.#invoke('set_bugs', { bugs });
   }
 
+  setEngineRunRemoved(start: number, removed: boolean): Promise<void> {
+    return this.#invoke('set_engine_run_removed', { start, removed });
+  }
+
   startNewFlight(): Promise<void> {
     return this.#invoke('start_new_flight');
   }

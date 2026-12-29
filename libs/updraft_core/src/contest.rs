@@ -88,6 +88,8 @@ pub struct EngineRun {
     /// The last sample with engine noise. The fixes from its time on count again. This is `None`
     /// while the engine runs.
     pub stop: Option<Sample>,
+    /// Whether the engine run is a part of a self-launch, which ends with the release.
+    pub is_self_launch: bool,
 }
 
 impl EngineRun {

@@ -141,6 +141,32 @@ describe('TrailStore', () => {
     });
   });
 
+  it('leaves a removed engine run out of the trail until the pilot brings it back', async () => {
+    let { store, requests, ids, apply } = setup();
+    let running = () =>
+      store.segments.featureCollection().features.map(({ properties }) => properties.engineRunning);
+    let setRemoved = (value: number[]) => store.apply({ topic: 'removedEngineRuns', value });
+    let runs = [engineRunFixture(0, MINUTE), engineRunFixture(2 * MINUTE, 3 * MINUTE)];
+    apply(trail(3));
+    requests[0].resolve([0, 1, 2].map(sample));
+    await vi.waitFor(() => expect(ids()).toEqual([1, 2, 3]));
+    store.apply({ topic: 'trailEngineRuns', value: runs });
+
+    setRemoved([0]);
+    expect(running()).toEqual([false, false, true]);
+    expect(store.engineRuns).toEqual([runs[1]]);
+    expect(store.confirmedEngineRuns).toEqual(runs);
+
+    // A replay publishes the runs again after a seek.
+    store.apply({ topic: 'trailEngineRuns', value: [] });
+    store.apply({ topic: 'trailEngineRuns', value: runs });
+    expect(running()).toEqual([false, false, true]);
+
+    setRemoved([]);
+    expect(running()).toEqual([true, false, true]);
+    expect(store.engineRuns).toEqual(runs);
+  });
+
   it('keeps the maximum altitudes of the newest trail value', () => {
     let { store, apply } = setup();
 

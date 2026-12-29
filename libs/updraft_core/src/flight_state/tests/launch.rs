@@ -6,6 +6,16 @@ impl Track {
         self.changes_of(describe_launch)
     }
 
+    /// Returns one line for each change of the starts of the engine runs in a self-launch.
+    fn self_launch_runs(&self) -> String {
+        self.detection_changes(|detection| {
+            let runs = detection.engine_runs().iter();
+            let runs = runs.filter(|run| run.is_self_launch);
+            let starts = runs.map(|run| seconds(run.start.utc.unix_milliseconds()));
+            starts.collect::<Vec<_>>().join(", ")
+        })
+    }
+
     /// Stands for 60 s and takes off behind a tow plane at 72 s.
     pub fn aerotow(self, seconds: f64) -> Self {
         self.parked(60.).fly(12., (0., 36.), 0.).tow(seconds)
@@ -379,6 +389,19 @@ fn engine_run_after_the_release_does_not_change_it() {
     75 s: confirmed launch since 70 s, confirmed SelfLaunch
     380 s: confirmed free since 372 s, confirmed SelfLaunch, release 372 s
     ");
+}
+
+#[test]
+fn only_engine_runs_before_the_release_belong_to_a_self_launch() {
+    let track = self_launch(1.).climb(20.).noise(999).climb(60.);
+    let track = track.noise(20).glide(120.).noise(999).climb(60.);
+    insta::assert_snapshot!(track.self_launch_runs(), @"
+    75 s: 1 s
+    423 s: 1 s, 393 s
+    ");
+
+    let track = Track::new(1.).noise(20).aerotow(30.).noise(900).tow(270.);
+    insta::assert_snapshot!(track.self_launch_runs(), @"");
 }
 
 #[test]

@@ -27,6 +27,8 @@ place.
     altitudeUnit: AltitudeUnit;
     /** Whether the active aircraft can have an engine. Otherwise, the graph shows no engine runs. */
     hasEngine: boolean;
+    /** The IDs of the engine runs that the graph does not show, because the pilot removed them. */
+    removedEngineRuns: number[];
     onPlayingChange: (playing: boolean) => void;
     /** Advances the paused replay to the next fix. */
     onStep: () => void;
@@ -45,6 +47,7 @@ place.
     profile,
     altitudeUnit,
     hasEngine,
+    removedEngineRuns,
     onPlayingChange,
     onStep,
     onSpeedChange,
@@ -200,6 +203,7 @@ place.
           window={scrubber.window}
           inset={INSET}
           {hasEngine}
+          {removedEngineRuns}
           showTimes={!notice || target !== null}
           aria-label={m.replay_position()}
           aria-valuetext="{formatClock(target ?? status.unixMilliseconds)} UTC"

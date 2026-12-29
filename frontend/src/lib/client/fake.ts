@@ -149,10 +149,10 @@ export type DataFileCommand = Call<
 >;
 
 /**
- * An answer to the flight boundary question that the fake client records.
- * The fake client closes the question for each answer.
+ * An engine run command call or an answer to the flight boundary question that the fake client records.
+ * The fake client closes the question for each answer. It does not change the engine runs.
  */
-export type FlightCommand = Call<'startNewFlight' | 'continueFlight'>;
+export type FlightCommand = Call<'setEngineRunRemoved' | 'startNewFlight' | 'continueFlight'>;
 
 /**
  * An IGC log command call that the fake client records.
@@ -388,6 +388,7 @@ export class FakeClient implements UpdraftClient {
       flightBoundaryQuestion: null,
       pinnedTargets: [],
       trailEngineRuns: [],
+      removedEngineRuns: [],
       contest: null,
       flightState: null,
       replay: null,
@@ -896,6 +897,10 @@ export class FakeClient implements UpdraftClient {
 
   async setQnh(qnh: number): Promise<void> {
     this.settingsCommands.push(['setQnh', qnh]);
+  }
+
+  async setEngineRunRemoved(start: number, removed: boolean): Promise<void> {
+    this.flightCommands.push(['setEngineRunRemoved', start, removed]);
   }
 
   async startNewFlight(): Promise<void> {

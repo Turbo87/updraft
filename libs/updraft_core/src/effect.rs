@@ -2,7 +2,7 @@ use crate::connection::{ConnectionSpec, ExternalDeviceId};
 use crate::igc_log::IgcLogWrite;
 use crate::settings::SettingsSnapshot;
 use crate::topic::Topic;
-use crate::{AircraftProfiles, Pilots, Sample, TrafficRecords, ValuesOfTheDay};
+use crate::{AircraftProfiles, Pilots, Sample, TrafficRecords, UtcInstant, ValuesOfTheDay};
 
 /// A request for work that crosses the process boundary.
 ///
@@ -38,8 +38,15 @@ pub enum Effect {
     /// Append this sample to the flight recording. The shell handles it like
     /// the sample of [`Effect::StartRecording`].
     RecordSample(Sample),
-    /// Delete all samples of the flight recording.
+    /// Delete all samples and removed engine runs of the flight recording.
     DiscardRecording,
+    /// Store with the flight recording whether the pilot removed the engine run with this start.
+    ///
+    /// [`Effect::StartRecording`] and [`Effect::DiscardRecording`] delete all removals.
+    SetEngineRunRemoved {
+        start: UtcInstant,
+        removed: bool,
+    },
     /// Change the IGC files. The shell must keep the order.
     IgcLog(IgcLogWrite),
 }

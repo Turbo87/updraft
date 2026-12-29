@@ -15,3 +15,4 @@ CREATE TABLE "samples" (
     wind_north_mps REAL,
     system_utc_ms INTEGER NOT NULL
 , vertical_speed_mps REAL, estimated_netto_mps REAL, estimated_relative_vario_mps REAL, engine_noise_level INTEGER) STRICT
+CREATE TABLE removed_engine_runs (start_utc_ms INTEGER PRIMARY KEY) STRICT

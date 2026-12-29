@@ -43,6 +43,7 @@ fn restore_wind(core: &mut Core) {
         }],
         stored_utc: Some(sample.utc),
         utc: sample.utc,
+        removed_engine_runs: Default::default(),
     };
     core.apply(input, at(0));
 }

@@ -126,7 +126,7 @@ get the state from `getMapInspector()`.
   const engineRunOpen = $derived(page.route.id === '/(map-inspector)/engine-runs/[id]');
   const engineRun = $derived(
     engineRunOpen
-      ? trail.engineRuns.find(({ start }) => String(start) === page.params.id)
+      ? trail.confirmedEngineRuns.find(({ start }) => String(start) === page.params.id)
       : undefined,
   );
 

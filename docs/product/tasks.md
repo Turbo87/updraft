@@ -422,7 +422,7 @@ of a zone and the values of this type:
 
 | Type | Values |
 | --- | --- |
-| Cylinder | Radius |
+| Cylinder | Radius. The finish also has [**Distance to**](#distances). |
 | Line | Complete length. The page also shows the length to each side. A line is only for the start and the finish. |
 | Keyhole | Outer limit (yes or no), radius, and radius of the inner cylinder |
 | Sector | Radius, angle, and direction. It is only for an area of an AAT. |
@@ -446,6 +446,10 @@ the 10 km Keyhole. In an area, a cylinder and a sector keep the radius, or start
 **Direction** is "Legs" or "Fixed". A fixed direction is the true bearing from the point to the middle of the zone.
 It starts with the direction that the zone has, in full degrees. For a sector between two bearings of a task sheet,
 the pilot enters the angle between them and the bearing in their middle.
+
+**Distance to** is "Edge" or "Center". It tells where the [distances](#distances) of the task end, and shows only for a
+finish that is a cylinder. "Custom" can be such a cylinder too. The type Cylinder starts with the value of the
+[rules](#rules) when they give the finish a cylinder, and otherwise with "Center". A new radius does not change it.
 
 The buttons next to a value go to the next usual value, for example from 5 km to 10 km. The buttons for the bearing
 go to the next multiple of 10°. The pilot can also type each value within these limits:
@@ -674,10 +678,10 @@ The header shows the total distance of a task with at least two points. Each leg
 part of the total distance, and the true direction at its start, for example "185 km · 39 % · 087°".
 The total is the sum of the legs between the centers of the points. It is not a scored distance.
 
-The last leg ends at the center of the finish, or at the edge of its cylinder when the [zone](#zone-of-a-point)
-tells this. The last leg and the total are then shorter by the radius of the cylinder. A leg that starts inside of the
-cylinder has a length of 0. The list and the map show only the shorter length. The route on the map still goes to the
-center, as the guidance does.
+The last leg ends at the center of the finish, or at the edge of its cylinder with **Distance to** "Edge" on the
+[zone page](#zone-page). The last leg and the total are then shorter by the radius of the cylinder. A leg that
+starts inside of the cylinder has a length of 0. The list and the map show only the shorter length. The route on
+the map still goes to the center, as the guidance does.
 
 For an AAT, the header shows the distance range instead, for example "331–411 km". These are the lengths of the
 shortest and of the longest route. Each route starts at the center of the start, goes through one place of each
@@ -711,6 +715,9 @@ so that the pilot sees each change of it.
 | Triangle, DMSt triangle, or FAI triangle | Closed, with two turnpoints. Some tasks with three turnpoints are also triangles. |
 | Quadrilateral | Closed, with three turnpoints. The route turns to the same side at the start and at each turnpoint. |
 | Number of turnpoints, for example "4 turnpoints" | All other tasks, such as a task with turnpoints that is not closed, or several laps |
+
+The shape uses the legs between the centers of the points, also when the [distances](#distances) end at the edge of the
+finish.
 
 An AAT shows the number of its areas instead, for example "2 areas", because its rules know no shapes. Points at
 the same place that follow each other count as one corner.
@@ -797,8 +804,8 @@ values depend on the phase of the task:
 | After the finish, or while the glider already reached the finish and it is still the next point | Start, finish, task distance |
 
 - **Task distance** is the sum of the legs between the centers of the points. The last leg ends at the center of the
-  finish, or at the edge of its cylinder when the [zone](#zone-of-a-point) tells this. The distance does not contain
-  the way to the start.
+  finish, or at the edge of its cylinder, as [**Distance to**](#distances) tells. The distance does not contain the way
+  to the start.
 - **Remaining distance** is the way from the glider to the center of the next point, and from there along the legs to the
   finish. It ends at the same place as the task distance. When this is the edge and the finish is the next
   point, the distance is 0 inside of the finish cylinder. It has the color of a stale value while the position of the

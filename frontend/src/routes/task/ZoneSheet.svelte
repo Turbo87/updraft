@@ -26,7 +26,14 @@ is open.
     zoneOfType,
     zoneType,
   } from '#lib/task/zone-types.js';
-  import { zoneLength, zoneOf, zoneRole, zonesMatch, zoneText } from '#lib/task/zones.js';
+  import {
+    isCylinder,
+    zoneLength,
+    zoneOf,
+    zoneRole,
+    zonesMatch,
+    zoneText,
+  } from '#lib/task/zones.js';
   import FailureNotice from './FailureNotice.svelte';
   import { pointName } from './free-point';
   import HistoryButtons from './HistoryButtons.svelte';
@@ -120,6 +127,10 @@ is open.
   const directions = $derived([
     { value: 'legs' as const, label: m.task_zone_direction_legs() },
     { value: 'fixed' as const, label: m.task_zone_direction_fixed() },
+  ]);
+  const distanceEnds = $derived([
+    { value: 'edge' as const, label: m.task_zone_distance_edge() },
+    { value: 'center' as const, label: m.task_zone_distance_center() },
   ]);
 
   // The inner radius is at least 1 m smaller than the outer one. In km, the difference would have a
@@ -329,6 +340,19 @@ is open.
       />
     {/if}
     {@render direction()}
+  {/if}
+
+  {#if role === 'finish' && !zone.line && isCylinder(zone)}
+    <div class="choice">
+      <InlineChoiceGroup
+        name="zone-distance"
+        legend={m.task_zone_distance()}
+        legendPosition="beside"
+        options={distanceEnds}
+        value={zone.distanceToEdge ? 'edge' : 'center'}
+        onChange={(end) => change({ distanceToEdge: end === 'edge' })}
+      />
+    </div>
   {/if}
 
   {#if !zonesMatch(zone, ruleZone)}

@@ -163,26 +163,34 @@ impl GlideSnapshot {
         elevation: Length,
     ) -> Option<WaypointArrival> {
         let (position, _) = self.ownship()?;
-        let (distance, bearing) = position.distance_bearing(destination);
-        self.arrival_after(distance, bearing, elevation, None)
+        self.arrival_after([position.distance_bearing(destination)], elevation, None)
     }
 
-    /// Calculates the arrival at a position with a known distance and bearing from the ownship.
-    /// Returns `None` in the same cases as [`Self::arrival_at()`].
-    /// The optional cache keeps the glide solution for the next calculation to the same target.
+    /// Calculates the arrival at the end of a way from the ownship. Each leg of the way has a
+    /// distance and an initial bearing, which gives its own head wind and crosswind.
+    ///
+    /// All legs use the air density at the present altitude, as a direct glide does. The division of a
+    /// way into legs with the same bearing thus does not change the arrival height.
+    ///
+    /// Returns `None` in the same cases as [`Self::arrival_at()`]. The optional cache keeps the glide
+    /// solutions for the next calculation to the same target.
     pub(crate) fn arrival_after(
         &self,
-        distance: Length,
-        bearing: Angle,
+        legs: impl IntoIterator<Item = (Length, Angle)>,
         elevation: Length,
         cache: Option<&NavigationCache>,
     ) -> Option<WaypointArrival> {
         let gps = self.instruments.gps?;
         let (_, altitude) = self.ownship()?;
-        let glide = self.solve_glide(distance, bearing, altitude, cache)?;
+        let mut height_loss = Length::ZERO;
+        for (index, (distance, bearing)) in legs.into_iter().enumerate() {
+            let cache = cache.map(|cache| (cache, index));
+            let glide = self.solve_glide(distance, bearing, altitude, cache)?;
+            height_loss += glide.height_loss;
+        }
         let reserve = self.arrival_reserve.meters();
         let margin = altitude.altitude_msl_meters
-            - glide.height_loss.as_meters()
+            - height_loss.as_meters()
             - elevation.as_meters()
             - reserve;
         let status = if margin >= 0. {
@@ -199,12 +207,13 @@ impl GlideSnapshot {
         })
     }
 
+    /// Returns the glide on one leg. The optional cache comes with the index of the leg.
     fn solve_glide(
         &self,
         distance: Length,
         bearing: Angle,
         altitude: DerivedAltitudeInstruments,
-        cache: Option<&NavigationCache>,
+        cache: Option<(&NavigationCache, usize)>,
     ) -> Option<GlideSolution> {
         let derived = self.instruments.derived.as_ref()?;
         let (tailwind, crosswind) = derived.wind.map_or((0., 0.), |wind| {
@@ -218,8 +227,9 @@ impl GlideSnapshot {
         let tailwind = Speed::from_meters_per_second(tailwind);
         let crosswind = Speed::from_meters_per_second(crosswind);
         match cache {
-            Some(cache) => {
-                cache.solve_glide(&polar, distance, altitude, mac_cready, tailwind, crosswind)
+            Some((cache, leg)) => {
+                let query = (polar, distance, altitude, mac_cready, tailwind, crosswind);
+                cache.solve_glide(leg, query)
             }
             None => polar.solve_glide(distance, altitude, mac_cready, tailwind, crosswind),
         }
@@ -360,6 +370,50 @@ mod tests {
             );
             assert!(!arrival.stale);
         }
+    }
+
+    #[test]
+    fn each_leg_of_a_way_has_its_own_wind_components() {
+        let mut snapshot = snapshot();
+        snapshot.mac_cready = assert_ok!(MacCready::try_from(1.));
+        let wind = |speed_meters_per_second| DerivedWindInstruments {
+            direction_degrees: 90.,
+            speed_meters_per_second,
+            stale: false,
+        };
+        assert_some!(snapshot.instruments.derived.as_mut()).wind = Some(wind(10.));
+        let leg = |kilometers, bearing| {
+            let distance = Length::from_kilometers(kilometers);
+            (distance, Angle::from_degrees(bearing))
+        };
+        let elevation = Length::from_meters(100.);
+        let margin = |legs: &[_]| {
+            let arrival = snapshot.arrival_after(legs.iter().copied(), elevation, None);
+            assert_some!(arrival).margin.as_meters()
+        };
+        let polar = assert_some!(snapshot.polar);
+        let loss = |kilometers, tailwind, crosswind| {
+            let [mac_cready, tailwind, crosswind] =
+                [1., tailwind, crosswind].map(Speed::from_meters_per_second);
+            let distance = Length::from_kilometers(kilometers);
+            let altitude = Length::from_meters(1000.);
+            let glide = polar.solve_glide(distance, altitude, mac_cready, tailwind, crosswind);
+            assert_some!(glide).height_loss.as_meters()
+        };
+        let losses = loss(10., -10., 0.) + loss(20., 10., 0.) + loss(30., 0., 10.);
+        let legs = [leg(10., 90.), leg(20., 270.), leg(30., 0.)];
+        assert_abs_diff_eq!(margin(&legs), 700. - losses, epsilon = 1e-9);
+
+        // The division into legs with the same bearing changes nothing.
+        let direct = margin(&[leg(100., 90.)]);
+        let divided = margin(&[leg(60., 90.), leg(40., 90.)]);
+        assert_abs_diff_eq!(divided, direct, epsilon = 1e-9);
+
+        // The wind prevents only the second leg.
+        assert_some!(snapshot.instruments.derived.as_mut()).wind = Some(wind(120.));
+        let legs = [leg(20., 270.), leg(10., 90.)];
+        assert_some!(snapshot.arrival_after([legs[0]], elevation, None));
+        assert_none!(snapshot.arrival_after(legs, elevation, None));
     }
 
     #[test]

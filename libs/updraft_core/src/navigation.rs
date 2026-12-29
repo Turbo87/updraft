@@ -261,7 +261,7 @@ impl Navigation {
         let arrival = target.elevation(terrain_elevation).zip(course);
         let arrival = arrival.and_then(|(elevation, (_, distance, bearing))| {
             let elevation = elevation.into_inner();
-            let arrival = glide.arrival_after(distance, bearing, elevation, Some(cache))?;
+            let arrival = glide.arrival_after([(distance, bearing)], elevation, Some(cache))?;
             Some(NavigationArrival {
                 margin_meters: arrival.margin.as_meters(),
                 stale: arrival.stale,

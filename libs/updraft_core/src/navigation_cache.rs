@@ -1,4 +1,5 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use updraft_geo::LatLon;
 use updraft_polar::{GlidePolar, GlideSolution};
 use updraft_units::{Angle, Length, Speed};
@@ -7,18 +8,19 @@ use updraft_units::{Angle, Length, Speed};
 type Course = (Length, Angle);
 
 /// The polar and the arguments of [`GlidePolar::solve_glide()`].
-type GlideQuery = (GlidePolar, Length, Length, Speed, Speed, Speed);
+pub type GlideQuery = (GlidePolar, Length, Length, Speed, Speed, Speed);
 
-/// Keeps the last course between two positions and the last glide to the target.
+/// Keeps the last course between two positions and the last glide on each leg of the way to the target.
 ///
 /// The core calculates the navigation at each tick, but the ownship position and the glide inputs
 /// change only with new data. The geodesic and the glide solution are the slowest parts of this
 /// calculation. Each target needs its own cache, because another target replaces the course and
-/// the glide.
+/// the glides.
 #[derive(Debug, Default)]
 pub struct NavigationCache {
     course: Cell<Option<((LatLon, LatLon), Course)>>,
-    glide: Cell<Option<(GlideQuery, Option<GlideSolution>)>>,
+    /// The glides by the index of the leg.
+    glides: RefCell<BTreeMap<usize, (GlideQuery, Option<GlideSolution>)>>,
 }
 
 impl NavigationCache {
@@ -34,24 +36,17 @@ impl NavigationCache {
         course
     }
 
-    /// Returns the same result as [`GlidePolar::solve_glide()`].
-    pub fn solve_glide(
-        &self,
-        polar: &GlidePolar,
-        distance: Length,
-        altitude: Length,
-        mac_cready: Speed,
-        tailwind: Speed,
-        crosswind: Speed,
-    ) -> Option<GlideSolution> {
-        let query = (*polar, distance, altitude, mac_cready, tailwind, crosswind);
-        if let Some((cached, solution)) = self.glide.get()
-            && cached == query
+    /// Returns the same result as [`GlidePolar::solve_glide()`] for the leg with this index.
+    pub fn solve_glide(&self, leg: usize, query: GlideQuery) -> Option<GlideSolution> {
+        let mut glides = self.glides.borrow_mut();
+        if let Some((cached, solution)) = glides.get(&leg)
+            && *cached == query
         {
-            return solution;
+            return *solution;
         }
+        let (polar, distance, altitude, mac_cready, tailwind, crosswind) = query;
         let solution = polar.solve_glide(distance, altitude, mac_cready, tailwind, crosswind);
-        self.glide.set(Some((query, solution)));
+        glides.insert(leg, (query, solution));
         solution
     }
 }
@@ -78,19 +73,24 @@ mod tests {
         let [low, high] = [1000., 2000.].map(Length::from_meters);
         let [zero, one] = [0., 1.].map(Speed::from_meters_per_second);
         let cache = NavigationCache::default();
-        for (polar, distance, altitude, mac_cready, tailwind, crosswind) in [
-            (polar, near, low, zero, zero, zero),
-            (polar, near, low, zero, zero, zero),
-            (heavy, near, low, zero, zero, zero),
-            (heavy, far, low, zero, zero, zero),
-            (heavy, far, high, zero, zero, zero),
-            (heavy, far, high, one, zero, zero),
-            (heavy, far, high, one, one, zero),
-            (heavy, far, high, one, one, one),
-            (polar, near, low, zero, zero, zero),
+        for (leg, query) in [
+            (0, (polar, near, low, zero, zero, zero)),
+            (0, (polar, near, low, zero, zero, zero)),
+            (0, (heavy, near, low, zero, zero, zero)),
+            (0, (heavy, far, low, zero, zero, zero)),
+            (0, (heavy, far, high, zero, zero, zero)),
+            (0, (heavy, far, high, one, zero, zero)),
+            (0, (heavy, far, high, one, one, zero)),
+            (0, (heavy, far, high, one, one, one)),
+            (2, (polar, near, low, zero, zero, zero)),
+            (1, (polar, far, low, zero, zero, zero)),
+            (0, (heavy, far, high, one, one, one)),
+            (2, (polar, near, low, zero, zero, zero)),
+            (1, (polar, near, low, zero, zero, zero)),
         ] {
+            let (polar, distance, altitude, mac_cready, tailwind, crosswind) = query;
             assert_eq!(
-                cache.solve_glide(&polar, distance, altitude, mac_cready, tailwind, crosswind),
+                cache.solve_glide(leg, query),
                 polar.solve_glide(distance, altitude, mac_cready, tailwind, crosswind)
             );
         }

@@ -139,7 +139,8 @@ impl Input for OpenTask {
     }
 }
 
-/// Opens an empty task with this new ID and with the rules of the open task.
+/// Opens an empty task with this new ID and with the rules of the open task, but without a
+/// [minimum finish height](crate::TaskRules::minimum_finish_height_meters).
 ///
 /// This stops task navigation. Another navigation target stays.
 #[derive(Clone, Copy, Debug)]
@@ -225,8 +226,8 @@ impl Input for RenameTask {
 
 /// Removes a task. The input fails when there is no task with a point and with this ID.
 ///
-/// After the removal of the open task, an empty one with its rules is open. This stops task navigation, but
-/// another navigation target stays. The removal of another task does not change the navigation.
+/// After the removal of the open task, an empty one opens as after [`OpenNewTask`]. This stops task navigation,
+/// but another navigation target stays. The removal of another task does not change the navigation.
 /// [`UndoTaskRemoval`] brings the task back.
 #[derive(Clone, Copy, Debug)]
 pub struct RemoveTask {

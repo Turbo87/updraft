@@ -69,6 +69,14 @@ fn edit(points: Vec<TaskPoint>) -> TaskCommand {
     TaskCommand::Edit { points, rules }
 }
 
+/// Returns the default rules with this minimum finish height above MSL.
+fn rules_with_finish_height(meters: f64) -> TaskRules {
+    TaskRules {
+        minimum_finish_height_meters: assert_ok!(serde_json::from_value(json!(meters))),
+        ..Default::default()
+    }
+}
+
 /// Adds `target` as the last point of the task, with a cylinder of 500 m as its zone.
 fn add(core: &mut Core, target: NavigationTarget) {
     let route = task(core).route;
@@ -768,7 +776,7 @@ fn change_without_a_device_clock_removes_the_old_time() {
 }
 
 #[test]
-fn a_change_of_only_the_minimum_time_keeps_the_declaration_the_progress_and_the_target() {
+fn a_change_of_only_a_minimum_keeps_the_declaration_the_progress_and_the_target() {
     let mut core = Core::new(SettingsSnapshot::default());
     let route = Task {
         declared_at: Some(UtcInstant::from_unix_milliseconds(500)),
@@ -788,7 +796,9 @@ fn a_change_of_only_the_minimum_time_keeps_the_declaration_the_progress_and_the_
 
     let mut with_time = before.clone();
     with_time.route.rules.minimum_minutes = assert_ok!(serde_json::from_str("90"));
-    for expected in [with_time, before] {
+    let mut with_height = before.clone();
+    with_height.route.rules = rules_with_finish_height(550.);
+    for expected in [with_time, with_height, before] {
         let Task { points, rules, .. } = expected.route.clone();
         let command = ChangeTask::new(TaskId::default(), TaskCommand::Edit { points, rules });
         let update = core.apply(command, Timestamp::from_millis(250_000));
@@ -1192,6 +1202,26 @@ fn a_new_task_is_empty_and_keeps_the_rules() {
     // An empty task is not one of the other tasks.
     open(&mut core, OTHER_ID);
     assert_eq!(other_ids(&core), [TaskId::default()]);
+}
+
+#[test]
+fn only_a_copy_keeps_the_minimum_finish_height() {
+    let mut core = route();
+    let points = task(&mut core).route.points;
+    let rules = rules_with_finish_height(550.);
+    change(&mut core, TaskCommand::Edit { points, rules });
+
+    let copy_id = copy(&mut core, TaskId::default(), 1);
+    assert_eq!(task(&mut core).route.rules, rules);
+    // The removal of the open task opens an empty one.
+    remove(&mut core, copy_id);
+    assert_eq!(task(&mut core).route.rules, TaskRules::default());
+
+    open(&mut core, TaskId::default());
+    assert_eq!(task(&mut core).route.rules, rules);
+    let new_id = TaskId(uuid::Uuid::from_u128(2));
+    core.apply(OpenNewTask(new_id), Timestamp::default());
+    assert_eq!(task(&mut core).route.rules, TaskRules::default());
 }
 
 #[test]

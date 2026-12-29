@@ -3,6 +3,7 @@
 use super::zone::{RuleSetZones, Zone};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
+use updraft_units::{Length, MslAltitude};
 
 /// The rules that the pilot selects for a task.
 ///
@@ -18,6 +19,13 @@ pub struct TaskRules {
     /// pilot can change the rule set and go back.
     #[serde(default)]
     pub minimum_minutes: MinimumMinutes,
+    /// The altitude above MSL that the contest wants at the finish, or `None` without one. A lower glider still
+    /// reaches the finish.
+    ///
+    /// Each contest day can have another value, so a new task does not get the one of the task before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub minimum_finish_height_meters: Option<MinimumFinishHeight>,
 }
 
 /// The minimum time of an assigned area task in minutes.
@@ -43,6 +51,35 @@ impl<'de> Deserialize<'de> for MinimumMinutes {
             ));
         }
         Ok(Self(minutes))
+    }
+}
+
+/// The minimum altitude at the finish in meters above MSL.
+///
+/// Deserialization fails for a value below 0 m and above 5000 m. This finds typing errors, because no contest
+/// has such a finish.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct MinimumFinishHeight(f64);
+
+// The limits exclude NaN, so equality is reflexive.
+impl Eq for MinimumFinishHeight {}
+
+impl MinimumFinishHeight {
+    pub fn altitude(self) -> MslAltitude {
+        MslAltitude::new(Length::from_meters(self.0))
+    }
+}
+
+impl<'de> Deserialize<'de> for MinimumFinishHeight {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let meters = f64::deserialize(deserializer)?;
+        if !(0. ..=5000.).contains(&meters) {
+            return Err(D::Error::custom(
+                "The minimum finish height must be from 0 to 5000 m",
+            ));
+        }
+        Ok(Self(meters))
     }
 }
 
@@ -113,6 +150,18 @@ mod tests {
             assert_eq!(assert_ok!(serde_json::to_value(loaded)), json!(minutes));
         }
         for invalid in [json!(14), json!(721), json!(-60), json!(90.5), json!("180")] {
+            assert_err!(load(invalid));
+        }
+    }
+    #[test]
+    fn the_minimum_finish_height_has_limits() {
+        let load = serde_json::from_value::<MinimumFinishHeight>;
+        for meters in [0., 548.64, 5000.] {
+            let height = assert_ok!(load(json!(meters)));
+            assert_eq!(height.altitude().into_inner().as_meters(), meters);
+            assert_eq!(assert_ok!(serde_json::to_value(height)), json!(meters));
+        }
+        for invalid in [json!(-1), json!(5001), json!("550")] {
             assert_err!(load(invalid));
         }
     }

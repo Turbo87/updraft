@@ -12,7 +12,7 @@ mod zone;
 pub use action::{TaskAction, TaskSelection};
 pub use name::TaskName;
 use progress::{Course, DetectedStart, PositionReport, Progress};
-pub use rules::{MinimumMinutes, RuleSet, TaskRules};
+pub use rules::{MinimumFinishHeight, MinimumMinutes, RuleSet, TaskRules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -573,11 +573,14 @@ impl TaskState {
         Ok(())
     }
 
-    /// Opens a task without points that has the rules of the open one.
+    /// Opens a task without points that has the rules of the open one, but no minimum finish height.
     pub fn open_new(&mut self, id: TaskId) {
         self.replace_open_task(Task {
             id,
-            rules: self.route.rules,
+            rules: TaskRules {
+                minimum_finish_height_meters: None,
+                ..self.route.rules
+            },
             ..Default::default()
         });
     }

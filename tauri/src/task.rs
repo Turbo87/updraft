@@ -361,7 +361,8 @@ mod tests {
         let mut zone = json!({"style":"symmetrical","r1Meters":3000.,"a1Degrees":180.,"r2Meters":0.,"a2Degrees":0.,"a12Degrees":0.,"line":false,"distanceToEdge":false});
         let free_point = json!({"id":1,"target":{"type":"mapPosition","latitudeDegrees":51.,"longitudeDegrees":6.},"elevationMeters":210.,"zone":zone});
         let points = [point(0, "Start"), free_point];
-        let rules = json!({"ruleSet":"aat","minimumMinutes":150});
+        let rules =
+            json!({"ruleSet":"aat","minimumMinutes":150,"minimumFinishHeightMeters":548.64});
         assert_eq!(
             assert_ok!(invoke(
                 &app,
@@ -800,6 +801,11 @@ mod tests {
         for (stored, location, expected) in [
             (rules("unknown", 150), "rules.ruleSet", rules("racing", 150)),
             (rules("aat", 14), "rules.minimumMinutes", rules("aat", 180)),
+            (
+                json!({"ruleSet":"aat","minimumMinutes":150,"minimumFinishHeightMeters":-1}),
+                "rules.minimumFinishHeightMeters",
+                rules("aat", 150),
+            ),
             (json!(5), "rules", rules("racing", 180)),
         ] {
             assert_eq!(load(stored), expected);

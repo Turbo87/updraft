@@ -17,8 +17,8 @@ impl Track {
         self.detection_changes(|detection| {
             let runs = detection.scored_flight().engine_runs;
             let runs = runs.iter().map(|run| {
-                let start = seconds(run.start.unix_milliseconds());
-                let stop = run.stop.map(|utc| seconds(utc.unix_milliseconds()));
+                let start = seconds(run.start.utc.unix_milliseconds());
+                let stop = run.stop.map(|stop| seconds(stop.utc.unix_milliseconds()));
                 format!("{start} to {}", stop.as_deref().unwrap_or("now"))
             });
             runs.collect::<Vec<_>>().join(", ")

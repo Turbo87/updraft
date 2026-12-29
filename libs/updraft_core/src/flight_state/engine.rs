@@ -8,7 +8,7 @@
 
 use super::{Fix, MAX_GAP, seconds_between};
 use crate::topic::{EngineRunning, FlightStateStatus};
-use crate::{EngineRun, UtcInstant};
+use crate::{EngineRun, Sample, UtcInstant};
 
 // All times are in seconds, and all speeds in meters per second.
 
@@ -48,7 +48,7 @@ pub struct EngineDetection {
 #[derive(Clone, Copy, Debug)]
 struct Noise {
     start: Fix,
-    last_loud: UtcInstant,
+    last_loud: Sample,
     /// The status of the engine run, or `None` while the noise does not show one.
     run: Option<FlightStateStatus>,
 }
@@ -75,29 +75,29 @@ impl EngineDetection {
         let Some(noise) = &mut self.noise else {
             self.noise = (level >= START_LEVEL).then_some(Noise {
                 start: *fix,
-                last_loud: utc,
+                last_loud: fix.sample,
                 run: None,
             });
             return;
         };
         if noise.run != Some(FlightStateStatus::Confirmed) {
             if level >= START_LEVEL {
-                noise.last_loud = utc;
+                noise.last_loud = fix.sample;
                 noise.run = noise.run_at(fix);
                 if noise.run == Some(FlightStateStatus::Confirmed) {
-                    let start = noise.start.sample.utc;
+                    let start = noise.start.sample;
                     self.runs.push(EngineRun { start, stop: None });
                 }
             } else {
                 self.noise = None;
             }
         } else if level >= STOP_LEVEL {
-            noise.last_loud = utc;
-        } else if previous > Some(noise.last_loud)
-            && seconds_between(noise.last_loud, utc) >= STOP_TIME
+            noise.last_loud = fix.sample;
+        } else if previous > Some(noise.last_loud.utc)
+            && seconds_between(noise.last_loud.utc, utc) >= STOP_TIME
         {
             // With a long fix interval, a single quiet level can be a moment with less power.
-            self.stopped = Some(noise.last_loud);
+            self.stopped = Some(noise.last_loud.utc);
             self.end_noise();
         }
     }

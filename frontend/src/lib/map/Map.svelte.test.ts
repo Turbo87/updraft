@@ -17,6 +17,7 @@ import { page } from 'vitest/browser';
 
 import { MUTED_BUDDY_COLORS } from '#lib/buddy-colors.js';
 import { FakeClient } from '#lib/client/fake.js';
+import { engineRunFixture } from '#lib/engine-run.fixture.js';
 import { waypointNavigation } from '#lib/flight-view/navigation.fixture.js';
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
 import { instrumentsFixture } from '#lib/instruments.fixture.js';
@@ -1552,7 +1553,7 @@ it('outlines an engine run and shows its markers only from zoom 10', async () =>
   for (let seconds of [0, 10, 20]) applyTrailSample(trail, seconds);
   let { map } = await renderTrail(trail, new SettingsStore());
   applyTrailSample(trail, 30);
-  trail.apply({ topic: 'trailEngineRuns', value: [{ start: 10_000, stop: 20_000 }] });
+  trail.apply({ topic: 'trailEngineRuns', value: [engineRunFixture(10_000, 20_000)] });
 
   /** Returns the IDs of the rendered segments, which are unique without duplicates in a tile. */
   function rendered(layer: string): unknown[] {

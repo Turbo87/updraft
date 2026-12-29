@@ -80,8 +80,10 @@ per-sample effects. See [Flight recording](product/flight-recording.md).
 The core folds the same completed samples into the flight state. Live operation,
 `RestoreRecording`, and a replay use the same fold, so the recording stores no
 flight state. The `flightState` topic publishes each change. The `trailEngineRuns` topic
-publishes the list of all confirmed engine runs for the trail. The list is separate from the
-samples, because the core confirms an engine run after it published its first samples.
+publishes the list of all confirmed engine runs for the trail, with the altitudes at the start and
+the stop. The frontend cannot always read them from the trail, because a short trail can start later
+than the engine run. The list is separate from the samples, because the core confirms an engine run
+after it published its first samples.
 
 The core also owns the rules and the text of the [IGC log](product/igc-log.md). On desktop, its logger
 uses the GPS sentences and the pressure altitude of the selected sources. On Android, it uses only the

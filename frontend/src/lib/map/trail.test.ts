@@ -4,6 +4,7 @@ import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
 
 import { describe, expect, it } from 'vitest';
 
+import { engineRunFixture } from '#lib/engine-run.fixture.js';
 import { COLOR_FUCHSIA_600, COLOR_SLATE_400 } from './colors.generated';
 import { trailColor, TrailSegments, trailTranslate } from './trail';
 
@@ -280,7 +281,7 @@ describe('TrailSegments engine runs', () => {
     let segments = new TrailSegments();
     for (let minutes of [0, 1, 2, 3]) segments.apply(trail(minutes));
 
-    let runs = [{ start: utc(1), stop: null }];
+    let runs = [engineRunFixture(utc(1), null)];
     expect(engine(segments.setEngineRuns(runs)?.add)).toEqual([
       [2, true, 'start'],
       [3, true, null],
@@ -292,9 +293,9 @@ describe('TrailSegments engine runs', () => {
   it('restores the segments after the late stop of an engine run', () => {
     let segments = new TrailSegments();
     for (let minutes of [0, 1, 2, 3, 4]) segments.apply(trail(minutes));
-    segments.setEngineRuns([{ start: utc(1), stop: null }]);
+    segments.setEngineRuns([engineRunFixture(utc(1), null)]);
 
-    let diff = segments.setEngineRuns([{ start: utc(1), stop: utc(2) }]);
+    let diff = segments.setEngineRuns([engineRunFixture(utc(1), utc(2))]);
 
     expect(engine(diff?.add)).toEqual([
       [3, false, 'stop'],
@@ -312,7 +313,7 @@ describe('TrailSegments engine runs', () => {
   it('applies the engine runs to replaced samples and keeps the drift', () => {
     let segments = new TrailSegments();
     segments.drift(NORTH_WIND);
-    segments.setEngineRuns([{ start: utc(0), stop: null }]);
+    segments.setEngineRuns([engineRunFixture(utc(0), null)]);
     segments.replace(
       RECORDING_START,
       [0, 1, 2].map((minutes) => trail(minutes).sample),

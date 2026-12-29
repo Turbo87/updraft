@@ -5,6 +5,7 @@ import type { TrailSubscriber } from './trail.svelte';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { engineRunFixture } from '#lib/engine-run.fixture.js';
 import { settingsFixture } from '#lib/settings.fixture.js';
 import { EMPTY_DERIVED_INSTRUMENTS, EMPTY_INSTRUMENTS } from './instruments.svelte';
 import { TrailStore } from './trail.svelte';
@@ -128,11 +129,11 @@ describe('TrailStore', () => {
     let running = () =>
       store.segments.featureCollection().features.map(({ properties }) => properties.engineRunning);
     apply(trail(3));
-    store.apply({ topic: 'trailEngineRuns', value: [{ start: MINUTE, stop: null }] });
+    store.apply({ topic: 'trailEngineRuns', value: [engineRunFixture(MINUTE, null)] });
     requests[0].resolve([0, 1, 2].map(sample));
     await vi.waitFor(() => expect(running()).toEqual([false, true, true]));
 
-    store.apply({ topic: 'trailEngineRuns', value: [{ start: MINUTE, stop: 2 * MINUTE }] });
+    store.apply({ topic: 'trailEngineRuns', value: [engineRunFixture(MINUTE, 2 * MINUTE)] });
 
     expect(running()).toEqual([false, true, false]);
     expect(subscriber).toHaveBeenLastCalledWith({

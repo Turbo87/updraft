@@ -178,11 +178,17 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
     };
     assert!(states.iter().flatten().zip(&flights).any(starts_at_release));
     assert!(flights.iter().any(|flight| !flight.engine_runs.is_empty()));
-    let run = |stop| {
-        let start = UTC;
-        vec![TrailEngineRun { start, stop }]
+    let altitude =
+        |sample: &Sample| Some(assert_some!(sample.altitude_msl).into_inner().as_meters());
+    let run = |stop: Option<Sample>| {
+        vec![TrailEngineRun {
+            start: UTC,
+            start_altitude_msl_meters: altitude(&samples[0].sample),
+            stop: stop.map(|sample| sample.utc.unix_milliseconds()),
+            stop_altitude_msl_meters: stop.as_ref().and_then(altitude),
+        }]
     };
-    let stop = UTC + (ENGINE_STOP as i64 - 1) * 1_000;
+    let stop = samples[ENGINE_STOP - 1].sample;
     let mut engine_runs_at_changes = engine_runs.clone();
     engine_runs_at_changes.dedup();
     assert_eq!(engine_runs_at_changes, [vec![], run(None), run(Some(stop))]);
@@ -240,12 +246,13 @@ fn new_recording_clears_the_trail_engine_runs() {
 #[test]
 fn engine_runs_do_not_depend_on_the_active_aircraft() {
     let mut core = Core::new(SettingsSnapshot::default());
-    for second in 0..=30 {
+    let (first, _) = record(&mut core, UTC, (0., 0.), 100., Some(999));
+    for second in 1..=30 {
         record(&mut core, UTC + second * 1_000, (0., 0.), 100., Some(999));
     }
     assert_eq!(trail_engine_runs(&core), []);
 
-    let start = UtcInstant::from_unix_milliseconds(UTC);
+    let start = first.stored.sample;
     let runs = core.apply(GetEngineRuns, at(30_000)).response;
     assert_eq!(runs, [EngineRun { start, stop: None }]);
 }

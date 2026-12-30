@@ -3,7 +3,8 @@ use super::support::*;
 use crate::{
     ChangeTask, ContinueFlight, EngineNoiseSample, FlightBoundaryQuestion, MicrophoneEngineNoise,
     NavigationTarget, RestoreRecording, RestoreTasks, RuleSet, Sample, StartNewFlight,
-    StoredSample, Task, TaskCommand, TaskId, TaskPoint, TaskRules, TaskTime, Tasks, Velocity,
+    StoredSample, Task, TaskCommand, TaskId, TaskPoint, TaskProgress, TaskRules, TaskTime, Tasks,
+    Velocity,
 };
 use claims::{assert_none, assert_some, assert_some_eq};
 use updraft_geo::LatLon;
@@ -500,6 +501,71 @@ fn restore_derives_task_progress_from_the_recording() {
     insta::assert_debug_snapshot!((task.target, task.progress));
 }
 
+/// The points of a task by their names and latitudes. All of them are at the same longitude.
+type Route = [(&'static str, f64)];
+
+/// Flies through the seconds and the latitudes of `track`, and applies each command after the fix with its index.
+///
+/// Expects the same state of the task after each fix when the app restarts after one of the fixes in `restarts`,
+/// and the same last state after an edit that derives the progress again. Returns the last state.
+fn assert_same_task_after_restart_and_edit(
+    route: &Route,
+    rule_set: RuleSet,
+    track: &[(i64, f64)],
+    commands: &[(usize, TaskCommand)],
+    restarts: impl IntoIterator<Item = usize>,
+) -> TaskProgress {
+    let samples = track
+        .iter()
+        .map(|&(second, latitude_degrees)| restored_sample(UTC + second * 1_000, latitude_degrees));
+    let samples = samples.collect::<Vec<_>>();
+    let state = |core: &Core| {
+        let task = core.task.snapshot();
+        (task.target, task.progress, core.task.detected_start())
+    };
+    // Flies through the fixes from `first` on, and returns the state after each fix.
+    let fly = |core: &mut Core, first: usize, commands: &[(usize, TaskCommand)]| {
+        let states = (first..track.len()).map(|index| {
+            let (second, latitude_degrees) = track[index];
+            let fix = utc_fix(UTC + second * 1_000, latitude_degrees);
+            core.apply(fix, at(second as u64 * 1_000));
+            for (_, command) in commands.iter().filter(|(after, _)| *after == index) {
+                // There can be no start to accept yet. The command then changes nothing.
+                let change = ChangeTask::new(TaskId::default(), command.clone());
+                let _ = core.apply(change, at(0)).response;
+            }
+            state(core)
+        });
+        states.collect::<Vec<_>>()
+    };
+
+    let mut live = Core::new(SettingsSnapshot::default());
+    restore_route(&mut live, route);
+    let points = live.task.route().points.clone();
+    let rules = TaskRules {
+        rule_set,
+        ..Default::default()
+    };
+    change_task(&mut live, TaskCommand::Edit { points, rules }, at(0));
+    let states = fly(&mut live, 0, commands);
+    let last = assert_some!(states.last());
+
+    for index in restarts {
+        let mut core = restart(&live, &samples[..=index]);
+        let case = format!("{rule_set:?}, {commands:?}, restart after {index}");
+        assert_eq!(state(&core), states[index], "{case}");
+        let later_states = fly(&mut core, index + 1, &[]);
+        assert_eq!(later_states, states[index + 1..], "{case}");
+
+        // A new name of a point derives the progress again.
+        let mut points = core.task.route().points.clone();
+        points[1].target = waypoint("Renamed", route[1].1);
+        change_task(&mut core, TaskCommand::Edit { points, rules }, at(0));
+        assert_eq!(state(&core), *last, "{case}");
+    }
+    last.1.clone()
+}
+
 /// The second and the sixth position are wrong. After the seventh one, the position jumps by 4 km, and the
 /// glider then enters the finish cylinder at 50.155°.
 #[test]
@@ -518,31 +584,7 @@ fn position_errors_give_the_same_task_live_after_a_restart_and_after_an_edit() {
         (107, 50.16),
         (108, 50.165),
     ];
-    let samples = track
-        .map(|(second, latitude_degrees)| restored_sample(UTC + second * 1_000, latitude_degrees));
-    let state = |core: &Core| {
-        let task = core.task.snapshot();
-        (task.target, task.progress, core.task.detected_start())
-    };
-    // Flies through the fixes from `first` on, and applies a command after one of them. Returns the state
-    // after each fix.
-    let fly = |core: &mut Core, first: usize, command: Option<&(usize, TaskCommand)>| {
-        let states = (first..track.len()).map(|index| {
-            let (second, latitude_degrees) = track[index];
-            let fix = utc_fix(UTC + second * 1_000, latitude_degrees);
-            core.apply(fix, at(second as u64 * 1_000));
-            if let Some((_, command)) = command.filter(|(after, _)| *after == index) {
-                // There can be no start to accept yet. The command then changes nothing.
-                let change = ChangeTask::new(TaskId::default(), command.clone());
-                let _ = core.apply(change, at(0)).response;
-            }
-            state(core)
-        });
-        states.collect::<Vec<_>>()
-    };
     let route = [("Start", 50.0), ("TP1", 50.1), ("Finish", 50.2)];
-    let last = track.len() - 1;
-
     let commands = (0..track.len()).flat_map(|index| {
         let selections = [0, 1, 2].map(|id| TaskCommand::Select { id });
         let commands = selections.into_iter().chain([TaskCommand::AcceptStart]);
@@ -550,34 +592,64 @@ fn position_errors_give_the_same_task_live_after_a_restart_and_after_an_edit() {
     });
     let cases = commands.flat_map(|it| [(RuleSet::Racing, it.clone()), (RuleSet::Aat, it)]);
     for (rule_set, command) in cases {
-        let mut live = Core::new(SettingsSnapshot::default());
-        restore_route(&mut live, &route);
-        let points = live.task.route().points.clone();
-        let rules = TaskRules {
-            rule_set,
-            ..Default::default()
-        };
-        change_task(&mut live, TaskCommand::Edit { points, rules }, at(0));
-        let states = fly(&mut live, 0, Some(&command));
-        if matches!(command, (2.., TaskCommand::AcceptStart)) && rule_set == RuleSet::Racing {
-            assert_some!(states[last].1.reached[2]);
+        let restarts = command.0..track.len();
+        let is_accepted = matches!(command, (2.., TaskCommand::AcceptStart));
+        let progress =
+            assert_same_task_after_restart_and_edit(&route, rule_set, &track, &[command], restarts);
+        if is_accepted && rule_set == RuleSet::Racing {
+            assert_some!(progress.reached[2]);
         }
+    }
+}
 
-        for index in command.0..track.len() {
-            let mut core = restart(&live, &samples[..=index]);
-            let case = format!("{rule_set:?}, {command:?}, restart after {index}");
-            assert_eq!(state(&core), states[index], "{case}");
-            assert_eq!(
-                fly(&mut core, index + 1, None),
-                states[index + 1..],
-                "{case}"
+/// The areas overlap from 50.42° to 50.48°, and the finish cylinder from 50.705° to 50.795° is partly in the second
+/// area, which ends at 50.78°. The glider flies to the finish, back to the first area, and to the finish again. It
+/// has a wrong position in the overlap, and a position jump on the way back.
+#[test]
+fn two_selections_give_the_same_aat_live_after_a_restart_and_after_an_edit() {
+    let track = [
+        (0, 49.995),
+        (1, 50.005),
+        (200, 50.15),
+        (600, 50.45),
+        (601, 52.0),
+        (602, 50.45),
+        (800, 50.6),
+        (1000, 50.72),
+        (1200, 50.9),
+        (1400, 50.72),
+        (1600, 50.55),
+        (1601, 50.3),
+        (1602, 50.3),
+        (1603, 50.3),
+        (1604, 50.3),
+        (1800, 50.45),
+        (2000, 50.6),
+        (2200, 50.75),
+    ];
+    let route = [
+        ("Start", 50.0),
+        ("Area 1", 50.3),
+        ("Area 2", 50.6),
+        ("Finish", 50.75),
+    ];
+    let indexes = 2..track.len();
+    let pairs = indexes.flat_map(|first| (first..track.len()).map(move |second| (first, second)));
+    for (first, second) in pairs {
+        for (first_id, second_id) in [(1, 2), (1, 3), (2, 1), (2, 3), (3, 1), (3, 2)] {
+            let commands = [
+                (1, TaskCommand::AcceptStart),
+                (first, TaskCommand::Select { id: first_id }),
+                (second, TaskCommand::Select { id: second_id }),
+            ];
+            let restarts = second..track.len();
+            assert_same_task_after_restart_and_edit(
+                &route,
+                RuleSet::Aat,
+                &track,
+                &commands,
+                restarts,
             );
-
-            // A new name of a point derives the progress again.
-            let mut points = core.task.route().points.clone();
-            points[1].target = waypoint("Renamed", 50.1);
-            change_task(&mut core, TaskCommand::Edit { points, rules }, at(0));
-            assert_eq!(state(&core), states[last], "{case}");
         }
     }
 }

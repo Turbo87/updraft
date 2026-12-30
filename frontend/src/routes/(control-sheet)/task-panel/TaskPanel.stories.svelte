@@ -8,20 +8,19 @@
     taskTimingFixture,
     taskValuesFixture,
   } from '#lib/task/task.fixture.js';
-  import { AAT_RULES } from '#lib/task/zones.fixture.js';
+  import { AAT_RULES, AAT_ZONES } from '#lib/task/zones.fixture.js';
   import preview from '../../../../.storybook/preview';
   import TaskPanel from './TaskPanel.svelte';
 
-  const NAMES = ['Aachen Merzbrueck', 'Siegen', 'Trier', 'Aachen Merzbrueck'];
-  const points = NAMES.map((name, id): TaskPoint => ({
+  const PLACES = [
+    { name: 'Aachen Merzbrueck', latitudeDegrees: 50.823, longitudeDegrees: 6.186 },
+    { name: 'Siegen', latitudeDegrees: 50.708, longitudeDegrees: 8.083 },
+    { name: 'Trier', latitudeDegrees: 49.863, longitudeDegrees: 6.789 },
+    { name: 'Aachen Merzbrueck', latitudeDegrees: 50.823, longitudeDegrees: 6.186 },
+  ];
+  const points = PLACES.map((place, id): TaskPoint => ({
     id,
-    target: {
-      type: 'waypoint',
-      name,
-      latitudeDegrees: 50.8,
-      longitudeDegrees: 6.2,
-      elevationMeters: 190,
-    },
+    target: { type: 'waypoint', elevationMeters: 190, ...place },
   }));
   const start = localTime(13, 4, 27);
   const timing = taskTimingFixture({
@@ -141,6 +140,23 @@
       belowMinimumFinishHeightMeters: 30,
       timing: taskTimingFixture({ elapsedSeconds: 14_016, speedMetersPerSecond: 27.2 }),
     },
+  }}
+/>
+<Story
+  name="AAT before the start"
+  args={{
+    task: {
+      ...onTask,
+      target: 0,
+      progress: { reached: [null, null, null, null] },
+      rules: {
+        ...AAT_RULES,
+        maximumStartHeightMeters: 1500,
+        maximumStartSpeedMetersPerSecond: 170 / 3.6,
+      },
+      zones: AAT_ZONES,
+    },
+    values: { ...values, lastStart: null, timing: null },
   }}
 />
 <Story

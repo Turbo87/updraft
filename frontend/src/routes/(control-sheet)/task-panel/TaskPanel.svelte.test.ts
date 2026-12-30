@@ -15,7 +15,7 @@ import {
   taskTimingFixture,
   taskValuesFixture,
 } from '#lib/task/task.fixture.js';
-import { AAT_RULES, RACING_RULES } from '#lib/task/zones.fixture.js';
+import { AAT_RULES, AAT_ZONES, RACING_RULES } from '#lib/task/zones.fixture.js';
 import TaskPanel from './TaskPanel.svelte';
 
 vi.mock(import('#lib/paraglide/runtime.js'), { spy: true });
@@ -367,6 +367,45 @@ it('shows the plan of an AAT before the start', async () => {
     ['Last start', '1:04:27 PM'],
     ['Altitude', '1412 m'],
   ]);
+});
+
+it('shows the range of an AAT below the task distance and the required speed', async () => {
+  // The center of the area is 111 km from the start and from the finish. The area has a radius of 20 km, and the
+  // way ends 5 km before the center of the finish.
+  let points = [50, 51, 50].map((latitudeDegrees, id) => ({
+    id,
+    target: { ...waypoint(`Point ${id}`), latitudeDegrees },
+  }));
+  let aat = publishedTaskFixture({ points, target: 0, rules: AAT_RULES, zones: AAT_ZONES });
+  let linesBelow = (name: string) => {
+    let value = page.getByText(name, { exact: true }).element().parentElement!;
+    return [...value.querySelectorAll('dd.line')].map((it) => it.textContent);
+  };
+  let { rerender } = await renderPanel(aat, { ...VALUES, distanceMeters: 217_460, timing: null });
+  expect(shownValues().slice(1, 3)).toEqual([
+    ['Task distance', '217 km'],
+    ['Required', '72 km/h'],
+  ]);
+  expect(linesBelow('Task distance')).toEqual(['177–257']);
+  expect(linesBelow('Required')).toEqual(['59–86']);
+  expect(cautions()).toEqual([]);
+
+  // The longest way needs more than 999 km/h.
+  await rerender({ task: { ...aat, rules: { ...AAT_RULES, minimumMinutes: 15 } } });
+  expect(linesBelow('Task distance')).toEqual(['177–257']);
+  expect(linesBelow('Required')).toEqual([]);
+  await rerender({ speedUnit: 'kt', distanceUnit: 'nm' });
+  expect(linesBelow('Task distance')).toEqual(['96–139']);
+  expect(linesBelow('Required')).toEqual(['383–556']);
+
+  // Without an area, both ends of the range are the same.
+  await rerender({ task: { ...aat, points: points.slice(0, 2) } });
+  expect(linesBelow('Task distance')).toEqual([]);
+  expect(linesBelow('Required')).toEqual([]);
+  await rerender({ task: { ...aat, rules: RACING_RULES } });
+  expect(linesBelow('Task distance')).toEqual([]);
+  await rerender({ task: { ...aat, target: 1 }, values: VALUES });
+  expect(linesBelow('Required')).toEqual([]);
 });
 
 it('shows the time left and the values for the rest of an AAT', async () => {

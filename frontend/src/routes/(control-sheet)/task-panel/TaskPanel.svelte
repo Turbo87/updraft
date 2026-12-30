@@ -26,6 +26,7 @@ point.
   import { altitudeQuantity, formatDisplayQuantity, speedQuantity } from '#lib/quantity.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { TapLock } from '#lib/tap-lock.js';
+  import { distanceRange } from '#lib/task/distance-range.js';
   import { formatMinimumTime, timeLeftText } from '#lib/task/minimum-time.js';
   import { pointRole, pointSymbol } from '#lib/task/points.js';
   import {
@@ -97,6 +98,8 @@ point.
   const isAat = $derived(task.rules.ruleSet === 'aat');
   const points = $derived(task.points);
   const flyable = $derived(points.length >= 2);
+  /** Separate from the other values, so that a new position does not start this slow calculation again. */
+  const range = $derived(distanceRange(points, task.zones));
   const next = $derived(points.findIndex(({ id }) => id === task.target));
   const finished = $derived(flyable && next < 0);
   const finish = $derived(task.progress.reached.at(-1) ?? null);
@@ -119,15 +122,12 @@ point.
   function phaseValues(): NamedValue[] {
     let { distanceMeters, remainingDistance, lastStart, timing } = values;
     let { minimumMinutes } = task.rules;
-    let minimumSeconds = minimumMinutes * 60;
     let total = distanceValue(m.task_distance(), distanceMeters);
     let startProblems = startProblemTexts(values, altitudeUnit, speedUnit).map(warning);
     if (next === 0) {
       let start = { ...timeValue(m.task_last_start(), lastStart), lines: startProblems };
-      let minimumTime = { name: m.task_minimum_time(), text: formatMinimumTime(minimumMinutes) };
       let startValues = [start, ...limitedValues()];
-      if (!isAat) return [...startValues, total];
-      return [minimumTime, total, requiredValue(distanceMeters, minimumSeconds), ...startValues];
+      return isAat ? [...planValues(), ...startValues] : [...startValues, total];
     }
 
     let speed = speedValue(m.task_speed(), timing?.speedMetersPerSecond ?? null);
@@ -143,7 +143,7 @@ point.
     }
 
     if (isAat) {
-      let secondsLeft = timing ? minimumSeconds - timing.elapsedSeconds : 0;
+      let secondsLeft = timing ? minimumMinutes * 60 - timing.elapsedSeconds : 0;
       let required = requiredValue(remainingDistance?.meters ?? null, secondsLeft);
       let timeLeft = { ...timeLeftValue(), lines: startProblems };
       return [timeLeft, remainingValue(), required, arrivalValue()];
@@ -158,6 +158,27 @@ point.
       speedValue(m.task_last_hour(), timing?.lastHourSpeedMetersPerSecond ?? null),
       { name: m.task_since_start(), text: sinceStart, stale, lines: startProblems },
     ];
+  }
+
+  /** Returns the plan of an AAT for its minimum time, with the distance range below its values. */
+  function planValues(): NamedValue[] {
+    let { minimumMinutes } = task.rules;
+    let seconds = minimumMinutes * 60;
+    let ends = [range.shortestMeters, range.longestMeters];
+    let distances = ends.map((meters) => formatDistance(meters, distanceUnit));
+    let speeds = ends.map((meters) => requiredSpeedText(meters, seconds, speedUnit));
+    let total = distanceValue(m.task_distance(), values.distanceMeters);
+    return [
+      { name: m.task_minimum_time(), text: formatMinimumTime(minimumMinutes) },
+      { ...total, lines: rangeLines(distances) },
+      { ...requiredValue(values.distanceMeters, seconds), lines: rangeLines(speeds) },
+    ];
+  }
+
+  /** Returns the line with both ends of a range, or none when they have the same text or an end has no text. */
+  function rangeLines([shortest, longest]: (string | null)[]): Line[] {
+    if (shortest === null || longest === null || shortest === longest) return [];
+    return [{ text: `${shortest}–${longest}`, caution: false }];
   }
 
   /** Returns the time left of an AAT, or by how much the minimum time is over, such as `Minimum time +0:12`. */

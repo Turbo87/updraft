@@ -820,7 +820,8 @@ An AAT shows other values in these phases:
 
 - **Task distance** is the sum of the legs between the centers of the points. The last leg ends at the center of the
   finish, or at the edge of its cylinder, as [**Distance to**](#distances) tells. The distance does not contain the way
-  to the start.
+  to the start. In an AAT, a line below it shows the [distance range](#distances) of the task editor, for example
+  "331–411". The line does not show when both ends have the same text.
 - **Remaining distance** is the way from the glider to the center of the next point, and from there along the legs to the
   finish. It ends at the same place as the task distance. When this is the edge and the finish is the next
   point, the distance is 0 inside of the finish cylinder. It has the color of a stale value while the position of the
@@ -848,7 +849,9 @@ An AAT shows other values in these phases:
   stale. Without a start, it shows "No start".
 - **Required speed** is the speed that the pilot needs to end an AAT exactly after the minimum time. It is the remaining
   distance divided by the time left. Before the start, it is the task distance divided by the minimum time. A dash shows
-  when the minimum time is over, when the value has more than three digits, and on the task without a start.
+  when the minimum time is over, when the value has more than three digits, and on the task without a start. Before the
+  start, a line below it shows the speeds for both ends of the distance range. This line does not show when both ends have
+  the same text, or when an end has more than three digits.
 - **Duration** is the time from the start to the finish, in hours, minutes, and seconds. In an AAT, a warning below it
   tells by how much the flight was shorter than the minimum time, for example "0:06 too early". It rounds up to full
   minutes. The finish still counts.

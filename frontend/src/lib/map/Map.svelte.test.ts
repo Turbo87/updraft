@@ -94,7 +94,9 @@ function reckonedCenter(seconds: number): [number, number] {
   return [position.longitudeDegrees, position.latitudeDegrees];
 }
 
+/** Renders the map first, because MapLibre applies the next step of a camera animation then. */
 function expectCenter(map: MapLibreMap, center: [number, number]) {
+  map.redraw();
   let [longitude, latitude] = map.getCenter().toArray();
   expect(longitude).toBeCloseTo(center[0], 9);
   expect(latitude).toBeCloseTo(center[1], 9);
@@ -1966,6 +1968,38 @@ it('moves only to received positions while a replay is faster than the flight', 
   expectCenter(map, reckonedCenter(0.496));
 });
 
+it('keeps the map moving between the positions of a fast replay', async () => {
+  let { map, view } = await renderLoadedMap(positionInstruments);
+  let replay: ReplayStatus = {
+    fileName: '',
+    unixMilliseconds: 0,
+    seek: null,
+    playback: 'playing',
+    speed: 2,
+  };
+  await useFakeFrames();
+  await view.rerender({ replay });
+  let moving: boolean[] = [];
+  map.on('render', () => moving.push(map.isMoving()));
+
+  // At 2x, a position of each second arrives after 500 milliseconds.
+  let updated = structuredClone(movingInstruments);
+  for (let step = 0; step < 4; step++) {
+    updated = structuredClone(updated);
+    updated.gps.position.longitudeDegrees += 0.0004;
+    await view.rerender({ instruments: updated });
+    await vi.advanceTimersByTimeAsync(496);
+  }
+  // The first frame renders the new properties, before the camera follows the first position.
+  expect(moving.length).toBeGreaterThan(100);
+  expect(moving.slice(1)).not.toContain(false);
+
+  await view.rerender({ replay: { ...replay, playback: 'paused' } });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(map.isMoving()).toBe(false);
+  expectCenter(map, [updated.gps.position.longitudeDegrees, updated.gps.position.latitudeDegrees]);
+});
+
 it('moves the symbol immediately after a position that arrived during a pause', async () => {
   let { map, view } = await renderLoadedMap();
   let replay: ReplayStatus = {
@@ -2261,16 +2295,15 @@ it('does not cancel a zoom animation while it follows the ownship', async () => 
   await useFakeFrames();
   await view.rerender({ instruments: movingInstruments });
   await vi.advanceTimersByTimeAsync(20);
-  let camera = vi.spyOn(map, 'jumpTo');
 
   map.zoomTo(13, { duration: 300 });
   await vi.advanceTimersByTimeAsync(100);
   expect(map.isZooming()).toBe(true);
-  expect(camera).not.toHaveBeenCalled();
 
   await vi.advanceTimersByTimeAsync(400);
   expect(map.getZoom()).toBe(13);
-  expect(camera).toHaveBeenCalled();
+  // The last fake frame runs 512 milliseconds after the receive time.
+  expectCenter(map, reckonedCenter(0.512));
 });
 
 it('zooms around the center while it follows the ownship', async () => {

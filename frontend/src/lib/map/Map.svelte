@@ -181,10 +181,10 @@
   );
 
   const replaying = $derived(replay !== null);
+  const replayRuns = $derived(replay?.playback === 'playing' && replay.seek === null);
+  const fastReplay = $derived(replayRuns && replay !== null && replay.speed > 1);
   /** The symbol stays at the received position, because the replay is paused, seeks, or is too fast. */
-  const held = $derived(
-    replay !== null && (replay.playback !== 'playing' || replay.speed > 1 || replay.seek !== null),
-  );
+  const held = $derived(replaying && (!replayRuns || fastReplay));
 
   const mapStyle = $derived(getBasemapStyle(testMode, window.location.origin, basemapGeneration));
   const inlineAirspaceData = $derived(
@@ -261,6 +261,8 @@
     trackDegrees: () => trackDegrees,
     motion: () => motion,
     held: () => held,
+    fastReplay: () => fastReplay,
+    idleReached: () => idleReached,
   });
   const displayed = $derived(ownshipFollower.displayed);
 

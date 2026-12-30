@@ -138,6 +138,11 @@ class StartSoundArgs {
 }
 
 @InvokeArg
+class KeepSoundArgs {
+    var enabled: Boolean = false
+}
+
+@InvokeArg
 class StartBarometerArgs {
     lateinit var samples: Channel
 }
@@ -296,6 +301,13 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     @Command
     fun stopSound(invoke: Invoke) {
         EngineNoiseSound.stop()
+        invoke.resolve()
+    }
+
+    /** Sets whether [EngineNoiseSound] keeps the last minute of the sound from [startSound]. */
+    @Command
+    fun keepSound(invoke: Invoke) {
+        EngineNoiseSound.keepHistory(invoke.parseArgs(KeepSoundArgs::class.java).enabled)
         invoke.resolve()
     }
 

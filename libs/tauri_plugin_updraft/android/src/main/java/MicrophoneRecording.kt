@@ -30,12 +30,13 @@ internal fun remainingAudioBytes(used: Long, free: Long, pending: Int): Long {
 }
 
 /**
- * Writes the sound of the microphone to one segment.
+ * Writes the sound of the microphone to one segment. The segment starts with the sound in [history].
  *
  * [onEnded] gets the final event after the file is closed, on the microphone thread.
  */
 internal class MicrophoneRecording(
     private val args: StartAudioArgs,
+    private var history: SoundHistory? = null,
     private val onEnded: (event: Map<String, Any?>) -> Unit
 ) : MicrophoneListener {
     private val data = File(args.path)
@@ -43,6 +44,7 @@ internal class MicrophoneRecording(
     private val partial = File(data.parentFile, "${args.segment}.part")
     private var output: RandomAccessFile? = null
     private var encoder: FlacWriter? = null
+    private var queue: SoundQueue? = null
     /** The first frame of the microphone that belongs to this segment. */
     private var firstFrame = 0L
     private var bytes = 0L
@@ -67,13 +69,15 @@ internal class MicrophoneRecording(
 
     override fun onSound(sound: Sound): String? {
         sound.problem?.let { return it }
+        val queue = queue ?: queueHistory(sound).also { queue = it }
         val remaining = try {
-            remaining(FINISH_RESERVE + sound.size)
+            remaining(FINISH_RESERVE + queue.bytes + sound.size)
         } catch (limit: AudioLimit) {
+            this.queue = null
             return limit.reason
         }
         val encoder = encoder ?: open(sound)
-        encoder.append(sound.samples, sound.size)
+        queue.add(sound.samples, sound.size)
         frames = encoder.frames
         val low = remaining <= 100_000_000L
         if (frames >= reportAt || low != warned) {
@@ -84,6 +88,14 @@ internal class MicrophoneRecording(
             warned = low
         }
         return null
+    }
+
+    private fun queueHistory(sound: Sound): SoundQueue {
+        val earlier = history?.before(sound.firstFrame).orEmpty()
+        // The queue has the blocks now. The history can end before this recording.
+        history = null
+        firstFrame = sound.firstFrame - earlier.sumOf { it.size } / 2
+        return SoundQueue(earlier) { checkNotNull(encoder).append(it, it.size) }
     }
 
     private fun open(sound: Sound): FlacWriter {
@@ -104,7 +116,6 @@ internal class MicrophoneRecording(
         }
         this.encoder = encoder
         encoder.start()
-        firstFrame = sound.firstFrame
         return encoder
     }
 
@@ -125,7 +136,14 @@ internal class MicrophoneRecording(
     private fun close(isComplete: Boolean) {
         val output = output ?: return
         output.use {
-            encoder?.use { if (isComplete) it.finish(output) }
+            encoder?.use {
+                if (isComplete) {
+                    // A stop waits only 1.5 s for the closed file.
+                    queue?.flush(deadline = System.nanoTime() + 500_000_000)
+                    frames = it.frames
+                    it.finish(output)
+                }
+            }
         }
         if (isComplete) check(partial.renameTo(segment))
     }

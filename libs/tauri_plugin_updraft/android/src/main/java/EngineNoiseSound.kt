@@ -22,6 +22,15 @@ internal object EngineNoiseSound {
     /** The running source, or null while the microphone cannot start. */
     private var current: SoundSource? = null
 
+    /** The latest sound for the start of a microphone recording, or null while nobody needs it. */
+    @Volatile var history: SoundHistory? = null
+        private set
+
+    /** Sets whether [history] has the latest sound. Without it, the earlier sound is lost. */
+    fun keepHistory(isEnabled: Boolean) {
+        history = if (isEnabled) history ?: SoundHistory() else null
+    }
+
     /** Sends the sound on [blocks] until [stop]. See [resume] for the other parameters. */
     fun start(context: Context, blocks: Channel, onStarted: (Exception?) -> Unit) {
         this.blocks = blocks
@@ -41,7 +50,7 @@ internal object EngineNoiseSound {
             onStarted(null)
             return
         }
-        val source = SoundSource(blocks, onInterrupted = ::retry)
+        val source = SoundSource(blocks, history = { history }, onInterrupted = ::retry)
         current = source
         SessionService.startMicrophone(context, source) { failure ->
             if (failure != null && current === source) current = null

@@ -37,6 +37,11 @@ struct StartSoundArgs<'a> {
     blocks: &'a Channel,
 }
 
+#[derive(Serialize)]
+struct KeepSoundArgs {
+    enabled: bool,
+}
+
 #[derive(Deserialize)]
 struct MicrophoneAccess {
     granted: bool,
@@ -245,6 +250,19 @@ impl<R: Runtime> UpdraftMobile<R> {
     pub fn stop_sound(&self) -> crate::Result<()> {
         self.0
             .run_mobile_plugin("stopSound", ())
+            .map_err(Into::into)
+    }
+
+    /// Sets whether the plugin keeps the last minute of the sound from [`Self::start_sound()`].
+    ///
+    /// It keeps the sound in memory. Each segment of [`Self::start_audio()`] then starts with it.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the plugin cannot answer.
+    pub fn keep_sound(&self, enabled: bool) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin("keepSound", KeepSoundArgs { enabled })
             .map_err(Into::into)
     }
 

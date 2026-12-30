@@ -23,7 +23,8 @@ class SoundSourceTest {
     private val mapper = ObjectMapper()
     private val channel = Channel(1, { sent.add(mapper.readTree(it)) }, mapper)
     private var now = 0L
-    private val source = SoundSource(channel, { now }, { interrupted += it })
+    private var history: SoundHistory? = null
+    private val source = SoundSource(channel, { now }, { history }, { interrupted += it })
 
     /** Sends sound in blocks of 4096 bytes and returns the bytes. */
     private fun sendSound(blocks: Int, problem: String? = null): ByteArray {
@@ -67,6 +68,17 @@ class SoundSourceTest {
 
         val samples = Base64.getDecoder().decode(sent.single()["samples"].asText())
         assertArrayEquals(bytes.copyOfRange(0, 24_000), samples)
+    }
+
+    @Test
+    fun `keeps the sound only until the microphone ends`() {
+        val history = SoundHistory().also { history = it }
+        val bytes = sendSound(1)
+        assertArrayEquals(bytes, history.before(2_048).single())
+
+        source.onEnd("gap")
+
+        assertEquals(emptyList<ByteArray>(), history.before(2_048))
     }
 
     @Test

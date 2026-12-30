@@ -933,11 +933,8 @@ impl TaskState {
             .zip(last_action)
             .is_none_or(|(first, action)| first.fix.utc > action.utc());
         for accepted in accepted {
-            let previous = self.fixes.last().map(|previous| previous.fix);
             self.fixes.push(accepted);
-            if let Some(previous) = previous.filter(|_| !accepted.follows_jump) {
-                self.progress.advance(&self.course, previous, accepted.fix);
-            }
+            self.progress.advance(&self.course, &self.fixes);
         }
         if !follows_actions {
             self.derive_progress();

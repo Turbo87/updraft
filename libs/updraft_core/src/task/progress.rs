@@ -220,9 +220,7 @@ impl Progress {
                 progress.apply(due, task, course, &fixes[..index]);
                 actions = later;
             }
-            if !to.follows_jump {
-                progress.advance(course, from, to.fix);
-            }
+            progress.advance(course, &fixes[..=index]);
         }
         progress.apply(actions, task, course, fixes);
         progress
@@ -329,10 +327,18 @@ impl Progress {
         self.attempt.select(index, utc, course, fixes);
     }
 
-    /// Adds the start or the points that the glider reaches between two fixes.
+    /// Adds the start or the points that the glider reaches between the last two of these fixes. The track over a
+    /// position jump does not count.
     ///
     /// While the start is the next point, each start replaces the earlier one, and the reached points stay.
-    pub fn advance(&mut self, course: &Course, from: PositionReport, to: PositionReport) {
+    pub fn advance(&mut self, course: &Course, fixes: &Fixes) {
+        let [.., from, to] = fixes else {
+            return;
+        };
+        if to.follows_jump {
+            return;
+        }
+        let (from, to) = (from.fix, to.fix);
         if self.next() != Some(0) {
             self.attempt.advance(course, from, to, None);
             return;
@@ -540,29 +546,19 @@ impl Attempt {
         let [start_zone, _, ..] = &course.zones[..] else {
             return;
         };
-        let (from_position, to_position) = (from.position, to.position);
-        let mut after = start;
-        let mut last_index = start.map(|_| 0);
+        let track = [from, to].map(|fix| fix.position);
+        let mut last = start.map(|fraction| (fraction, 0));
         loop {
+            let after = last.map(|(fraction, _)| fraction);
             let start_zone = start_zone.as_ref().filter(|_| self.start_counts());
-            let start = start_zone.and_then(|it| it.start(from_position, to_position, after));
-            let next = self.next.filter(|next| !self.keeps_time(course, *next));
-            let arrival = next.and_then(|next| {
-                let zone = course.zones[next].as_ref()?;
-                let fraction = zone.arrival(from_position, to_position, after)?;
-                // A start also counts when the pilot already selected a later point.
-                let is_following = last_index == Some(next - 1) || course.is_area(next);
-                let is_entry = Some(fraction) > after;
-                (is_following || is_entry).then_some((fraction, next))
-            });
-            let (fraction, index) = match (start, arrival) {
+            let start = start_zone.and_then(|it| it.start(track[0], track[1], after));
+            let (fraction, index) = match (start, self.next_arrival(course, track, last)) {
                 (Some(start), Some((arrival, _))) if start < arrival => (start, 0),
                 (_, Some(arrival)) => arrival,
                 (Some(start), None) => (start, 0),
                 (None, None) => break,
             };
-            after = Some(fraction);
-            last_index = Some(index);
+            last = Some((fraction, index));
             let time = time_between(from, to, fraction);
             if index == 0 {
                 self.start(course, place_between(from, to, fraction), time);
@@ -572,6 +568,25 @@ impl Attempt {
             }
         }
         self.observe_skipped(to);
+    }
+
+    /// Returns where the glider reaches the next point on the track between two positions, as a fraction of the
+    /// track, and the index of this point.
+    ///
+    /// `last` has the same values of the previous event on this track.
+    fn next_arrival(
+        &self,
+        course: &Course,
+        [from, to]: [LatLon; 2],
+        last: Option<(f64, usize)>,
+    ) -> Option<(f64, usize)> {
+        let next = self.next.filter(|next| !self.keeps_time(course, *next))?;
+        let after = last.map(|(fraction, _)| fraction);
+        let fraction = course.zones[next].as_ref()?.arrival(from, to, after)?;
+        // A start also counts when the pilot already selected a later point.
+        let is_following = last.is_some_and(|(_, index)| index + 1 == next) || course.is_area(next);
+        let is_entry = Some(fraction) > after;
+        (is_following || is_entry).then_some((fraction, next))
     }
 
     /// Whether a new start replaces the earlier one.

@@ -363,6 +363,9 @@ the form of the route of a racing task, such as an out and return or a triangle.
 **Task speed**:
 the covered distance divided by the time since the start. After the finish, it is the task distance divided by the duration. An AAT has none.
 
+**Time left**:
+the minimum time of an AAT minus the time since the start. After the minimum time, the task panel shows the time since its end instead, for example "Minimum time +0:12".
+
 **Trail**:
 the map rendering of the current flight recording. Also called snail trail.
 

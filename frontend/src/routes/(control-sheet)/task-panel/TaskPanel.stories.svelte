@@ -144,6 +144,21 @@
   }}
 />
 <Story
+  name="AAT after an early finish"
+  args={{
+    task: {
+      ...onTask,
+      rules: AAT_RULES,
+      target: null,
+      progress: { reached: [start, localTime(14, 31), localTime(15, 7), localTime(15, 58, 28)] },
+    },
+    values: taskValuesFixture({
+      lastStart: start,
+      timing: taskTimingFixture({ elapsedSeconds: 10_441 }),
+    }),
+  }}
+/>
+<Story
   name="AAT"
   args={{
     task: { ...onTask, rules: AAT_RULES },

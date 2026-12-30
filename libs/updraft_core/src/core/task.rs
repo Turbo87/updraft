@@ -56,6 +56,7 @@ impl Core {
         let cache = &self.task_navigation_cache;
         let remaining = position.and_then(|it| self.task.remaining_distance(it, cache));
         let remaining_distance = remaining.zip(position_stale);
+        let below_minimum = self.task.below_minimum_finish_height();
         crate::TaskValues {
             distance_meters: self.task.distance().map(Length::as_meters),
             remaining_distance: remaining_distance.map(|(distance, stale)| {
@@ -66,6 +67,7 @@ impl Core {
             }),
             arrival: position.and_then(|it| self.task_arrival(it)),
             last_start: self.task.last_start(),
+            below_minimum_finish_height_meters: below_minimum.map(Length::as_meters),
             timing: self
                 .task
                 .timing(position_stale, remaining, || self.aircraft.active_vne()),
@@ -76,11 +78,21 @@ impl Core {
     fn task_arrival(&self, position: LatLon) -> Option<NavigationArrival> {
         let cache = &self.task_navigation_cache;
         let legs = self.task.remaining_legs(position, cache)?;
-        let finish = self.task.route().points.last()?;
+        let glide = self.glide_snapshot();
+        let route = self.task.route();
+        if let Some(minimum) = route.rules.minimum_finish_height_meters {
+            let (altitude, stale) = glide.altitude_after(legs, Some(cache))?;
+            let margin = altitude - minimum.altitude().into_inner();
+            let margin_meters = margin.as_meters();
+            return Some(NavigationArrival {
+                margin_meters,
+                stale,
+            });
+        }
+        let finish = route.points.last()?;
         let elevation = finish
             .target
             .elevation(self.task.terrain_elevation(finish))?;
-        let glide = self.glide_snapshot();
         let arrival = glide.arrival_after(legs, elevation.into_inner(), Some(cache))?;
         Some(arrival.into())
     }
@@ -139,7 +151,8 @@ impl Input for OpenTask {
     }
 }
 
-/// Opens an empty task with this new ID and with the rules of the open task.
+/// Opens an empty task with this new ID and with the rules of the open task, but without a
+/// [minimum finish height](crate::TaskRules::minimum_finish_height_meters).
 ///
 /// This stops task navigation. Another navigation target stays.
 #[derive(Clone, Copy, Debug)]
@@ -225,8 +238,8 @@ impl Input for RenameTask {
 
 /// Removes a task. The input fails when there is no task with a point and with this ID.
 ///
-/// After the removal of the open task, an empty one with its rules is open. This stops task navigation, but
-/// another navigation target stays. The removal of another task does not change the navigation.
+/// After the removal of the open task, an empty one opens as after [`OpenNewTask`]. This stops task navigation,
+/// but another navigation target stays. The removal of another task does not change the navigation.
 /// [`UndoTaskRemoval`] brings the task back.
 #[derive(Clone, Copy, Debug)]
 pub struct RemoveTask {

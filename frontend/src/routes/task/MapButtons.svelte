@@ -57,6 +57,7 @@ and a hint shows while there is no message.
     zone: m.task_zone_changed,
     ruleSet: m.task_rules_changed,
     minimumTime: m.task_minimum_time_changed,
+    minimumFinishHeight: m.task_minimum_finish_height_changed,
   };
 
   let message = $state.raw<{ text: string } | null>(null);

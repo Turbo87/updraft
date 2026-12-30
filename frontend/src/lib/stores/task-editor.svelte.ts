@@ -12,7 +12,7 @@ import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { Zone } from '#lib/protocol/generated/Zone.js';
 import type { NavigationStore } from './navigation.svelte';
 
-import { contentMatches } from '#lib/task/content.js';
+import { contentMatches, finishHeightsMatch } from '#lib/task/content.js';
 import { isClosed } from '#lib/task/points.js';
 import { withRoleZones } from '#lib/task/zones.js';
 
@@ -28,7 +28,8 @@ export type TaskChange =
   | 'open'
   | 'zone'
   | 'ruleSet'
-  | 'minimumTime';
+  | 'minimumTime'
+  | 'minimumFinishHeight';
 /** The parts of the task that the pilot edits. */
 type EditedTask = Pick<Task, 'points' | 'rules' | 'nextId'>;
 /** A change of the task, with the points and the rules that the undo or the redo of this change brings back. */
@@ -146,7 +147,7 @@ export class TaskEditor {
 
   /**
    * The task at takeoff, or `null` on the ground and while the open task has the same rules, points, and zones.
-   * A preview does not count.
+   * Another minimum finish height and a preview do not count.
    */
   get taskAtTakeoff(): OtherTask | null {
     let { atTakeoff } = this.navigation.task;
@@ -344,6 +345,16 @@ export class TaskEditor {
     this.#edit('minimumTime', { rules: { ...this.#task.rules, minimumMinutes } });
   }
 
+  /**
+   * Changes the minimum finish height in meters above MSL, or removes it with `null`. The core accepts 0 to
+   * 5000 m.
+   */
+  setMinimumFinishHeight(meters: number | null): void {
+    let minimumFinishHeightMeters = meters ?? undefined;
+    let rules = { ...this.#task.rules, minimumFinishHeightMeters };
+    this.#edit('minimumFinishHeight', { rules });
+  }
+
   /** Ends the preview, or takes back the last change when there is no preview. */
   undo(): void {
     let { undo, redo } = this.#steps;
@@ -534,7 +545,7 @@ export class TaskEditor {
     if (sent.switches) return this.#isSwitched(sent);
     if (command.type !== 'edit') return true;
     // An exact comparison would stop the queue after a rounding error.
-    if (!contentMatches(command, task)) return false;
+    if (!contentMatches(command, task) || !finishHeightsMatch(command, task)) return false;
     return command.points.every(({ id }, index) => id === task.points[index].id);
   }
 }

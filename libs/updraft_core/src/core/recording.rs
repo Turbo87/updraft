@@ -1,6 +1,6 @@
 //! The flight recording, the question about a new flight, and the contest result.
 //!
-//! The task also observes the recorded fixes here, because a new recording clears the progress of
+//! The task also observes the recorded samples here, because a new recording clears the progress of
 //! the task. The position jump check observes the same fixes, because a jump opens the question.
 
 use super::Core;
@@ -9,9 +9,10 @@ use crate::fix::UtcInstant;
 use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::ownship::{DomainState, GpsSnapshot};
+use crate::recording::RecordedFix;
 use crate::time::Timestamp;
 use crate::topic::Topic;
-use crate::{Engine, GlidePerformance, Load, Qnh};
+use crate::{Engine, GlidePerformance, Load, Qnh, Sample};
 use std::collections::BTreeSet;
 
 impl Core {
@@ -33,8 +34,7 @@ impl Core {
         self.observe_fix(fix);
     }
 
-    /// Passes a new fix of the selected source to the position jump check, the recorder, and the
-    /// task.
+    /// Passes a new fix of the selected source to the position jump check and the recorder.
     ///
     /// Call this once for each fix. Without a fix time, a repeated fix can get a later UTC, and one
     /// bad fix then confirms its own position jump.
@@ -57,15 +57,20 @@ impl Core {
         if let Some(milliseconds) = observation.fix_utc_jump {
             self.ask(crate::FlightBoundaryQuestion::FixUtcJump { milliseconds });
         }
-        let Some(starts_recording) = observation.starts_recording else {
-            return;
-        };
-        if starts_recording {
+        if observation.starts_recording == Some(true) {
             self.flight_boundary_question = None;
-            self.task.start_recording();
         }
-        self.task.observe(fix.value.position, utc);
-        self.stop_task_navigation_without_next_point();
+    }
+
+    /// Passes new samples to the task, in the same form as [`RestoreRecording`] does after a restart.
+    pub(super) fn observe_task_samples(&mut self, samples: &[(RecordedFix, Sample)]) {
+        for (fix, sample) in samples {
+            if fix.starts_recording {
+                self.task.start_recording();
+            }
+            self.task.observe(sample);
+            self.stop_task_navigation_without_next_point();
+        }
     }
 
     /// The fix UTC, or the device UTC without a fix time. A fix time of day

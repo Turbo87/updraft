@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte';
   import type { SheetSize } from './sheet-sizes.js';
 
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
 
   import { m } from '#lib/paraglide/messages.js';
   import {
@@ -27,7 +27,8 @@
     header: Snippet<[{ compact: boolean }]>;
     /**
      * The list. In a bottom sheet with a size, it scrolls only at full size.
-     * Below full size, a drag on the list resizes the sheet.
+     * Below full size, a drag on the list resizes the sheet. A focused input
+     * stays in view when the on-screen keyboard makes the sheet lower.
      */
     children: Snippet;
     /** The action bar at the bottom of the sheet. Without it, the sheet has no action bar. */
@@ -142,6 +143,19 @@
       void element.offsetHeight;
       placed = true;
     });
+  });
+
+  /** The sheet height before its last change, in CSS pixels. */
+  let previousHeight = 0;
+  $effect(() => {
+    let isLower = sheetHeight < previousHeight;
+    previousHeight = sheetHeight;
+    if (!isLower || !untrack(() => scrollable && dragHeight === null)) return;
+    // The on-screen keyboard makes the sheet lower, step by step in a transition. The list then hides a focused
+    // field near its end, and the browser does not scroll to it.
+    list?.querySelector('input:focus')?.scrollIntoView({ block: 'nearest' });
+    // The effect that restores the scroll position can run after this one, and before the scroll event.
+    saveScrollTop();
   });
 
   function saveScrollTop() {
@@ -481,6 +495,11 @@
   .list.scrollable {
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  /* A field that scrolls into view also shows its border. */
+  .list :global(input) {
+    scroll-margin-block: var(--space-2);
   }
 
   /*

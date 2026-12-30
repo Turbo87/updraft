@@ -12,7 +12,7 @@ mod zone;
 pub use action::{TaskAction, TaskSelection};
 pub use name::TaskName;
 use progress::{Course, DetectedStart, PositionReport, Progress};
-pub use rules::{MinimumMinutes, RuleSet, TaskRules};
+pub use rules::{MinimumFinishHeight, MinimumMinutes, RuleSet, TaskRules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -406,8 +406,12 @@ impl TaskState {
         self.course.distance_through(next, to_next)
     }
 
-    /// Returns the distance and the initial bearing of each leg from the position `from` of the glider over the
-    /// center of the next point to the center of the finish. `None` as for [`Self::remaining_distance()`].
+    /// Returns the distance and the initial bearing of each leg of the glide that gives [`TaskValues::arrival`].
+    /// The first leg goes from the position `from` of the glider to the center of the next point. `None` as for
+    /// [`Self::remaining_distance()`].
+    ///
+    /// The last leg ends at the center of the finish. With a minimum finish height, it ends where the
+    /// distances end, because the height counts there.
     pub fn remaining_legs(
         &self,
         from: LatLon,
@@ -416,7 +420,23 @@ impl TaskState {
         let next = self.progress.next()?;
         let center = placed_zone::position(&self.route.points[next])?;
         let later_legs = self.course.legs_to_finish(next)?.iter().copied();
-        Some(std::iter::once(cache.distance_bearing(from, center)).chain(later_legs))
+        let legs = std::iter::once(cache.distance_bearing(from, center)).chain(later_legs);
+        let ends_with_distances = self.route.rules.minimum_finish_height_meters.is_some();
+        Some((next..).zip(legs).map(move |(index, (distance, bearing))| {
+            if ends_with_distances {
+                (self.course.shorten_way_to(index, distance), bearing)
+            } else {
+                (distance, bearing)
+            }
+        }))
+    }
+
+    /// Returns [`TaskValues::below_minimum_finish_height_meters`].
+    pub fn below_minimum_finish_height(&self) -> Option<Length> {
+        let minimum = self.route.rules.minimum_finish_height_meters?.altitude();
+        let finish = (*self.progress.reached().last()?)?;
+        let altitude = progress::altitude_at(&self.fixes, finish.utc())?;
+        (altitude < minimum).then(|| minimum.into_inner() - altitude.into_inner())
     }
 
     /// Returns [`TaskValues::timing`].
@@ -573,11 +593,14 @@ impl TaskState {
         Ok(())
     }
 
-    /// Opens a task without points that has the rules of the open one.
+    /// Opens a task without points that has the rules of the open one, but no minimum finish height.
     pub fn open_new(&mut self, id: TaskId) {
         self.replace_open_task(Task {
             id,
-            rules: self.route.rules,
+            rules: TaskRules {
+                minimum_finish_height_meters: None,
+                ..self.route.rules
+            },
             ..Default::default()
         });
     }
@@ -798,8 +821,8 @@ impl TaskState {
     /// derives the progress.
     pub fn restore_recording<'a>(&mut self, samples: impl IntoIterator<Item = &'a Sample>) {
         self.forget_fixes();
-        for &Sample { position, utc, .. } in samples {
-            let accepted = self.accept_fixes(position, utc);
+        for sample in samples {
+            let accepted = self.accept_fixes(sample);
             self.fixes.extend(accepted);
         }
         self.derive_progress();
@@ -840,22 +863,24 @@ impl TaskState {
     }
 
     /// Passes a recorded fix to [`Self::held_back`] and returns the fixes that are accepted now.
-    fn accept_fixes(
-        &mut self,
-        position: LatLon,
-        utc: UtcInstant,
-    ) -> Vec<AcceptedFix<PositionReport>> {
+    fn accept_fixes(&mut self, sample: &Sample) -> Vec<AcceptedFix<PositionReport>> {
+        let Sample { position, utc, .. } = *sample;
         self.last_fix = Some(utc);
-        let fix = PositionReport { position, utc };
+        let altitude = sample.altitude_msl;
+        let fix = PositionReport {
+            position,
+            altitude,
+            utc,
+        };
         self.held_back.observe(utc, position, fix)
     }
 
-    /// Observes a fix that the flight recorder records.
+    /// Observes a sample that the flight recorder records.
     ///
     /// A fix that can be a wrong position has no effect until the next fixes confirm it. The track over
     /// a confirmed position jump does not count.
-    pub fn observe(&mut self, position: LatLon, utc: UtcInstant) {
-        let accepted = self.accept_fixes(position, utc);
+    pub fn observe(&mut self, sample: &Sample) {
+        let accepted = self.accept_fixes(sample);
         // The pilot can select a point while fixes are held back. These fixes come before the selection.
         let last_action = self.route.actions.last();
         let follows_actions = accepted

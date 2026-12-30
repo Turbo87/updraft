@@ -100,9 +100,9 @@ function tap(button: typeof next) {
   (button.element() as HTMLButtonElement).click();
 }
 
-/** Returns the names and the values of the panel in their order. */
+/** Returns the names and the values of the panel in their order, without a warning below a value. */
 function shownValues() {
-  let texts = [...sheet.element().querySelectorAll('dt, dd')].map((it) =>
+  let texts = [...sheet.element().querySelectorAll('dt, dt + dd')].map((it) =>
     it.textContent.trim().replace(/\s+/g, ' '),
   );
   return texts.flatMap((text, index) => (index % 2 ? [] : [[text, texts[index + 1]]]));
@@ -217,6 +217,24 @@ it('shows the result after the finish', async () => {
     ['Finish', '4:58:03 PM'],
     ['Task distance', '381 km'],
   ]);
+});
+
+it('warns below the finish time when the glider was too low', async () => {
+  let values = { ...FINISHED, belowMinimumFinishHeightMeters: 30.48 };
+  let progress = { reached: [START, START, START, FINISH] };
+  let { rerender } = await renderPanel(taskTo(null, { progress }), values);
+  let finish = page.getByText('Finish', { exact: true }).element().parentElement;
+  let warning = page.getByText('too low');
+  await expect.element(warning).toHaveTextContent(/^30 m too low$/);
+  expect(finish).toContainElement(warning.element() as HTMLElement);
+  await rerender({ altitudeUnit: 'ft' });
+  await expect.element(warning).toHaveTextContent(/^100 ft too low$/);
+
+  await rerender({ values: FINISHED });
+  await expect.element(warning).not.toBeInTheDocument();
+  // The pilot goes back to an earlier point.
+  await rerender({ values: { ...VALUES, belowMinimumFinishHeightMeters: 30 }, task: taskTo(12) });
+  await expect.element(warning).not.toBeInTheDocument();
 });
 
 it('shows the skipped points only after the finish', async () => {

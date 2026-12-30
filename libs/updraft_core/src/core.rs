@@ -36,6 +36,7 @@ use crate::navigation_cache::NavigationCache;
 use crate::ownship::{
     DomainState, GpsCandidate, GpsSnapshot, Selected, SourceId, Timed, select_gps_candidate,
 };
+use crate::recording::RecordedFix;
 use crate::sensor_fusion::{FusionInputs, SensorFusion};
 use crate::settings::{Locale, Settings, SettingsSnapshot};
 use crate::time::Timestamp;
@@ -47,7 +48,7 @@ use crate::traffic::{
 };
 use crate::{AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceState};
 use crate::{GlidePerformance, Qnh, ValuesOfTheDay};
-use crate::{Load, PilotId, Pilots, TakeoffMass};
+use crate::{Load, PilotId, Pilots, Sample, TakeoffMass};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
@@ -235,6 +236,8 @@ impl Core {
         let before_recents = self.recent_targets.clone();
         let before_question = self.flight_boundary_question;
         let mut update = input.apply_to(self, at);
+        let samples = self.take_samples(at);
+        self.observe_task_samples(&samples);
         update.effects.extend(self.hide_own_traffic(at));
         self.navigation_at = self.navigation_at.max(at);
         if let Some(crate::NavigationTarget::Traffic { id }) = self.navigation_target
@@ -266,7 +269,7 @@ impl Core {
                 self.recent_targets.clone(),
             )));
         }
-        // The frontend shows the speed at the finish as soon as it gets the task with the finish.
+        // The frontend shows values of the finish, such as the speed, as soon as it gets the task with the finish.
         let task_values = self.task_values();
         if before.task_values != task_values {
             update
@@ -294,7 +297,7 @@ impl Core {
             let topic = Topic::FlightBoundaryQuestion(self.flight_boundary_question);
             update.effects.push(Effect::Emit(topic));
         }
-        update.effects.extend(self.recording_effects(at));
+        update.effects.extend(self.recording_effects(samples));
         update.effects.extend(self.persist_values_of_the_day());
         update.effects.extend(self.igc_log_effects(at));
         self.published = Some(PublishedValues {
@@ -322,7 +325,10 @@ impl Core {
         Some(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))))
     }
 
-    fn recording_effects(&mut self, at: Timestamp) -> Vec<Effect> {
+    /// Returns the samples of the fixes that the recorder accepted since the last call.
+    ///
+    /// Call this after the input updated the sensor fusion, so that each sample has the fused values for its fix.
+    fn take_samples(&mut self, at: Timestamp) -> Vec<(RecordedFix, Sample)> {
         let fixes = self.recorder.take_pending();
         if fixes.is_empty() {
             return Vec::new();
@@ -350,9 +356,8 @@ impl Core {
             .current_wind()
             .map(|wind| Velocity::from_track(wind.direction, -wind.speed));
         let engine_noise_level = self.engine_noise_level(at);
-        let mut effects = Vec::new();
-        for fix in fixes {
-            let sample = crate::Sample {
+        let samples = fixes.into_iter().map(|fix| {
+            let sample = Sample {
                 utc: fix.utc,
                 position: fix.position,
                 altitude_msl,
@@ -365,6 +370,14 @@ impl Core {
                 engine_noise_level,
                 wind,
             };
+            (fix, sample)
+        });
+        samples.collect()
+    }
+
+    fn recording_effects(&mut self, samples: Vec<(RecordedFix, Sample)>) -> Vec<Effect> {
+        let mut effects = Vec::new();
+        for (fix, sample) in samples {
             effects.push(match fix.starts_recording {
                 true => Effect::StartRecording(sample),
                 false => Effect::RecordSample(sample),

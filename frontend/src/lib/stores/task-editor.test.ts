@@ -9,7 +9,7 @@ import type { Topic } from '#lib/protocol/generated/Topic.js';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { publishedTaskFixture, TASK_ID } from '#lib/task/task.fixture.js';
-import { DAEC_KEYHOLE, RACING_RULES, zoneFixture } from '#lib/task/zones.fixture.js';
+import { AAT_RULES, DAEC_KEYHOLE, RACING_RULES, zoneFixture } from '#lib/task/zones.fixture.js';
 import { NavigationStore } from './navigation.svelte';
 import { TaskEditor } from './task-editor.svelte';
 
@@ -514,6 +514,48 @@ it('keeps the minimum time with another rule set and has a step for each change'
   expect(editor.canUndo).toBe(false);
 });
 
+it('keeps the minimum finish height with another rule set and has a step for each change', () => {
+  let { editor } = setup(0, 1);
+  let height = () => editor.rules.minimumFinishHeightMeters;
+
+  editor.setMinimumFinishHeight(550);
+  expect(editor.lastChange).toEqual({ change: 'minimumFinishHeight', by: 'edit' });
+  editor.setRuleSet('aat');
+  expect(height()).toBe(550);
+  editor.setMinimumFinishHeight(null);
+  expect(editor.rules).toEqual(AAT_RULES);
+
+  editor.undo();
+  expect(height()).toBe(550);
+  editor.undo();
+  editor.undo();
+  expect(editor.rules).toEqual(RACING_RULES);
+  editor.redo();
+  expect(height()).toBe(550);
+});
+
+it('waits until the core publishes the minimum finish height', async () => {
+  let { editor, publishPoints, reply, sent } = setup(0, 1);
+  let points = [point(0), point(1)];
+  let rules = (minimumFinishHeightMeters: number) => ({
+    ...RACING_RULES,
+    minimumFinishHeightMeters,
+  });
+
+  editor.setMinimumFinishHeight(548.64);
+  await reply();
+  publishPoints(points, rules(500));
+  expect(editor.rules.minimumFinishHeightMeters).toBe(548.64);
+  // The value has a rounding error.
+  publishPoints(points, rules(548.6400000000001));
+  expect(editor.rules.minimumFinishHeightMeters).toBe(548.6400000000001);
+  editor.setMinimumFinishHeight(null);
+  await reply();
+  expect(editor.rules).toEqual(RACING_RULES);
+  publishPoints(points);
+  expect(sent()).toHaveLength(2);
+});
+
 it('keeps the rules when the pilot removes all points or edits them', () => {
   let { editor } = setup(0, 1);
 
@@ -985,6 +1027,10 @@ it('has the task at takeoff only while the points, the zones, or the rules diffe
     editor.undo();
     expect(editor.taskAtTakeoff).toBeNull();
   }
+
+  // The task sheet of the contest day can change this value without a new task.
+  editor.setMinimumFinishHeight(550);
+  expect(editor.taskAtTakeoff).toBeNull();
 
   // The new point has another ID at the same place.
   editor.remove(point(1));

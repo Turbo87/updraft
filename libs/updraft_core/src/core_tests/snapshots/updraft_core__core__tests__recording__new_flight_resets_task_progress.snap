@@ -37,6 +37,7 @@ PublishedTask {
             minimum_minutes: MinimumMinutes(
                 180,
             ),
+            minimum_finish_height_meters: None,
         },
         next_id: 2,
         edited_at: None,

@@ -9,8 +9,14 @@ import {
   reachedPointText,
   skippedPoints,
   taskSpeedText,
+  tooLowText,
 } from './progress';
-import { localTime, publishedTaskFixture } from './task.fixture';
+import {
+  localTime,
+  publishedTaskFixture,
+  taskTimingFixture,
+  taskValuesFixture,
+} from './task.fixture';
 import { zoneRole } from './zones';
 
 const TARGET = { type: 'mapPosition', latitudeDegrees: 51, longitudeDegrees: 7 } as const;
@@ -96,7 +102,11 @@ describe('reachedInFlight', () => {
     after: (number | null)[],
     changes: Partial<PublishedTask> = {},
   ) {
-    return reachedInFlight(taskWith(before, 11), { ...taskWith(after, 12), ...changes }, 27.2);
+    let values = taskValuesFixture({
+      belowMinimumFinishHeightMeters: after.at(-1) ? 30 : null,
+      timing: taskTimingFixture({ speedMetersPerSecond: 27.2 }),
+    });
+    return reachedInFlight(taskWith(before, 11), { ...taskWith(after, 12), ...changes }, values);
   }
 
   it('returns a turnpoint and the finish', () => {
@@ -105,12 +115,14 @@ describe('reachedInFlight', () => {
       count: 4,
       time: localTime(2),
       taskSpeed: 27.2,
+      belowMinimumMeters: null,
     });
     expect(reached([1, 2, 3, null], [1, 2, 3, 4])).toEqual({
       index: 3,
       count: 4,
       time: localTime(4),
       taskSpeed: 27.2,
+      belowMinimumMeters: 30,
     });
   });
 
@@ -143,8 +155,9 @@ describe('reachedInFlight', () => {
 });
 
 describe('reachedPointText', () => {
-  let turnpoint = { index: 1, count: 4, time: localTime(14, 3, 27), taskSpeed: 27.2 };
-  let finish = { index: 3, count: 4, time: localTime(16, 20, 41), taskSpeed: 27.2 };
+  let values = { count: 4, taskSpeed: 27.2, belowMinimumMeters: null };
+  let turnpoint = { ...values, index: 1, time: localTime(14, 3, 27) };
+  let finish = { ...values, index: 3, time: localTime(16, 20, 41) };
 
   it('names a turnpoint', () => {
     expect(reachedPointText(turnpoint, 'km/h')).toBe('Turnpoint 1 reached');
@@ -158,6 +171,13 @@ describe('reachedPointText', () => {
   it('gives only the time at the finish without a speed', () => {
     expect(reachedPointText({ ...finish, taskSpeed: null }, 'km/h')).toBe('Finish 4:20 PM');
   });
+});
+
+it('tells how much the glider was too low in the altitude unit', () => {
+  expect(tooLowText(30.4, 'm')).toBe('30\u00a0m too low');
+  expect(tooLowText(30.48, 'ft')).toBe('100\u00a0ft too low');
+  // Each height below the minimum has a warning, so it must not tell 0 m.
+  expect(tooLowText(0.2, 'm')).toBe('1\u00a0m too low');
 });
 
 it('returns the skipped points', () => {

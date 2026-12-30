@@ -51,6 +51,7 @@ fn core_in_flight() -> Core {
     let rules = TaskRules {
         rule_set: RuleSet::Aat,
         minimum_minutes: assert_ok!(serde_json::from_str("150")),
+        minimum_finish_height_meters: assert_ok!(serde_json::from_str("550")),
     };
     change_task(&mut core, TaskCommand::Edit { points, rules }, at(0));
     for pin in [waypoint("Pin", 52.), NavigationTarget::Task] {

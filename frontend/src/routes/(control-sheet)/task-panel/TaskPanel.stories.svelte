@@ -109,6 +109,7 @@
       ...values,
       remainingDistance: null,
       arrival: null,
+      belowMinimumFinishHeightMeters: 30,
       timing: taskTimingFixture({ elapsedSeconds: 14_016, speedMetersPerSecond: 27.2 }),
     },
   }}

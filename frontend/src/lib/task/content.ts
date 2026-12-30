@@ -7,7 +7,7 @@ type Content = Pick<Task, 'points' | 'rules'>;
 
 /**
  * Tells whether two tasks have the same rules and the same points with the same zones of their own. The IDs of
- * the points do not count.
+ * the points and the [minimum finish height]{@link finishHeightsMatch} do not count.
  *
  * `targetsMatch()` and `zonesMatch()` have a tolerance, because a value can get a rounding error on its way
  * through the core.
@@ -22,4 +22,14 @@ export function contentMatches(a: Content, b: Content): boolean {
       return targetsMatch(target, other.target) && zonesMatch(zone, other.zone);
     })
   );
+}
+
+/**
+ * Tells whether two tasks have the same minimum finish height, or both have none. The tolerance is as in
+ * `contentMatches()`.
+ */
+export function finishHeightsMatch(a: Content, b: Content): boolean {
+  let [first, second] = [a, b].map(({ rules }) => rules.minimumFinishHeightMeters);
+  if (first === undefined || second === undefined) return first === second;
+  return Math.abs(first - second) < 0.001;
 }

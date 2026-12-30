@@ -24,14 +24,15 @@ distanceMeters: number | null,
  */
 remainingDistance: RemainingDistance | null, 
 /**
- * The arrival height at the center of the finish, above its elevation and the arrival reserve.
+ * The arrival height after a glide from the present altitude over the center of the next point and of each
+ * later one. It includes neither the terrain nor the height at a turnpoint.
  *
- * The glide begins at the present altitude and goes over the center of the next point and of each later
- * one, also when the distances end at the edge of the finish. It includes neither the terrain nor the
- * height at a turnpoint.
+ * With a [minimum finish height](super::TaskRules::minimum_finish_height_meters), it is the height above this
+ * value at the place where [`Self::distance_meters`] ends. Without one, it is the height at the center of the
+ * finish above its elevation and the arrival reserve, also when the distances end at the edge.
  *
- * `None` without a remaining distance, without the altitude, the polar, or the elevation of the finish, and
- * when the wind prevents the glide on a leg.
+ * `None` without a remaining distance, without the altitude or the polar, and when the wind prevents the
+ * glide on a leg. Without a minimum finish height, it is also `None` without the elevation of the finish.
  */
 arrival: NavigationArrival | null, 
 /**
@@ -41,6 +42,15 @@ arrival: NavigationArrival | null,
  * earlier attempt. A selection of another point accepts it, also when the app does not ask about it.
  */
 lastStart: TaskTime | null, 
+/**
+ * By how much the glider was below the
+ * [minimum finish height](super::TaskRules::minimum_finish_height_meters) at the finish, in meters.
+ *
+ * The altitude at the finish comes from the MSL altitudes of the two fixes around it, by its time between them.
+ * `None` when the glider was not too low, without a reached finish or a minimum finish height, and
+ * when one of the two fixes has no fresh altitude.
+ */
+belowMinimumFinishHeightMeters: number | null, 
 /**
  * `None` while the start is the next point, without a start, and without a position. After the finish, no
  * position is necessary.

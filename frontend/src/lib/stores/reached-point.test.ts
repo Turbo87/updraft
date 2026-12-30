@@ -32,23 +32,24 @@ it('has a reached point for 10 seconds', () => {
   publish(store, 1, null, null);
   expect(store.current).toBeNull();
   publish(store, 1, 2, null);
-  expect(store.current).toEqual({ index: 1, count: 3, time: localTime(2), taskSpeed: null });
+  expect(store.current).toMatchObject({ index: 1, count: 3, time: localTime(2), taskSpeed: null });
   vi.advanceTimersByTime(9_999);
   expect(store.current).not.toBeNull();
   vi.advanceTimersByTime(1);
   expect(store.current).toBeNull();
 });
 
-it('has the task speed from before the task topic', () => {
+it('has the task speed and the height at the finish from before the task topic', () => {
   let store = new ReachedPointStore();
   let timing = taskTimingFixture({ elapsedSeconds: 7_200, speedMetersPerSecond: 27.2 });
   publish(store, 1, 2, null);
-  store.apply({ topic: 'taskValues', value: taskValuesFixture({ timing }) });
+  let value = taskValuesFixture({ timing, belowMinimumFinishHeightMeters: 30 });
+  store.apply({ topic: 'taskValues', value });
   publish(store, 1, 2, 3);
-  expect(store.current).toMatchObject({ index: 2, taskSpeed: 27.2 });
+  expect(store.current).toMatchObject({ index: 2, taskSpeed: 27.2, belowMinimumMeters: 30 });
   // The pilot selects an earlier point again.
   store.apply({ topic: 'taskValues', value: taskValuesFixture() });
-  expect(store.current).toMatchObject({ index: 2, taskSpeed: 27.2 });
+  expect(store.current).toMatchObject({ index: 2, taskSpeed: 27.2, belowMinimumMeters: 30 });
 });
 
 it('starts the time again for the next point', () => {

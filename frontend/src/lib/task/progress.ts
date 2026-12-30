@@ -1,11 +1,13 @@
+import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
 import type { SpeedUnit } from '#lib/protocol/generated/SpeedUnit.js';
 import type { TaskTime } from '#lib/protocol/generated/TaskTime.js';
+import type { TaskValues } from '#lib/protocol/generated/TaskValues.js';
 
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
-import { convertSpeed } from '#lib/units.js';
+import { convertAltitude, convertSpeed } from '#lib/units.js';
 import { pointRole } from './points.js';
 import { zoneRole } from './zones.js';
 
@@ -69,6 +71,15 @@ export function pointProgressText(
   return role === 'start' ? m.task_no_start() : m.task_not_reached();
 }
 
+/**
+ * Returns by how much the glider was below the minimum finish height, such as `30 m too low`. This is at least 1
+ * in the selected unit.
+ */
+export function tooLowText(meters: number, unit: AltitudeUnit): string {
+  let height = Math.max(Math.round(convertAltitude(meters, unit)), 1);
+  return m.task_too_low({ height, unit });
+}
+
 /** A turnpoint or the finish that the glider reached. */
 export type ReachedPoint = {
   /** The index of the point in the route, from 0 for the start. */
@@ -81,6 +92,8 @@ export type ReachedPoint = {
    * and without a start.
    */
   taskSpeed: number | null;
+  /** By how much the glider was below the minimum finish height in meters. `null` when it was not, and at a turnpoint. */
+  belowMinimumMeters: number | null;
 };
 
 /**
@@ -90,12 +103,12 @@ export type ReachedPoint = {
  * It returns `null` when the pilot opened another task, changed the points or the rules, accepted a start,
  * or selected a point. Such a change can count points that the glider reached earlier.
  *
- * `taskSpeed` is the speed that belongs to the second state.
+ * `values` are those of the second state, or `null` before the first ones.
  */
 export function reachedInFlight(
   before: PublishedTask,
   after: PublishedTask,
-  taskSpeed: number | null,
+  values: TaskValues | null,
 ): ReachedPoint | null {
   let earlier = before.progress.reached;
   let { reached } = after.progress;
@@ -104,7 +117,13 @@ export function reachedInFlight(
   );
   let time = reached[index];
   if (index < 1 || !time || pilotValues(before) !== pilotValues(after)) return null;
-  return { index, count: reached.length, time, taskSpeed };
+  return {
+    index,
+    count: reached.length,
+    time,
+    taskSpeed: values?.timing?.speedMetersPerSecond ?? null,
+    belowMinimumMeters: values?.belowMinimumFinishHeightMeters ?? null,
+  };
 }
 
 /** Returns the values of a task that the pilot changes, as a text for a comparison. */

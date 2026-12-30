@@ -243,9 +243,8 @@ tasks in any order.
   when it was the open one.
 - The rows with **Undo** stay while the pilot opens the page of another task. They end when the pilot leaves the
   list, for example to the points or to another task. The task is then lost.
-- After the removal of the open task, an empty task with the same [rules](#rules) is open, as after
-  [**New task**](#new-task). Updraft then flies without a task. This stops the task navigation, but a goto stays.
-  The [undo steps](#undo-and-redo) end.
+- After the removal of the open task, an empty task is open, as after [**New task**](#new-task). Updraft then flies
+  without a task. This stops the task navigation, but a goto stays. The [undo steps](#undo-and-redo) end.
 - The removal of another task does not change the open one, its undo steps, or the navigation.
 
 While the list or the page of a task is open, the map does not show **Undo** and **Redo**, because the pilot could
@@ -259,8 +258,8 @@ After a change in flight, the pilot can bring back the task that was open at the
 no "⋮".
 
 The row shows while the glider is in the air and the open task has other points, [zones](#zones), or
-[rules](#rules) than at the takeoff. This also applies when another task or an empty one is open. A new name does
-not count.
+[rules](#rules) than at the takeoff. This also applies when another task or an empty one is open. A new name and
+another minimum finish height do not count.
 
 A tap on the row opens a [copy](#copy-of-a-task) of this task, for example "Task A (2)". A copy loses nothing: the
 task from before the tap stays in the list with its changes. The row then disappears, because the open task has the
@@ -272,9 +271,9 @@ when Updraft removes the task. A [replay](replay.md) has no list and thus no suc
 
 ### New task
 
-**New task** opens an empty task with the [rules](#rules) of the open one and without a name. It has no question, because the earlier
-task stays in the [list](#list-of-tasks). The button is below the points and at the bottom of the list. In a
-[replay](replay.md), there is no such button.
+**New task** opens an empty task with the [rules](#rules) of the open one, but without its minimum finish height and
+without a name. It has no question, because the earlier task stays in the [list](#list-of-tasks). The button is below
+the points and at the bottom of the list. In a [replay](replay.md), there is no such button.
 
 While the empty task is open, Updraft flies without a task. This stops the task navigation, but a goto stays. The
 [add mode](#add-mode) starts, and the task gets its place in the list with its first point.
@@ -330,12 +329,18 @@ these parts:
 - **Minimum time** is only for an AAT. It is 3 hours at first. The buttons go to the next multiple of 15
   minutes. The pilot can also type each time from 0:15 to 12:00 hours. One or two typed digits are hours, and
   more digits also have the minutes, so "230" is 2:30. An invalid time shows an error, and Updraft does not
-  save it. The page opens at full height when the pilot taps the field, so that the on-screen keyboard does
-  not cover it.
+  save it.
+- **Minimum finish height** is the altitude above MSL that the contest wants at the finish. It uses the altitude unit
+  of the [settings](settings.md) and is empty at first, which means that there is none. The pilot can type a height
+  from 0 to 5000 m. An invalid height shows an error, and Updraft does not save it. The value changes the
+  [arrival height](#arrival-height) in the task panel. A lower glider still reaches the finish, but Updraft
+  [shows a warning](#height-at-the-finish).
+
+The page opens at full height when the pilot taps a text field, so that the on-screen keyboard does not cover it.
 
 A selection applies at once, and the page stays open. A new rule set gives all points its zones, also the points
-with a [zone of their own](#zone-of-a-point). The minimum time stays when the pilot selects Racing and then AAT
-again. In flight, the rule set gives the zones, and an area of an AAT does not
+with a [zone of their own](#zone-of-a-point). The minimum finish height stays. The minimum time stays when the
+pilot selects Racing and then AAT again. In flight, the rule set gives the zones, and an area of an AAT does not
 [advance the next point](#navigation-target). The minimum time has no effect in flight yet. The IGC file does
 not contain the rules.
 
@@ -636,10 +641,10 @@ effect for 600 ms.
 
 ### Undo and redo
 
-The pilot can undo and redo each change of the points: an added, inserted, replaced, moved, or removed
-point, a new order, **Reverse**, **Close task**, and the removal of the finish with **Closed**. The steps also include each
-change of a [zone](#zone-page), of the [rule set](#rules), and of the minimum time. A complete drag is one
-step. A canceled drag and a drop at the old place are no steps. A new change removes the steps that the
+The pilot can undo and redo each change of the points: an added, inserted, replaced, moved, or removed point, a new
+order, **Reverse**, **Close task**, and the removal of the finish with **Closed**. The steps also include each change
+of a [zone](#zone-page), of the [rule set](#rules), of the minimum time, and of the minimum finish height. A complete
+drag is one step. A canceled drag and a drop at the old place are no steps. A new change removes the steps that the
 pilot can redo. **Fly here** does not change the points, so it has no step. A new [name](#name-of-a-task) has no step
 either.
 
@@ -811,8 +816,9 @@ values depend on the phase of the task:
   finish. It ends at the same place as the task distance. When this is the edge and the finish is the next
   point, the distance is 0 inside of the finish cylinder. It has the color of a stale value while the position of the
   glider is stale. Without a position, a dash shows.
-- **Arrival height** is the height at the center of the finish [after a glide along all remaining legs](#arrival-height),
-  above the elevation of the finish and the [arrival reserve](settings.md). A negative value has a minus sign.
+- **Arrival height** is the height at the finish [after a glide along all remaining legs](#arrival-height). It is the
+  height above the [minimum finish height](#rules). Without one, it is the height above the elevation of the finish and
+  the [arrival reserve](settings.md). A negative value has a minus sign.
 - **Last start** is the start that the next selection of another point [accepts](#start). The bar on the map does not show
   each of these starts, for example not after **Ignore** or for a start during the launch. While the pilot flies to the
   start again, it is the start of the earlier attempt until the glider starts again. Without a start, a dash shows.
@@ -827,33 +833,57 @@ values depend on the phase of the task:
 - **Start** is the time at which the task started, or "No start" when the pilot skipped the start.
 
 After the finish, the [skipped](#points) turnpoints and areas show above the values, for example "Not reached:
-2 · Trier". A skipped start shows only as "No start".
+2 · Trier". A skipped start shows only as "No start". A warning below the time of the finish tells when the glider was
+[too low](#height-at-the-finish).
 
 The speeds and the time since the start have the color of a stale value while the position of the glider is stale.
 Without a position, they are a dash. The values after the finish need no position.
 
 An AAT has no distances, no arrival height, and no speeds in the panel, because they depend on the places that the glider
-reaches in the areas. It shows only the times and the skipped points.
+reaches in the areas. It shows only the times, the skipped points, and the warning about the
+[height at the finish](#height-at-the-finish).
 
 ### Arrival height
 
 The glide begins at the present altitude. It goes to the center of the next point and from there along the legs to the
-center of the finish. It is the same calculation as for the [arrival margin](waypoints.md#arrival-margins) of a waypoint,
+finish. The [minimum finish height](#rules) of the task tells where the glide ends and what the value counts from:
+
+- **Without a minimum finish height:** the glide ends at the center of the finish, also when the [distances](#distances)
+  end at the edge. The value is the height above the elevation of the finish and the [arrival reserve](settings.md). A
+  positive value at the edge of a large cylinder could otherwise hide that the glider does not reach the airfield.
+- **With a minimum finish height:** the glide ends where the distances end, which is the edge or the center. The value is
+  the height above the minimum finish height at this place. The elevation of the finish and the arrival reserve do not
+  count. In the finish cylinder, a last leg to the edge has a length of 0, so the value is the present altitude minus
+  the minimum finish height.
+
+The calculation is the same as for the [arrival margin](waypoints.md#arrival-margins) of a waypoint,
 but each leg has its own headwind, tailwind, and crosswind from the direction of the leg. The air density is that of the
-present altitude for all legs. On the last leg, the value is thus the same as in the target bar while the task is the
-primary navigation target.
+present altitude for all legs. Without a minimum finish height, the value on the last leg is thus the same as in the target
+bar while the task is the primary navigation target. The target bar does not use the minimum finish height.
 
 - **Terrain:** the calculation does not include the terrain and the height at a turnpoint. A positive value thus does not
   tell that the glider can reach each turnpoint.
 - **Climbs:** the value assumes that the glider does not climb any more. A long way before the finish, it is thus some
   thousand meters below 0.
-- **Edge of the finish:** the glide goes to the center also when the [distances](#distances) end at the edge. A positive
-  value at the edge of a large cylinder could otherwise hide that the glider does not reach the airfield.
 
 The value has the color of a stale value while the position or the altitude of the glider is stale. A dash shows without a
-position, an altitude, or a polar, and while the elevation of the finish is not known. A
-[free point](#storage) without terrain data has no elevation. A dash also shows when the wind prevents the glide on a leg,
+position, an altitude, or a polar. Without a minimum finish height, it also shows while the elevation of the finish is not
+known. A [free point](#storage) without terrain data has no elevation. A dash also shows when the wind prevents the glide on a leg,
 but this needs a wind of about 400 km/h.
+
+### Height at the finish
+
+When the glider is below the [minimum finish height](#rules) at the finish, the finish counts, but Updraft shows a
+warning, for example "30 m too low". The [message on the map](flight-view.md#reached-point) for the finish and the panel
+after the finish show it. This also applies to an AAT.
+
+The height at the finish is the MSL altitude that Updraft shows, interpolated between the two fixes around the finish. A
+scorer uses the pressure altitude of the logger, which can differ by up to about 100 m on a warm or cold day. No warning
+thus does not mean that the scorer accepts the height. There is also no warning when one of the two fixes has no altitude
+or a stale one.
+
+The warning in the panel uses the present minimum finish height, so it changes when the pilot corrects this value after the
+finish.
 
 ### Task speed
 
@@ -1089,8 +1119,8 @@ A waypoint with an [unknown elevation](waypoints.md#unknown-elevations) follows 
 terrain data instead.
 
 The core owns all tasks, and the progress and the navigation target of the open one. The rules of a task are
-the rule set and the minimum time of an assigned area task. The file `tasks.json` stores all tasks and which one
-is open. A stored task has an ID, the route, the rules, the [selections](#selections), the accepted
+the rule set, the minimum time of an assigned area task, and the minimum finish height. The file `tasks.json`
+stores all tasks and which one is open. A stored task has an ID, the route, the rules, the [selections](#selections), the accepted
 [starts](#start), two times in UTC of the device clock, and a name if the pilot gave it one:
 
 - **Last edit:** the time of the last change of the points, the zones, or the rules, or the time of the
@@ -1102,8 +1132,8 @@ is open. A stored task has an ID, the route, the rules, the [selections](#select
 A new name, an accepted start, a selection of the next point, a restart, and a retry after a failed save change neither of them.
 Different tasks can have the same name. Invalid points are left out, and the other points stay. A point with an
 invalid zone also stays, and it gets the zone of the rule set. An invalid rule set becomes Racing with the zones
-of DAeC SWO, and an invalid minimum time becomes 3 hours. A task with an invalid name has no name. Another task
-that is not open is left out when it has no ID or no valid point. An invalid selection or accepted start is left
+of DAeC SWO, and an invalid minimum time becomes 3 hours. An invalid minimum finish
+height is left out. A task with an invalid name has no name. Another task that is not open is left out when it has no ID or no valid point. An invalid selection or accepted start is left
 out. Updraft logs a warning for each invalid value,
 and the app shows no message. When Updraft cannot read the file at all, it renames the file to `tasks.json.broken`
 and starts with one empty task. The task file `task.json` of an earlier version is not used. After a restart, the

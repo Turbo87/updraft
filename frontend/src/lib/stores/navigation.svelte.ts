@@ -39,6 +39,7 @@ export class NavigationStore {
     remainingDistance: null,
     arrival: null,
     lastStart: null,
+    belowMinimumFinishHeightMeters: null,
     timing: null,
   });
   /** The start that the pilot can accept or ignore. */

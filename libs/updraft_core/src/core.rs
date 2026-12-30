@@ -280,7 +280,8 @@ impl Core {
             before.task
         } else {
             let task = self.task.snapshot();
-            update.effects.push(Effect::Emit(Topic::Task(task.clone())));
+            let topic = Topic::Task(Box::new(task.clone()));
+            update.effects.push(Effect::Emit(topic));
             task
         };
         let detected_start = self.detected_start();
@@ -443,7 +444,7 @@ impl Core {
             Topic::Navigation(self.navigation()),
             Topic::PinnedTargets(self.pinned_targets()),
             Topic::RecentTargets(self.recent_targets.clone()),
-            Topic::Task(self.task.snapshot()),
+            Topic::Task(Box::new(self.task.snapshot())),
             Topic::OtherTasks(self.task.others()),
             Topic::TaskSaveFailed(self.task_save_failed),
             Topic::TaskValues(self.task_values()),

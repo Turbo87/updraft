@@ -121,7 +121,7 @@ fn route() -> Core {
 fn task(core: &mut Core) -> PublishedTask {
     let mut topics = core.topics().into_iter();
     let task = topics.find_map(|topic| match topic {
-        Topic::Task(task) => Some(task),
+        Topic::Task(task) => Some(*task),
         _ => None,
     });
     assert_some!(task)
@@ -191,7 +191,7 @@ fn position_fix(core: &mut Core, latitude: f64, longitude: f64, millis: u64) {
 /// Returns the task of a `Task` topic that an update emits.
 fn emitted_task<R>(update: Update<R>) -> Option<PublishedTask> {
     update.effects.into_iter().find_map(|effect| match effect {
-        Effect::Emit(Topic::Task(task)) => Some(task),
+        Effect::Emit(Topic::Task(task)) => Some(*task),
         _ => None,
     })
 }

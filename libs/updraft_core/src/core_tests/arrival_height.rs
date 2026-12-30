@@ -263,7 +263,8 @@ fn free_point_has_an_arrival_height_with_its_first_elevation() {
     // The waypoint of `core()` is at the same position with an elevation of 0 m.
     let waypoint_margin = assert_some!(core.pinned_targets()[0].navigation.arrival).margin_meters;
     let effects = core.apply(elevation(0, 50.1, Some(100.)), at(0)).effects;
-    assert!(effects.contains(&Effect::emit(Topic::Task(core.task.snapshot()))));
+    let task = Box::new(core.task.snapshot());
+    assert!(effects.contains(&Effect::emit(Topic::Task(task))));
     assert_some_eq!(task_margin(&core), waypoint_margin - 100.);
 
     let later = core.apply(elevation(0, 50.1, Some(200.)), at(0));

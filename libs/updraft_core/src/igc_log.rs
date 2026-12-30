@@ -43,6 +43,9 @@ pub use signature::{IgcKeyId, IgcSignatureState, InvalidIgcKeyId, UnsignedIgcLog
 const LEAD_IN: i64 = 2 * 60 * 1_000;
 /// The time without movement after a landing that ends the file.
 const STANDSTILL: i64 = 5 * 60 * 1_000;
+/// The number of records in [`STANDSTILL`] with one record for each second, including both ends. A file that
+/// another program changed can have more.
+const MAX_MEMORY: usize = STANDSTILL as usize / 1_000 + 1;
 /// The largest distance in meters from the newest fix in a standstill.
 const STANDSTILL_RADIUS: f64 = 15.;
 /// The time between two fixes that ends the file.
@@ -525,6 +528,9 @@ impl IgcLogger {
         self.memory.push_back(fix);
         let is_old = |it: &mut LogFix| milliseconds(it.utc, fix.utc) > STANDSTILL;
         while self.memory.pop_front_if(is_old).is_some() {}
+        if self.memory.len() > MAX_MEMORY {
+            self.memory.pop_front();
+        }
         if !fix.is_gnss_lost() {
             self.detection.observe(&sample(&fix, vertical_speed));
         }
@@ -751,5 +757,28 @@ mod tests {
         };
         assert_none!(vertical_speed(&restored(high), &low));
         assert_some_eq!(vertical_speed(&restored(high), &restored(low)), sink);
+    }
+
+    #[test]
+    fn memory_of_a_changed_file_has_at_most_one_record_for_each_second() {
+        let utc = UtcInstant::from_unix_milliseconds(1_767_268_800_000);
+        let position = LatLon::from_degrees(50., 6.);
+        let fix = assert_some!(LogFix::new(utc, position, None, None, None));
+        let last_log = LastIgcLog {
+            fixes: vec![fix; 1_000],
+            has_blind_flying_event: false,
+            ends_with_takeoff: false,
+            is_open: true,
+        };
+        let recorder = IgcRecorder {
+            serial_id: IgcSerialId::from_random(0),
+            app_version: String::new(),
+            source: IgcSource::Navigation,
+        };
+        let mut logger = IgcLogger::new(recorder);
+
+        logger.restore(last_log, Timestamp::default());
+
+        assert_eq!(logger.memory.len(), 301);
     }
 }

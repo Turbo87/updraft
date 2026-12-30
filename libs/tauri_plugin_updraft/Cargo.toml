@@ -17,6 +17,9 @@ tauri = { version = "=2.13.1", features = [] }
 thiserror = "=2.0.24"
 uuid = { version = "=1.30.0", features = ["serde"] }
 
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "=0.21.1"
+
 [dev-dependencies]
 claims = "=0.8.0"
 insta = { version = "=1.49.0", features = ["json"] }

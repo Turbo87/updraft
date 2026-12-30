@@ -98,8 +98,8 @@ pub async fn set_debug_audio<R: tauri::Runtime>(
 pub async fn list_debug_recordings(
     recorder: tauri::State<'_, DebugRecorder>,
 ) -> Result<Vec<RecordingFile>, &'static str> {
-    let directory = recorder.directory().to_owned();
-    tauri::async_runtime::spawn_blocking(move || super::list_recordings(&directory))
+    let folders = recorder.folders().clone();
+    tauri::async_runtime::spawn_blocking(move || super::list_recordings(&folders))
         .await
         .unwrap_or_else(|error| Err(std::io::Error::other(error)))
         .map_err(|error| {
@@ -113,9 +113,9 @@ pub async fn delete_debug_recording(
     name: String,
     recorder: tauri::State<'_, DebugRecorder>,
 ) -> Result<(), &'static str> {
-    let directory = recorder.directory().to_owned();
+    let folders = recorder.folders().clone();
     let file = name.clone();
-    tauri::async_runtime::spawn_blocking(move || super::delete_recording(&directory, &file))
+    tauri::async_runtime::spawn_blocking(move || super::delete_recording(&folders, &file))
         .await
         .unwrap_or_else(|error| Err(std::io::Error::other(error).into()))
         .map_err(|error| {
@@ -133,10 +133,10 @@ pub async fn share_debug_recording<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     recorder: tauri::State<'_, DebugRecorder>,
 ) -> Result<(), &'static str> {
-    let directory = recorder.directory().to_owned();
+    let folders = recorder.folders().clone();
     let file = name.clone();
     tauri::async_runtime::spawn_blocking(move || -> anyhow::Result<()> {
-        let paths = super::recording_paths(&directory, &file, include_audio.unwrap_or_default())?;
+        let paths = super::recording_paths(&folders, &file, include_audio.unwrap_or_default())?;
         #[cfg(desktop)]
         {
             use tauri_plugin_opener::OpenerExt;
@@ -182,7 +182,7 @@ mod tests {
     fn status_is_sent_through_ipc_until_unsubscribe() {
         let directory = assert_ok!(tempfile::tempdir());
         let recorder = assert_ok!(DebugRecorder::spawn(
-            directory.path().to_owned(),
+            directory.path().into(),
             "Updraft".to_owned()
         ));
         let messages = Arc::new(Mutex::new(Vec::<Value>::new()));
@@ -230,7 +230,7 @@ mod tests {
             assert_ok!(std::fs::write(directory.path().join(name), b"pcapng"));
         }
         let recorder = assert_ok!(DebugRecorder::spawn(
-            directory.path().to_owned(),
+            directory.path().into(),
             "Updraft".to_owned()
         ));
         let app = tauri::test::mock_builder()
@@ -266,7 +266,7 @@ mod tests {
     fn a_recording_that_is_being_written_is_not_shared_through_ipc() {
         let directory = assert_ok!(tempfile::tempdir());
         let recorder = assert_ok!(DebugRecorder::spawn(
-            directory.path().to_owned(),
+            directory.path().into(),
             "Updraft".to_owned()
         ));
         let mut status = recorder.status();

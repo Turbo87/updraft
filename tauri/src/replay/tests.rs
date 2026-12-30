@@ -148,7 +148,7 @@ impl TestApp {
         let normal = Driver::spawn(state, callbacks, Duration::from_millis(100));
         let picker = Picker::default();
         let files = assert_ok!(tempfile::tempdir());
-        let recorder = DebugRecorder::spawn(files.path().to_owned(), "Updraft".to_owned());
+        let recorder = DebugRecorder::spawn(files.path().into(), "Updraft".to_owned());
         let recorder = assert_ok!(recorder);
         let app = capture_channels(move |message| drop(sender.send(message)))
             .manage(modes(normal.clone()))

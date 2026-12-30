@@ -4,9 +4,11 @@
 //! through an unbounded queue, so a slow disk doesn't delay normal mode.
 
 use crate::driver::DriverHandle;
+use crate::public_folder::{self, FileFolders, PublicFolder, StoredFile};
+use mover::RecordingMover;
 use serde::Serialize;
 use std::collections::BTreeMap;
-use std::fs::{File, OpenOptions};
+use std::fs::{File, OpenOptions, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -20,6 +22,7 @@ use updraft_debug_recording::{Dissector, InterfaceId, PcapNgWriteError, Writer};
 
 mod audio;
 pub mod commands;
+mod mover;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -39,6 +42,12 @@ const EXIT_TIMEOUT: Duration = Duration::from_secs(2);
 /// The retention limit for debug recordings without audio, in bytes.
 const RETENTION_LIMIT_BYTES: u64 = 100_000_000;
 
+/// The size limit for a public recording that a replay reads, in bytes.
+///
+/// A recording of 24 h with a fast barometer and much traffic has about 160 MB. A replay loads the complete
+/// file, so a larger file of another app could use all memory during a flight.
+const PUBLIC_SIZE_LIMIT: u64 = 200_000_000;
+
 /// Removes old debug recordings, and starts and manages the recorder.
 ///
 /// The recorder does not open a file until [`DebugRecorder::follow_setting()`] runs.
@@ -50,10 +59,16 @@ pub fn set_up<R: tauri::Runtime>(
     app: &tauri::App<R>,
     data_directory: &Path,
 ) -> io::Result<DebugRecorder> {
-    let directory = data_directory.join("debug-recordings");
-    remove_old_recordings(&directory, RETENTION_LIMIT_BYTES);
+    let folders = FileFolders {
+        private: data_directory.join("debug-recordings"),
+        public: public_folder::of_app(app.handle(), "debug"),
+    };
+    // The shared storage of a phone can be slow, so there the mover does this in the background.
+    if folders.public.is_none() {
+        remove_old_recordings(&folders, RETENTION_LIMIT_BYTES);
+    }
     let user_application = format!("Updraft {}", app.package_info().version);
-    let recorder = DebugRecorder::spawn(directory, user_application)?;
+    let recorder = DebugRecorder::spawn(folders, user_application)?;
     app.manage(commands::StatusChannels::follow(recorder.status()));
     app.manage(recorder.clone());
     Ok(recorder)
@@ -125,30 +140,37 @@ pub struct DebugRecorder {
     active: Arc<AtomicBool>,
     next_source: Arc<AtomicU64>,
     status: watch::Receiver<DebugRecordingStatus>,
-    directory: Arc<Path>,
+    folders: FileFolders,
 }
 
 impl DebugRecorder {
-    /// Starts the background thread that writes debug recordings to
-    /// `directory`.
+    /// Starts the background thread that writes debug recordings to the private
+    /// folder of `folders`.
+    ///
+    /// If there is a public folder, another thread moves the closed recordings
+    /// to it. It also moves the ones of earlier app starts.
     ///
     /// `user_application` names the application in each file, for example
     /// `Updraft 1.2.3`.
-    pub fn spawn(directory: PathBuf, user_application: String) -> io::Result<Self> {
-        Self::spawn_with_intervals(directory, user_application, FLUSH_INTERVAL, RETRY_INTERVAL)
+    pub fn spawn(folders: FileFolders, user_application: String) -> io::Result<Self> {
+        Self::spawn_with_intervals(folders, user_application, FLUSH_INTERVAL, RETRY_INTERVAL)
     }
 
     fn spawn_with_intervals(
-        directory: PathBuf,
+        folders: FileFolders,
         user_application: String,
         flush_interval: Duration,
         retry_interval: Duration,
     ) -> io::Result<Self> {
+        let public = folders.public.clone();
+        let mover = public.map(|public| RecordingMover::spawn(folders.clone(), public));
+        let mover = mover.transpose()?;
         let (commands, receiver) = mpsc::channel();
         let active = Arc::new(AtomicBool::new(false));
         let (status_sender, status) = watch::channel(DebugRecordingStatus::default());
         let worker = Worker {
-            directory: directory.clone(),
+            folders: folders.clone(),
+            mover,
             user_application,
             flush_interval,
             retry_interval,
@@ -168,7 +190,7 @@ impl DebugRecorder {
             active,
             next_source: Arc::default(),
             status,
-            directory: directory.into(),
+            folders,
         })
     }
 
@@ -240,9 +262,9 @@ impl DebugRecorder {
         }));
     }
 
-    /// Returns the directory that contains the debug recordings.
-    pub fn directory(&self) -> &Path {
-        &self.directory
+    /// Returns the folders that contain the debug recordings.
+    pub fn folders(&self) -> &FileFolders {
+        &self.folders
     }
 
     /// Returns a receiver for the status of the recording.
@@ -357,7 +379,9 @@ impl Drop for RecordingSource {
 }
 
 struct Worker {
-    directory: PathBuf,
+    folders: FileFolders,
+    /// Exists only with a public folder.
+    mover: Option<RecordingMover>,
     user_application: String,
     flush_interval: Duration,
     retry_interval: Duration,
@@ -504,7 +528,7 @@ impl Worker {
                 let error = describe(error);
                 // Full storage would otherwise repeat the warning at each attempt.
                 if self.status.borrow().last_error.as_ref() != Some(&error) {
-                    let directory = self.directory.display();
+                    let directory = self.folders.private.display();
                     tracing::warn!(%error, %directory, "Could not start the debug recording");
                 }
                 self.retry_later(error);
@@ -517,10 +541,10 @@ impl Worker {
         utc: OffsetDateTime,
         started_at: Duration,
     ) -> Result<Recording, PcapNgWriteError> {
-        std::fs::create_dir_all(&self.directory)?;
+        std::fs::create_dir_all(&self.folders.private)?;
         let started_utc = Duration::try_from(utc - OffsetDateTime::UNIX_EPOCH)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-        let (file, path) = create_recording_file(&self.directory, utc)?;
+        let (file, path) = create_recording_file(&self.folders, utc)?;
         let recording = self.write_header(file, &path, started_utc, started_at);
         // On a full disk, each attempt would otherwise leave an empty file.
         if recording.is_err()
@@ -581,6 +605,18 @@ impl Worker {
             Ok(_) => tracing::info!(%path, "Debug recording stopped"),
             Err(error) => tracing::warn!(%error, %path, "Could not close the debug recording"),
         }
+        // This releases the lock.
+        drop(recording.file);
+        self.move_closed(&recording.path);
+    }
+
+    /// Moves a closed recording to the public folder. This does not wait for the move.
+    fn move_closed(&self, path: &Path) {
+        if let Some(mover) = &self.mover
+            && let Some(name) = path.file_name()
+        {
+            mover.move_closed(name.to_string_lossy().into_owned());
+        }
     }
 
     /// Ends the file after a write error. The file keeps the data up to the
@@ -590,11 +626,15 @@ impl Worker {
     /// incomplete block.
     fn fail(&mut self, error: PcapNgWriteError) {
         let error = describe(error);
-        if let Some(recording) = self.recording.take() {
-            let path = recording.path.display();
+        let path = self.recording.take().map(|recording| recording.path);
+        if let Some(path) = &path {
+            let path = path.display();
             tracing::warn!(%error, %path, "Could not write the debug recording");
         }
         self.finish_audio();
+        if let Some(path) = &path {
+            self.move_closed(path);
+        }
         self.retry_later(error);
     }
 
@@ -627,7 +667,12 @@ fn describe(error: PcapNgWriteError) -> String {
 /// The name has a precision of one second. If the name exists, the function
 /// adds `-1`, `-2`, and so on. The lock tells retention in this and in a second
 /// app instance that the file is being written.
-fn create_recording_file(directory: &Path, start: OffsetDateTime) -> io::Result<(File, PathBuf)> {
+fn create_recording_file(
+    folders: &FileFolders,
+    start: OffsetDateTime,
+) -> io::Result<(File, PathBuf)> {
+    let public = folders.public.as_ref();
+    let public_names = public.map(PublicFolder::known_names).unwrap_or_default();
     let start = start.to_offset(time::UtcOffset::UTC);
     let stem = format!(
         "{:04}-{:02}-{:02}T{:02}-{:02}-{:02}Z",
@@ -643,7 +688,11 @@ fn create_recording_file(directory: &Path, start: OffsetDateTime) -> io::Result<
             0 => format!("{stem}{FILE_EXTENSION}"),
             _ => format!("{stem}-{suffix}{FILE_EXTENSION}"),
         };
-        let path = directory.join(name);
+        // A recording with this name can already be in the public folder.
+        if public_names.contains(&name) {
+            continue;
+        }
+        let path = folders.private.join(name);
         match OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(file) => {
                 file.try_lock()?;
@@ -658,34 +707,32 @@ fn create_recording_file(directory: &Path, start: OffsetDateTime) -> io::Result<
 
 /// Removes the oldest recordings without audio until they fit in `max_bytes`.
 ///
-/// Locked recordings count toward the limit but stay on disk. A recording
-/// with even one incomplete audio segment stays outside automatic cleanup.
-pub fn remove_old_recordings(directory: &Path, max_bytes: u64) {
-    let mut recordings = match list_recordings(directory) {
-        Ok(files) => files,
+/// Both folders count. Locked recordings count toward the limit but stay on
+/// disk. A recording with even one incomplete audio segment stays outside
+/// automatic cleanup.
+pub fn remove_old_recordings(folders: &FileFolders, max_bytes: u64) {
+    // The audio of a recording can be in the other folder, so both must be readable.
+    let mut recordings = match folders.files() {
+        Ok(files) => group_recordings(files),
         Err(error) => {
-            tracing::warn!(%error, "Could not list the debug recordings");
+            tracing::warn!(?error, "Could not list the debug recordings");
             return;
         }
     };
     recordings.retain(|file| file.audio.is_empty());
     let mut total: u64 = recordings.iter().map(|file| file.size).sum();
-    for file in recordings.into_iter().rev() {
-        let path = directory.join(file.name);
-        let size = file.size;
+    for RecordingFile { name, size, .. } in recordings.into_iter().rev() {
         if total <= max_bytes {
             break;
         }
-        match remove_unless_locked(&path) {
-            Ok(true) => {
+        match delete_recording(folders, &name) {
+            Ok(()) => {
                 total -= size;
-                let path = path.display();
-                tracing::info!(%path, size, "Removed an old debug recording");
+                tracing::info!(name, size, "Removed an old debug recording");
             }
-            Ok(false) => {}
+            Err(RecordingFileError::BeingWritten) => {}
             Err(error) => {
-                let path = path.display();
-                tracing::warn!(%error, %path, "Could not remove an old debug recording");
+                tracing::warn!(?error, name, "Could not remove an old debug recording");
             }
         }
     }
@@ -706,39 +753,32 @@ pub struct RecordingFile {
     pub audio: Vec<String>,
 }
 
-/// Lists the debug recordings in `directory`, newest first.
+/// Lists the debug recordings of both folders, newest first.
 ///
-/// Other files are ignored. A missing directory has no recordings.
+/// Other files are ignored. A missing folder has no recordings. If the public
+/// folder can't be read, the list has only the private recordings.
 ///
 /// # Errors
 ///
-/// Returns the I/O error if `directory` or the metadata of a recording can't
-/// be read.
-pub fn list_recordings(directory: &Path) -> io::Result<Vec<RecordingFile>> {
-    let entries = match std::fs::read_dir(directory) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(error),
-    };
+/// Returns the I/O error if the private folder can't be read.
+pub fn list_recordings(folders: &FileFolders) -> io::Result<Vec<RecordingFile>> {
+    Ok(group_recordings(folders.readable_files()?))
+}
+
+/// Groups the audio segments with their recordings, newest recording first.
+fn group_recordings(files: Vec<StoredFile>) -> Vec<RecordingFile> {
     let mut recordings = Vec::new();
     let mut segments = BTreeMap::<String, Vec<_>>::new();
-    for entry in entries {
-        let entry = entry?;
-        let Ok(name) = entry.file_name().into_string() else {
-            continue;
-        };
-        if !entry.file_type()?.is_file() {
-            continue;
-        }
+    for StoredFile { name, size, .. } in files {
         if let Some((parent, index)) = segment_name(&name) {
             let group = segments.entry(parent.to_owned()).or_default();
-            group.push((index, name, entry.metadata()?.len()));
+            group.push((index, name, size));
         } else if let (Some(order), Some(start)) = (recording_order(&name), recording_start(&name))
         {
             let file = RecordingFile {
                 name,
                 started_at: start.unix_timestamp() * 1000,
-                size: entry.metadata()?.len(),
+                size,
                 audio: Vec::new(),
             };
             recordings.push((order, file));
@@ -754,7 +794,7 @@ pub fn list_recordings(directory: &Path) -> io::Result<Vec<RecordingFile>> {
             }
         }
     }
-    Ok(recordings.into_iter().map(|(_, file)| file).collect())
+    recordings.into_iter().map(|(_, file)| file).collect()
 }
 
 fn segment_name(name: &str) -> Option<(&str, u32)> {
@@ -768,61 +808,92 @@ fn segment_name(name: &str) -> Option<(&str, u32)> {
 pub enum RecordingFileError {
     #[error("the name is not the name of a debug recording")]
     UnknownFile,
+    /// An app instance writes the recording, or another operation uses it.
     #[error("the debug recording is being written")]
     BeingWritten,
     #[error(transparent)]
     Io(#[from] io::Error),
+    /// The public folder is not available, or a file in it is not usable.
+    #[error(transparent)]
+    Public(#[from] anyhow::Error),
 }
 
-/// Deletes a closed recording and all its audio segments.
+/// Deletes a closed recording and all its audio segments from both folders.
 ///
 /// # Errors
 ///
-/// Returns the error from [`closed_recording`] or a file operation. If a
+/// Returns the error from [`lock_recording()`] or a file operation. If a
 /// segment cannot be removed, the debug file stays available for a retry.
-pub fn delete_recording(directory: &Path, name: &str) -> Result<(), RecordingFileError> {
-    let paths = recording_paths(directory, name, true)?;
-    for path in paths.into_iter().rev() {
-        std::fs::remove_file(path)?;
+pub fn delete_recording(folders: &FileFolders, name: &str) -> Result<(), RecordingFileError> {
+    let lock = lock_recording(name, |name| folders.lock(name))?;
+    let recording = find_recording(folders, name)?;
+    for segment in recording.audio.iter().rev() {
+        let lock = folders.lock(segment).map_err(io::Error::from)?;
+        folders.remove(segment, lock)?;
     }
-    Ok(())
+    Ok(folders.remove(name, lock)?)
 }
 
+fn find_recording(folders: &FileFolders, name: &str) -> Result<RecordingFile, RecordingFileError> {
+    let mut recordings = group_recordings(folders.files()?).into_iter();
+    let recording = recordings.find(|recording| recording.name == name);
+    recording.ok_or(RecordingFileError::UnknownFile)
+}
+
+/// Returns the paths of a closed recording and, with `include_audio`, of its
+/// audio segments. Each file can be in the private or in the public folder.
+///
+/// # Errors
+///
+/// Returns the error from [`lock_recording()`], or an error if a file is
+/// missing.
 fn recording_paths(
-    directory: &Path,
+    folders: &FileFolders,
     name: &str,
     include_audio: bool,
 ) -> Result<Vec<PathBuf>, RecordingFileError> {
-    let mut paths = vec![closed_recording(directory, name)?];
+    // This only checks that nothing writes or moves the recording. Another app reads the files later.
+    lock_recording(name, |name| folders.lock(name))?;
+    let mut paths = vec![folders.find(name)?];
     if include_audio {
-        let group = list_recordings(directory)?
-            .into_iter()
-            .find(|file| file.name == name)
-            .ok_or(RecordingFileError::UnknownFile)?;
-        paths.extend(group.audio.iter().map(|segment| directory.join(segment)));
+        for segment in find_recording(folders, name)?.audio {
+            paths.push(folders.find(&segment)?);
+        }
     }
     Ok(paths)
 }
 
-/// Returns the path of the debug recording `name` in `directory` if no app
-/// instance writes it.
+/// Reads the debug file of a closed recording.
+///
+/// # Errors
+///
+/// Returns the error from [`lock_recording()`], or an error if the file can't
+/// be read. A public file above the size limit is also an error.
+pub fn read_recording(folders: &FileFolders, name: &str) -> Result<Vec<u8>, RecordingFileError> {
+    let _lock = lock_recording(name, |name| folders.lock_shared(name))?;
+    Ok(folders.read(name, PUBLIC_SIZE_LIMIT)?)
+}
+
+/// Checks the name of a debug recording and then calls `lock` for its private
+/// file. Returns `None` if there is no private file.
 ///
 /// # Errors
 ///
 /// Fails with [`RecordingFileError::UnknownFile`] if `name` is not the name
-/// of a debug recording, with [`RecordingFileError::BeingWritten`] if this or
-/// a second app instance writes the file, and with the I/O error if the file
-/// can't be opened.
-pub fn closed_recording(directory: &Path, name: &str) -> Result<PathBuf, RecordingFileError> {
+/// of a debug recording, with [`RecordingFileError::BeingWritten`] if another
+/// file handle has the lock, and with the I/O error if the file can't be
+/// opened.
+fn lock_recording(
+    name: &str,
+    lock: impl FnOnce(&str) -> Result<Option<File>, TryLockError>,
+) -> Result<Option<File>, RecordingFileError> {
     if recording_start(name).is_none() {
         return Err(RecordingFileError::UnknownFile);
     }
-    let path = directory.join(name);
-    match File::open(&path)?.try_lock() {
-        Ok(()) => Ok(path),
-        Err(std::fs::TryLockError::WouldBlock) => Err(RecordingFileError::BeingWritten),
-        Err(std::fs::TryLockError::Error(error)) => Err(error.into()),
-    }
+    lock(name).map_err(|error| match error {
+        TryLockError::WouldBlock => RecordingFileError::BeingWritten,
+        TryLockError::Error(error) => error.into(),
+    })
 }
 
 /// Returns the UTC start time in a debug recording file name, or `None` for
@@ -832,20 +903,6 @@ fn recording_start(name: &str) -> Option<OffsetDateTime> {
     let (start, _) = recording_order(name)?;
     let start = time::PrimitiveDateTime::parse(&start, format).ok()?;
     Some(start.assume_utc())
-}
-
-/// Removes the file at `path` and returns `true`, or returns `false` if
-/// another file handle holds its lock.
-fn remove_unless_locked(path: &Path) -> io::Result<bool> {
-    let file = File::open(path)?;
-    match file.try_lock() {
-        Ok(()) => {}
-        Err(std::fs::TryLockError::WouldBlock) => return Ok(false),
-        Err(std::fs::TryLockError::Error(error)) => return Err(error),
-    }
-    drop(file);
-    std::fs::remove_file(path)?;
-    Ok(true)
 }
 
 /// Returns a key that sorts debug recording file names from the oldest to the

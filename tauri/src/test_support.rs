@@ -2,7 +2,7 @@ use crate::driver::{Callbacks, Driver, DriverHandle, StoredState};
 use crate::modes::{ModeId, Modes};
 use serde_json::Value;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use updraft_core::{AircraftProfiles, AirspaceState, SettingsSnapshot};
 
 pub fn request(command: &str, body: Value) -> tauri::webview::InvokeRequest {
@@ -39,6 +39,19 @@ pub fn invoke(
             .deserialize()
             .expect("the IPC response should deserialize")
     })
+}
+
+/// Waits at most 5 s until a condition is true.
+#[track_caller]
+pub fn wait_until(condition: impl Fn() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !condition() {
+        assert!(
+            Instant::now() < deadline,
+            "the condition should become true"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 pub fn capture_channels(

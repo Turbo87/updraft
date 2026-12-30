@@ -11,7 +11,7 @@ pub mod profile;
 mod timeline;
 
 use crate::contest::ContestWorker;
-use crate::debug_recording::{DebugRecorder, closed_recording};
+use crate::debug_recording::{DebugRecorder, read_recording};
 use crate::driver::{Callbacks, Driver};
 use crate::file_picker::{FileBytesPickerState, PickedFileBytes};
 use crate::flight_recording::StoredRecording;
@@ -26,7 +26,6 @@ use player::Player;
 use profile::ReplayProfile;
 use serde::Serialize;
 use std::num::NonZeroU32;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
 use timeline::Timeline;
@@ -123,8 +122,8 @@ pub async fn replay_debug_recording(
     terrain: tauri::State<'_, Arc<Mutex<Terrain>>>,
     ogn: tauri::State<'_, Arc<OgnService>>,
 ) -> Result<bool, OpenReplayError> {
-    let directory = recorder.directory().to_owned();
-    let file = read_stored_file(name, move |name| Ok(closed_recording(&directory, name)?));
+    let folders = recorder.folders().clone();
+    let file = read_stored_file(name, move |name| Ok(read_recording(&folders, name)?));
     open(file, &opening, &modes, &terrain, &ogn).await
 }
 
@@ -149,18 +148,18 @@ pub async fn replay_igc_log(
     ogn: tauri::State<'_, Arc<OgnService>>,
 ) -> Result<bool, OpenReplayError> {
     let writer = writer.inner().clone();
-    let file = read_stored_file(name, move |name| writer.log_path(name));
+    let file = read_stored_file(name, move |name| writer.read_log(name));
     open(file, &opening, &modes, &terrain, &ogn).await
 }
 
-/// Reads a file of the app. `path` checks the name and returns the path of the file.
+/// Reads a file of the app. `read` checks the name and returns the content of the file.
 async fn read_stored_file(
     name: String,
-    path: impl FnOnce(&str) -> anyhow::Result<PathBuf> + Send + 'static,
+    read: impl FnOnce(&str) -> anyhow::Result<Vec<u8>> + Send + 'static,
 ) -> anyhow::Result<Option<PickedFileBytes>> {
     let read = move || {
         Ok(Some(PickedFileBytes {
-            bytes: std::fs::read(path(&name)?)?,
+            bytes: read(&name)?,
             display_name: Some(name),
         }))
     };

@@ -5,7 +5,9 @@
 
 use crate::connectivity::NetworkState;
 use crate::driver::DriverHandle;
+use crate::public_folder::{self, FileFolders, PublicFolder};
 use anyhow::Context as _;
+use mover::LogMover;
 use serde::Serialize;
 use signature::{Signer, Signing};
 use std::collections::VecDeque;
@@ -13,7 +15,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{self, ErrorKind, Read as _, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use tauri::{Manager as _, PackageInfo};
 use tempfile::NamedTempFile;
 use tokio::sync::{oneshot, watch};
@@ -23,6 +25,7 @@ use updraft_core::{
 };
 
 pub mod commands;
+mod mover;
 mod signature;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -34,6 +37,16 @@ const SYNC_INTERVAL: Duration = Duration::from_secs(10);
 
 /// The longest time that an app exit waits for the driver, and then for the last write and its signature.
 const EXIT_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// The size limit for a public file that the app reads, in bytes.
+///
+/// A flight of 24 h has about 5 MB. The rest is for the lines that other programs add. Without a limit, a
+/// file of another app could use all memory during a flight.
+const PUBLIC_SIZE_LIMIT: u64 = 32_000_000;
+
+/// The number of public files that an app start reads at most. Other apps can add any number of unusable
+/// files, and the app start waits for this.
+const PUBLIC_READ_LIMIT: usize = 10;
 
 /// The name of the file with the serial ID, in the folder of the IGC files.
 const SERIAL_ID_FILE: &str = "serial-id";
@@ -62,7 +75,11 @@ pub fn set_up<R: tauri::Runtime>(
     let signing = Some(Signing::on_phone(app.handle().clone(), network.clone()));
     #[cfg(not(target_os = "android"))]
     let signing = None;
-    let (igc_log, writer) = start(directory, recorder, signing)?;
+    let folders = FileFolders {
+        private: directory,
+        public: public_folder::of_app(app.handle(), "flights"),
+    };
+    let (igc_log, writer) = start(folders, recorder, signing)?;
     if let Some(signer) = writer.signer.clone() {
         signer.follow_network(network);
     }
@@ -129,26 +146,71 @@ pub async fn end_after_landing(driver: &DriverHandle) {
 
 /// Starts the threads, with the newest file when an earlier app start did not end it.
 ///
-/// The files get keys only with `signing`.
+/// The files get keys only with `signing`, and they move only when there is a public folder and `signing`.
 fn start(
-    directory: PathBuf,
+    folders: FileFolders,
     recorder: IgcRecorder,
     signing: Option<Signing>,
 ) -> io::Result<(EnableIgcLog, IgcLogWriter)> {
-    let (last_log, open_log) = open_newest_log(&directory, &recorder.serial_id).unzip();
+    let (last_log, open_log) = last_log(&folders, &recorder.serial_id).unzip();
+    let open_log = open_log.flatten();
+    let mover = folders.public.clone().map(|public| {
+        let earlier = closed_logs(&folders.private, open_log.as_ref());
+        LogMover::spawn(folders.clone(), public, recorder.serial_id.clone(), earlier)
+    });
+    let mover = mover.transpose()?;
     let app_version = recorder.app_version.clone();
-    let signer = signing.map(|signing| Signer::spawn(signing, directory.clone(), app_version));
+    let signer = signing.map(|signing| {
+        let directory = folders.private.clone();
+        Signer::spawn(signing, directory, app_version, mover.clone())
+    });
     let signer = signer.transpose()?;
-    let writer = IgcLogWriter::spawn(directory, open_log.flatten(), signer, SYNC_INTERVAL)?;
+    let writer = IgcLogWriter::spawn(folders, open_log, signer, mover, SYNC_INTERVAL)?;
     Ok((EnableIgcLog { recorder, last_log }, writer))
+}
+
+/// Returns the names of all IGC files of the app except the open one.
+///
+/// An error only means that these files move after a later app start.
+fn closed_logs(directory: &Path, open_log: Option<&Log>) -> Vec<String> {
+    let names = file_names(directory).unwrap_or_else(|error| {
+        tracing::warn!(%error, "Could not list the IGC logs of earlier app starts");
+        Vec::new()
+    });
+    let open_name = open_log.and_then(Log::name);
+    let is_closed = |name: &String| igc_log_date(name).is_some() && open_name != Some(name);
+    names.into_iter().filter(is_closed).collect()
+}
+
+/// The newest file of an earlier app start.
+struct NewestLog {
+    modified: SystemTime,
+    /// `None` when the file does not affect the next one, or when it is not usable. The [`Log`] is only there
+    /// for a file without an end.
+    log: Option<(LastIgcLog, Option<Log>)>,
 }
 
 /// Reads the newest file, and opens it for more text when it has no end.
 ///
-/// An error only means that the next flight gets a new file.
-fn open_newest_log(directory: &Path, serial_id: &IgcSerialId) -> Option<(LastIgcLog, Option<Log>)> {
-    let path = match newest_log(directory, serial_id) {
-        Ok(path) => path?,
+/// The app never continues a public file, so it reads one only for a stop in flight or a landing. An error
+/// only means that the next flight gets a new file.
+fn last_log(folders: &FileFolders, serial_id: &IgcSerialId) -> Option<(LastIgcLog, Option<Log>)> {
+    let private = open_newest_log(&folders.private, serial_id);
+    let is_open = |newest: &NewestLog| matches!(newest.log, Some((_, Some(_))));
+    let public = match &folders.public {
+        Some(public) if !private.as_ref().is_some_and(is_open) => {
+            let after = private.as_ref().map(|newest| newest.modified);
+            newest_public_log(public, serial_id, after)
+        }
+        _ => None,
+    };
+    public.or(private)?.log
+}
+
+/// Reads the newest private file.
+fn open_newest_log(directory: &Path, serial_id: &IgcSerialId) -> Option<NewestLog> {
+    let (modified, path) = match newest_log(directory, serial_id) {
+        Ok(newest) => newest?,
         Err(error) => {
             tracing::warn!(%error, "Could not look for an open IGC log");
             return None;
@@ -159,19 +221,63 @@ fn open_newest_log(directory: &Path, serial_id: &IgcSerialId) -> Option<(LastIgc
             if log.as_ref().is_some_and(|(_, open_log)| open_log.is_some()) {
                 tracing::info!(path = %path.display(), "Continuing the IGC log");
             }
-            log
+            Some(NewestLog { modified, log })
         }
         Err(error) => {
             tracing::warn!(path = %path.display(), ?error, "Could not continue the IGC log");
-            None
+            // An older stop in flight does not apply after this file.
+            Some(NewestLog {
+                modified,
+                log: None,
+            })
         }
     }
 }
 
-/// Returns the last written IGC file with this serial ID.
+/// Reads the newest public file that has an end and changed later than `after`.
+///
+/// This ignores the files without an end and the unusable ones.
+fn newest_public_log(
+    public: &PublicFolder,
+    serial_id: &IgcSerialId,
+    after: Option<SystemTime>,
+) -> Option<NewestLog> {
+    let files = public.files().unwrap_or_else(|error| {
+        tracing::warn!(?error, "Could not look for a public IGC log");
+        Vec::new()
+    });
+    let logs = files.into_iter();
+    let logs = logs.filter(|file| serial_id.is_log_name(&file.name));
+    let logs = logs.map(|file| (file.modified, file.name));
+    let mut logs: Vec<_> = logs
+        .filter(|(modified, _)| Some(*modified) > after)
+        .collect();
+    logs.sort_by(|a, b| b.cmp(a));
+    logs.into_iter()
+        .take(PUBLIC_READ_LIMIT)
+        .find_map(|(modified, name)| {
+            let text = public.read(&name, PUBLIC_SIZE_LIMIT);
+            match text.and_then(read_last_log) {
+                Ok((Some(log), _)) if log.is_open() => None,
+                Ok((log, _)) => Some(NewestLog {
+                    modified,
+                    log: log.map(|log| (log, None)),
+                }),
+                Err(error) => {
+                    tracing::warn!(name, ?error, "Ignoring an unusable public IGC log");
+                    None
+                }
+            }
+        })
+}
+
+/// Returns the last written IGC file with this serial ID, and its modification time.
 ///
 /// The dates in the names do not show it, because a flight simulator can have any date.
-fn newest_log(directory: &Path, serial_id: &IgcSerialId) -> io::Result<Option<PathBuf>> {
+fn newest_log(
+    directory: &Path,
+    serial_id: &IgcSerialId,
+) -> io::Result<Option<(SystemTime, PathBuf)>> {
     let entries = match std::fs::read_dir(directory) {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         entries => entries?,
@@ -189,7 +295,7 @@ fn newest_log(directory: &Path, serial_id: &IgcSerialId) -> io::Result<Option<Pa
             newest = newest.max(Some((metadata.modified()?, path)));
         }
     }
-    Ok(newest.map(|(_, path)| path))
+    Ok(newest)
 }
 
 /// Opens and locks a file. Returns `None` when the core does not need its content.
@@ -207,24 +313,35 @@ fn open_log(path: &Path) -> anyhow::Result<Option<(LastIgcLog, Option<Log>)>> {
     let mut text = Vec::new();
     file.read_to_end(&mut text)?;
 
-    let line_end = text.windows(2).rposition(|bytes| bytes == b"\r\n");
-    let length = line_end.map_or(0, |index| index + 2);
-    let incomplete_line = text.split_off(length);
-    let is_changed = incomplete_line.contains(&b'\n');
-    anyhow::ensure!(!is_changed, "another program changed the line ends");
-    let Some(last_log) = LastIgcLog::read(text.clone())? else {
+    let (last_log, text) = read_last_log(text)?;
+    let Some(last_log) = last_log else {
         return Ok(None);
     };
     if !last_log.is_open() {
         return Ok(Some((last_log, None)));
     }
+    let length = text.len() as u64;
     let times = IgcFlightTimes::read(text).context("the file has no flight times")?;
     let name = path.file_name().context("the path has no file name")?;
     let target = Target::Existing {
         name: name.to_string_lossy().into_owned(),
-        file: LogFile::existing(file, length as u64),
+        file: LogFile::existing(file, length),
     };
     Ok(Some((last_log, Some(Log::new(target, times.takeoff)))))
+}
+
+/// Reads the complete lines of a file, and returns them with their content. The content is `None` when the
+/// file ends with a landing or a long pause.
+///
+/// # Errors
+///
+/// Returns an error when the app can never continue the file.
+fn read_last_log(mut text: Vec<u8>) -> anyhow::Result<(Option<LastIgcLog>, Vec<u8>)> {
+    let line_end = text.windows(2).rposition(|bytes| bytes == b"\r\n");
+    let incomplete_line = text.split_off(line_end.map_or(0, |index| index + 2));
+    let is_changed = incomplete_line.contains(&b'\n');
+    anyhow::ensure!(!is_changed, "another program changed the line ends");
+    Ok((LastIgcLog::read(text.clone())?, text))
 }
 
 /// An IGC file that the app does not write now.
@@ -249,26 +366,22 @@ pub struct StoredFlight {
 
 /// Lists the IGC files of the app with any serial ID, newest flight first.
 ///
-/// `open_log` is the name of the file that the app writes now. The list does not contain it.
-fn list_logs(directory: &Path, open_log: Option<&str>) -> io::Result<Vec<StoredLog>> {
-    let entries = match std::fs::read_dir(directory) {
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
-        entries => entries?,
-    };
+/// `open_log` is the name of the file that the app writes now. The list does not contain it. A public file
+/// above the size limit has no flight.
+fn list_logs(folders: &FileFolders, open_log: Option<&str>) -> io::Result<Vec<StoredLog>> {
     let mut logs = Vec::new();
-    for entry in entries {
-        let entry = entry?;
-        let name = entry.file_name().to_string_lossy().into_owned();
+    for file in folders.readable_files()? {
+        let name = file.name;
         let Some(date) = igc_log_date(&name).filter(|_| open_log != Some(&name)) else {
             continue;
         };
-        // Another app instance can delete the file, or it has just created an empty one.
-        let metadata = std::fs::metadata(entry.path());
-        if !metadata.is_ok_and(|metadata| metadata.is_file() && metadata.len() > 0) {
+        // Another app instance has just created an empty file.
+        if file.size == 0 {
             continue;
         }
         // On Windows, the file of another app instance is not readable.
-        let text = std::fs::read(entry.path()).inspect_err(|error| {
+        let text = folders.read(&name, PUBLIC_SIZE_LIMIT);
+        let text = text.inspect_err(|error| {
             tracing::debug!(name, %error, "Could not read an IGC log for the list");
         });
         let text = text.unwrap_or_default();
@@ -292,18 +405,13 @@ fn stored_flight(text: Vec<u8>) -> Option<StoredFlight> {
     })
 }
 
-/// Deletes a file unless this or another app instance writes it.
+/// Deletes a file from both folders unless this or another app instance writes it.
 ///
-/// The other instance would write the rest of its flight into a deleted file without an error.
-fn delete_log(path: &Path) -> anyhow::Result<()> {
-    let file = match File::open(path) {
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
-        file => file?,
-    };
-    // `file` holds the lock until the end of this function, so that no other instance can continue the
-    // file before its removal.
-    file.try_lock().context("could not lock the file")?;
-    Ok(std::fs::remove_file(path)?)
+/// The other instance would write the rest of its flight into a deleted file without an error. A public
+/// file with other content stays.
+fn delete_log(folders: &FileFolders, name: &str) -> anyhow::Result<()> {
+    let lock = folders.lock(name).context("could not lock the file")?;
+    folders.remove(name, lock)
 }
 
 /// Returns the stored serial ID, or stores a new one.
@@ -388,18 +496,20 @@ enum Command {
 /// Sends the text of the IGC files to the thread that stores them.
 #[derive(Clone)]
 pub struct IgcLogWriter {
-    directory: PathBuf,
+    folders: FileFolders,
     commands: mpsc::Sender<Command>,
     status: watch::Receiver<IgcLogStatus>,
     signer: Option<Signer>,
+    mover: Option<LogMover>,
 }
 
 impl IgcLogWriter {
     /// Starts the thread. The first writes belong to `open_log` if there is one.
     fn spawn(
-        directory: PathBuf,
+        folders: FileFolders,
         open_log: Option<Log>,
         signer: Option<Signer>,
+        mover: Option<LogMover>,
         sync_interval: Duration,
     ) -> io::Result<Self> {
         let (commands, receiver) = mpsc::channel();
@@ -407,7 +517,7 @@ impl IgcLogWriter {
         let publisher = publisher.unwrap_or_default();
         let status = publisher.subscribe();
         let worker = Worker {
-            directory: directory.clone(),
+            folders: folders.clone(),
             signer: signer.clone(),
             sync_interval,
             next_sync: Instant::now(),
@@ -422,10 +532,11 @@ impl IgcLogWriter {
             .name("igc-log".to_owned())
             .spawn(move || span.in_scope(|| worker.run(&receiver)))?;
         Ok(Self {
-            directory,
+            folders,
             commands,
             status,
             signer,
+            mover,
         })
     }
 
@@ -447,15 +558,15 @@ impl IgcLogWriter {
         }
     }
 
-    /// Returns the path of the log with this name.
+    /// Reads a log from the private folder, or from the public one.
     ///
     /// # Errors
     ///
-    /// Returns an error for the name of any other file, because it could be a path to another folder.
-    pub fn log_path(&self, name: &str) -> anyhow::Result<PathBuf> {
-        let is_log = igc_log_date(name).is_some();
-        anyhow::ensure!(is_log, "this is not the name of an IGC log");
-        Ok(self.directory.join(name))
+    /// Returns an error for the name of any other file, and when the log is missing or not readable. A
+    /// public file above the size limit is also an error.
+    pub fn read_log(&self, name: &str) -> anyhow::Result<Vec<u8>> {
+        check_name(name)?;
+        self.folders.read(name, PUBLIC_SIZE_LIMIT)
     }
 
     /// Queues a write. This does not wait for the disk.
@@ -484,8 +595,15 @@ impl IgcLogWriter {
     }
 }
 
+/// Rejects the name of any other file, because it could be a path to another folder.
+fn check_name(name: &str) -> anyhow::Result<()> {
+    let is_log = igc_log_date(name).is_some();
+    anyhow::ensure!(is_log, "this is not the name of an IGC log");
+    Ok(())
+}
+
 struct Worker {
-    directory: PathBuf,
+    folders: FileFolders,
     signer: Option<Signer>,
     sync_interval: Duration,
     next_sync: Instant,
@@ -525,6 +643,14 @@ impl Log {
             takeoff,
             unstored: String::new(),
             is_complete: false,
+        }
+    }
+
+    /// Returns the name of the file, or `None` when it does not exist yet.
+    fn name(&self) -> Option<&String> {
+        match &self.target {
+            Target::New(_) => None,
+            Target::Existing { name, .. } => Some(name),
         }
     }
 }
@@ -579,10 +705,7 @@ impl Worker {
     fn publish_status(&self) {
         let open_log = self.logs.back().filter(|log| !log.is_complete);
         let open_log = open_log.map(|log| OpenLogStatus {
-            name: match &log.target {
-                Target::New(_) => None,
-                Target::Existing { name, .. } => Some(name.clone()),
-            },
+            name: log.name().cloned(),
             takeoff: log.takeoff.unix_milliseconds(),
         });
         // The thread for the signatures changes the other field.
@@ -616,8 +739,19 @@ impl Worker {
         while let Some(log) = self.logs.front_mut() {
             let mut must_sync = sync || log.is_complete;
             if let Target::New(start) = &log.target {
-                let names = file_names(&self.directory).context("failed to list the folder")?;
-                let create = |key: Option<&_>| create(&self.directory, start, names, key);
+                let directory = &self.folders.private;
+                let names = file_names(directory).context("failed to list the folder")?;
+                // The names of a moved file are known before the private file is gone.
+                let public = self.folders.public.as_ref();
+                let public = public.map(PublicFolder::known_names).unwrap_or_default();
+                let create = |key: Option<&_>| {
+                    let all_names = [&names[..], &public].concat();
+                    match create(directory, start, all_names, key)? {
+                        // Any app can create a public file with the highest number.
+                        None if !public.is_empty() => create(directory, start, names, key),
+                        created => Ok(created),
+                    }
+                };
                 let created = match &self.signer {
                     Some(signer) => signer.create_file(create),
                     None => create(None),
@@ -645,7 +779,7 @@ impl Worker {
             if !log.is_complete {
                 break;
             }
-            let path = self.directory.join(name);
+            let path = self.folders.private.join(name);
             // This closes the file and releases its lock.
             self.logs.pop_front();
             if let Some(signer) = &self.signer {

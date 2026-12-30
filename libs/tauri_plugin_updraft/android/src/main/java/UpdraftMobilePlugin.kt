@@ -19,6 +19,7 @@ import app.tauri.plugin.Channel
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.Plugin
+import java.io.File
 
 private const val MICROPHONE_ALIAS = "microphone"
 private const val LOCATION_ALIAS = "location"
@@ -120,6 +121,11 @@ class ShareFilesArgs {
 }
 
 @InvokeArg
+class RevokeFileAccessArgs {
+    lateinit var path: String
+}
+
+@InvokeArg
 class StartSessionArgs {
     lateinit var fixes: Channel
     lateinit var quitRequests: Channel
@@ -200,6 +206,10 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
      */
     private val application = activity.application
     private val keystoreThread = KeystoreThread()
+
+    init {
+        PublicFolderLock.shareWithRust()
+    }
 
     @Command
     fun documentDisplayName(invoke: Invoke) {
@@ -308,6 +318,28 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
             invoke.resolve()
         } catch (error: Exception) {
             invoke.reject("Could not share the files", error)
+        }
+    }
+
+    /** Resolves with the path of the [publicFolder], or with null if the shared storage is not mounted. */
+    @Command
+    fun publicFolder(invoke: Invoke) {
+        val path = publicFolder(application)?.path
+        invoke.resolve(JSObject().put("path", path ?: org.json.JSONObject.NULL))
+    }
+
+    /** Ends the access of other apps to a file in the [publicFolder]. */
+    @Command
+    fun revokeFileAccess(invoke: Invoke) {
+        val args = invoke.parseArgs(RevokeFileAccessArgs::class.java)
+        try {
+            val root = checkNotNull(publicFolder(application)) { "The shared storage is not mounted" }
+            val file = File(args.path)
+            require(file.startsWith(root)) { "The file is not in the public folder" }
+            revokeFileAccess(application, documentId(root, file), file)
+            invoke.resolve()
+        } catch (error: Exception) {
+            invoke.reject("Could not revoke the access to the file: $error", error)
         }
     }
 

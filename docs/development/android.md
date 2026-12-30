@@ -189,7 +189,8 @@ identifies the segment. When `captureFrame` has a value, `timeNanos` is the
 hardware frame position. Start a new timeline for each segment. A `gap`
 report marks an interruption.
 
-The 100 MB startup cleanup applies only to debug recordings without audio.
+The 100 MB startup cleanup applies only to debug recordings without audio. This limit and the one for audio count
+the files in the private folder and in the [public folder](#public-folder).
 A group includes the debug file and all its segments, including partial files.
 The app counts existing groups when a segment starts. During capture it checks
 the growing group and free space before writes. It warns at 100 MB remaining
@@ -203,6 +204,56 @@ reports.
 **Share debug data** sends only the pcapng file. **Share with audio** also
 includes the segments. Deletion applies to the whole group. The app removes
 the debug file last so a failed segment deletion can be retried.
+
+## Public folder
+
+The finished files are in `Android/media/<application ID>/` on the primary shared storage. Other apps, the user,
+and a computer can reach this folder. The app needs no permission for it. Android deletes it when the pilot
+uninstalls the app.
+
+- `flights` has the [IGC files](../product/igc-log.md#public-folder).
+- `debug` has the [debug recordings](../product/settings.md#debug-recordings) and their audio.
+- `.nomedia` keeps the audio out of music players. The app creates this file before each move, and also moves files
+  when this fails.
+
+Apps with access to all files can read and change the folder directly. On older Android versions, this also applies
+to apps with the storage permission. The app therefore does not trust the public files, and keeps its serial ID, its
+key ID, and all other internal data private.
+
+The private folders are on another file system. The app copies a file to a temporary name, syncs it, renames it, and
+syncs the folder. Only then it deletes the private file. The next app start deletes the incomplete copies of a crash.
+
+- **Locks:** the shared storage has no file locks. The app locks only the private files. It never writes to a finished
+  public file, so public files need no lock.
+- **Rename:** before Android 16, the shared storage has no rename that refuses to replace a file. The app checks
+  the name directly before the rename. One lock covers both steps and the [file picker entry](#file-picker). It is a
+  Kotlin object, because the entry also works when the Rust library is not loaded. Only an app with direct access can
+  still create a file between the two steps.
+- **Window:** a move also works while the app has no window. The app keeps the path of the folder after the plugin
+  supplied it once, normally at the app start.
+- **Free space:** a move needs the size of the files again. A debug recording moves only when 500 MB stay free after
+  that, because a full storage would also stop the record of a flight. Otherwise it stays private.
+
+## File picker
+
+`PublicFilesProvider` shows the public folder in the system file picker. The title of the entry is the application
+label, so each installed build has its own entry. The entry also works while the app does not run, and it never shows a
+private file.
+
+Other apps can read, create, change, rename, and delete files and folders after the user picks them. Access to a
+folder includes the files that the app adds later. Android protects the provider with `MANAGE_DOCUMENTS`, which only the
+system has.
+
+- An app with read access cannot change a file. The provider rejects open modes such as `rt`, for which Android does not
+  ask for the write access.
+- A document ID is a path below the public folder. The provider rejects `.`, `..`, empty components, links, and names
+  that are not exactly equal to a name in the folder. The shared storage ignores upper and lower case, but the access
+  rights of Android do not.
+- Create and rename never replace a file.
+- Other apps cannot rename or delete the public folder, `flights`, and `debug`.
+- The provider does not support the copy and move operations, because old Android versions do not check that their
+  target is in the picked folder. File managers copy the content instead.
+- A deleted or renamed document loses the access of all apps, because a later file can have its name.
 
 ## Internal GNSS
 

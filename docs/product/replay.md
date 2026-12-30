@@ -31,7 +31,8 @@ the files from the file picker.
 
 ### IGC logs
 
-Each finished file on the [Flights page](igc-log.md#flights-page) has a Replay button.
+Each finished file on the [Flights page](igc-log.md#flights-page) has a Replay button. A file in the
+[public folder](igc-log.md#public-folder) of Android with more than 32 MB causes an error message.
 
 ### Debug recordings
 
@@ -55,6 +56,8 @@ a warning in both cases. These files cause an error message:
 
 - A file with more than one pcapng section. Updraft does not write such files.
 - A file without data that the replay can use.
+- A file on the Debug recordings page that is in the [public folder](../development/android.md#public-folder) of
+  Android and has more than 200 MB. This limit protects the memory of the phone.
 
 A debug recording contains no settings, no changes of the pilot, and no connection changes. The
 replay uses the current settings, so it can differ from the original session.

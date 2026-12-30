@@ -75,6 +75,16 @@ struct ShareFilesArgs<'a> {
 }
 
 #[derive(Serialize)]
+struct RevokeFileAccessArgs<'a> {
+    path: &'a std::path::Path,
+}
+
+#[derive(Deserialize)]
+struct PublicFolder {
+    path: Option<std::path::PathBuf>,
+}
+
+#[derive(Serialize)]
 struct DocumentDisplayNameArgs<'a> {
     uri: &'a str,
 }
@@ -163,6 +173,30 @@ impl<R: Runtime> UpdraftMobile<R> {
         };
         self.0
             .run_mobile_plugin("shareFiles", args)
+            .map_err(Into::into)
+    }
+
+    /// Returns the folder of the app on the shared storage, which other apps and a computer can reach.
+    ///
+    /// Android creates the folder. Returns `None` when the shared storage is not mounted.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the plugin cannot answer.
+    pub fn public_folder(&self) -> crate::Result<Option<std::path::PathBuf>> {
+        let folder: PublicFolder = self.0.run_mobile_plugin("publicFolder", ())?;
+        Ok(folder.path)
+    }
+
+    /// Ends the access that other apps got to a file in the [public folder](Self::public_folder()).
+    ///
+    /// # Errors
+    ///
+    /// Fails if the file is in another folder, if the shared storage is not mounted, or if the plugin cannot
+    /// answer.
+    pub fn revoke_file_access(&self, path: &std::path::Path) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin("revokeFileAccess", RevokeFileAccessArgs { path })
             .map_err(Into::into)
     }
 

@@ -42,7 +42,7 @@ pub async fn list_igc_logs(
     let list = move || {
         let open_log = writer.status.borrow().open_log.clone();
         let open_log = open_log.and_then(|log| log.name);
-        super::list_logs(&writer.directory, open_log.as_deref())
+        super::list_logs(&writer.folders, open_log.as_deref())
     };
     let logs = tauri::async_runtime::spawn_blocking(list).await;
     let logs = logs.unwrap_or_else(|error| Err(io::Error::other(error)));
@@ -63,8 +63,16 @@ pub async fn delete_igc_log(
     name: String,
     writer: State<'_, IgcLogWriter>,
 ) -> Result<(), &'static str> {
-    let path = writer.log_path(&name);
-    let delete = move || super::delete_log(&path?);
+    let writer = writer.inner().clone();
+    let file = name.clone();
+    let delete = move || -> anyhow::Result<()> {
+        super::check_name(&file)?;
+        super::delete_log(&writer.folders, &file)?;
+        if let Some(mover) = &writer.mover {
+            mover.forget(file);
+        }
+        Ok(())
+    };
     let deleted = tauri::async_runtime::spawn_blocking(delete).await;
     let deleted = deleted.unwrap_or_else(|error| Err(error.into()));
     deleted.map_err(|error| {
@@ -80,9 +88,12 @@ pub async fn share_igc_log<R: Runtime>(
     app: AppHandle<R>,
     writer: State<'_, IgcLogWriter>,
 ) -> Result<(), &'static str> {
-    let path = writer.log_path(&name);
+    let folders = writer.folders.clone();
+    let file = name.clone();
     let share = move || -> anyhow::Result<()> {
-        let path = path?;
+        super::check_name(&file)?;
+        // The share sheet opens for a missing file too, and the other app then fails.
+        let path = folders.find(&file)?;
         #[cfg(desktop)]
         {
             use tauri_plugin_opener::OpenerExt as _;
@@ -91,8 +102,6 @@ pub async fn share_igc_log<R: Runtime>(
         #[cfg(mobile)]
         {
             use tauri_plugin_updraft::UpdraftMobileExt as _;
-            // The share sheet opens for a missing file too, and the other app then fails.
-            anyhow::ensure!(path.is_file(), "the IGC log does not exist");
             let mobile = app.updraft_mobile();
             // Android knows no type for `.igc`, and its file provider reports this one.
             mobile.share_files(&[path], "application/octet-stream", "IGC file")?;
@@ -109,8 +118,7 @@ pub async fn share_igc_log<R: Runtime>(
 
 #[cfg(test)]
 mod tests {
-    use super::super::SYNC_INTERVAL;
-    use super::super::tests::{FIRST, SECOND, flight, names};
+    use super::super::tests::{FIRST, SECOND, flight, names, new_writer};
     use super::*;
     use crate::test_support::{capture_channels, invoke};
     use claims::{assert_err, assert_ok};
@@ -124,8 +132,7 @@ mod tests {
     #[test]
     fn status_is_sent_through_ipc() {
         let directory = assert_ok!(tempfile::tempdir());
-        let writer = IgcLogWriter::spawn(directory.path().to_owned(), None, None, SYNC_INTERVAL);
-        let writer = assert_ok!(writer);
+        let writer = new_writer(directory.path().to_owned());
         let (sender, messages) = mpsc::channel();
         let app = capture_channels(move |message| drop(sender.send(message)))
             .manage(IgcLogSubscriptions::new(writer.status()))
@@ -155,8 +162,7 @@ mod tests {
 
     /// Returns an app with the finished log [`FIRST`] and the open log [`SECOND`].
     fn app_with_logs(directory: &Path) -> tauri::App<MockRuntime> {
-        let writer = IgcLogWriter::spawn(directory.to_owned(), None, None, SYNC_INTERVAL);
-        let writer = assert_ok!(writer);
+        let writer = new_writer(directory.to_owned());
         let app = tauri::test::mock_builder()
             .manage(writer.clone())
             .invoke_handler(tauri::generate_handler![

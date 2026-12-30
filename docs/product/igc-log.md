@@ -11,9 +11,10 @@ platform:
 - **Desktop:** the file has the position data and the pressure altitude of the
   [sources](flight-data.md#sources-and-priority) that navigation selects. They can be different devices.
 
-Updraft never deletes these files automatically. On Android, it [signs](#signature) each file after its
-end. The files are in the folder `igc-logs`. On desktop, this folder is in the application data directory. On Android, it is in the folder
-`no_backup`, so a backup does not contain the files. The [Flights page](#flights-page) lists them.
+Updraft never deletes these files automatically. On desktop, they are in the folder `igc-logs` in the
+application data directory. On Android, Updraft [signs](#signature) each file after its end, and then
+[moves](#public-folder) it to a folder that other apps and a computer can reach. The
+[Flights page](#flights-page) lists the files.
 
 The IGC log is separate from the [flight recording](flight-recording.md), which Updraft keeps only for
 the current flight.
@@ -64,10 +65,10 @@ landing, the next takeoff starts a new file.
 
 ## Restart
 
-After a restart, Updraft continues the newest file when it has no end. The newest file is the last
-written one with the serial ID of the app. The missing time stays visible as a gap. The header and the
-[declared task](#task) do not change, also when the pilot, the aircraft, or the task is different after
-the restart.
+After a restart, Updraft continues the newest file when it has no end. The newest file is the last written one
+with the serial ID of the app. Updraft never continues a [public file](#public-folder). The missing time stays
+visible as a gap. The header and the [declared task](#task) do not change, also when the pilot, the aircraft,
+or the task is different after the restart.
 
 The first fix after the restart needs a second fix that confirms it. The rules for the [end](#end) then
 use the pause in GNSS time:
@@ -81,6 +82,10 @@ A [stop in flight](#stop) also holds after a restart when the pause is less than
 starts at the last fix in the file. When the glider already stood still for about 10 s at the end of the
 file, the stop counts as a stop on the ground. This also applies to a stop before the first fix after a
 restart.
+
+On Android, the newest file can be a public one when no private file continues. Updraft then uses only its
+stop in flight or its landing. It ignores public files without an end, unusable ones, and ones with more than
+32 MB. It reads at most the 10 newest public files, because other apps can add any number of them.
 
 A flight after the end gets a new file. When this flight is already in the air, the file has no takeoff.
 
@@ -196,6 +201,8 @@ A name such as `2026-12-22-XUP-K7M2QX-01.igc` has the UTC date of the first fix,
 - **Flight number:** the highest number of the day plus one. Updraft selects it when it creates the file,
   so two app instances do not use the same number. When the pilot deletes the file with the highest number,
   the next flight of this day gets the same name. After number 99, Updraft writes no more files for this date.
+  On Android, the files in the [public folder](#public-folder) also count. Without access to this folder, or
+  when its highest number is 99 or more, only the private files count.
 
 The header follows version 3.0 of the IGC specification and contains the version and the commit of the
 app. It has the values from the start of the file, so a later change of the pilot or the aircraft affects
@@ -250,6 +257,29 @@ task counts again. An open file never changes its declaration. Navigation always
   contain them. The flight date is also zeros, and the task number is `0001`.
 - **Name of the task:** the file does not contain the [name](tasks.md#storage) that the pilot gave to the task.
 
+### Public folder
+
+On Android, the files are first in the private folder `no_backup/igc-logs` of the app. Android does not include
+this folder in a backup. Updraft moves each finished file to the folder `flights` in the
+[public folder](../development/android.md#public-folder). The name and the modification time do not change. Other
+apps, the user, and a computer can read, change, and delete the files there.
+
+A file is finished when it has an [end](#end) and its signature is settled. The signature is settled when the file
+is signed, or when it can never get a signature, for example without a key. When an attempt fails and another
+one is possible, the file stays private until a later attempt settles it.
+
+A file without an end stays private while it is the newest one and Updraft can continue it. When a newer file
+exists, Updraft moves the older one first. When this fails, the newer ones also stay private, because the next app
+start would otherwise continue the older one. Updraft also moves a file without a usable fix.
+
+Updraft moves the files in the background, and a [quit](#quit) does not wait for it. A move never replaces a public
+file. When a public file with other content has the same name, the private file stays, and the app log has a
+warning. After an error, the private file also stays, and Updraft tries again at the next app start. Each app
+start moves all finished files that are still private.
+
+Updraft never changes or signs a public file. It ignores public files with other names, and imports nothing from
+the folder.
+
 ## Signature
 
 Updraft signs the files only on Android. The signature shows if a file is unchanged. It also shows if an
@@ -294,7 +324,7 @@ stays when Google supplies no certificates that last longer. Updraft tries this 
 - after a file took the key
 - when the last hour of the waiting key begins, and when the key expires
 
-At the app start, Updraft deletes each key that is not the waiting key and that belongs to no unsigned
+At the app start, Updraft deletes each key that is not the waiting key and that belongs to no unsigned private
 file. When it cannot read the folder or one of the files, it deletes no key.
 
 The phone gets certificates for about two weeks from Google when it is online. In this time, it can create
@@ -336,7 +366,9 @@ Share in place of Show in folder. All dates and times are in the time zone of th
 A flight simulator can use any date, so its newest flight can be far down in the list. A file without a
 usable time shows only the UTC date from its name.
 
-The list has all files of Updraft in the folder, also with another serial ID. It ignores files with other
+The list has all files of Updraft, also with another serial ID. On Android, it has the private and the
+[public](#public-folder) files. A file that is in both folders appears once, and Updraft then uses the private one.
+A public file with more than 32 MB shows only the UTC date from its name, and it has no replay. It ignores files with other
 names, such as copies. A file that another app instance writes looks like a finished file. On Windows, it
 shows only the UTC date, because the other instance locks it.
 
@@ -348,7 +380,11 @@ a file without a usable time, because the replay accepts more files than the lis
 
 Delete asks for a confirmation and removes the file from the device. It is also available during a replay,
 and a replay of the file continues. Updraft refuses to delete a file that it or another app instance still
-writes or signs. On a file system without file locks, it refuses to delete all files.
+writes, signs, or [moves](#public-folder). On a file system without file locks, it refuses to delete all files.
+
+On Android, Delete removes the file from both folders. When the public file has other content than the private
+one, the public file stays and appears in the list. Delete also ends the access that other apps got to the public
+file through Share or the [file picker](../development/android.md#file-picker).
 
 ## Limits
 
@@ -392,6 +428,7 @@ writes or signs. On a file system without file locks, it refuses to delete all f
 - A task with more than 99 turnpoints is declared with its first 99 turnpoints and its finish.
 - When Updraft leaves out a damaged point of the stored task, the declaration has the other points and the
   time of the complete task.
+- When Updraft moves a file directly after the pilot shared it, the other app can fail to read it. A new Share works.
 - After flight number 99, the Flights page shows no error, although Updraft writes no file.
 - A replay shows no position for a fix without an altitude and during a loss of GNSS, because the file
   marks these records as invalid.

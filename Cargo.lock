@@ -5243,6 +5243,7 @@ version = "0.0.0"
 dependencies = [
  "claims",
  "insta",
+ "jni 0.21.1",
  "serde",
  "tauri",
  "tauri-plugin",
@@ -6182,6 +6183,7 @@ dependencies = [
  "rusqlite",
  "rustix",
  "rustls",
+ "same-file",
  "serde",
  "serde_json",
  "serde_path_to_error",

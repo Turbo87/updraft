@@ -251,6 +251,10 @@ one state of the wing of an aircraft preset, such as 15 m tips, 18 m tips, or ne
 **Preview**:
 a new task point that the task editor shows in a leg before the pilot inserts it.
 
+**Public folder**:
+the folder on an Android phone with the finished IGC logs and debug recordings. Other apps, the user, and a computer can read and change it. The private folders have the files that Updraft still changes.
+_Avoid_: shared folder, export folder
+
 **QNE**:
 standard pressure reference (1013.25 hPa). basis for flight levels.
 

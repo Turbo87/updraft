@@ -102,6 +102,16 @@
     values: { ...values, lastStart: null, timing: null },
   }}
 />
+<Story
+  name="After a start above the limits"
+  args={{
+    values: {
+      ...values,
+      aboveMaximumStartHeightMeters: 30,
+      aboveMaximumStartSpeedMetersPerSecond: 12 / 3.6,
+    },
+  }}
+/>
 <Story name="Without a start" args={{ values: { ...values, lastStart: null, timing: null } }} />
 <Story
   name="Goto another target with a stale position"

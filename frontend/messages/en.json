@@ -1048,6 +1048,8 @@
   "task_start_accept": "Accept",
   "task_point_reached": "{point} reached",
   "task_finish_reached": "Finish {time}",
+  "task_too_high": "{height} {unit} too high",
+  "task_too_fast": "{speed} {unit} too fast",
   "task_too_low": "{height} {unit} too low",
   "task_next_role": "Next: {role}",
   "task_finished": "Task finished",

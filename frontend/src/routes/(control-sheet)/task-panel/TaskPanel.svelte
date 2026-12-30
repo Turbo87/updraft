@@ -30,6 +30,7 @@ point.
   import {
     elapsedTimeText,
     skippedPoints,
+    startProblemTexts,
     taskSpeedText,
     taskTimeText,
     tooLowText,
@@ -117,8 +118,10 @@ point.
     // An AAT has no distances and no speeds.
     let hasDistances = distanceMeters !== null;
     let total = hasDistances ? [distanceValue(m.task_distance(), distanceMeters)] : [];
+    let startProblems = startProblemTexts(values, altitudeUnit, speedUnit).map(warning);
     if (next === 0) {
-      return [timeValue(m.task_last_start(), lastStart), ...limitedValues(), ...total];
+      let start = { ...timeValue(m.task_last_start(), lastStart), lines: startProblems };
+      return [start, ...limitedValues(), ...total];
     }
 
     let stale = timing?.stale;
@@ -130,7 +133,7 @@ point.
       return [
         ...(hasDistances ? [speed] : []),
         { name: m.task_duration(), text: duration },
-        timeValue(m.task_start(), lastStart, m.task_no_start()),
+        { ...timeValue(m.task_start(), lastStart, m.task_no_start()), lines: startProblems },
         { ...timeValue(m.task_finish(), finish), lines },
         ...total,
       ];
@@ -144,7 +147,7 @@ point.
       ...(hasDistances
         ? [{ ...remaining, stale: remainingDistance?.stale }, arrivalValue(), speed, lastHour]
         : []),
-      { name: m.task_since_start(), text: sinceStart, stale },
+      { name: m.task_since_start(), text: sinceStart, stale, lines: startProblems },
     ];
   }
 

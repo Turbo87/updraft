@@ -301,6 +301,30 @@ it('warns below the finish time when the glider was too low', async () => {
   await expect.element(warning).not.toBeInTheDocument();
 });
 
+it('shows the problems of the start in each phase', async () => {
+  let problems = {
+    aboveMaximumStartHeightMeters: 30,
+    aboveMaximumStartSpeedMetersPerSecond: 12 / 3.6,
+  };
+  let below = (name: string) => {
+    let value = page.getByText(name, { exact: true }).element().parentElement!;
+    return [...value.querySelectorAll('dd.caution')].map((it) => it.textContent);
+  };
+  let expected = ['30\u00a0m too high', '12\u00a0km/h too fast'];
+  let { rerender } = await renderPanel(taskTo(10), { ...VALUES, ...problems });
+  expect(below('Last start')).toEqual(expected);
+  await rerender({ task: taskTo(12) });
+  expect(below('Since start')).toEqual(expected);
+  let progress = { reached: [START, START, START, FINISH] };
+  let values = { ...FINISHED, ...problems, aboveMaximumStartHeightMeters: null };
+  await rerender({ task: taskTo(null, { progress }), values });
+  expect(below('Start')).toEqual(expected.slice(1));
+  expect(cautions()).toHaveLength(1);
+
+  await rerender({ values: FINISHED });
+  expect(cautions()).toEqual([]);
+});
+
 it('shows the skipped points only after the finish', async () => {
   let notReached = page.getByText('Not reached');
   let progress = { reached: [START, null, null, FINISH] };

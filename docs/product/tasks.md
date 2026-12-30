@@ -828,7 +828,8 @@ values depend on the phase of the task:
   start again, it is the start of the earlier attempt until the glider starts again. Without a start, a dash shows.
 - **Height and ground speed** show only with a [limit for the start](#rules), which is below the value, for example
   "max. 1500 m". The limit has the caution color while the value is above it. The height is the MSL altitude that Updraft
-  shows.
+  shows. A stale value has the color of a stale value. Without an altitude or a ground speed, a dash shows above the
+  limit. The ground speed is the present one, but the [speed at the start](#limits-of-the-start) is an average.
 - **Task speed** is the [covered distance](#task-speed) divided by the time since the start. After the finish, it is the
   task distance divided by the duration.
 - **Speed of the last 60 minutes** is the part of the way to the finish that the glider
@@ -841,14 +842,15 @@ values depend on the phase of the task:
 
 After the finish, the [skipped](#points) turnpoints and areas show above the values, for example "Not reached:
 2 · Trier". A skipped start shows only as "No start". A warning below the time of the finish tells when the glider was
-[too low](#height-at-the-finish).
+[too low](#height-at-the-finish). In each phase, a warning also tells when the start was above
+[its limits](#limits-of-the-start).
 
 The speeds and the time since the start have the color of a stale value while the position of the glider is stale.
 Without a position, they are a dash. The values after the finish need no position.
 
 An AAT has no distances, no arrival height, and no speeds in the panel, because they depend on the places that the glider
-reaches in the areas. It shows only the times, the skipped points, and the warning about the
-[height at the finish](#height-at-the-finish).
+reaches in the areas. It shows only the times, the values with a limit for the start, the skipped points, and the
+warnings about the start and the finish.
 
 ### Arrival height
 
@@ -877,6 +879,22 @@ The value has the color of a stale value while the position or the altitude of t
 position, an altitude, or a polar. Without a minimum finish height, it also shows while the elevation of the finish is not
 known. A [free point](#storage) without terrain data has no elevation. A dash also shows when the wind prevents the glide on a leg,
 but this needs a wind of about 400 km/h.
+
+### Limits of the start
+
+When the last start was above the maximum height or the maximum ground speed of the [rules](#rules), the start counts,
+but Updraft shows each problem, for example "30 m too high" and "12 km/h too fast". The panel shows the problems below the
+last start, below the time since the start, or after the finish below the start.
+
+- **Height at the start:** this is the MSL altitude that Updraft shows, interpolated between the two fixes around the
+  start. As at the [finish](#height-at-the-finish), a scorer uses the pressure altitude of the logger. There is no warning
+  when one of the two fixes has no altitude or a stale one.
+- **Speed at the start:** this is the average ground speed along the track from 8 seconds before to 8 seconds after the
+  start, as in the German contest rules (SWO 2026, 7.3.4). The warning thus appears about 8 seconds after the start. A turn
+  in this time does not make the speed lower. There is no warning when the recording began less than 8 seconds before the
+  start, or with a [position jump](flight-data.md#position-jumps) in this time.
+
+The warnings use the present limits, so they change when the pilot corrects a limit after the start.
 
 ### Height at the finish
 

@@ -269,7 +269,8 @@ impl Core {
                 self.recent_targets.clone(),
             )));
         }
-        // The frontend shows values of the finish, such as the speed, as soon as it gets the task with the finish.
+        // The frontend shows values of the finish, such as the speed, as soon as it gets the task with the finish. It
+        // also shows the problems of a start as soon as it gets the detected start.
         let task_values = self.task_values();
         if before.task_values != task_values {
             update

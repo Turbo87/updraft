@@ -70,7 +70,7 @@ fn scored_flight(core: &mut Core) -> ScoredFlight {
     core.apply(GetScoredFlight, at(0)).response
 }
 
-/// Applies a fix and its recorded sample, like the shell does.
+/// Applies a fix and its recorded sample, like the shell does. Returns the sample and the effects of both.
 pub fn record(
     core: &mut Core,
     utc: i64,
@@ -84,9 +84,9 @@ pub fn record(
         ..fix(50. + north / 111_195., 6. + east / 71_474.)
     });
     let at = at((utc - UTC) as u64);
-    let effects = core.apply(fix, at).effects;
-    let recorded = effects.into_iter().find_map(|effect| {
-        let (sample, starts_recording) = match effect {
+    let mut effects = core.apply(fix, at).effects;
+    let recorded = effects.iter().find_map(|effect| {
+        let (&sample, starts_recording) = match effect {
             Effect::StartRecording(sample) => (sample, true),
             Effect::RecordSample(sample) => (sample, false),
             _ => return None,
@@ -105,7 +105,7 @@ pub fn record(
         })
     });
     let recorded = assert_some!(recorded);
-    let effects = core.apply(recorded, at).effects;
+    effects.extend(core.apply(recorded, at).effects);
     (recorded, effects)
 }
 

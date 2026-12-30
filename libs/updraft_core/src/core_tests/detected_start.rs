@@ -94,6 +94,41 @@ fn the_app_asks_after_each_start_until_the_pilot_accepts_one() {
 }
 
 #[test]
+fn the_problems_of_a_start_arrive_before_the_app_asks_and_the_speed_later() {
+    let mut flight = Flight::before_the_start();
+    let points = flight.core.task.route().points.clone();
+    let rules = crate::TaskRules {
+        maximum_start_height_meters: assert_ok!(serde_json::from_str("0")),
+        maximum_start_speed_meters_per_second: assert_ok!(serde_json::from_str("20")),
+        ..Default::default()
+    };
+    flight.change(TaskCommand::Edit { points, rules });
+    flight.launch();
+
+    let values_before_question = |effects: Vec<Effect>| {
+        let asks = |it: &Effect| matches!(it, Effect::Emit(Topic::DetectedStart(Some(_))));
+        let question = effects.iter().position(asks)?;
+        let mut earlier = effects.into_iter().take(question).rev();
+        earlier.find_map(|effect| match effect {
+            Effect::Emit(Topic::TaskValues(values)) => Some(values),
+            _ => None,
+        })
+    };
+    let values = (0..200).find_map(|_| values_before_question(flight.fly(1, 25., 0.)));
+    let values = assert_some!(values);
+    assert_some!(values.above_maximum_start_height_meters);
+    assert_none!(values.above_maximum_start_speed_meters_per_second);
+
+    flight.fly(9, 25., 0.);
+    assert_some!(flight.detected_start());
+    let too_fast = flight
+        .core
+        .task_values()
+        .above_maximum_start_speed_meters_per_second;
+    approx::assert_abs_diff_eq!(assert_some!(too_fast), 5., epsilon = 0.1);
+}
+
+#[test]
 fn an_ignored_start_stays_hidden_until_the_next_one() {
     let mut flight = Flight::before_the_start();
     flight.launch();

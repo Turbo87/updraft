@@ -1968,6 +1968,38 @@ it('moves only to received positions while a replay is faster than the flight', 
   expectCenter(map, reckonedCenter(0.496));
 });
 
+it('keeps the map moving between the positions of a fast replay', async () => {
+  let { map, view } = await renderLoadedMap(positionInstruments);
+  let replay: ReplayStatus = {
+    fileName: '',
+    unixMilliseconds: 0,
+    seek: null,
+    playback: 'playing',
+    speed: 2,
+  };
+  await useFakeFrames();
+  await view.rerender({ replay });
+  let moving: boolean[] = [];
+  map.on('render', () => moving.push(map.isMoving()));
+
+  // At 2x, a position of each second arrives after 500 milliseconds.
+  let updated = structuredClone(movingInstruments);
+  for (let step = 0; step < 4; step++) {
+    updated = structuredClone(updated);
+    updated.gps.position.longitudeDegrees += 0.0004;
+    await view.rerender({ instruments: updated });
+    await vi.advanceTimersByTimeAsync(496);
+  }
+  // The first frame renders the new properties, before the camera follows the first position.
+  expect(moving.length).toBeGreaterThan(100);
+  expect(moving.slice(1)).not.toContain(false);
+
+  await view.rerender({ replay: { ...replay, playback: 'paused' } });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(map.isMoving()).toBe(false);
+  expectCenter(map, [updated.gps.position.longitudeDegrees, updated.gps.position.latitudeDegrees]);
+});
+
 it('moves the symbol immediately after a position that arrived during a pause', async () => {
   let { map, view } = await renderLoadedMap();
   let replay: ReplayStatus = {

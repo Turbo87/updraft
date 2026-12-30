@@ -13,9 +13,10 @@ const RETURN_DURATION_MS = 300;
 /**
  * The time after which the camera animation of `animateTo()` ends when no call continues it.
  *
- * It must be longer than the time between two frames, also on a slow device.
+ * It must be longer than the time between two positions in a fast replay. At 2x, a position of each
+ * second arrives after 500 milliseconds.
  */
-const ANIMATION_TIMEOUT_MS = 250;
+const ANIMATION_TIMEOUT_MS = 600;
 
 /** The first and the last zoom of an animation. */
 type ZoomChange = { from: number; to: number };
@@ -32,6 +33,8 @@ type Inputs = {
   motion: () => GroundMotion | null;
   /** Whether the symbol stays at received positions, independent of `motion`. */
   held: () => boolean;
+  /** Whether a replay plays faster than the flight, so that positions arrive in quick succession. */
+  fastReplay: () => boolean;
   /** Whether the map has sent its first `idle` event. */
   idleReached: () => boolean;
 };
@@ -203,20 +206,19 @@ export function createOwnshipFollower(inputs: Inputs) {
     }
 
     let current = map.getCenter();
+    let centered =
+      current.lat === center.latitudeDegrees && current.lng === center.longitudeDegrees;
     // Each input event during a press cancels the next step of an animation.
     let pressed = map.dragPan.isActive() || map.boxZoom.isActive();
     // MapLibre never becomes idle during an animation. Before the first `idle` event, labels do not
     // fade, and the map places all labels again in each frame.
     let canAnimate = inputs.idleReached() && !gesturing && !pressed;
+    // At rest, the animation must end, so that the map stops rendering.
+    let animated = reckoning || (inputs.fastReplay() && !centered);
     // An animation with a zoom would mark the map as zooming until the animation ends.
-    if (reckoning && canAnimate && zoom === undefined) {
+    if (animated && canAnimate && zoom === undefined) {
       animateTo(map, center);
-    } else if (
-      animating ||
-      current.lat !== center.latitudeDegrees ||
-      current.lng !== center.longitudeDegrees ||
-      (zoom !== undefined && map.getZoom() !== zoom)
-    ) {
+    } else if (animating || !centered || (zoom !== undefined && map.getZoom() !== zoom)) {
       map.jumpTo({ center: positionCoordinates(center), zoom });
     }
     return returning !== null;

@@ -518,11 +518,11 @@ it('keeps the minimum finish height with another rule set and has a step for eac
   let { editor } = setup(0, 1);
   let height = () => editor.rules.minimumFinishHeightMeters;
 
-  editor.setMinimumFinishHeight(550);
+  editor.setLimit('minimumFinishHeight', 550);
   expect(editor.lastChange).toEqual({ change: 'minimumFinishHeight', by: 'edit' });
   editor.setRuleSet('aat');
   expect(height()).toBe(550);
-  editor.setMinimumFinishHeight(null);
+  editor.setLimit('minimumFinishHeight', null);
   expect(editor.rules).toEqual(AAT_RULES);
 
   editor.undo();
@@ -542,14 +542,14 @@ it('waits until the core publishes the minimum finish height', async () => {
     minimumFinishHeightMeters,
   });
 
-  editor.setMinimumFinishHeight(548.64);
+  editor.setLimit('minimumFinishHeight', 548.64);
   await reply();
   publishPoints(points, rules(500));
   expect(editor.rules.minimumFinishHeightMeters).toBe(548.64);
   // The value has a rounding error.
   publishPoints(points, rules(548.6400000000001));
   expect(editor.rules.minimumFinishHeightMeters).toBe(548.6400000000001);
-  editor.setMinimumFinishHeight(null);
+  editor.setLimit('minimumFinishHeight', null);
   await reply();
   expect(editor.rules).toEqual(RACING_RULES);
   publishPoints(points);
@@ -1029,7 +1029,7 @@ it('has the task at takeoff only while the points, the zones, or the rules diffe
   }
 
   // The task sheet of the contest day can change this value without a new task.
-  editor.setMinimumFinishHeight(550);
+  editor.setLimit('minimumFinishHeight', 550);
   expect(editor.taskAtTakeoff).toBeNull();
 
   // The new point has another ID at the same place.

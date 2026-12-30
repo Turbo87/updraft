@@ -1,63 +1,67 @@
 <!--
 @component
-A row with a text field for the minimum finish height. An empty field means that there is none.
+A row with a text field for a limit of the start or the finish. An empty field means that there is none.
 -->
 
 <script lang="ts">
-  import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
+  import type { Quantity } from '#lib/quantity.js';
 
   import { selectText } from '#lib/field-focus.js';
-  import { m } from '#lib/paraglide/messages.js';
-  import { altitudeQuantity, formatDisplayQuantity, parseQuantity } from '#lib/quantity.js';
+  import { formatDisplayQuantity, parseQuantity } from '#lib/quantity.js';
   import SavedTextField from '#lib/SavedTextField.svelte';
 
   type Props = {
-    /** The height above MSL. */
-    meters: number | undefined;
-    unit: AltitudeUnit;
-    onChange: (meters: number | null) => void;
+    label: string;
+    /** The reference of the value, such as `above MSL`. */
+    detail: string;
+    /** The limit in SI units, or `undefined` without one. */
+    value: number | undefined;
+    quantity: Quantity;
+    /** The highest value that the core accepts, in SI units. The lowest one is 0. */
+    max: number;
+    /** Returns the error for a value that is not a number from 0 to `max`, which has the unit of `quantity`. */
+    invalid: (inputs: { max: string; unit: string }) => string;
+    /** Receives the new limit in SI units, or `null` for none. */
+    onChange: (value: number | null) => void;
     /** Runs when the pilot starts to type. */
     onFocus: () => void;
   };
 
-  let { meters, unit, onChange, onFocus }: Props = $props();
+  let { label, detail, value, quantity, max, invalid, onChange, onFocus }: Props = $props();
 
-  /** The limit of the core. */
-  const MAX_METERS = 5000;
+  const { unit } = $derived(quantity);
 
-  const quantity = $derived(altitudeQuantity(unit));
-
-  function format(meters: number): string {
-    return formatDisplayQuantity(meters, quantity);
+  function format(value: number): string {
+    return formatDisplayQuantity(value, quantity);
   }
 
   /** Returns a number in the form of the shown value, so that an equal number is no change. */
   function normalize(text: string): string {
-    let height = parseQuantity(text, quantity);
-    return height === null ? text.trim() : format(height);
+    let typed = parseQuantity(text, quantity);
+    return typed === null ? text.trim() : format(typed);
   }
 
   function validate(text: string): string | undefined {
     if (text === '') return undefined;
-    let height = parseQuantity(text, quantity);
-    if (height !== null && height >= 0 && height <= MAX_METERS) return undefined;
-    return m.task_minimum_finish_height_invalid({ max: format(MAX_METERS), unit });
+    let typed = parseQuantity(text, quantity);
+    if (typed !== null && typed >= 0 && typed <= max) return undefined;
+    return invalid({ max: format(max), unit });
   }
 </script>
 
 <div class="row">
   <span class="label">
-    {m.task_minimum_finish_height()}
-    <small>{m.task_minimum_finish_height_detail()}</small>
+    {label}
+    <small>{detail}</small>
   </span>
   <div class="field">
     <SavedTextField
-      label={m.task_minimum_finish_height()}
+      {label}
       labelHidden
       {unit}
       inputmode="numeric"
       placeholder="–"
-      value={meters === undefined ? '' : format(meters)}
+      value={value === undefined ? '' : format(value)}
       {normalize}
       {validate}
       onfocus={(event) => {

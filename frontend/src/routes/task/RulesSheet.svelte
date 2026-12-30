@@ -14,12 +14,13 @@ the minimum finish height. It replaces `TaskSheet` while it is open.
   import InlineChoiceGroup from '#lib/InlineChoiceGroup.svelte';
   import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
+  import { altitudeQuantity } from '#lib/quantity.js';
   import RadioList from '#lib/RadioList.svelte';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { RACING_ZONE_NAMES } from '#lib/task/rules.js';
   import FailureNotice from './FailureNotice.svelte';
   import HistoryButtons from './HistoryButtons.svelte';
-  import MinimumFinishHeightField from './MinimumFinishHeightField.svelte';
+  import LimitField from './LimitField.svelte';
   import MinimumTimeStepper from './MinimumTimeStepper.svelte';
 
   type Props = {
@@ -51,6 +52,9 @@ the minimum finish height. It replaces `TaskSheet` while it is open.
     onBack,
     onClose,
   }: Props = $props();
+
+  /** The highest height that the core accepts. */
+  const MAX_HEIGHT_METERS = 5000;
 
   type RacingRuleSet = keyof typeof RACING_ZONE_NAMES;
 
@@ -120,10 +124,14 @@ the minimum finish height. It replaces `TaskSheet` while it is open.
         onChange={select}
       />
     {/if}
-    <MinimumFinishHeightField
-      meters={taskEditor.rules.minimumFinishHeightMeters}
-      unit={altitudeUnit}
-      onChange={(meters) => taskEditor.setMinimumFinishHeight(meters)}
+    <LimitField
+      label={m.task_minimum_finish_height()}
+      detail={m.task_height_limit_detail()}
+      value={taskEditor.rules.minimumFinishHeightMeters}
+      quantity={altitudeQuantity(altitudeUnit)}
+      max={MAX_HEIGHT_METERS}
+      invalid={m.task_height_limit_invalid}
+      onChange={(meters) => taskEditor.setLimit('minimumFinishHeight', meters)}
       onFocus={showCompletePage}
     />
   </div>

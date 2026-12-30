@@ -26,7 +26,6 @@ use player::Player;
 use profile::ReplayProfile;
 use serde::Serialize;
 use std::num::NonZeroU32;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
 use timeline::Timeline;
@@ -124,7 +123,9 @@ pub async fn replay_debug_recording(
     ogn: tauri::State<'_, Arc<OgnService>>,
 ) -> Result<bool, OpenReplayError> {
     let directory = recorder.directory().to_owned();
-    let file = read_stored_file(name, move |name| Ok(closed_recording(&directory, name)?));
+    let file = read_stored_file(name, move |name| {
+        Ok(std::fs::read(closed_recording(&directory, name)?)?)
+    });
     open(file, &opening, &modes, &terrain, &ogn).await
 }
 
@@ -149,18 +150,18 @@ pub async fn replay_igc_log(
     ogn: tauri::State<'_, Arc<OgnService>>,
 ) -> Result<bool, OpenReplayError> {
     let writer = writer.inner().clone();
-    let file = read_stored_file(name, move |name| writer.log_path(name));
+    let file = read_stored_file(name, move |name| writer.read_log(name));
     open(file, &opening, &modes, &terrain, &ogn).await
 }
 
-/// Reads a file of the app. `path` checks the name and returns the path of the file.
+/// Reads a file of the app. `read` checks the name and returns the content of the file.
 async fn read_stored_file(
     name: String,
-    path: impl FnOnce(&str) -> anyhow::Result<PathBuf> + Send + 'static,
+    read: impl FnOnce(&str) -> anyhow::Result<Vec<u8>> + Send + 'static,
 ) -> anyhow::Result<Option<PickedFileBytes>> {
     let read = move || {
         Ok(Some(PickedFileBytes {
-            bytes: std::fs::read(path(&name)?)?,
+            bytes: read(&name)?,
             display_name: Some(name),
         }))
     };

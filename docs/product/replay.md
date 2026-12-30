@@ -31,7 +31,8 @@ the files from the file picker.
 
 ### IGC logs
 
-Each finished file on the [Flights page](igc-log.md#flights-page) has a Replay button.
+Each finished file on the [Flights page](igc-log.md#flights-page) has a Replay button. A file in the
+[public folder](igc-log.md#public-folder) of Android with more than 32 MB causes an error message.
 
 ### Debug recordings
 

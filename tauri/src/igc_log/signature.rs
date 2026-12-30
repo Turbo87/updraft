@@ -5,8 +5,10 @@
 //! passes the path of the file after its end. It never waits, so an error never changes the record of the
 //! flight.
 
+use super::mover::LogMover;
 use super::{IgcLogStatus, MissingKey, replace_file};
 use crate::connectivity::NetworkState;
+use crate::public_folder::{ignore_missing, sync_directory};
 use anyhow::Context as _;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, ErrorKind, Read as _, Seek as _, SeekFrom, Write as _};
@@ -24,7 +26,7 @@ use updraft_igc_signature::{
 #[cfg(target_os = "android")]
 mod phone;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 /// The name of the file with the ID of the waiting key, in the folder of the IGC files. The second line
 /// is the version of the app that created the key.
@@ -120,12 +122,18 @@ pub struct Signer {
 impl Signer {
     /// Starts the thread, which prepares a key immediately.
     ///
-    /// `app_version` is the version and the commit of the app. A key of another version is replaced.
+    /// `app_version` is the version and the commit of the app. A key of another version is replaced. `mover`
+    /// gets each file that needs no other attempt.
     ///
     /// # Errors
     ///
     /// Returns an error when the operating system cannot start the thread.
-    pub fn spawn(signing: Signing, directory: PathBuf, app_version: String) -> io::Result<Self> {
+    pub fn spawn(
+        signing: Signing,
+        directory: PathBuf,
+        app_version: String,
+        mover: Option<LogMover>,
+    ) -> io::Result<Self> {
         let (commands, receiver) = mpsc::channel();
         let waiting = Arc::<Mutex<_>>::default();
         let unsigned = watch::Sender::new(0);
@@ -134,6 +142,7 @@ impl Signer {
             signing,
             directory,
             app_version,
+            mover,
             waiting: waiting.clone(),
             unsigned: unsigned.clone(),
             status: status.clone(),
@@ -224,6 +233,7 @@ struct Worker {
     signing: Signing,
     directory: PathBuf,
     app_version: String,
+    mover: Option<LogMover>,
     waiting: Arc<Mutex<Option<WaitingKey>>>,
     unsigned: watch::Sender<usize>,
     status: watch::Sender<IgcLogStatus>,
@@ -267,25 +277,38 @@ impl Worker {
     fn try_again(&mut self) {
         if !self.is_restored {
             // A new key would replace a stored one that is perhaps still valid.
-            if let Err(error) = self.restore() {
-                tracing::warn!(?error, "Could not read the keys for the IGC files");
-                self.attempt = Attempt::Failed;
-                self.publish_missing_key();
-                return;
+            match self.restore() {
+                Ok(()) => self.is_restored = true,
+                Err(error) => {
+                    tracing::warn!(?error, "Could not read the keys for the IGC files");
+                    self.attempt = Attempt::Failed;
+                    self.publish_missing_key();
+                }
             }
-            self.is_restored = true;
         }
         // The creation of a key can take about 20 s, so the signatures come first.
-        for path in std::mem::take(&mut self.failed) {
-            self.try_to_sign(path);
+        if self.is_restored {
+            for path in std::mem::take(&mut self.failed) {
+                self.try_to_sign(path);
+            }
         }
-        self.prepare_key();
+        // The files without a key and the signed files can also move when the keystore does not answer.
+        if let Some(mover) = &self.mover {
+            mover.start();
+        }
+        if self.is_restored {
+            self.prepare_key();
+        }
     }
 
     fn try_to_sign(&mut self, path: PathBuf) {
         if let Err(error) = self.sign(&path) {
             tracing::warn!(path = %path.display(), ?error, "Could not sign the IGC log");
             self.failed.push(path);
+        } else if let Some(mover) = &self.mover
+            && let Some(name) = path.file_name()
+        {
+            mover.settle(name.to_string_lossy().into_owned());
         }
     }
 
@@ -470,7 +493,9 @@ impl Worker {
         if !is_complete {
             return Ok(());
         }
-        if let Err(error) = sync_directory(&self.directory) {
+        // After a power loss, a file without its signature could otherwise come back when its key is already
+        // deleted.
+        if let Err(error) = ignore_missing(sync_directory(&self.directory)) {
             tracing::warn!(%error, "Could not sync the folder of the IGC logs");
             return Ok(());
         }
@@ -563,6 +588,8 @@ impl KeyedLogs {
             let path = entry.path();
             match KeyedLog::read(&path) {
                 Ok(log) => keyed.logs.extend(log),
+                // The file moved or the pilot deleted it.
+                Err(error) if error.kind() == ErrorKind::NotFound => {}
                 Err(error) => {
                     tracing::warn!(path = %path.display(), %error, "Could not read the key of an IGC log");
                     keyed.is_complete = false;
@@ -603,15 +630,4 @@ fn read_key_id(file: impl BufRead) -> io::Result<Option<IgcKeyId>> {
         }
     }
     Ok(None)
-}
-
-/// Forces the names in a folder to the disk.
-///
-/// After a power loss, a file without its signature could otherwise come back when its key is already
-/// deleted.
-fn sync_directory(directory: &Path) -> io::Result<()> {
-    match File::open(directory) {
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
-        directory => directory?.sync_all(),
-    }
 }

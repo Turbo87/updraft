@@ -1,7 +1,7 @@
 use super::*;
 use crate::driver::{Callbacks, Driver, StoredState};
-use crate::test_support::modes;
-use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
+use crate::test_support::{modes, wait_until};
+use claims::{assert_err, assert_none, assert_ok, assert_some};
 use std::assert_matches;
 use std::ops::Range;
 use std::time::SystemTime;
@@ -13,11 +13,10 @@ use updraft_core::{
 };
 use updraft_replay::Replay;
 
-const PATIENCE: Duration = Duration::from_secs(5);
 pub(crate) const FIRST: &str = "2026-01-01-XUP-K7M2QX-01.igc";
 pub(super) const SECOND: &str = "2026-01-01-XUP-K7M2QX-02.igc";
 
-fn recorder() -> IgcRecorder {
+pub(super) fn recorder() -> IgcRecorder {
     IgcRecorder {
         serial_id: assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned())),
         app_version: "1.2.3".to_owned(),
@@ -35,7 +34,18 @@ pub(crate) fn new_igc_log() -> EnableIgcLog {
 
 /// Returns a writer without an open file.
 pub(crate) fn new_writer(directory: PathBuf) -> IgcLogWriter {
-    assert_ok!(IgcLogWriter::spawn(directory, None, None, SYNC_INTERVAL))
+    writer_with_interval(directory, SYNC_INTERVAL)
+}
+
+fn writer_with_interval(directory: PathBuf, sync_interval: Duration) -> IgcLogWriter {
+    let folders = directory.as_path().into();
+    assert_ok!(IgcLogWriter::spawn(
+        folders,
+        None,
+        None,
+        None,
+        sync_interval
+    ))
 }
 
 /// Returns the sentences of a glider in flight, one element for each second after 12:00:00.
@@ -121,17 +131,6 @@ pub(super) fn names(directory: &Path) -> Vec<String> {
     names
 }
 
-pub(super) fn wait_until(condition: impl Fn() -> bool) {
-    let deadline = Instant::now() + PATIENCE;
-    while !condition() {
-        assert!(
-            Instant::now() < deadline,
-            "the condition should become true"
-        );
-        std::thread::sleep(Duration::from_millis(5));
-    }
-}
-
 #[test]
 fn app_version_has_the_commit_once() {
     let context = crate::context::<tauri::test::MockRuntime>();
@@ -154,12 +153,7 @@ fn app_version_has_the_commit_once() {
 async fn each_flight_gets_a_file_with_its_text() {
     let directory = assert_ok!(tempfile::tempdir());
     let directory = directory.path().join("igc-logs");
-    let writer = assert_ok!(IgcLogWriter::spawn(
-        directory.clone(),
-        None,
-        None,
-        SYNC_INTERVAL
-    ));
+    let writer = new_writer(directory.clone());
     for write in flight().into_iter().chain(flight()) {
         writer.write(write);
     }
@@ -174,8 +168,7 @@ async fn each_flight_gets_a_file_with_its_text() {
 #[test]
 fn open_file_already_has_each_line() {
     let directory = assert_ok!(tempfile::tempdir());
-    let writer = IgcLogWriter::spawn(directory.path().to_owned(), None, None, SYNC_INTERVAL);
-    let writer = assert_ok!(writer);
+    let writer = new_writer(directory.path().to_owned());
     let mut writes = flight();
     writes.truncate(10);
     for write in writes {
@@ -222,8 +215,7 @@ fn flights_are_stored_in_order_when_the_folder_becomes_usable() {
     let folder = directory.path().join("igc-logs");
     // A file with the name of the folder prevents the folder.
     assert_ok!(std::fs::write(&folder, ""));
-    let writer = IgcLogWriter::spawn(folder.clone(), None, None, Duration::from_millis(50));
-    let writer = assert_ok!(writer);
+    let writer = writer_with_interval(folder.clone(), Duration::from_millis(50));
 
     let first = flight();
     let (start, rest) = assert_some!(first.split_first());
@@ -268,7 +260,7 @@ fn list_has_each_log_of_the_app_with_the_newest_flight_first() {
         directory.path().join("2026-01-04-XUP-K7M2QX-01.igc")
     ));
 
-    let logs = assert_ok!(list_logs(directory.path(), Some(SECOND)));
+    let logs = assert_ok!(list_logs(&directory.path().into(), Some(SECOND)));
 
     insta::assert_json_snapshot!(logs, @r#"
     [
@@ -299,7 +291,7 @@ fn list_has_each_log_of_the_app_with_the_newest_flight_first() {
     ]
     "#);
     let missing = directory.path().join("missing");
-    assert_eq!(assert_ok!(list_logs(&missing, None)), []);
+    assert_eq!(assert_ok!(list_logs(&missing.as_path().into(), None)), []);
 }
 
 /// Returns the status with an open log of [`flight()`].
@@ -318,8 +310,7 @@ fn open_status(name: Option<&str>, write_failed: bool) -> IgcLogStatus {
 #[test]
 fn status_shows_the_open_log() {
     let directory = assert_ok!(tempfile::tempdir());
-    let writer = IgcLogWriter::spawn(directory.path().to_owned(), None, None, SYNC_INTERVAL);
-    let writer = assert_ok!(writer);
+    let writer = new_writer(directory.path().to_owned());
     let status = writer.status();
     assert_eq!(*status.borrow(), IgcLogStatus::default());
 
@@ -344,8 +335,7 @@ fn status_shows_a_write_error_until_the_next_success() {
     let folder = directory.path().join("igc-logs");
     // A file with the name of the folder prevents the folder.
     assert_ok!(std::fs::write(&folder, ""));
-    let writer = IgcLogWriter::spawn(folder.clone(), None, None, Duration::from_millis(50));
-    let writer = assert_ok!(writer);
+    let writer = writer_with_interval(folder.clone(), Duration::from_millis(50));
     let status = writer.status();
 
     let mut flight = flight();
@@ -502,7 +492,11 @@ impl App {
     }
 
     pub fn start_with(directory: &Path, signing: Option<Signing>) -> Self {
-        let (igc_log, writer) = assert_ok!(start(directory.to_owned(), recorder(), signing));
+        Self::start_in(directory.into(), signing)
+    }
+
+    pub fn start_in(folders: FileFolders, signing: Option<Signing>) -> Self {
+        let (igc_log, writer) = assert_ok!(start(folders, recorder(), signing));
         let mut core = Core::new(SettingsSnapshot::default());
         for write in writes(&mut core, igc_log, 0) {
             writer.write(write);
@@ -637,7 +631,7 @@ async fn quit_ends_the_log_after_the_landing() {
     app.stop(&directory.path().join(FIRST));
     assert!(!read(directory.path(), FIRST).contains("LXUPEND"));
 
-    let (igc_log, writer) = assert_ok!(start(directory.path().to_owned(), recorder(), None));
+    let (igc_log, writer) = assert_ok!(start(directory.path().into(), recorder(), None));
     let state = StoredState {
         igc_log: Some(igc_log),
         ..StoredState::default()
@@ -689,13 +683,13 @@ fn file_that_the_app_cannot_continue_does_not_change() {
     for (name, text) in cases {
         let directory = assert_ok!(tempfile::tempdir());
         assert_ok!(std::fs::write(directory.path().join(name), &text));
-        assert_none!(open_newest_log(directory.path(), &recorder().serial_id));
+        assert_none!(last_log(&directory.path().into(), &recorder().serial_id));
         assert_eq!(read(directory.path(), name), text);
     }
 
     let directory = assert_ok!(tempfile::tempdir());
     assert_ok!(std::fs::write(directory.path().join(FIRST), &open));
-    assert_some!(open_newest_log(directory.path(), &recorder().serial_id));
+    assert_some!(last_log(&directory.path().into(), &recorder().serial_id));
 }
 
 #[test]
@@ -713,7 +707,7 @@ fn newest_file_is_the_last_written_one() {
     write("notes.txt", 3);
 
     let newest = assert_ok!(newest_log(directory.path(), &recorder().serial_id));
-    assert_some_eq!(newest, directory.path().join(FIRST));
+    assert_eq!(assert_some!(newest).1, directory.path().join(FIRST));
 
     let missing = directory.path().join("missing");
     assert_none!(assert_ok!(newest_log(&missing, &recorder().serial_id)));

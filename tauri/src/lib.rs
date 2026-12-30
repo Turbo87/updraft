@@ -50,6 +50,7 @@ mod page;
 mod panic_log;
 mod pilots;
 mod pinned_targets;
+mod public_folder;
 mod quit;
 mod replay;
 mod settings;

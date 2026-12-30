@@ -204,6 +204,32 @@ reports.
 includes the segments. Deletion applies to the whole group. The app removes
 the debug file last so a failed segment deletion can be retried.
 
+## Public folder
+
+The finished files are in `Android/media/<application ID>/` on the primary shared storage. Other apps, the user,
+and a computer can reach this folder. The app needs no permission for it. Android deletes it when the pilot
+uninstalls the app.
+
+- `flights` has the [IGC files](../product/igc-log.md#public-folder).
+- `.nomedia` keeps the folder out of media apps. The app creates this file before each move, and also moves files
+  when this fails.
+
+Apps with access to all files can read and change the folder directly. On older Android versions, this also applies
+to apps with the storage permission. The app therefore does not trust the public files, and keeps its serial ID, its
+key ID, and all other internal data private.
+
+The private folders are on another file system. The app copies a file to a temporary name, syncs it, renames it, and
+syncs the folder. Only then it deletes the private file. The next app start deletes the incomplete copies of a crash.
+
+- **Locks:** the shared storage has no file locks. The app locks only the private files. It never writes to a finished
+  public file, so public files need no lock.
+- **Rename:** before Android 16, the shared storage has no rename that refuses to replace a file. The app checks
+  the name directly before the rename. One lock covers both steps. Only an app with direct access can still create a
+  file between the two steps.
+- **Window:** a move also works while the app has no window. The app keeps the path of the folder after the plugin
+  supplied it once, normally at the app start.
+- **Free space:** a move needs the size of the file again. Without this space, the file stays private.
+
 ## Internal GNSS
 
 The plugin sends typed fixes through a Tauri channel. A fix contains latitude,

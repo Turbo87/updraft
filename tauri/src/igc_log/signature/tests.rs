@@ -1,6 +1,7 @@
-use super::super::tests::{App, FIRST, SECOND, flight, flight_text, names, read, wait_until};
-use super::super::{IgcLogWriter, SYNC_INTERVAL, delete_log, list_logs, open_newest_log};
+use super::super::tests::{App, FIRST, SECOND, flight, flight_text, names, read};
+use super::super::{IgcLogWriter, SYNC_INTERVAL, delete_log, last_log, list_logs};
 use super::*;
+use crate::test_support::wait_until;
 use claims::{assert_err, assert_none, assert_ok, assert_ok_eq, assert_some, assert_some_eq};
 use std::collections::HashMap;
 use std::fs::OpenOptions;
@@ -15,9 +16,9 @@ const VERSION: &str = "1.2.3";
 
 /// A phone whose keys stay after a restart of the app.
 #[derive(Clone, Default)]
-struct Phone(Arc<Mutex<PhoneState>>);
+pub(in crate::igc_log) struct Phone(Arc<Mutex<PhoneState>>);
 
-struct PhoneState {
+pub(in crate::igc_log) struct PhoneState {
     keys: HashMap<String, TestSigningKey>,
     /// The number of keys that the phone has created.
     created: u8,
@@ -25,7 +26,7 @@ struct PhoneState {
     validity: Duration,
     is_revoked: bool,
     /// Whether each request fails.
-    is_broken: bool,
+    pub is_broken: bool,
     network: watch::Sender<NetworkState>,
     /// The next creation waits until this channel closes.
     pause: Option<mpsc::Receiver<()>>,
@@ -55,7 +56,7 @@ impl Phone {
         Ok(state)
     }
 
-    fn change(&self, change: impl FnOnce(&mut PhoneState)) {
+    pub fn change(&self, change: impl FnOnce(&mut PhoneState)) {
         change(&mut self.0.lock().unwrap());
     }
 
@@ -68,11 +69,11 @@ impl Phone {
     }
 
     /// Returns the IDs of all keys on the phone.
-    fn keys(&self) -> Vec<String> {
+    pub fn keys(&self) -> Vec<String> {
         self.0.lock().unwrap().keys.keys().cloned().collect()
     }
 
-    fn signing(&self) -> Signing {
+    pub fn signing(&self) -> Signing {
         Signing {
             keystore: Box::new(self.clone()),
             check_key: testing::verify_key,
@@ -85,7 +86,12 @@ impl Phone {
     fn start(&self, directory: &TempDir, app_version: &str) -> Signer {
         let signing = self.signing();
         let directory = directory.path().to_owned();
-        assert_ok!(Signer::spawn(signing, directory, app_version.to_owned()))
+        assert_ok!(Signer::spawn(
+            signing,
+            directory,
+            app_version.to_owned(),
+            None
+        ))
     }
 }
 
@@ -137,7 +143,7 @@ impl Signer {
     }
 
     /// Waits until a key other than `old` waits, and returns its ID.
-    fn next_id(&self, old: Option<&str>) -> String {
+    pub fn next_id(&self, old: Option<&str>) -> String {
         wait_until(|| self.waiting_id().is_some_and(|id| Some(&*id) != old));
         assert_some!(self.waiting_id())
     }
@@ -164,8 +170,9 @@ fn stored_id(directory: &TempDir) -> Option<String> {
 
 /// Stores a complete flight.
 fn writer_with_flight(directory: &TempDir, signer: &Signer) -> IgcLogWriter {
-    let (path, signer) = (directory.path().to_owned(), Some(signer.clone()));
-    let writer = assert_ok!(IgcLogWriter::spawn(path, None, signer, SYNC_INTERVAL));
+    let (folders, signer) = (directory.path().into(), Some(signer.clone()));
+    let writer = IgcLogWriter::spawn(folders, None, signer, None, SYNC_INTERVAL);
+    let writer = assert_ok!(writer);
     for write in flight() {
         writer.write(write);
     }
@@ -546,8 +553,9 @@ fn status_has_the_open_log_and_the_missing_key() {
     let signer = phone.start(&directory, VERSION);
     signer.wait_for_missing_key(Some(MissingKey::NoInternet));
 
-    let (folder, signing) = (directory.path().to_owned(), Some(signer.clone()));
-    let writer = assert_ok!(IgcLogWriter::spawn(folder, None, signing, SYNC_INTERVAL));
+    let (folder, signing) = (directory.path().into(), Some(signer.clone()));
+    let writer = IgcLogWriter::spawn(folder, None, signing, None, SYNC_INTERVAL);
+    let writer = assert_ok!(writer);
     writer.write(flight().remove(0));
     let status = writer.status();
     wait_until(|| status.borrow().open_log.is_some());
@@ -563,7 +571,7 @@ fn status_has_the_open_log_and_the_missing_key() {
 }
 
 /// Returns the text of [`flight()`] in a file with this key.
-fn text_with_key(id: &str) -> String {
+pub(in crate::igc_log) fn text_with_key(id: &str) -> String {
     let layout = "4446TDS\r\n";
     flight_text().replace(layout, &format!("{layout}LXUPKEY:{id}\r\n"))
 }
@@ -590,7 +598,7 @@ fn complete_file_is_replaced_by_its_signed_form() {
     // A power loss can bring the file without a signature back.
     assert!(phone.keys().contains(&id));
 
-    let logs = assert_ok!(list_logs(directory.path(), None));
+    let logs = assert_ok!(list_logs(&directory.path().into(), None));
     assert_eq!(assert_some!(&logs[0].flight).duration, 59);
     assert!(logs[0].signed);
     let replay = assert_ok!(Replay::from_igc(read(directory.path(), FIRST).into_bytes()));
@@ -605,11 +613,12 @@ async fn status_update_follows_each_signature() {
     let path = directory.path().join(FIRST);
     assert_ok!(std::fs::write(&path, text_with_key(&id)));
 
-    let (folder, signing) = (directory.path().to_owned(), Some(signer.clone()));
-    let writer = assert_ok!(IgcLogWriter::spawn(folder, None, signing, SYNC_INTERVAL));
+    let (folder, signing) = (directory.path().into(), Some(signer.clone()));
+    let writer = IgcLogWriter::spawn(folder, None, signing, None, SYNC_INTERVAL);
+    let writer = assert_ok!(writer);
     let mut status = writer.status();
     // The Flights page loads the list for the first status and after each update.
-    let is_signed = || assert_ok!(list_logs(directory.path(), None))[0].signed;
+    let is_signed = || assert_ok!(list_logs(&directory.path().into(), None))[0].signed;
     assert!(!is_signed());
     signer.sign(path);
     let signed = status.wait_for(|_| is_signed());
@@ -656,7 +665,7 @@ async fn file_is_signed_after_its_end_in_a_later_app_start() {
 
     // The next app start still knows the stop in flight.
     let serial_id = assert_ok!("K7M2QX".to_owned().try_into());
-    let (last_log, open_log) = assert_some!(open_newest_log(directory.path(), &serial_id));
+    let (last_log, open_log) = assert_some!(last_log(&directory.path().into(), &serial_id));
     assert!(!last_log.is_open());
     assert_none!(open_log);
 }
@@ -683,7 +692,7 @@ fn file_that_the_verifier_rejects_stays_unsigned_without_its_key() {
         ..phone.signing()
     };
     let path = directory.path().to_owned();
-    let signer = assert_ok!(Signer::spawn(signing, path, VERSION.to_owned()));
+    let signer = assert_ok!(Signer::spawn(signing, path, VERSION.to_owned(), None));
     let id = signer.next_id(None);
 
     assert_some_eq!(fly(&directory, &signer, FIRST), id.clone());
@@ -711,7 +720,7 @@ fn file_is_not_signed_during_its_deletion() {
     assert_eq!(read(directory.path(), FIRST), text_with_key(&id));
     drop(file);
 
-    assert_ok!(delete_log(&path));
+    assert_ok!(delete_log(&directory.path().into(), FIRST));
     sign();
     assert_eq!(names(directory.path()), [WAITING_KEY_FILE]);
 }
@@ -721,9 +730,9 @@ fn file_is_not_deleted_during_its_signature() {
     let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
     let signer = phone.start(&directory, VERSION);
     signer.next_id(None);
-    let path = directory.path().join(FIRST);
+    let folders = directory.path().into();
     let (sender, deletion) = mpsc::channel();
-    let delete = move || drop(sender.send(delete_log(&path)));
+    let delete = move || drop(sender.send(delete_log(&folders, FIRST)));
     phone.change(|phone| phone.before_signature = Some(Box::new(delete)));
 
     fly(&directory, &signer, FIRST);

@@ -2109,6 +2109,18 @@ fn a_selection_during_a_position_jump_counts_at_the_new_position() {
 }
 
 #[test]
+fn an_area_that_the_pilot_selects_during_a_position_jump_keeps_its_time() {
+    let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
+    // The second fix is 13 km from the first one. Both are in the area.
+    fly_each_second(&mut core, 1, &[(0., 0.9), (0., 1.02)]);
+    change(&mut core, TaskCommand::Select { id: 1 });
+    assert_eq!(times(&mut core), [None, Some(2000), None]);
+    // These fixes confirm the jump.
+    fly_each_second(&mut core, 3, &[(0., 1.02); 3]);
+    assert_eq!(times(&mut core), [None, Some(2000), None]);
+}
+
+#[test]
 fn the_start_stays_the_next_point_until_the_pilot_accepts_it() {
     let mut core = route();
     fix(&mut core, 0., 50_000);

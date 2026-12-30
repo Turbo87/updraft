@@ -277,7 +277,7 @@ impl Progress {
     fn apply(&mut self, actions: &[TaskAction], task: &Task, course: &Course, fixes: &Fixes) {
         for action in actions {
             match action {
-                TaskAction::AcceptStart { .. } => self.accept_start(course, fixes),
+                TaskAction::AcceptStart { utc } => self.accept_start(*utc, course, fixes),
                 TaskAction::Select(selection) => {
                     let Some((entry, index)) = selection.find(&task.points) else {
                         continue;
@@ -286,7 +286,7 @@ impl Progress {
                     // selected start, the pilot still wants to begin again at the new one.
                     let is_behind = entry > 0 && index > 0 && self.reached()[index].is_some();
                     if !is_behind {
-                        self.select(index, course, fixes);
+                        self.select(index, Some(selection.utc), course, fixes);
                     }
                 }
             }
@@ -295,8 +295,9 @@ impl Progress {
 
     /// Begins the task again with the last start, and makes the first point after the start the next one.
     ///
-    /// After an edit, there can be no start any more. The next start then counts at once.
-    pub fn accept_start(&mut self, course: &Course, fixes: &Fixes) {
+    /// After an edit, there can be no start any more. The next start then counts at once. `utc` is the time of the
+    /// start that the pilot accepted.
+    pub fn accept_start(&mut self, utc: UtcInstant, course: &Course, fixes: &Fixes) {
         if self.next() != Some(0) {
             return;
         }
@@ -304,7 +305,7 @@ impl Progress {
             Some(start) => start.attempt,
             None => {
                 let mut attempt = Attempt::new(self.reached().len());
-                attempt.select(1, course, fixes);
+                attempt.select(1, Some(utc), course, fixes);
                 attempt
             }
         };
@@ -313,11 +314,19 @@ impl Progress {
     /// Makes the point at `index` the next one after these fixes, see [`Attempt::select()`].
     ///
     /// When the glider goes on from the start in this way, the last start counts as accepted.
-    pub fn select(&mut self, index: usize, course: &Course, fixes: &Fixes) {
-        if index > 0 && self.detected_start.is_some() {
-            self.accept_start(course, fixes);
+    pub fn select(
+        &mut self,
+        index: usize,
+        utc: Option<UtcInstant>,
+        course: &Course,
+        fixes: &Fixes,
+    ) {
+        if index > 0
+            && let Some(start) = &self.detected_start
+        {
+            self.accept_start(start.utc(), course, fixes);
         }
-        self.attempt.select(index, course, fixes);
+        self.attempt.select(index, utc, course, fixes);
     }
 
     /// Adds the start or the points that the glider reaches between two fixes.
@@ -404,7 +413,10 @@ impl Attempt {
     /// The glider can have reached the finish before the pilot selects it, see [`Self::late_finish()`]. It
     /// reaches an area at once when it is in it, because nothing else advances the next point from the
     /// previous area. Otherwise, this does not change the reached points.
-    fn select(&mut self, index: usize, course: &Course, fixes: &Fixes) {
+    ///
+    /// `utc` is the time of the selection, see [`TaskSelection::utc`](super::TaskSelection::utc). It is `None`
+    /// without a fix, and later than `fixes` while a possible position jump holds back the last ones.
+    fn select(&mut self, index: usize, utc: Option<UtcInstant>, course: &Course, fixes: &Fixes) {
         self.next = (self.reached.len() >= 2).then_some(index);
         self.find_passed_points(index, course, fixes);
         if course.is_finish(index) && self.reached[index].is_none() {
@@ -412,10 +424,10 @@ impl Attempt {
         }
         if course.is_area(index)
             && !self.keeps_time(course, index)
-            && let (Some(zone), Some(last)) = (&course.zones[index], fixes.last())
+            && let (Some(zone), Some(last), Some(utc)) = (&course.zones[index], fixes.last(), utc)
             && zone.contains(last.fix.position)
         {
-            let unix_milliseconds = last.fix.utc.unix_milliseconds();
+            let unix_milliseconds = utc.unix_milliseconds();
             self.reach(course, index, TaskTime { unix_milliseconds });
         }
     }

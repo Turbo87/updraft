@@ -828,7 +828,8 @@ impl TaskState {
                     self.route.actions.extend(accept_start);
                     let selection = self.last_fix.map(|utc| TaskSelection::new(id, utc));
                     self.route.actions.extend(selection.map(TaskAction::Select));
-                    self.progress.select(index, &self.course, &self.fixes);
+                    self.progress
+                        .select(index, self.last_fix, &self.course, &self.fixes);
                 }
             }
             TaskCommand::AcceptStart => self.accept_start()?,
@@ -848,8 +849,9 @@ impl TaskState {
 
     fn accept_start(&mut self) -> Result<(), &'static str> {
         let start = self.progress.detected_start().ok_or("No start detected")?;
+        let utc = start.utc();
         self.route.actions.push(start.accept_action());
-        self.progress.accept_start(&self.course, &self.fixes);
+        self.progress.accept_start(utc, &self.course, &self.fixes);
         Ok(())
     }
 

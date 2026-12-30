@@ -17,6 +17,10 @@
 
 <Story name="Start detected" />
 <Story
+  name="Above the limits"
+  args={{ problems: ['30\u00a0m too high', '12\u00a0km/h too fast'] }}
+/>
+<Story
   name="Accept fails"
   args={{ onAccept: () => Promise.reject(new Error('No start detected')) }}
 />

@@ -883,7 +883,8 @@ but this needs a wind of about 400 km/h.
 ### Limits of the start
 
 When the last start was above the maximum height or the maximum ground speed of the [rules](#rules), the start counts,
-but Updraft shows each problem, for example "30 m too high" and "12 km/h too fast". The panel shows the problems below the
+but Updraft shows each problem, for example "30 m too high" and "12 km/h too fast". The
+[bar on the map](flight-view.md#detected-start) shows them, and the pilot can still accept the start. The panel shows the problems below the
 last start, below the time since the start, or after the finish below the start.
 
 - **Height at the start:** this is the MSL altitude that Updraft shows, interpolated between the two fixes around the

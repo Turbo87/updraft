@@ -105,6 +105,7 @@
     taskId={navigation.task.id}
     taskSaveFailed={navigation.taskSaveFailed}
     detectedStart={navigation.detectedStart}
+    startProblems={navigation.taskValues}
     reachedPoint={reachedPoint.current}
     {engineRunPrompt}
     taskPoints={taskEditor.points}

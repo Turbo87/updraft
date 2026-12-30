@@ -25,7 +25,7 @@ pub struct TaskRules {
     /// Each contest day can have another value, so a new task does not get the one of the task before it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
-    pub minimum_finish_height_meters: Option<MinimumFinishHeight>,
+    pub minimum_finish_height_meters: Option<HeightLimit>,
 }
 
 /// The minimum time of an assigned area task in minutes.
@@ -54,30 +54,28 @@ impl<'de> Deserialize<'de> for MinimumMinutes {
     }
 }
 
-/// The minimum altitude at the finish in meters above MSL.
+/// A height limit from the task sheet of a contest, in meters above MSL.
 ///
 /// Deserialization fails for a value below 0 m and above 5000 m. This finds typing errors, because no contest
-/// has such a finish.
+/// has such a limit.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct MinimumFinishHeight(f64);
+pub struct HeightLimit(f64);
 
 // The limits exclude NaN, so equality is reflexive.
-impl Eq for MinimumFinishHeight {}
+impl Eq for HeightLimit {}
 
-impl MinimumFinishHeight {
+impl HeightLimit {
     pub fn altitude(self) -> MslAltitude {
         MslAltitude::new(Length::from_meters(self.0))
     }
 }
 
-impl<'de> Deserialize<'de> for MinimumFinishHeight {
+impl<'de> Deserialize<'de> for HeightLimit {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let meters = f64::deserialize(deserializer)?;
         if !(0. ..=5000.).contains(&meters) {
-            return Err(D::Error::custom(
-                "The minimum finish height must be from 0 to 5000 m",
-            ));
+            return Err(D::Error::custom("A height limit must be from 0 to 5000 m"));
         }
         Ok(Self(meters))
     }
@@ -154,8 +152,8 @@ mod tests {
         }
     }
     #[test]
-    fn the_minimum_finish_height_has_limits() {
-        let load = serde_json::from_value::<MinimumFinishHeight>;
+    fn a_height_limit_is_from_0_to_5000_meters() {
+        let load = serde_json::from_value::<HeightLimit>;
         for meters in [0., 548.64, 5000.] {
             let height = assert_ok!(load(json!(meters)));
             assert_eq!(height.altitude().into_inner().as_meters(), meters);

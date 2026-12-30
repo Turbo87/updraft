@@ -12,7 +12,7 @@ mod zone;
 pub use action::{TaskAction, TaskSelection};
 pub use name::TaskName;
 use progress::{Course, DetectedStart, PositionReport, Progress};
-pub use rules::{MinimumFinishHeight, MinimumMinutes, RuleSet, TaskRules};
+pub use rules::{HeightLimit, MinimumMinutes, RuleSet, TaskRules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::time::Duration;

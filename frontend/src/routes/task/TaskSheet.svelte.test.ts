@@ -214,19 +214,6 @@ it('shows the rules above the points, also in an empty task', async () => {
   }
 });
 
-it('tells only for an AAT that Updraft does not support it in flight yet', async () => {
-  let text = 'Updraft calculates no areas and distances in flight yet.';
-  let note = sheet.getByText(text, { exact: true });
-  await renderSheet(taskFixture([AACHEN], { rules: AAT_RULES }));
-  await expect.element(note).toBeVisible();
-
-  for (let task of [taskFixture([], { rules: AAT_RULES }), taskFixture([AACHEN])]) {
-    await cleanup();
-    await renderSheet(task);
-    await expect.element(note).not.toBeInTheDocument();
-  }
-});
-
 it('selects a point with a tap on its row', async () => {
   let onSelect = vi.fn();
   await renderSheet({ onSelect });

@@ -395,8 +395,9 @@ fn arrival_height_of_the_task_is_a_glide_along_all_remaining_legs() {
         turnpoint.distance_bearing(finish),
     ];
     let elevation = Length::from_meters(150.);
-    // The distances of a racing task end at the edge of the finish, and those of a DMSt task at its center.
-    for rule_set in [RuleSet::Racing, RuleSet::Dmst] {
+    // The distances of a racing task and of an AAT end at the edge of the finish, and those of a DMSt task at its
+    // center.
+    for rule_set in [RuleSet::Racing, RuleSet::Aat, RuleSet::Dmst] {
         let mut core = core_on_task(rule_set);
         let snapshot = core.glide_snapshot();
         assert_some!(assert_some!(snapshot.instruments.derived.as_ref()).wind);
@@ -525,12 +526,6 @@ fn arrival_height_of_the_task_needs_its_inputs_and_can_be_stale() {
             ..before
         }
     );
-
-    let mut aat = core_on_task(RuleSet::Aat);
-    for id in [0, 1] {
-        change_task(&mut aat, TaskCommand::Select { id }, at(1_000));
-        assert_none!(aat.task_values().arrival);
-    }
 
     core.glide_polar = None;
     assert_none!(core.task_values().arrival);

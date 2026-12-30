@@ -78,8 +78,7 @@ The sizes are always in m or km, also with another distance unit in the
 [settings](settings.md#display-units), because the rules use these units.
 
 In flight, the [progress](#progress) and the [navigation target](#navigation-target) use the zones that the
-map shows. The guidance goes to the center of each point, also in an AAT. For an AAT, a note above the list of
-the points tells that Updraft calculates no areas and distances in flight yet.
+map shows. The guidance goes to the center of each point, also in an AAT.
 
 The legs give the direction of a zone, unless it has a [fixed direction](#zone-page). A drag of a point thus
 also turns the zones of its neighbors:
@@ -326,10 +325,10 @@ these parts:
 
 - **Type** is Racing or AAT. A change to Racing selects the zones of DAeC SWO.
 - **Default Zones** are the zones of a racing task: DAeC SWO, DMSt, FAI, or Grand Prix.
-- **Minimum time** is only for an AAT. It is 3 hours at first. The buttons go to the next multiple of 15
-  minutes. The pilot can also type each time from 0:15 to 12:00 hours. One or two typed digits are hours, and
-  more digits also have the minutes, so "230" is 2:30. An invalid time shows an error, and Updraft does not
-  save it.
+- **Minimum time** is only for an AAT. It gives the [time left and the required speed](#task-panel) in the task panel.
+  It is 3 hours at first. The buttons go to the next multiple of 15 minutes. The pilot can also type each time from
+  0:15 to 12:00 hours. One or two typed digits are hours, and more digits also have the minutes, so "230" is 2:30. An
+  invalid time shows an error, and Updraft does not save it.
 - **Max. start height** and **Max. start speed** are the highest altitude above MSL and the highest ground speed that
   the contest permits at the start. They use the units of the [settings](settings.md) and are empty at first, which means
   that there is no limit. The pilot can type a height from 0 to 5000 m and a speed from 0 to 360 km/h. Updraft rejects
@@ -345,8 +344,8 @@ The page opens at full height when the pilot taps a text field, so that the on-s
 A selection applies at once, and the page stays open. A new rule set gives all points its zones, also the points
 with a [zone of their own](#zone-of-a-point). The limits for the start and the finish stay. The minimum time stays when the
 pilot selects Racing and then AAT again. In flight, the rule set gives the zones, and it tells whether a reached
-point [stays the next one](#navigation-target). The minimum time has no effect in flight yet. The IGC file does not
-contain the rules.
+point [stays the next one](#navigation-target). A change of the minimum time has effect at once, also in flight. The IGC
+file does not contain the rules.
 
 While the page is open, the legs have no dots, and a drag on the map moves no point. The back button, the
 system Back, and a tap on the map close the page. The tap also has its normal effect, for example a new point
@@ -354,11 +353,9 @@ in the [add mode](#add-mode).
 
 ### Points
 
-Above the points of an AAT, a note tells that Updraft calculates no areas and distances in flight yet. An
-empty task does not have it. The list has one row for each point, with the leg to this point above it. The
-row shows the name and the [zone](#zones). A circle shows the role: S for the start, the number of a turnpoint or
-area, and F for the finish. The mark "Next" shows the navigation target of the task, also while the primary navigation
-target is another one.
+The list has one row for each point, with the leg to this point above it. The row shows the name and the
+[zone](#zones). A circle shows the role: S for the start, the number of a turnpoint or area, and F for the finish. The
+mark "Next" shows the navigation target of the task, also while the primary navigation target is another one.
 
 The row of each reached point shows the time at which the glider reached it, and the row of the start the time at
 which the task started. A skipped point shows "Not reached", and a skipped start shows "No start". A point is skipped
@@ -813,9 +810,18 @@ values depend on the phase of the task:
 | On the task | Remaining distance, arrival height, task speed, speed of the last 60 minutes, time since the start |
 | After the finish, or while the glider already reached the finish and it is still the next point | Task speed, duration, start, finish, task distance |
 
+An AAT shows other values in these phases:
+
+| Phase of an AAT | Values |
+| --- | --- |
+| The next point is the start | Minimum time, task distance, required speed, last start, present height and ground speed next to their limits |
+| On the task | Time left, remaining distance, required speed, arrival height |
+| After the finish, or while the glider already reached the finish and it is still the next point | Duration, start, finish |
+
 - **Task distance** is the sum of the legs between the centers of the points. The last leg ends at the center of the
   finish, or at the edge of its cylinder, as [**Distance to**](#distances) tells. The distance does not contain the way
-  to the start.
+  to the start. In an AAT, a line below it shows the [distance range](#distances) of the task editor, for example
+  "331–411". The line does not show when both ends have the same text.
 - **Remaining distance** is the way from the glider to the center of the next point, and from there along the legs to the
   finish. It ends at the same place as the task distance. When this is the edge and the finish is the next
   point, the distance is 0 inside of the finish cylinder. It has the color of a stale value while the position of the
@@ -837,7 +843,18 @@ values depend on the phase of the task:
   dash shows.
 - **Time since the start** is in hours and minutes. It ends at the last recorded fix, so it stops while the position is stale.
   Without a start, it shows "No start", and the speeds are a dash.
-- **Duration** is the time from the start to the finish, in hours, minutes, and seconds.
+- **Time left** is the [minimum time](#rules) of an AAT minus the time since the start, in hours and minutes. When the
+  minimum time is over, the value has the name "Minimum time" and counts up, for example "+0:12". The time left rounds
+  up to full minutes, and the time after it rounds down, so "+0:00" follows "0:01". It stops while the position is
+  stale. Without a start, it shows "No start".
+- **Required speed** is the speed that the pilot needs to end an AAT exactly after the minimum time. It is the remaining
+  distance divided by the time left. Before the start, it is the task distance divided by the minimum time. A dash shows
+  when the minimum time is over, when the value has more than three digits, and on the task without a start. Before the
+  start, a line below it shows the speeds for both ends of the distance range. This line does not show when both ends have
+  the same text, or when an end has more than three digits.
+- **Duration** is the time from the start to the finish, in hours, minutes, and seconds. In an AAT, a warning below it
+  tells by how much the flight was shorter than the minimum time, for example "0:06 too early". It rounds up to full
+  minutes. The finish still counts.
 - **Start** is the time at which the task started, or "No start" when the pilot skipped the start.
 
 After the finish, the [skipped](#points) turnpoints and areas show above the values, for example "Not reached:
@@ -845,12 +862,14 @@ After the finish, the [skipped](#points) turnpoints and areas show above the val
 [too low](#height-at-the-finish). In each phase, a warning also tells when the start was above
 [its limits](#limits-of-the-start).
 
-The speeds and the time since the start have the color of a stale value while the position of the glider is stale.
-Without a position, they are a dash. The values after the finish need no position.
+The speeds, the time since the start, and the time left have the color of a stale value while the position of the glider
+is stale. Without a position, they are a dash. The values after the finish and the required speed before the start need
+no position.
 
-An AAT has no distances, no arrival height, and no speeds in the panel, because they depend on the places that the glider
-reaches in the areas. It shows only the times, the values with a limit for the start, the skipped points, and the
-warnings about the start and the finish.
+In an AAT, the distances and the arrival height go through the centers of the areas. The way to the next area also ends at
+its center after the glider reached the area. The panel shows no task speed and no speed of the last 60 minutes, and after
+the finish no task distance. They depend on the places that the glider reached in the areas, and Updraft does not
+calculate these places yet.
 
 ### Arrival height
 
@@ -885,7 +904,7 @@ but this needs a wind of about 400 km/h.
 When the last start was above the maximum height or the maximum ground speed of the [rules](#rules), the start counts,
 but Updraft shows each problem, for example "30 m too high" and "12 km/h too fast". The
 [bar on the map](flight-view.md#detected-start) shows them, and the pilot can still accept the start. The panel shows the problems below the
-last start, below the time since the start, or after the finish below the start.
+last start, below the time since the start or the time left, or after the finish below the start.
 
 - **Height at the start:** this is the MSL altitude that Updraft shows, interpolated between the two fixes around the
   start. As at the [finish](#height-at-the-finish), a scorer uses the pressure altitude of the logger. There is no warning

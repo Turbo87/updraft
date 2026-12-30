@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget';
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask';
+import type { TaskValues } from '#lib/protocol/generated/TaskValues';
 import type { TestApp } from './app';
 
 import { expect } from '@playwright/test';
@@ -12,6 +13,7 @@ import {
   taskTimingFixture,
   taskValuesFixture,
 } from '../../frontend/src/lib/task/task.fixture';
+import { AAT_RULES, AAT_ZONES } from '../../frontend/src/lib/task/zones.fixture';
 import { pinnedTarget, test } from './app';
 
 function waypoint(name: string, latitudeDegrees: number): NavigationTarget {
@@ -72,6 +74,42 @@ test('opens from the target bar and shows the values', async ({ page, app }) => 
   await expect(panel(page)).toBeHidden();
   await page.goBack();
   await expect(page).toHaveURL('about:blank');
+});
+
+test('shows the plan, the time left, and the times of an AAT', async ({ page, app }) => {
+  await openTask(app);
+  let aat = { rules: AAT_RULES, zones: AAT_ZONES };
+  let emitValues = (values: Partial<TaskValues>) =>
+    app.emit({
+      topic: 'taskValues',
+      value: taskValuesFixture({ distanceMeters: 29_000, ...values }),
+    });
+  await app.emit({ topic: 'task', value: taskTo(0, { ...aat, progress: { reached: [] } }) });
+  await emitValues({});
+  await page.getByRole('link', { name: 'Target details' }).click();
+  await expect(panel(page)).toContainText(/Minimum time\s*3:00/);
+  await expect(panel(page)).toContainText(/Task distance\s*29\s*km\s*17–41/);
+  await expect(panel(page)).toContainText(/Required\s*10\s*km\/h\s*6–14/);
+
+  await app.emit({ topic: 'task', value: taskTo(1, aat) });
+  await emitValues({
+    remainingDistance: { meters: 18_400, stale: false },
+    lastStart: localTime(13),
+    timing: taskTimingFixture({ elapsedSeconds: 9_000 }),
+  });
+  await expect(panel(page)).toContainText('Next: Area 1');
+  await expect(panel(page)).toContainText(/Time left\s*0:30/);
+  await expect(panel(page)).toContainText(/Remaining\s*18\s*km/);
+  await expect(panel(page)).toContainText(/Required\s*37\s*km\/h/);
+
+  let reached = [localTime(13), localTime(14), localTime(15, 54)];
+  await app.emit({ topic: 'task', value: taskTo(null, { ...aat, progress: { reached } }) });
+  await emitValues({
+    lastStart: localTime(13),
+    timing: taskTimingFixture({ elapsedSeconds: 10_440 }),
+  });
+  await expect(panel(page)).toContainText(/Duration\s*2:54:00\s*0:06 too early/);
+  await expect(panel(page)).not.toContainText('Task distance');
 });
 
 test('returns from the editor to the map with one Back', async ({ page, app }) => {

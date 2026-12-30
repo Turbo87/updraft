@@ -8,6 +8,18 @@ export function formatMinimumTime(minutes: number): string {
 }
 
 /**
+ * Returns the part of the minimum time that is left in hours and minutes, such as `1:33`. After the minimum
+ * time, it returns the time since then, such as `+0:12`.
+ *
+ * The time left rounds up to full minutes and the time after it rounds down, so `+0:00` follows `0:01`.
+ */
+export function timeLeftText(minimumMinutes: number, elapsedSeconds: number): string {
+  let minutes = minimumMinutes - elapsedSeconds / 60;
+  if (minutes > 0) return formatMinimumTime(Math.ceil(minutes));
+  return `+${formatMinimumTime(Math.floor(-minutes))}`;
+}
+
+/**
  * Returns the minutes of a typed time, or `null` when the text is no time or is outside of the limits.
  *
  * One or two digits are hours. More digits also have the minutes, so `230` is the same as `2:30`,

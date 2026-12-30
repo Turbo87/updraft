@@ -15,7 +15,7 @@ import {
   taskTimingFixture,
   taskValuesFixture,
 } from '#lib/task/task.fixture.js';
-import { AAT_RULES, RACING_RULES } from '#lib/task/zones.fixture.js';
+import { AAT_RULES, AAT_ZONES, RACING_RULES } from '#lib/task/zones.fixture.js';
 import TaskPanel from './TaskPanel.svelte';
 
 vi.mock(import('#lib/paraglide/runtime.js'), { spy: true });
@@ -315,6 +315,8 @@ it('shows the problems of the start in each phase', async () => {
   expect(below('Last start')).toEqual(expected);
   await rerender({ task: taskTo(12) });
   expect(below('Since start')).toEqual(expected);
+  await rerender({ task: taskTo(12, { rules: AAT_RULES }) });
+  expect(below('Time left')).toEqual(expected);
   let progress = { reached: [START, START, START, FINISH] };
   let values = { ...FINISHED, ...problems, aboveMaximumStartHeightMeters: null };
   await rerender({ task: taskTo(null, { progress }), values });
@@ -355,17 +357,117 @@ it('shows the result also when the finish is still the next point', async () => 
   expect(shownValues().map(([name]) => name)).toEqual(names);
 });
 
-it('shows only the times for an AAT', async () => {
-  let timing = taskTimingFixture({ elapsedSeconds: 5_279 });
-  let values = taskValuesFixture({ lastStart: START, timing });
-  let { rerender } = await renderPanel(taskTo(10, { rules: AAT_RULES }), values);
-  expect(shownValues()).toEqual([['Last start', '1:04:27 PM']]);
-  await rerender({ task: taskTo(12, { rules: AAT_RULES }) });
+it('shows the plan of an AAT before the start', async () => {
+  let task = taskTo(10, { rules: { ...AAT_RULES, maximumStartHeightMeters: 1500 } });
+  await renderPanel(task, { ...VALUES, timing: null });
+  expect(shownValues()).toEqual([
+    ['Minimum time', '3:00'],
+    ['Task distance', '381 km'],
+    ['Required', '127 km/h'],
+    ['Last start', '1:04:27 PM'],
+    ['Altitude', '1412 m'],
+  ]);
+});
+
+it('shows the range of an AAT below the task distance and the required speed', async () => {
+  // The center of the area is 111 km from the start and from the finish. The area has a radius of 20 km, and the
+  // way ends 5 km before the center of the finish.
+  let points = [50, 51, 50].map((latitudeDegrees, id) => ({
+    id,
+    target: { ...waypoint(`Point ${id}`), latitudeDegrees },
+  }));
+  let aat = publishedTaskFixture({ points, target: 0, rules: AAT_RULES, zones: AAT_ZONES });
+  let linesBelow = (name: string) => {
+    let value = page.getByText(name, { exact: true }).element().parentElement!;
+    return [...value.querySelectorAll('dd.line')].map((it) => it.textContent);
+  };
+  let { rerender } = await renderPanel(aat, { ...VALUES, distanceMeters: 217_460, timing: null });
+  expect(shownValues().slice(1, 3)).toEqual([
+    ['Task distance', '217 km'],
+    ['Required', '72 km/h'],
+  ]);
+  expect(linesBelow('Task distance')).toEqual(['177–257']);
+  expect(linesBelow('Required')).toEqual(['59–86']);
+  expect(cautions()).toEqual([]);
+
+  // The longest way needs more than 999 km/h.
+  await rerender({ task: { ...aat, rules: { ...AAT_RULES, minimumMinutes: 15 } } });
+  expect(linesBelow('Task distance')).toEqual(['177–257']);
+  expect(linesBelow('Required')).toEqual([]);
+  await rerender({ speedUnit: 'kt', distanceUnit: 'nm' });
+  expect(linesBelow('Task distance')).toEqual(['96–139']);
+  expect(linesBelow('Required')).toEqual(['383–556']);
+
+  // Without an area, both ends of the range are the same.
+  await rerender({ task: { ...aat, points: points.slice(0, 2) } });
+  expect(linesBelow('Task distance')).toEqual([]);
+  expect(linesBelow('Required')).toEqual([]);
+  await rerender({ task: { ...aat, rules: RACING_RULES } });
+  expect(linesBelow('Task distance')).toEqual([]);
+  await rerender({ task: { ...aat, target: 1 }, values: VALUES });
+  expect(linesBelow('Required')).toEqual([]);
+});
+
+it('shows the time left and the values for the rest of an AAT', async () => {
+  let { rerender } = await renderPanel(taskTo(12, { rules: AAT_RULES }));
   await expect.element(sheet).toHaveTextContent('Next: Area 2 Trier');
-  expect(shownValues()).toEqual([['Since start', '1:27']]);
-  let progress = { reached: [START, START, START, FINISH] };
-  await rerender({ task: taskTo(null, { rules: AAT_RULES, progress }) });
-  expect(shownValues().map(([name]) => name)).toEqual(['Duration', 'Start', 'Finish']);
+  let restWith = (requiredSpeed: string) => [
+    ['Remaining', '236 km'],
+    ['Required', requiredSpeed],
+    ['Arrival', '−5640 m'],
+  ];
+  expect(shownValues()).toEqual([['Time left', '1:33'], ...restWith('154 km/h')]);
+  let timing = taskTimingFixture({ elapsedSeconds: 10_800 });
+  await rerender({ values: { ...VALUES, timing } });
+  expect(shownValues()).toEqual([['Minimum time', '+0:00'], ...restWith('–')]);
+  await rerender({
+    values: {
+      ...VALUES,
+      remainingDistance: { meters: 236_200, stale: true },
+      arrival: { marginMeters: -5_640, stale: true },
+      timing: taskTimingFixture({ elapsedSeconds: 11_520, stale: true }),
+    },
+  });
+  expect(shownValues()).toEqual([['Minimum time', '+0:12'], ...restWith('–')]);
+  expect(staleValues()).toEqual(['+0:12', '236 km', '–', '−5640 m']);
+  expect(cautions()).toEqual([]);
+
+  await rerender({ values: { ...VALUES, lastStart: null, timing: null } });
+  expect(shownValues()).toEqual([['Time left', 'No start'], ...restWith('–')]);
+  // There is no position, for example after a restart.
+  await rerender({ values: taskValuesFixture({ distanceMeters: 381_400, lastStart: START }) });
+  expect(shownValues()).toEqual([
+    ['Time left', '–'],
+    ['Remaining', '–'],
+    ['Required', '–'],
+    ['Arrival', '–'],
+  ]);
+});
+
+it('shows only the times after the finish of an AAT, with a warning about an early one', async () => {
+  let result = { progress: { reached: [START, START, START, FINISH] } };
+  let task = taskTo(null, { ...result, rules: AAT_RULES });
+  let valuesAfter = (elapsedSeconds: number): TaskValues => ({
+    ...FINISHED,
+    timing: taskTimingFixture({ elapsedSeconds }),
+  });
+  let { rerender } = await renderPanel(task, valuesAfter(10_441));
+  expect(shownValues()).toEqual([
+    ['Duration', '2:54:01'],
+    ['Start', '1:04:27 PM'],
+    ['Finish', '4:58:03 PM'],
+  ]);
+  await expect.element(lineBelow('Duration')).toHaveTextContent(/^0:06 too early$/);
+  expect(cautions()).toEqual(['0:06 too early']);
+
+  await rerender({ values: valuesAfter(10_800) });
+  expect(cautions()).toEqual([]);
+  await rerender({ values: { ...FINISHED, lastStart: null, timing: null } });
+  expect(shownValues()[0]).toEqual(['Duration', '–']);
+  expect(cautions()).toEqual([]);
+  // A racing task has no minimum time.
+  await rerender({ task: taskTo(null, result), values: valuesAfter(10_441) });
+  expect(cautions()).toEqual([]);
 });
 
 it('shows no values and no next point with fewer than two points', async () => {

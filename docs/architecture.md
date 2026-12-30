@@ -149,7 +149,9 @@ or ignore. The core decides when the app asks, because this depends on the fligh
 target. The `taskValues` topic publishes the distances, the arrival height at the finish, the last start, how much the
 glider was above the limits of the start and below the minimum finish height, the speeds, and the time since the start
 for the [task panel](product/tasks.md#task-panel). It is separate from the `task` topic, because each change of that topic saves files, and the remaining distance changes with each position. The frontend
-decides when it shows a message for a [reached point](product/flight-view.md#reached-point).
+calculates the time left and the required speed of an AAT from these values and from the minimum time in the `task`
+topic. The same formula also gives the speeds for the distance range, which only the frontend calculates. The frontend
+also decides when it shows a message for a [reached point](product/flight-view.md#reached-point).
 It compares each `task` topic with the one before it, except after a seek and a change of the mode, which send all
 topics together. The core sends the `taskValues` topic before the `task` topic of the same change, because the message
 for the finish shows values of the finish, such as the speed. For the same reason, it sends the `detectedStart` topic

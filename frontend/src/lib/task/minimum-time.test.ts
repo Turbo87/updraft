@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { formatMinimumTime, parseMinimumTime } from './minimum-time';
+import { formatMinimumTime, parseMinimumTime, timeLeftText } from './minimum-time';
 
 it('formats the time as hours and minutes', () => {
   expect([15, 65, 180, 720].map(formatMinimumTime)).toEqual(['0:15', '1:05', '3:00', '12:00']);
@@ -27,4 +27,21 @@ it('rejects other texts and times outside of the limits', () => {
     'h',
   ])
     expect(parseMinimumTime(text), text).toBeNull();
+});
+
+it('rounds the time left up and the time after the minimum time down', () => {
+  let texts = [0, 1, 60, 10_739, 10_740, 10_799, 10_800, 10_859, 10_860, 11_520, 14_400];
+  expect(texts.map((seconds) => timeLeftText(180, seconds))).toEqual([
+    '3:00',
+    '3:00',
+    '2:59',
+    '0:02',
+    '0:01',
+    '0:01',
+    '+0:00',
+    '+0:00',
+    '+0:01',
+    '+0:12',
+    '+1:00',
+  ]);
 });

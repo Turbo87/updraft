@@ -2810,6 +2810,7 @@ fn only_a_finish_cylinder_can_shorten_the_last_leg() {
 fn the_german_contest_rules_measure_to_the_edge_of_the_finish() {
     for (rule_set, reduction) in [
         (RuleSet::Racing, 5000.),
+        (RuleSet::Aat, 5000.),
         (RuleSet::Dmst, 0.),
         (RuleSet::Fai, 0.),
         (RuleSet::GrandPrix, 0.),
@@ -2818,22 +2819,33 @@ fn the_german_contest_rules_measure_to_the_edge_of_the_finish() {
         let distance = assert_some!(task_values(&core).distance_meters);
         assert_abs_diff_eq!(distance, way(&[0., 1., 2.]) - reduction, epsilon = 1e-6);
     }
-
-    // An AAT has no distances in flight, but the editor shows its range.
-    let finish = task(&mut zone_route(RuleSet::Aat, &RIGHT_ANGLE))
-        .zones
-        .finish;
-    assert_eq!(finish, RuleSet::Racing.zones().finish);
 }
 
 #[test]
-fn an_aat_has_no_distances() {
+fn the_distances_of_an_aat_go_through_the_centers_of_the_areas() {
+    let places = RIGHT_ANGLE.map(|(latitude, longitude)| LatLon::from_degrees(latitude, longitude));
+    let [start, area, finish] = places;
+    let last_leg = area.distance(finish).as_meters() - 5000.;
     let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
-    fix(&mut core, 0.01, 1000);
-    assert_some!(task(&mut core).target);
-    let values = task_values(&core);
-    assert_none!(values.distance_meters);
-    assert_none!(values.remaining_distance);
+    let assert_values = |core: &Core, remaining_meters: f64| {
+        let values = task_values(core);
+        let distance = assert_some!(values.distance_meters);
+        let expected = start.distance(area).as_meters() + last_leg;
+        assert_abs_diff_eq!(distance, expected, epsilon = 1e-6);
+        let remaining = assert_some!(values.remaining_distance);
+        assert_abs_diff_eq!(remaining.meters, remaining_meters, epsilon = 1e-6);
+    };
+    let to_area = |latitude, longitude| {
+        let glider = LatLon::from_degrees(latitude, longitude);
+        glider.distance(area).as_meters()
+    };
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001)]);
+    accept(&mut core);
+    assert_values(&core, to_area(0., 0.001) + last_leg);
+    // The way also goes to the center after the glider reached the area.
+    fly(&mut core, 3, &[(0., 0.9), (0.1, 1.05)]);
+    assert_eq!(reached_count(&mut core), 2);
+    assert_values(&core, to_area(0.1, 1.05) + last_leg);
 }
 
 #[test]

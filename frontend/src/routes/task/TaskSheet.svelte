@@ -21,7 +21,6 @@ point, reverse the order, and open other tasks.
   import { taskLegs } from '#lib/task/legs.js';
   import { rulesText } from '#lib/task/rules.js';
   import { shapeText } from '#lib/task/shape.js';
-  import AatNotice from './AatNotice.svelte';
   import FailureNotice from './FailureNotice.svelte';
   import HistoryButtons from './HistoryButtons.svelte';
   import PointList from './PointList.svelte';
@@ -160,7 +159,6 @@ point, reverse the order, and open other tasks.
     <span>{rulesText(taskEditor.rules)}</span>
     <span class="i-mdi-chevron-right chevron" aria-hidden="true"></span>
   </button>
-  {#if points.length > 0 && ruleSet === 'aat'}<AatNotice />{/if}
   <PointList
     {taskEditor}
     {legs}

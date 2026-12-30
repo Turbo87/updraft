@@ -280,13 +280,16 @@ area reachable in glide from current position, terrain-aware.
 the end of the launch, when the glider starts to fly free. On an aerotow or a winch launch, the rope leaves the glider.
 
 **Remaining distance**:
-the way from the glider to the center of the next point, and from there along the legs to the finish. It ends at the same place as the task distance. An AAT has none.
+the way from the glider to the center of the next point, and from there along the legs to the finish. It ends at the same place as the task distance.
 
 **Removable equipment**:
 items that the pilot can take out of the aircraft, such as a fin battery, an oxygen bottle, or the batteries of an electric engine. Each one is on board or not.
 
 **Replay**:
 the overlay that plays a recorded flight or a debug recording.
+
+**Required speed**:
+the speed that the pilot needs in an AAT to finish exactly at the end of the minimum time: the remaining distance divided by the time left. Before the start, it is the task distance divided by the minimum time.
 
 **Revoked key**:
 a key that Google no longer trusts, for example because it leaked. Google publishes a list with the serial numbers of the certificates of these keys. A signature with such a key is not valid.
@@ -346,7 +349,7 @@ a task point without a time that comes before the next point or before a reached
 a copy of the active task from the moment of the takeoff. Updraft keeps it until the landing.
 
 **Task distance**:
-the sum of the legs of a racing task between the centers of the points. The last leg can end at the edge of the finish cylinder. It does not contain the way to the start.
+the sum of the legs between the centers of the points, also in an AAT. The last leg can end at the edge of the finish cylinder. It does not contain the way to the start.
 
 **Task panel**:
 the control sheet that shows the next point and the values of the active task in flight. Its arrows go to the previous and to the next point.
@@ -362,6 +365,9 @@ the form of the route of a racing task, such as an out and return or a triangle.
 
 **Task speed**:
 the covered distance divided by the time since the start. After the finish, it is the task distance divided by the duration. An AAT has none.
+
+**Time left**:
+the minimum time of an AAT minus the time since the start. After the minimum time, the task panel shows the time since its end instead, for example "Minimum time +0:12".
 
 **Trail**:
 the map rendering of the current flight recording. Also called snail trail.

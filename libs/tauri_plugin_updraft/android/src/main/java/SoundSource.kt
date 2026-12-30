@@ -18,17 +18,22 @@ private const val SOUND_BLOCK_SIZE = SAMPLE_RATE / 4 * 2
  *   from the microphone to this app is short for an engine noise level.
  * - `samples`: 0.25 s of 16-bit little-endian mono sound at [SAMPLE_RATE] in Base64.
  *
+ * [history] also gets the sound, unless it returns null.
+ *
  * [onInterrupted] gets the source when the sound ends without a request, on the microphone thread.
  */
 internal class SoundSource(
     private val blocks: Channel,
     private val now: () -> Long = SystemClock::elapsedRealtimeNanos,
+    private val history: () -> SoundHistory? = { null },
     private val onInterrupted: (SoundSource) -> Unit
 ) : MicrophoneListener {
     private val block = ByteBuffer.allocate(SOUND_BLOCK_SIZE)
 
     /** Continues while Android withholds the sound, because Rust recognizes the silence. */
     override fun onSound(sound: Sound): String? {
+        // The level of a block can start a recording, which needs the sound up to the block.
+        history()?.append(sound)
         var offset = 0
         while (offset < sound.size) {
             val count = minOf(block.remaining(), sound.size - offset)
@@ -47,6 +52,7 @@ internal class SoundSource(
 
     override fun onEnd(state: String) {
         block.clear()
+        history()?.clear()
         if (state != "stopped") onInterrupted(this)
     }
 }

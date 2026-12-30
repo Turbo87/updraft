@@ -12,7 +12,7 @@ internal object MicrophoneRecordings {
 
     private class OpenRecording(args: StartAudioArgs) {
         val closed = CountDownLatch(1)
-        val listener = MicrophoneRecording(args) { result ->
+        val listener = MicrophoneRecording(args, EngineNoiseSound.history) { result ->
             // A stop command can arrive before Rust receives the final event.
             lastResult = result
             current = null

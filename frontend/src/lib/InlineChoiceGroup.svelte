@@ -10,6 +10,7 @@
     drawing?: Snippet<[Value]>;
     options: ReadonlyArray<{ value: Value; label: string }>;
     value: Value;
+    disabled?: boolean;
     onChange: (value: Value) => void;
   };
 
@@ -20,11 +21,12 @@
     drawing,
     options,
     value,
+    disabled = false,
     onChange,
   }: Props = $props();
 </script>
 
-<fieldset class={legendPosition}>
+<fieldset class={legendPosition} {disabled}>
   <legend class={{ 'sr-only': legendPosition !== 'above' }}>{legend}</legend>
   <!-- Browsers do not place a visible legend beside the options. -->
   {#if legendPosition === 'beside'}<span class="row-label" aria-hidden="true">{legend}</span>{/if}
@@ -130,6 +132,11 @@
   label.selected {
     border-color: var(--color-action-primary-surface);
     box-shadow: inset 0 0 0 1px var(--color-action-primary-surface);
+  }
+
+  fieldset:disabled label {
+    cursor: wait;
+    opacity: 0.6;
   }
 
   label:active {

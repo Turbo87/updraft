@@ -344,7 +344,7 @@ Only Android has the Flights page. "Measure engine noise" turns the
 IGC files contain this level, and the [detection of engine runs](flight-state.md#detection)
 uses it while no external device supplies one. The measurement is on by default for all
 pilots, also when the active aircraft has no engine. Off also stops the microphone,
-except for a debug recording with microphone audio.
+except while a debug recording records microphone audio.
 
 At the app start, Updraft asks for access to the microphone if the measurement is
 on and the access is missing. It also asks when the pilot turns the measurement on.
@@ -540,14 +540,15 @@ other content than the private ones.
 
 When Updraft cannot start or write a debug recording, for example because the storage is full,
 it tries again with a new file every 30 s. The new file also starts a new segment of the
-microphone audio if that switch is on. The data from the time between is lost. The page shows
-the error until an attempt succeeds or the recording goes off. No other page shows a warning.
+microphone audio if its choice is On. With Auto, the next engine noise starts a segment. The data
+from the time between is lost. The page shows the error until an attempt succeeds or the
+recording goes off. No other page shows a warning.
 
 While developer mode is off, no debug recording runs, even if its switch is on. Updraft
-closes the current debug recording when the mode goes off. The switches for the debug
-recording and its [microphone audio](../development/android.md#microphone-audio-in-debug-recordings)
+closes the current debug recording when the mode goes off. The switch for the debug
+recording and the choice for its [microphone audio](../development/android.md#microphone-audio-in-debug-recordings)
 keep their values. The next unlock therefore starts a new debug recording if its switch is
-on, with the microphone audio if that switch is also on.
+on, with the same choice for the microphone audio.
 
 While developer mode is off, this page, the Log files page, and the Developer page open the
 Main Menu instead. The system Back can otherwise return to them after the mode went off.

@@ -280,7 +280,7 @@
             <AudioControl
               bind:open={() => audioPanel, setAudioPanel}
               status={audio}
-              onStop={() => client.setDebugAudio(false)}
+              onStop={() => client.setDebugAudio('off')}
             />
           {/if}
           <WaterDumpControl

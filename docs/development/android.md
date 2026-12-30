@@ -165,18 +165,41 @@ without samples, the plugin opens it again after 10 s.
 
 ## Microphone audio in debug recordings
 
-**Include microphone audio** is off on first use. Enabling it requests
-`RECORD_AUDIO`. The app saves the choice across sessions. A debug recording
+**Microphone audio** has three choices. The app saves the choice across sessions.
+
+- **Off** records no audio. This is the default.
+- **Auto** records only around engine noise.
+- **On** records during the complete debug recording.
+
+Auto and On request `RECORD_AUDIO`. A debug recording
 can start without microphone access. In this case the pilot can grant access
 and retry from **Debug recordings** on the Developer page. Audio can include conversations.
 Get permission from all occupants before recording.
 
 **Close** and Android Back dismiss the map panel. **Stop audio** closes the
-current segment and turns off the saved choice. Stopping debug recording closes
+current segment and changes the saved choice to Off. Stopping debug recording closes
 the segment and keeps the choice. A microphone error or storage limit stops only audio.
-The next segment requires a retry or a new debug recording.
+With On, the next segment requires a retry or a new debug recording.
 
-Each segment is a mono, 48 kHz, 16-bit FLAC file. Its name appends a sequence
+Auto uses the sound and the levels of the [engine noise measurement](#microphone). While the
+measurement is off, Auto starts no segment. During a debug recording, the plugin keeps the last minute of
+sound in memory. A level of 300 or more starts a segment, which begins with this minute. The segment ends
+after one minute without such a level. The map shows the microphone button only while a segment is open.
+
+The encoder needs some seconds to write the first minute. When a segment stops in this time, the end of its
+sound can be missing, because a stop must be fast.
+
+The level of 300 is low on purpose. Short peaks without an engine also reach it, and Auto exists to
+find their cause. If the measurement misses an engine, Auto records nothing. Use On to examine that.
+
+After an interruption, for example a call, Auto continues with the next level. After an error of the
+recorder, it waits 30 s. After a storage limit, it requires a retry or a new debug recording.
+
+Rust starts and ends the segments with plugin commands, which fail while Android has destroyed the
+activity. Auto then tries again every 30 s. An open segment continues until the activity exists again.
+
+Two segments of Auto can contain the same sound when the second one starts less than one minute after
+the first one ends. Each segment is a mono, 48 kHz, 16-bit FLAC file. Its name appends a sequence
 number and `.flac` to the [debug file name](../adr/0010-debug-recordings-store-device-traffic-as-pcapng.md).
 An unfinished file retains the `.part` suffix. The FLAC comments give the phone
 manufacturer and model, Android and app versions, and the numeric Android

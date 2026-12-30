@@ -260,9 +260,11 @@ export type EnrouteDownloadStatus =
   | { path: string; type: 'downloading'; downloaded: number; total: number }
   | { path: string; type: 'failed' };
 export type EnrouteDownloadSubscription = { close(): Promise<void> };
+/** `auto` records only around engine noise. */
+export type AudioMode = 'off' | 'auto' | 'on';
 export type AudioStatus = {
-  /** The saved preference. Only the recording state indicates live capture. */
-  enabled: boolean;
+  /** The choice of the pilot. Only the recording state indicates live capture. */
+  mode: AudioMode;
   state: 'recording' | 'stopped' | 'budget' | 'reserve' | 'permission' | 'gap' | 'failed' | null;
   /** Mono PCM frames at 48 kHz in this segment. */
   frames: number;
@@ -637,7 +639,7 @@ export interface UpdraftClient {
    * Rejects on permission denial, a save failure, or an unconfirmed stop.
    * The status subscription reports the actual capture state.
    */
-  setDebugAudio(enabled: boolean): Promise<void>;
+  setDebugAudio(mode: AudioMode): Promise<void>;
   /**
    * Delivers the status of the IGC log now, after each change, and after each signature of a file,
    * also during a replay. Reports registration failures through `onError`.

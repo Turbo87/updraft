@@ -1,3 +1,4 @@
+use super::audio::AudioMode;
 use super::{DebugRecorder, DebugRecordingStatus, RecordingFile};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -67,12 +68,12 @@ pub fn unsubscribe_debug_recording_status(
 /// Fails if Android denies access or the recorder cannot apply the change.
 #[tauri::command]
 pub async fn set_debug_audio<R: tauri::Runtime>(
-    enabled: bool,
+    mode: AudioMode,
     app: tauri::AppHandle<R>,
     recorder: tauri::State<'_, DebugRecorder>,
 ) -> Result<(), &'static str> {
     #[cfg(target_os = "android")]
-    if enabled {
+    if mode != AudioMode::Off {
         use tauri_plugin_updraft::UpdraftMobileExt;
         tauri::async_runtime::spawn_blocking(move || app.updraft_mobile().request_microphone())
             .await
@@ -82,9 +83,7 @@ pub async fn set_debug_audio<R: tauri::Runtime>(
     #[cfg(desktop)]
     drop(app);
     let (done, receiver) = tokio::sync::oneshot::channel();
-    let _ = recorder
-        .commands
-        .send(super::Command::SetAudio(enabled, done));
+    let _ = recorder.commands.send(super::Command::SetAudio(mode, done));
     receiver
         .await
         .map_err(|_| "Debug recorder unavailable")?

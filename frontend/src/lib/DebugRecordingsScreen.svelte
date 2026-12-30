@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { DebugRecordingFile, DebugRecordingStatus } from './client/index.js';
+  import type { AudioMode, DebugRecordingFile, DebugRecordingStatus } from './client/index.js';
 
   import { resolve } from '$app/paths';
 
@@ -9,6 +9,7 @@
   import Checkbox from './Checkbox.svelte';
   import { formatRecordingSize } from './data-size.js';
   import DebugRecordingSheet from './DebugRecordingSheet.svelte';
+  import InlineChoiceGroup from './InlineChoiceGroup.svelte';
   import { m } from './paraglide/messages.js';
   import ScreenScaffold from './ScreenScaffold.svelte';
 
@@ -21,7 +22,9 @@
     /** Android can share the entire group. Desktop reveals the debug file. */
     shareAction: 'share' | 'showInFolder';
     locale: string;
-    onAudioChange?: (enabled: boolean) => Promise<void>;
+    /** Without this measurement, the audio mode `auto` records nothing. */
+    engineNoiseMeasured: boolean;
+    onAudioChange?: (mode: AudioMode) => Promise<void>;
     onEnabledChange: (enabled: boolean) => Promise<void>;
     onReplay: (name: string) => void;
     onShare: (name: string, includeAudio: boolean) => Promise<void>;
@@ -35,6 +38,7 @@
     listFailed,
     shareAction,
     locale,
+    engineNoiseMeasured,
     onAudioChange,
     onEnabledChange,
     onReplay,
@@ -68,12 +72,12 @@
     }
   }
 
-  async function changeAudio(next: boolean): Promise<void> {
+  async function changeAudio(mode: AudioMode): Promise<void> {
     if (!onAudioChange) return;
-    audioRequest = next ? 'start' : 'stop';
+    audioRequest = mode === 'off' ? 'stop' : 'start';
     audioFailure = undefined;
     try {
-      await onAudioChange(next);
+      await onAudioChange(mode);
     } catch (error) {
       audioFailure =
         error === 'Microphone permission denied' ? m.audio_permission() : m.audio_change_error();
@@ -81,6 +85,12 @@
       audioRequest = null;
     }
   }
+
+  const audioModes = [
+    { value: 'off', label: m.audio_mode_off() },
+    { value: 'auto', label: m.audio_mode_auto() },
+    { value: 'on', label: m.audio_mode_on() },
+  ] as const;
 
   function requestEnabledChange(event: Event & { currentTarget: HTMLInputElement }): void {
     let next = event.currentTarget.checked;
@@ -127,44 +137,48 @@
 
     {#if audio && onAudioChange}
       <Card>
-        <label class={['switch-row', { pending: audioPending }]}>
-          <span class="switch-label">
-            {m.audio_switch()}
-            {#if audioPending}
-              <span class="switch-status">
-                <span aria-hidden="true" class="i-mdi-loading spinner"></span>
-                {audioRequest === 'start'
-                  ? m.debug_recording_starting()
-                  : m.debug_recording_stopping()}
-              </span>
-            {:else if audio.state === 'recording'}
-              <span class="recording-badge">
-                <span aria-hidden="true" class="i-mdi-record-circle"></span>
-                {m.audio_active()} · {formatRecordingSize(audio.bytes)}
-              </span>
-            {:else if audio.enabled && !status.activeFile}
-              <span class="switch-status">{m.audio_ready()}</span>
-            {/if}
-          </span>
-          <Checkbox
-            checked={audio.enabled}
-            disabled={audioPending || switchPending}
-            onchange={(event) => {
-              let next = event.currentTarget.checked;
-              event.currentTarget.checked = audio.enabled;
-              void changeAudio(next);
-            }}
-          />
-        </label>
+        <div class="audio-mode">
+          <!-- After a failure, the group must select the saved mode again. -->
+          {#key audioFailure}
+            <InlineChoiceGroup
+              name="audio-mode"
+              legend={m.audio_switch()}
+              legendPosition="beside"
+              options={audioModes}
+              value={audio.mode}
+              disabled={audioPending || switchPending}
+              onChange={(mode) => void changeAudio(mode)}
+            />
+          {/key}
+          {#if audioPending}
+            <span class="switch-status">
+              <span aria-hidden="true" class="i-mdi-loading spinner"></span>
+              {audioRequest === 'start'
+                ? m.debug_recording_starting()
+                : m.debug_recording_stopping()}
+            </span>
+          {:else if audio.state === 'recording'}
+            <span class="recording-badge">
+              <span aria-hidden="true" class="i-mdi-record-circle"></span>
+              {m.audio_active()} · {formatRecordingSize(audio.bytes)}
+            </span>
+          {:else if audio.mode === 'auto' && !engineNoiseMeasured}
+            <span class="switch-status">{m.audio_not_measured()}</span>
+          {:else if audio.mode !== 'off' && !status.activeFile}
+            <span class="switch-status">{m.audio_ready()}</span>
+          {:else if audio.mode === 'auto' && !audioProblem}
+            <span class="switch-status">{m.audio_waiting()}</span>
+          {/if}
+        </div>
         {#if audioFailure || audioProblem}
           <div class="error audio-error" role="alert">
             <span aria-hidden="true" class="i-mdi-alert-circle-outline"></span>
             <p>{audioFailure ?? audioProblem}</p>
-            {#if audioProblem && audio.enabled}
+            {#if audioProblem && audio.mode !== 'off'}
               <Button
                 variant="secondary"
                 disabled={audioPending}
-                onclick={() => void changeAudio(true)}
+                onclick={() => void changeAudio(audio.mode)}
               >
                 {m.audio_retry()}
               </Button>
@@ -281,6 +295,13 @@
 
   .switch-row.pending {
     cursor: wait;
+  }
+
+  .audio-mode {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-5);
+    color: var(--color-text);
   }
 
   .switch-label {

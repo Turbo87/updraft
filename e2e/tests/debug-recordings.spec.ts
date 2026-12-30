@@ -25,7 +25,7 @@ test('closes the map panel only once when two audio updates arrive before Back c
     window.__updraftFake!.emitDebugRecordingStatus({
       activeFile: 'flight.pcapng.gz',
       lastError: null,
-      audio: { enabled: true, state: 'recording', frames: 48000, bytes: 19000, low: false },
+      audio: { mode: 'on', state: 'recording', frames: 48000, bytes: 19000, low: false },
     });
   });
   await page.getByRole('button', { name: 'Recording audio' }).click();
@@ -41,10 +41,10 @@ test('closes the map panel only once when two audio updates arrive before Back c
       fake.emitDebugRecordingStatus({
         activeFile: 'flight.pcapng.gz',
         lastError: null,
-        audio: { enabled: true, state: 'stopped', frames: 48000, bytes: 19000, low: false },
+        audio: { mode: 'on', state: 'stopped', frames: 48000, bytes: 19000, low: false },
       });
       await new Promise(requestAnimationFrame);
-      await fake.setDebugAudio(false);
+      await fake.setDebugAudio('off');
       await new Promise(requestAnimationFrame);
       return count;
     } finally {

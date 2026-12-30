@@ -482,6 +482,28 @@ describe('MapSheet.svelte', () => {
     });
   });
 
+  it('keeps a focused field in view when the on-screen keyboard makes the screen lower', async () => {
+    let children = createRawSnippet(() => ({
+      render: () => '<div><p>Row 1</p><div style="height: 500px"></div><input></div>',
+    }));
+    await renderSheet(async (_onCoveredArea, { rerender }) => {
+      await rerender({ children, size: 'full' });
+      await expect.poll(sheetHeight).toBe(756);
+      let field = page.getByRole('textbox').element() as HTMLInputElement;
+      field.focus();
+      await page.viewport(400, 500);
+      await expect.poll(sheetHeight).toBe(456);
+      let bottom = (element: Element) => Math.round(element.getBoundingClientRect().bottom);
+      await expect.poll(() => bottom(field)).toBeLessThanOrEqual(bottom(list()));
+      expect(list().scrollTop).toBeGreaterThan(0);
+
+      // The pilot can still scroll away from the field, also when this changes the height of the header.
+      list().scrollTop = 0;
+      await settle();
+      expect(list().scrollTop).toBe(0);
+    });
+  });
+
   it('keeps the header above the bottom safe area without an action bar', async () => {
     await withViewport(async (root) => {
       await page.viewport(400, 800);

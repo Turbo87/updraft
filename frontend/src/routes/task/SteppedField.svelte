@@ -27,19 +27,7 @@ sheet of the task editor.
     };
 
   let { label, detail, step, onDecrease, onIncrease, onSave, onFocus, ...field }: Props = $props();
-
-  let element = $state<HTMLElement>();
-
-  /**
-   * Keeps the field in view when the on-screen keyboard makes the screen lower. The browser does not do
-   * this in each case.
-   */
-  function showFocusedField() {
-    element?.querySelector(':focus')?.scrollIntoView({ block: 'nearest' });
-  }
 </script>
-
-<svelte:window onresize={showFocusedField} />
 
 <StepperRow
   {label}
@@ -51,7 +39,7 @@ sheet of the task editor.
   onDecrease={() => onDecrease?.()}
   onIncrease={() => onIncrease?.()}
 >
-  <div class="field" bind:this={element}>
+  <div class="field">
     <SavedTextField
       {...field}
       {label}

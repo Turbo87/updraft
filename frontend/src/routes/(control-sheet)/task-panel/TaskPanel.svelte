@@ -264,7 +264,8 @@ point.
           {@render arrow('i-mdi-chevron-left', m.task_previous_point(), previousPoint)}
           <div class="point" aria-live="polite">
             {#if next >= 0}
-              <p>{m.task_next_role({ role: pointRole(next, points.length) })}</p>
+              {let role = $derived(pointRole(next, points.length, task.rules.ruleSet))}
+              <p>{m.task_next_role({ role })}</p>
               <h2>{pointName(points[next])}</h2>
             {:else}
               <h2>{finished ? m.task_finished() : m.task_heading()}</h2>

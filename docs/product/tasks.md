@@ -5,10 +5,10 @@ Status: Current behavior
 Updraft stores several tasks across restarts. One of them is open, and this is the active task: Updraft guides
 along it, and the [IGC file](igc-log.md#task) declares it. A task is an ordered list of points. Each point is
 the snapshot of a waypoint, or a free point, which has only coordinates. The first point is the start, the
-last is the finish, and intermediate points are turnpoints. A task is closed when it has at least three points
-and its start and finish are at the same place. Each point has an [observation zone](#zones) that comes from
-the rules of the task. The zone tells when Updraft [counts](#progress) the point. A task with fewer than two
-points has no progress and no navigation target.
+last is the finish, and intermediate points are turnpoints. In an AAT, the app calls them areas. A task is
+closed when it has at least three points and its start and finish are at the same place. Each point has an
+[observation zone](#zones) that comes from the rules of the task. The zone tells when Updraft
+[counts](#progress) the point. A task with fewer than two points has no progress and no navigation target.
 
 ## Planning and navigation
 
@@ -356,8 +356,8 @@ in the [add mode](#add-mode).
 
 Above the points of an AAT, a note tells that Updraft calculates no areas and distances in flight yet. An
 empty task does not have it. The list has one row for each point, with the leg to this point above it. The
-row shows the name and the [zone](#zones). A circle shows the role: S for the start, the number of a turnpoint,
-and F for the finish. The mark "Next" shows the navigation target of the task, also while the primary navigation
+row shows the name and the [zone](#zones). A circle shows the role: S for the start, the number of a turnpoint or
+area, and F for the finish. The mark "Next" shows the navigation target of the task, also while the primary navigation
 target is another one.
 
 The row of each reached point shows the time at which the glider reached it, and the row of the start the time at
@@ -999,8 +999,8 @@ Each point counts with its [zone](#zones):
 - **Finish:** the glider crosses a finish line in the direction of the last leg. Each
   other finish zone counts in the same way as a turnpoint.
 
-A [message on the map](flight-view.md#reached-point) shows each turnpoint and the finish that the glider reaches in
-flight.
+A [message on the map](flight-view.md#reached-point) shows each turnpoint, each area, and the finish that the glider
+reaches in flight.
 
 When the glider reaches a point, the later points are no longer reached. A point that the pilot skips with
 a selection stays unreached, and the points after it count. A glider that misses a zone by a small distance

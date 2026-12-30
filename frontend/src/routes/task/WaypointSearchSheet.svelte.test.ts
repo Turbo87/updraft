@@ -6,6 +6,7 @@ import { page, userEvent } from 'vitest/browser';
 
 import '../../app.css';
 
+import { AAT_RULES } from '#lib/task/zones.fixture.js';
 import {
   AACHEN,
   FREE_POINT,
@@ -65,6 +66,13 @@ it('measures from the last turnpoint of a closed task and also disables the fini
     let button = results.nth(row).getByRole('button');
     await (disabled ? expect.element(button).toBeDisabled() : expect.element(button).toBeEnabled());
   }
+});
+
+it('names an area of an AAT', async () => {
+  let { taskEditor } = taskFixture([AACHEN, PADERBORN, MARBURG, AACHEN], { rules: AAT_RULES });
+  await renderSearch({ taskEditor });
+
+  await expect.element(results.nth(0)).toHaveTextContent('Marburg Schönstadt Area 2');
 });
 
 it('opens with the focus in the field and finds a waypoint by its name', async () => {

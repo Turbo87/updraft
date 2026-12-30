@@ -8,6 +8,7 @@
     taskTimingFixture,
     taskValuesFixture,
   } from '#lib/task/task.fixture.js';
+  import { AAT_RULES } from '#lib/task/zones.fixture.js';
   import preview from '../../../../.storybook/preview';
   import TaskPanel from './TaskPanel.svelte';
 
@@ -145,6 +146,7 @@
 <Story
   name="AAT"
   args={{
+    task: { ...onTask, rules: AAT_RULES },
     values: taskValuesFixture({
       lastStart: start,
       timing: taskTimingFixture({ elapsedSeconds: 5_279 }),

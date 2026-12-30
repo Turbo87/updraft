@@ -8,7 +8,7 @@ import { applyLocaleSetting } from '#lib/i18n.svelte.js';
 import { localTime } from '#lib/task/task.fixture.js';
 import ReachedPointMessage from './ReachedPointMessage.svelte';
 
-const VALUES = { taskSpeed: null, belowMinimumMeters: null };
+const VALUES = { ruleSet: 'racing', taskSpeed: null, belowMinimumMeters: null } as const;
 const UNITS = { speedUnit: 'km/h', altitudeUnit: 'm' } as const;
 
 it('announces each reached point', async () => {
@@ -54,6 +54,8 @@ it('fits beside the Return to position control with large text on a narrow phone
   }
 
   expectFits('Wendepunkt 10 erreicht');
+  await rerender({ point: { ...point, ruleSet: 'aat' } });
+  expectFits('Wendegebiet 10 erreicht');
   await rerender({ point: { ...point, index: 11 } });
   expectFits('Ziel 14:20 · 98 km/h');
   await rerender({ point: { ...point, index: 11, belowMinimumMeters: 130 } });

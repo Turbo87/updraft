@@ -1,5 +1,6 @@
 import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
+import type { RuleSet } from '#lib/protocol/generated/RuleSet.js';
 import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
 import type { SpeedUnit } from '#lib/protocol/generated/SpeedUnit.js';
 import type { TaskTime } from '#lib/protocol/generated/TaskTime.js';
@@ -114,24 +115,25 @@ function atLeastOne(value: number): number {
   return Math.max(Math.round(value), 1);
 }
 
-/** A turnpoint or the finish that the glider reached. */
+/** A turnpoint, an area, or the finish that the glider reached. */
 export type ReachedPoint = {
   /** The index of the point in the route, from 0 for the start. */
   index: number;
   /** The number of points of the task. */
   count: number;
+  ruleSet: RuleSet;
   time: TaskTime;
   /**
    * The task speed in meters per second. At the finish, this is the speed of the complete task. `null` for an AAT
    * and without a start.
    */
   taskSpeed: number | null;
-  /** By how much the glider was below the minimum finish height in meters. `null` when it was not, and at a turnpoint. */
+  /** By how much the glider was below the minimum finish height in meters. `null` when it was not, and before the finish. */
   belowMinimumMeters: number | null;
 };
 
 /**
- * Returns the last turnpoint or the finish that the glider reached between two states of the task, or `null`
+ * Returns the last turnpoint, area, or finish that the glider reached between two states of the task, or `null`
  * without one.
  *
  * It returns `null` when the pilot opened another task, changed the points or the rules, accepted a start,
@@ -154,6 +156,7 @@ export function reachedInFlight(
   return {
     index,
     count: reached.length,
+    ruleSet: after.rules.ruleSet,
     time,
     taskSpeed: values?.timing?.speedMetersPerSecond ?? null,
     belowMinimumMeters: values?.belowMinimumFinishHeightMeters ?? null,
@@ -166,14 +169,14 @@ function pilotValues({ id, points, rules, actions }: PublishedTask): string {
 }
 
 /**
- * Returns the message for a reached point, such as `Turnpoint 1 reached` or `Finish 16:20 · 98 km/h`. Without a
- * task speed, the message for the finish has only the time.
+ * Returns the message for a reached point, such as `Turnpoint 1 reached`, `Area 1 reached`, or
+ * `Finish 16:20 · 98 km/h`. Without a task speed, the message for the finish has only the time.
  */
 export function reachedPointText(
-  { index, count, time, taskSpeed }: ReachedPoint,
+  { index, count, ruleSet, time, taskSpeed }: ReachedPoint,
   speedUnit: SpeedUnit,
 ): string {
-  if (index < count - 1) return m.task_point_reached({ point: pointRole(index, count) });
+  if (index < count - 1) return m.task_point_reached({ point: pointRole(index, count, ruleSet) });
   let text = m.task_finish_reached({ time: taskTimeText(time, 'short') });
   return taskSpeed === null
     ? text

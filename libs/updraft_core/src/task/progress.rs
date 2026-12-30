@@ -374,6 +374,11 @@ struct Attempt {
     passed: Vec<PositionReport>,
     /// The skipped points between the last reached point and the next one.
     skipped: Vec<SkippedPoint>,
+    /// Whether the pilot went back to a reached area before another reached point, and the glider was not in this
+    /// area since then.
+    is_returning: bool,
+    /// When the glider last came back to a reached area that the pilot selected again.
+    returned_at: Option<TaskTime>,
 }
 
 /// A point that the pilot skipped, with the places of the flight that come closest to it and to the skipped points
@@ -410,6 +415,8 @@ impl Attempt {
             distance_from_start: None,
             passed: Vec::new(),
             skipped: Vec::new(),
+            is_returning: false,
+            returned_at: None,
         }
     }
 
@@ -418,7 +425,8 @@ impl Attempt {
     ///
     /// The glider can have reached the finish before the pilot selects it, see [`Self::late_finish()`]. It
     /// reaches an area at once when it is in it, because nothing else advances the next point from the
-    /// previous area. Otherwise, this does not change the reached points.
+    /// previous area. In an area before another reached point, the finish is no longer reached, see
+    /// [`Self::reach()`]. Otherwise, this does not change the reached points.
     ///
     /// `utc` is the time of the selection, see [`TaskSelection::utc`](super::TaskSelection::utc). It is `None`
     /// without a fix, and later than `fixes` while a possible position jump holds back the last ones.
@@ -428,8 +436,11 @@ impl Attempt {
         if course.is_finish(index) && self.reached[index].is_none() {
             self.reached[index] = self.late_finish(course, fixes);
         }
-        if course.is_area(index)
-            && !self.keeps_time(course, index)
+        let is_area = course.is_area(index);
+        let has_later_point = self.reached[index + 1..].iter().any(Option::is_some);
+        self.is_returning = is_area && self.reached[index].is_some() && has_later_point;
+        if is_area
+            && (self.is_returning || self.reached[index].is_none())
             && let (Some(zone), Some(last), Some(utc)) = (&course.zones[index], fixes.last(), utc)
             && zone.contains(last.fix.position)
         {
@@ -503,11 +514,16 @@ impl Attempt {
     /// This is the last crossing of a finish line, or the last entry into another zone if the glider is
     /// still in it. It must be after the start and not before the last reached point. When the glider did
     /// not leave the zone since this point, both count at the same moment, but not when this is the start.
+    ///
+    /// A crossing of a finish line before [`Self::returned_at`] does not count. Otherwise, the finish that the
+    /// return removed would count again. In another zone, it counts again only when the glider did not leave the
+    /// zone. The pilot can thus correct a wrong selection.
     fn late_finish(&self, course: &Course, fixes: &Fixes) -> Option<TaskTime> {
         let zone = course.zones.last()?.as_ref()?;
         let last_reached = self.reached.iter().rposition(Option::is_some)?;
-        let reached_at = self.reached[last_reached]?;
         let is_line = matches!(zone, PlacedZone::Line(_));
+        let returned_at = self.returned_at.filter(|_| is_line);
+        let reached_at = self.reached[last_reached].max(returned_at)?;
         if !is_line && !zone.contains(fixes.last()?.fix.position) {
             return None;
         }
@@ -573,16 +589,26 @@ impl Attempt {
     /// Returns where the glider reaches the next point on the track between two positions, as a fraction of the
     /// track, and the index of this point.
     ///
-    /// `last` has the same values of the previous event on this track.
+    /// After the pilot went back to a reached area, this is the arrival at this area. `last` has the same values of
+    /// the previous event on this track.
     fn next_arrival(
         &self,
         course: &Course,
         [from, to]: [LatLon; 2],
         last: Option<(f64, usize)>,
     ) -> Option<(f64, usize)> {
-        let next = self.next.filter(|next| !self.keeps_time(course, *next))?;
+        let next = self.next?;
+        let zone = course.zones[next].as_ref()?;
         let after = last.map(|(fraction, _)| fraction);
-        let fraction = course.zones[next].as_ref()?.arrival(from, to, after)?;
+        if self.is_returning {
+            // After a position jump, the glider can be in the area without an entry.
+            let after = after.unwrap_or(0.);
+            return Some((zone.arrival(from, to, Some(after))?, next));
+        }
+        if self.keeps_time(course, next) {
+            return None;
+        }
+        let fraction = zone.arrival(from, to, after)?;
         // A start also counts when the pilot already selected a later point.
         let is_following = last.is_some_and(|(_, index)| index + 1 == next) || course.is_area(next);
         let is_entry = Some(fraction) > after;
@@ -604,10 +630,9 @@ impl Attempt {
     /// Whether the point at `index` is reached and a new entry does not change its time.
     ///
     /// This applies to an area, because it stays the next point while the glider flies in it, and to the
-    /// finish. When the glider reached a later point, a new entry into an area counts.
+    /// finish.
     fn keeps_time(&self, course: &Course, index: usize) -> bool {
-        let is_last_reached = self.reached.iter().rposition(Option::is_some) == Some(index);
-        is_last_reached && (course.is_area(index) || course.is_finish(index))
+        self.reached[index].is_some() && (course.is_area(index) || course.is_finish(index))
     }
 
     /// Begins this attempt at a place, without reached points after the start.
@@ -617,12 +642,24 @@ impl Attempt {
         // The points before the next one are no longer reached.
         let skipped = (1..self.next.unwrap_or(1)).filter_map(|index| course.centers[index]);
         self.skipped = skipped.map(SkippedPoint::new).collect();
+        self.is_returning = false;
         self.reach(course, 0, time);
     }
 
     /// Marks a point as reached and all later ones as not reached. The following point becomes the next
     /// one. An area stays the next point, because the pilot decides how far to fly into it.
+    ///
+    /// When the glider comes back to a reached area, this area and the later ones keep their times. Only the finish is
+    /// no longer reached, because the glider flies on. A chance flight through the finish thus does not end the task
+    /// for good.
     fn reach(&mut self, course: &Course, index: usize, time: TaskTime) {
+        if course.is_area(index) && self.reached[index].is_some() {
+            let finish = self.reached.len() - 1;
+            self.reached[finish] = None;
+            self.is_returning = false;
+            self.returned_at = Some(time);
+            return;
+        }
         self.reached[index] = Some(time);
         self.reached[index + 1..].fill(None);
         if self.next == Some(index) && !course.is_area(index) {

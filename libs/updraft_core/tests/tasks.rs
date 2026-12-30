@@ -7,7 +7,7 @@ use updraft_core::{
     RestoreTasks, RuleSet, Sample, SetNavigationTarget, SettingsSnapshot, StartNewFlight,
     StoredSample, Task, TaskCommand, TaskId, TaskName, TaskPoint, TaskProgress, TaskRules,
     TaskTiming, TaskValues, Tasks, Tick, Timestamp, Topic, TrafficTargetId, TrafficTargetIdType,
-    UndoTaskRemoval, Update, UtcInstant, UtcTick,
+    UndoTaskRemoval, Update, UtcInstant, UtcTick, Zone,
 };
 use updraft_geo::LatLon;
 use updraft_units::{Angle, EllipsoidAltitude, Length};
@@ -2031,6 +2031,97 @@ fn a_selection_of_the_next_point_does_not_keep_it_after_an_insertion() {
     assert_some_eq!(task(&mut core).target, 3);
 }
 
+/// Returns a task with two areas that the glider finished with a tap in each area, and its times. The areas and the
+/// finish are 111 km apart.
+fn finished_aat(finish_zone: Option<Zone>) -> (Core, Vec<Option<i64>>) {
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (1., 1.), (2., 1.)]);
+    let Task {
+        mut points, rules, ..
+    } = task(&mut core).route;
+    points[3].zone = finish_zone;
+    change(&mut core, TaskCommand::Edit { points, rules });
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.)]);
+    accept(&mut core);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 4, &[(1., 1.)]);
+    change(&mut core, TaskCommand::Select { id: 3 });
+    fly(&mut core, 5, &[(2.01, 1.)]);
+    let times = times(&mut core);
+    assert_eq!(times.iter().flatten().count(), 4);
+    (core, times)
+}
+
+#[test]
+fn a_return_to_an_earlier_area_keeps_the_times_of_all_areas() {
+    let (mut core, finished) = finished_aat(None);
+    // The finish stays until the glider is in the area.
+    change(&mut core, TaskCommand::Select { id: 1 });
+    fly(&mut core, 6, &[(1., 1.), (0.5, 1.)]);
+    assert_eq!(times(&mut core), finished);
+    fly(&mut core, 8, &[(0.1, 1.)]);
+    let [areas @ .., _] = &finished[..] else {
+        panic!("The task should have points");
+    };
+    assert_eq!(times(&mut core), [areas, &[None]].concat());
+    assert_some_eq!(task(&mut core).target, 1);
+}
+
+#[test]
+fn a_return_to_an_area_removes_the_finish_at_once_when_the_glider_is_in_the_area() {
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (0., 1.1)]);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.9)]);
+    accept(&mut core);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 4, &[(0., 1.1)]);
+    assert_some!(finish_time(&mut core));
+    change(&mut core, TaskCommand::Select { id: 1 });
+    assert_none!(finish_time(&mut core));
+}
+
+#[test]
+fn a_position_jump_into_the_area_of_a_return_removes_the_finish() {
+    let (mut core, _) = finished_aat(None);
+    change(&mut core, TaskCommand::Select { id: 1 });
+    fly_each_second(&mut core, 5001, &[(0., 1.); 4]);
+    assert_none!(finish_time(&mut core));
+}
+
+#[test]
+fn a_finish_cylinder_counts_again_after_a_return_when_the_glider_did_not_leave_it() {
+    // The finish cylinder is in the area.
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (0., 1.1)]);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.9)]);
+    accept(&mut core);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 4, &[(0., 1.1)]);
+    let finished = times(&mut core);
+    for (index, longitude) in [(5, 1.11), (6, 1.12)] {
+        change(&mut core, TaskCommand::Select { id: 1 });
+        fly(&mut core, index, &[(0., longitude)]);
+        assert_none!(finish_time(&mut core));
+        change(&mut core, TaskCommand::Select { id: 2 });
+        assert_eq!(times(&mut core), finished);
+    }
+}
+
+#[test]
+fn a_finish_line_needs_a_new_crossing_after_a_return() {
+    let line = RuleSet::Fai.zones().finish;
+    for crossings in [0, 1] {
+        let (mut core, _) = finished_aat(Some(line));
+        change(&mut core, TaskCommand::Select { id: 2 });
+        // Without the second crossing, only the finish itself is before the return.
+        let track = [(1.99, 1.), (2.01, 1.)].repeat(crossings);
+        let index = 6 + track.len() as u64;
+        fly(&mut core, 6, &track);
+        fly(&mut core, index, &[(1.1, 1.)]);
+        change(&mut core, TaskCommand::Select { id: 3 });
+        assert_none!(finish_time(&mut core));
+        fly(&mut core, index + 1, &[(2.01, 1.)]);
+        assert_some!(finish_time(&mut core));
+    }
+}
+
 #[test]
 fn a_return_to_an_earlier_area_removes_the_finish() {
     let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (1., 1.)]);
@@ -2064,16 +2155,10 @@ fn an_area_that_the_pilot_selects_in_it_counts_at_once() {
     assert_eq!(times(&mut core), [start, first, Some(3_000_000), None]);
     assert_some_eq!(task(&mut core).target, 2);
 
-    // The pilot selected the second area too early. The first one then counts again.
+    // Another selection of a reached area changes no time.
     fly(&mut core, 4, &[(0., 1.14)]);
     change(&mut core, TaskCommand::Select { id: 1 });
-    assert_eq!(times(&mut core), [start, Some(4_000_000), None, None]);
-
-    // Another selection of a reached area does not change its time.
-    change(&mut core, TaskCommand::Select { id: 3 });
-    fly(&mut core, 5, &[(0., 1.13)]);
-    change(&mut core, TaskCommand::Select { id: 1 });
-    assert_eq!(times(&mut core), [start, Some(4_000_000), None, None]);
+    assert_eq!(times(&mut core), [start, first, Some(3_000_000), None]);
 }
 
 #[test]

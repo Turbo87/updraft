@@ -1002,9 +1002,9 @@ Each point counts with its [zone](#zones):
 A [message on the map](flight-view.md#reached-point) shows each turnpoint, each area, and the finish that the glider
 reaches in flight.
 
-When the glider reaches a point, the later points are no longer reached. A point that the pilot skips with
-a selection stays unreached, and the points after it count. A glider that misses a zone by a small distance
-does not reach the point.
+When the glider reaches a point, the later points are no longer reached. A [return](#navigation-target) to a reached
+area of an AAT is an exception. A point that the pilot skips with a selection stays unreached, and the points after it
+count. A glider that misses a zone by a small distance does not reach the point.
 
 While the start is the next point, Updraft detects each start and [asks the pilot](#start). After that, a new start
 counts at once in these cases:
@@ -1040,8 +1040,10 @@ In an AAT, an area stays the next point after the glider reaches it, because the
 decides how far to fly into the area. The pilot selects the next area and the finish
 with [**Fly here**](#points) or the [arrows](#arrows) of the task panel. The time of the area stays while the glider
 flies out of it and into it again.
-When the pilot returns to an area from a later point, a new entry counts, and the later points are no longer
-reached.
+
+The pilot can also select an earlier area again, for example to use the rest of the minimum time. All reached areas
+keep their times, and the later ones stay reached. Only a reached finish goes away as soon as the glider is in the
+earlier area. A chance flight through the finish zone thus does not end the task for good.
 
 A route change derives the next point again. For example, the pilot flies to the second point and inserts a
 point before it. The inserted point becomes the next one. If the second point stayed the next one,
@@ -1094,14 +1096,18 @@ selection does not change the points that are already reached. When the pilot se
 must leave the zone and enter it again to reach the point.
 
 An area of an AAT counts at once when the glider is in it, because the areas can overlap. It has the time of the last
-recorded fix, and the later points are no longer reached. If the area is already the last reached point, its time does not
-change.
+recorded fix, and the later points are no longer reached. If the area is already reached, its time and those of the
+later areas do not change.
 
 The pilot can select the finish too late, for example after a missed turnpoint. The finish then counts at once
 if the glider is in its zone or already crossed its line. The time is that of the last entry or crossing. It must
 be after the start and not before the last reached point. If the glider was already in the finish zone at the last
 reached turnpoint or area and did not leave it, the finish has the time of this point. Without a reached point, the
 finish does not count at once.
+
+When the glider was in an area again after a [return](#navigation-target), an earlier crossing of a finish line does not
+count any more. The glider must cross the line again. In another finish zone, the finish gets its earlier time back when
+the glider did not leave the zone. A wrong tap on an arrow thus does not lose the finish there.
 
 After the finish, the pilot can select the finish again, for example for the guidance from the edge of its zone
 to the airfield. The finish then keeps its time. In this case, and when the finish counts at once, it stays the

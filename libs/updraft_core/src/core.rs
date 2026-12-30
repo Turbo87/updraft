@@ -269,7 +269,8 @@ impl Core {
                 self.recent_targets.clone(),
             )));
         }
-        // The frontend shows values of the finish, such as the speed, as soon as it gets the task with the finish.
+        // The frontend shows values of the finish, such as the speed, as soon as it gets the task with the finish. It
+        // also shows the problems of a start as soon as it gets the detected start.
         let task_values = self.task_values();
         if before.task_values != task_values {
             update
@@ -280,7 +281,8 @@ impl Core {
             before.task
         } else {
             let task = self.task.snapshot();
-            update.effects.push(Effect::Emit(Topic::Task(task.clone())));
+            let topic = Topic::Task(Box::new(task.clone()));
+            update.effects.push(Effect::Emit(topic));
             task
         };
         let detected_start = self.detected_start();
@@ -443,7 +445,7 @@ impl Core {
             Topic::Navigation(self.navigation()),
             Topic::PinnedTargets(self.pinned_targets()),
             Topic::RecentTargets(self.recent_targets.clone()),
-            Topic::Task(self.task.snapshot()),
+            Topic::Task(Box::new(self.task.snapshot())),
             Topic::OtherTasks(self.task.others()),
             Topic::TaskSaveFailed(self.task_save_failed),
             Topic::TaskValues(self.task_values()),

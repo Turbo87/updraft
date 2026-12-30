@@ -10,10 +10,12 @@ import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { TaskRules } from '#lib/protocol/generated/TaskRules.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { Zone } from '#lib/protocol/generated/Zone.js';
+import type { TaskLimit } from '#lib/task/rules.js';
 import type { NavigationStore } from './navigation.svelte';
 
-import { contentMatches, finishHeightsMatch } from '#lib/task/content.js';
+import { contentMatches, limitsMatch } from '#lib/task/content.js';
 import { isClosed } from '#lib/task/points.js';
+import { LIMIT_FIELDS } from '#lib/task/rules.js';
 import { withRoleZones } from '#lib/task/zones.js';
 
 export type TaskChange =
@@ -29,7 +31,7 @@ export type TaskChange =
   | 'zone'
   | 'ruleSet'
   | 'minimumTime'
-  | 'minimumFinishHeight';
+  | TaskLimit;
 /** The parts of the task that the pilot edits. */
 type EditedTask = Pick<Task, 'points' | 'rules' | 'nextId'>;
 /** A change of the task, with the points and the rules that the undo or the redo of this change brings back. */
@@ -147,7 +149,7 @@ export class TaskEditor {
 
   /**
    * The task at takeoff, or `null` on the ground and while the open task has the same rules, points, and zones.
-   * Another minimum finish height and a preview do not count.
+   * Other limits and a preview do not count.
    */
   get taskAtTakeoff(): OtherTask | null {
     let { atTakeoff } = this.navigation.task;
@@ -346,13 +348,12 @@ export class TaskEditor {
   }
 
   /**
-   * Changes the minimum finish height in meters above MSL, or removes it with `null`. The core accepts 0 to
-   * 5000 m.
+   * Changes a limit in SI units, or removes it with `null`. The core accepts a height from 0 to 5000 m above
+   * MSL and a ground speed from 0 to 100 m/s.
    */
-  setMinimumFinishHeight(meters: number | null): void {
-    let minimumFinishHeightMeters = meters ?? undefined;
-    let rules = { ...this.#task.rules, minimumFinishHeightMeters };
-    this.#edit('minimumFinishHeight', { rules });
+  setLimit(limit: TaskLimit, value: number | null): void {
+    let rules = { ...this.#task.rules, [LIMIT_FIELDS[limit]]: value ?? undefined };
+    this.#edit(limit, { rules });
   }
 
   /** Ends the preview, or takes back the last change when there is no preview. */
@@ -545,7 +546,7 @@ export class TaskEditor {
     if (sent.switches) return this.#isSwitched(sent);
     if (command.type !== 'edit') return true;
     // An exact comparison would stop the queue after a rounding error.
-    if (!contentMatches(command, task) || !finishHeightsMatch(command, task)) return false;
+    if (!contentMatches(command, task) || !limitsMatch(command, task)) return false;
     return command.points.every(({ id }, index) => id === task.points[index].id);
   }
 }

@@ -3,7 +3,7 @@ import type { Topic } from '#lib/protocol/generated/Topic';
 
 import { expect } from '@playwright/test';
 
-import { TASK_ID } from '../../frontend/src/lib/task/task.fixture';
+import { TASK_ID, taskValuesFixture } from '../../frontend/src/lib/task/task.fixture';
 import { test } from './app';
 import { box, expectApart } from './layout';
 
@@ -21,12 +21,23 @@ function startAt(second: number): Topic {
   return { topic: 'detectedStart', value: { unixMilliseconds } };
 }
 
+/** Values with a start that was too high and too fast. */
+const PROBLEMS: Topic = {
+  topic: 'taskValues',
+  value: taskValuesFixture({
+    aboveMaximumStartHeightMeters: 30,
+    aboveMaximumStartSpeedMetersPerSecond: 12 / 3.6,
+  }),
+};
+
 test('accepts and ignores a start on the map', async ({ page, app }) => {
   await app.open('/');
   let bar = page.getByRole('group', { name: 'Start detected' });
   await expect(bar).toBeHidden();
   await app.emit(startAt(27));
   await expect(bar).toContainText('1:04:27 PM');
+  await app.emit(PROBLEMS);
+  await expect(bar).toContainText('30 m too high · 12 km/h too fast');
   // The bar ignores a tap directly after it opens.
   await page.waitForTimeout(600);
   await bar.getByRole('button', { name: 'Ignore' }).click();
@@ -51,6 +62,7 @@ for (let [name, viewport] of [
     await page.setViewportSize(viewport);
     await app.open('/');
     await app.emitNavigation({ type: 'task' });
+    await app.emit(PROBLEMS);
     await app.emit(startAt(27));
     let bar = page.getByRole('group', { name: 'Start detected' });
     let menu = page.getByRole('link', { name: 'Main menu' });
@@ -91,6 +103,7 @@ test('covers no other control with large text', async ({ page, app }) => {
   await app.open('/');
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
   await app.emitNavigation({ type: 'task' });
+  await app.emit(PROBLEMS);
   await app.emit(startAt(27));
   let bar = page.getByRole('group', { name: 'Start detected' });
   let menu = page.getByRole('link', { name: 'Main menu' });

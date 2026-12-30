@@ -146,13 +146,14 @@ has its own calculation, because the zones follow a drag before the core knows t
 use the same reference values. The `updraft_obs_zone` crate detects how a track enters, leaves, or crosses a
 zone, and has no knowledge of tasks. The `detectedStart` topic publishes the start that the pilot can accept
 or ignore. The core decides when the app asks, because this depends on the flight state and on the primary
-target. The `taskValues` topic publishes the distances, the arrival height at the finish, how much the glider was
-below the minimum finish height, the last start, the speeds, and the time since the start for the [task panel](product/tasks.md#task-panel). It is separate from the `task` topic,
-because each change of that topic saves files, and the remaining distance changes with each position. The frontend
+target. The `taskValues` topic publishes the distances, the arrival height at the finish, the last start, how much the
+glider was above the limits of the start and below the minimum finish height, the speeds, and the time since the start
+for the [task panel](product/tasks.md#task-panel). It is separate from the `task` topic, because each change of that topic saves files, and the remaining distance changes with each position. The frontend
 decides when it shows a message for a [reached point](product/flight-view.md#reached-point).
 It compares each `task` topic with the one before it, except after a seek and a change of the mode, which send all
 topics together. The core sends the `taskValues` topic before the `task` topic of the same change, because the message
-for the finish shows values of the finish, such as the speed. The shell creates the ID of each task. It saves all tasks in one file,
+for the finish shows values of the finish, such as the speed. For the same reason, it sends the `detectedStart` topic
+after the `taskValues` topic, which has the problems of this start. The shell creates the ID of each task. It saves all tasks in one file,
 with the actions of the pilot, but without the progress and the next point, because the core derives them.
 See [ADR 0013](adr/0013-the-task-file-stores-the-actions-of-the-pilot.md). A shell worker saves them and the
 primary target when the task changes, because the core clears the primary target at the

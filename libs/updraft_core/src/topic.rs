@@ -669,7 +669,7 @@ pub enum Topic {
     Navigation(Option<crate::Navigation>),
     PinnedTargets(Vec<crate::PinnedTarget>),
     /// The open task.
-    Task(crate::PublishedTask),
+    Task(Box<crate::PublishedTask>),
     /// The tasks that are not open, in any order. A replay has none.
     OtherTasks(Vec<crate::OtherTask>),
     TaskSaveFailed(bool),

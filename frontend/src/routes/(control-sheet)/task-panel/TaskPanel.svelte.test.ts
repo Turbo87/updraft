@@ -15,6 +15,7 @@ import {
   taskTimingFixture,
   taskValuesFixture,
 } from '#lib/task/task.fixture.js';
+import { RACING_RULES } from '#lib/task/zones.fixture.js';
 import TaskPanel from './TaskPanel.svelte';
 
 vi.mock(import('#lib/paraglide/runtime.js'), { spy: true });
@@ -81,6 +82,8 @@ async function renderPanel(task: PublishedTask, values: TaskValues = VALUES) {
     distanceUnit: 'km',
     altitudeUnit: 'm',
     speedUnit: 'km/h',
+    altitude: { altitudeMslMeters: 1412, stale: false },
+    gps: { groundSpeedMetersPerSecond: 118 / 3.6, stale: false },
     guiding: true,
     onCoveredArea: () => {},
     onClose: () => {},
@@ -108,10 +111,22 @@ function shownValues() {
   return texts.flatMap((text, index) => (index % 2 ? [] : [[text, texts[index + 1]]]));
 }
 
+/** Returns the line below a value, such as a limit or a warning. */
+function lineBelow(name: string) {
+  let value = page.getByText(name, { exact: true }).element().parentElement!;
+  return page.elementLocator(value.querySelector('dd + dd')!);
+}
+
 /** Returns the values that have the color of a stale value. */
 function staleValues() {
   let stale = [...sheet.element().querySelectorAll('dd.stale')];
   return stale.map((it) => it.textContent.trim().replace(/\s+/g, ' '));
+}
+
+/** Returns the lines in the caution color. */
+function cautions() {
+  let lines = [...sheet.element().querySelectorAll('dd.caution')];
+  return lines.map((it) => it.textContent.replace(/\s+/g, ' '));
 }
 
 it('shows the last start and the task distance before the start', async () => {
@@ -124,6 +139,55 @@ it('shows the last start and the task distance before the start', async () => {
 
   await rerender({ values: { ...VALUES, lastStart: null } });
   expect(shownValues()[0]).toEqual(['Last start', '–']);
+});
+
+it('shows the height and the ground speed next to their limits before the start', async () => {
+  let rules = {
+    ...RACING_RULES,
+    maximumStartHeightMeters: 1500,
+    maximumStartSpeedMetersPerSecond: 170 / 3.6,
+  };
+  let { rerender } = await renderPanel(taskTo(10, { rules }));
+  expect(shownValues()).toEqual([
+    ['Last start', '1:04:27 PM'],
+    ['Altitude', '1412 m'],
+    ['Ground speed', '118 km/h'],
+    ['Task distance', '381 km'],
+  ]);
+  await expect.element(lineBelow('Altitude')).toHaveTextContent(/^max\. 1500 m$/);
+  await expect.element(lineBelow('Ground speed')).toHaveTextContent(/^max\. 170 km\/h$/);
+  expect(cautions()).toEqual([]);
+
+  await rerender({ altitude: { altitudeMslMeters: 1501, stale: false } });
+  expect(cautions()).toEqual(['max. 1500 m']);
+  await rerender({
+    altitude: { altitudeMslMeters: 1500, stale: true },
+    gps: { groundSpeedMetersPerSecond: 48, stale: true },
+  });
+  expect(cautions()).toEqual(['max. 170 km/h']);
+  expect(staleValues()).toEqual(['1500 m', '173 km/h']);
+
+  await rerender({ altitudeUnit: 'ft', speedUnit: 'kt', altitude: null, gps: null });
+  expect(shownValues().slice(1, 3)).toEqual([
+    ['Altitude', '–'],
+    ['Ground speed', '–'],
+  ]);
+  await expect.element(lineBelow('Altitude')).toHaveTextContent(/^max\. 4921 ft$/);
+  await expect.element(lineBelow('Ground speed')).toHaveTextContent(/^max\. 91\.8 kt$/);
+
+  // The limits have no effect after the start.
+  await rerender({ task: taskTo(12, { rules }) });
+  expect(shownValues().map(([name]) => name)).not.toContain('Ground speed');
+});
+
+it('hides a value without a limit before the start', async () => {
+  let rules = { ...RACING_RULES, maximumStartSpeedMetersPerSecond: 47 };
+  await renderPanel(taskTo(10, { rules }));
+  expect(shownValues().map(([name]) => name)).toEqual([
+    'Last start',
+    'Ground speed',
+    'Task distance',
+  ]);
 });
 
 it('shows the values from the remaining distance to the time since the start on the task', async () => {
@@ -235,6 +299,30 @@ it('warns below the finish time when the glider was too low', async () => {
   // The pilot goes back to an earlier point.
   await rerender({ values: { ...VALUES, belowMinimumFinishHeightMeters: 30 }, task: taskTo(12) });
   await expect.element(warning).not.toBeInTheDocument();
+});
+
+it('shows the problems of the start in each phase', async () => {
+  let problems = {
+    aboveMaximumStartHeightMeters: 30,
+    aboveMaximumStartSpeedMetersPerSecond: 12 / 3.6,
+  };
+  let below = (name: string) => {
+    let value = page.getByText(name, { exact: true }).element().parentElement!;
+    return [...value.querySelectorAll('dd.caution')].map((it) => it.textContent);
+  };
+  let expected = ['30\u00a0m too high', '12\u00a0km/h too fast'];
+  let { rerender } = await renderPanel(taskTo(10), { ...VALUES, ...problems });
+  expect(below('Last start')).toEqual(expected);
+  await rerender({ task: taskTo(12) });
+  expect(below('Since start')).toEqual(expected);
+  let progress = { reached: [START, START, START, FINISH] };
+  let values = { ...FINISHED, ...problems, aboveMaximumStartHeightMeters: null };
+  await rerender({ task: taskTo(null, { progress }), values });
+  expect(below('Start')).toEqual(expected.slice(1));
+  expect(cautions()).toHaveLength(1);
+
+  await rerender({ values: FINISHED });
+  expect(cautions()).toEqual([]);
 });
 
 it('shows the skipped points only after the finish', async () => {

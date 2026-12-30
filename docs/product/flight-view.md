@@ -182,6 +182,11 @@ the time of the start in local time, and the buttons **Ignore** and **Accept**. 
 answers, the glider can start again, or one of the conditions for the bar ends. There is no timeout. It covers
 neither the target bar nor the infoboxes, and the map around it still takes taps and drags.
 
+When the start was above the [limits of the task](tasks.md#limits-of-the-start), the bar shows each problem in the
+caution color, for example "30 m too high · 12 km/h too fast". The pilot can still accept the start. The problem with the
+speed appears about 8 seconds after the start. The bar then grows upward and the buttons keep their place, so that this
+does not cause a wrong tap.
+
 - In a [replay](replay.md), the bar is above the replay bar.
 - Beside the Return to position control, the bar is narrower.
 - During a water dump, the bar is above the control for the dump.

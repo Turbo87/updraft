@@ -4,8 +4,13 @@ use super::placed_zone::{PlacedZone, position};
 use super::{RuleSet, Task, TaskAction, TaskPoint, TaskTime};
 use crate::UtcInstant;
 use crate::position_jump::AcceptedFix;
+use std::time::Duration;
 use updraft_geo::LatLon;
-use updraft_units::{Angle, Length, MslAltitude};
+use updraft_units::{Angle, Length, MslAltitude, Speed};
+
+/// The scoring takes the average ground speed from this time before the start to this time after it (SWO 2026,
+/// section 7.3.4).
+const START_SPEED_MARGIN: Duration = Duration::from_secs(8);
 
 type Fixes = [AcceptedFix<PositionReport>];
 
@@ -612,6 +617,25 @@ pub fn altitude_at(fixes: &Fixes, utc: UtcInstant) -> Option<MslAltitude> {
     let (from, to, fraction) = track_at(fixes, utc)?;
     let [from, to] = [from.altitude?, to.altitude?].map(MslAltitude::into_inner);
     Some(MslAltitude::new(from + (to - from) * fraction))
+}
+
+/// Returns the average ground speed along the track from [`START_SPEED_MARGIN`] before to [`START_SPEED_MARGIN`]
+/// after `utc`. `None` when the fixes do not cover this complete time, and with a position jump in it.
+pub fn average_speed_around(fixes: &Fixes, utc: UtcInstant) -> Option<Speed> {
+    let begin = utc.saturating_sub(START_SPEED_MARGIN);
+    let end = utc.saturating_add(START_SPEED_MARGIN);
+    let first = fixes.partition_point(|it| it.fix.utc <= begin);
+    // The first fix that is not before the end. Without such a fix, the range below does not exist.
+    let last = fixes.partition_point(|it| it.fix.utc < end);
+    let follows_jump = fixes.get(first..=last)?.iter().any(|it| it.follows_jump);
+    let mut place = position_at(fixes, begin).filter(|_| !follows_jump)?;
+    let mut way = Length::ZERO;
+    let later_places = fixes[first..last].iter().map(|it| it.fix.position);
+    for next in later_places.chain(position_at(fixes, end)) {
+        way += place.distance(next);
+        place = next;
+    }
+    Some(way / (2 * START_SPEED_MARGIN))
 }
 
 /// Returns the two fixes around `utc` and the fraction of the way between them. At the time of a fix and after the

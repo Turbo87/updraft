@@ -11,26 +11,31 @@ point.
 <script lang="ts">
   import type { ComponentProps } from 'svelte';
   import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
+  import type { DerivedAltitudeInstruments } from '#lib/protocol/generated/DerivedAltitudeInstruments.js';
   import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
+  import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
   import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
   import type { SpeedUnit } from '#lib/protocol/generated/SpeedUnit.js';
   import type { TaskTime } from '#lib/protocol/generated/TaskTime.js';
   import type { TaskValues } from '#lib/protocol/generated/TaskValues.js';
+  import type { Quantity } from '#lib/quantity.js';
 
   import Button from '#lib/Button.svelte';
   import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
+  import { altitudeQuantity, formatDisplayQuantity, speedQuantity } from '#lib/quantity.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { TapLock } from '#lib/tap-lock.js';
   import { pointRole, pointSymbol } from '#lib/task/points.js';
   import {
     elapsedTimeText,
     skippedPoints,
+    startProblemTexts,
     taskSpeedText,
     taskTimeText,
     tooLowText,
   } from '#lib/task/progress.js';
-  import { formatArrivalHeight, formatDistance } from '#lib/units.js';
+  import { formatAltitude, formatArrivalHeight, formatDistance } from '#lib/units.js';
   import { pointName } from '../../task/free-point';
 
   type Props = {
@@ -39,6 +44,8 @@ point.
     distanceUnit: DistanceUnit;
     altitudeUnit: AltitudeUnit;
     speedUnit: SpeedUnit;
+    altitude: DerivedAltitudeInstruments | null;
+    gps: Pick<GpsInstruments, 'groundSpeedMetersPerSecond' | 'stale'> | null;
     /** Whether the task is the primary navigation target. */
     guiding: boolean;
     /** The next point and the last start can change, so the arrows must have no effect. */
@@ -59,6 +66,8 @@ point.
     distanceUnit,
     altitudeUnit,
     speedUnit,
+    altitude,
+    gps,
     guiding,
     disabled = false,
     onSelect,
@@ -68,14 +77,16 @@ point.
     onClose,
   }: Props = $props();
 
+  /** A line below a value. */
+  type Line = { text: string; caution: boolean };
+
   /** A value with its name. Without a unit, the text is a dash, a time, a duration, or a word. */
   type NamedValue = {
     name: string;
     text: string;
     unit?: string;
     stale?: boolean;
-    /** Shows below the value in the caution color. */
-    warning?: string;
+    lines?: Line[];
   };
 
   const tapLock = new TapLock();
@@ -107,19 +118,23 @@ point.
     // An AAT has no distances and no speeds.
     let hasDistances = distanceMeters !== null;
     let total = hasDistances ? [distanceValue(m.task_distance(), distanceMeters)] : [];
-    if (next === 0) return [timeValue(m.task_last_start(), lastStart), ...total];
+    let startProblems = startProblemTexts(values, altitudeUnit, speedUnit).map(warning);
+    if (next === 0) {
+      let start = { ...timeValue(m.task_last_start(), lastStart), lines: startProblems };
+      return [start, ...limitedValues(), ...total];
+    }
 
     let stale = timing?.stale;
     let speed = speedValue(m.task_speed(), timing?.speedMetersPerSecond ?? null);
     if (showsResult) {
       let tooLow = values.belowMinimumFinishHeightMeters;
-      let warning = tooLow === null ? undefined : tooLowText(tooLow, altitudeUnit);
+      let lines = tooLow === null ? [] : [warning(tooLowText(tooLow, altitudeUnit))];
       let duration = timing ? elapsedTimeText(timing.elapsedSeconds) : '–';
       return [
         ...(hasDistances ? [speed] : []),
         { name: m.task_duration(), text: duration },
-        timeValue(m.task_start(), lastStart, m.task_no_start()),
-        { ...timeValue(m.task_finish(), finish), warning },
+        { ...timeValue(m.task_start(), lastStart, m.task_no_start()), lines: startProblems },
+        { ...timeValue(m.task_finish(), finish), lines },
         ...total,
       ];
     }
@@ -132,13 +147,53 @@ point.
       ...(hasDistances
         ? [{ ...remaining, stale: remainingDistance?.stale }, arrivalValue(), speed, lastHour]
         : []),
-      { name: m.task_since_start(), text: sinceStart, stale },
+      { name: m.task_since_start(), text: sinceStart, stale, lines: startProblems },
     ];
+  }
+
+  /** Returns the present height and ground speed. A value without a limit for the start is left out. */
+  function limitedValues(): NamedValue[] {
+    let { maximumStartHeightMeters, maximumStartSpeedMetersPerSecond } = task.rules;
+    let meters = altitude?.altitudeMslMeters ?? null;
+    let metersPerSecond = gps?.groundSpeedMetersPerSecond ?? null;
+    let shown: NamedValue[] = [];
+    if (maximumStartHeightMeters !== undefined) {
+      shown.push({
+        ...altitudeValue(m.altitude_label(), meters),
+        stale: altitude?.stale,
+        lines: [limitLine(meters, maximumStartHeightMeters, altitudeQuantity(altitudeUnit))],
+      });
+    }
+    if (maximumStartSpeedMetersPerSecond !== undefined) {
+      let quantity = speedQuantity(speedUnit);
+      shown.push({
+        ...speedValue(m.infobox_ground_speed(), metersPerSecond),
+        stale: gps?.stale,
+        lines: [limitLine(metersPerSecond, maximumStartSpeedMetersPerSecond, quantity)],
+      });
+    }
+    return shown;
+  }
+
+  /** Returns the line with a limit. It has the caution color while the value is above the limit. */
+  function limitLine(value: number | null, maximum: number, quantity: Quantity): Line {
+    let { unit } = quantity;
+    let text = m.task_maximum({ value: formatDisplayQuantity(maximum, quantity), unit });
+    return { text, caution: value !== null && value > maximum };
+  }
+
+  function warning(text: string): Line {
+    return { text, caution: true };
   }
 
   function distanceValue(name: string, meters: number | null): NamedValue {
     if (meters === null) return { name, text: '–' };
     return { name, text: formatDistance(meters, distanceUnit), unit: distanceUnit };
+  }
+
+  function altitudeValue(name: string, meters: number | null): NamedValue {
+    if (meters === null) return { name, text: '–' };
+    return { name, text: formatAltitude(meters, altitudeUnit), unit: altitudeUnit };
   }
 
   function arrivalValue(): NamedValue {
@@ -226,14 +281,16 @@ point.
     {/if}
     {#if shownValues.length > 0}
       <dl>
-        {#each shownValues as { name, text, unit, stale, warning } (name)}
+        {#each shownValues as { name, text, unit, stale, lines = [] } (name)}
           <div>
             <dt>{name}</dt>
             <dd class={{ stale }}>
               {text}
               {#if unit}<small>{unit}</small>{/if}
             </dd>
-            {#if warning}<dd class="warning">{warning}</dd>{/if}
+            {#each lines as { text, caution } (text)}
+              <dd class={['line', { caution }]}>{text}</dd>
+            {/each}
           </div>
         {/each}
       </dl>
@@ -379,9 +436,17 @@ point.
   }
 
   .not-reached,
-  .warning {
-    color: var(--color-caution-text);
+  .line {
     font: 600 1.0625rem / 1.3 var(--font-ui);
+  }
+
+  .line {
+    color: var(--color-text-muted);
+  }
+
+  .not-reached,
+  .caution {
+    color: var(--color-caution-text);
   }
 
   .not-reached {

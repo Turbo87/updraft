@@ -57,6 +57,8 @@ and a hint shows while there is no message.
     zone: m.task_zone_changed,
     ruleSet: m.task_rules_changed,
     minimumTime: m.task_minimum_time_changed,
+    maximumStartHeight: m.task_maximum_start_height_changed,
+    maximumStartSpeed: m.task_maximum_start_speed_changed,
     minimumFinishHeight: m.task_minimum_finish_height_changed,
   };
 

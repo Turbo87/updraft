@@ -76,8 +76,42 @@ export function pointProgressText(
  * in the selected unit.
  */
 export function tooLowText(meters: number, unit: AltitudeUnit): string {
-  let height = Math.max(Math.round(convertAltitude(meters, unit)), 1);
+  let height = atLeastOne(convertAltitude(meters, unit));
   return m.task_too_low({ height, unit });
+}
+
+/** By how much the last start was above the limits of the task, or `null` when it was not. */
+export type StartProblems = Pick<
+  TaskValues,
+  'aboveMaximumStartHeightMeters' | 'aboveMaximumStartSpeedMetersPerSecond'
+>;
+
+/**
+ * Returns by how much the last start was above each limit of the task, such as `30 m too high` and
+ * `12 km/h too fast`. Each value is at least 1 in its unit.
+ */
+export function startProblemTexts(
+  values: StartProblems,
+  altitudeUnit: AltitudeUnit,
+  speedUnit: SpeedUnit,
+): string[] {
+  let { aboveMaximumStartHeightMeters: meters } = values;
+  let { aboveMaximumStartSpeedMetersPerSecond: metersPerSecond } = values;
+  let texts = [];
+  if (meters !== null) {
+    let height = atLeastOne(convertAltitude(meters, altitudeUnit));
+    texts.push(m.task_too_high({ height, unit: altitudeUnit }));
+  }
+  if (metersPerSecond !== null) {
+    let speed = atLeastOne(convertSpeed(metersPerSecond, speedUnit));
+    texts.push(m.task_too_fast({ speed, unit: speedUnit }));
+  }
+  return texts;
+}
+
+/** Returns a rounded number. A warning about 0 m would be confusing. */
+function atLeastOne(value: number): number {
+  return Math.max(Math.round(value), 1);
 }
 
 /** A turnpoint or the finish that the glider reached. */

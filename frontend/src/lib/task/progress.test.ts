@@ -8,6 +8,7 @@ import {
   reachedInFlight,
   reachedPointText,
   skippedPoints,
+  startProblemTexts,
   taskSpeedText,
   tooLowText,
 } from './progress';
@@ -178,6 +179,21 @@ it('tells how much the glider was too low in the altitude unit', () => {
   expect(tooLowText(30.48, 'ft')).toBe('100\u00a0ft too low');
   // Each height below the minimum has a warning, so it must not tell 0 m.
   expect(tooLowText(0.2, 'm')).toBe('1\u00a0m too low');
+});
+
+it('tells how much a start was above its limits', () => {
+  let problems = (height: number | null, speed: number | null) =>
+    taskValuesFixture({
+      aboveMaximumStartHeightMeters: height,
+      aboveMaximumStartSpeedMetersPerSecond: speed,
+    });
+  expect(startProblemTexts(problems(null, null), 'm', 'km/h')).toEqual([]);
+  expect(startProblemTexts(problems(30.4, null), 'm', 'km/h')).toEqual(['30\u00a0m too high']);
+  let both = ['100\u00a0ft too high', '6\u00a0kt too fast'];
+  expect(startProblemTexts(problems(30.48, 3.3), 'ft', 'kt')).toEqual(both);
+  // Each start above a limit has a problem, so it must not tell 0.
+  let small = ['1\u00a0m too high', '1\u00a0km/h too fast'];
+  expect(startProblemTexts(problems(0.2, 0.1), 'm', 'km/h')).toEqual(small);
 });
 
 it('returns the skipped points', () => {

@@ -259,7 +259,7 @@ no "⋮".
 
 The row shows while the glider is in the air and the open task has other points, [zones](#zones), or
 [rules](#rules) than at the takeoff. This also applies when another task or an empty one is open. A new name and
-another minimum finish height do not count.
+other limits for the start and the finish do not count.
 
 A tap on the row opens a [copy](#copy-of-a-task) of this task, for example "Task A (2)". A copy loses nothing: the
 task from before the tap stays in the list with its changes. The row then disappears, because the open task has the
@@ -271,9 +271,9 @@ when Updraft removes the task. A [replay](replay.md) has no list and thus no suc
 
 ### New task
 
-**New task** opens an empty task with the [rules](#rules) of the open one, but without its minimum finish height and
-without a name. It has no question, because the earlier task stays in the [list](#list-of-tasks). The button is below
-the points and at the bottom of the list. In a [replay](replay.md), there is no such button.
+**New task** opens an empty task with the [rules](#rules) of the open one, but without a name and without the limits
+for the start and the finish, because each contest day can have others. It has no question, because the earlier task
+stays in the [list](#list-of-tasks). The button is below the points and at the bottom of the list. In a [replay](replay.md), there is no such button.
 
 While the empty task is open, Updraft flies without a task. This stops the task navigation, but a goto stays. The
 [add mode](#add-mode) starts, and the task gets its place in the list with its first point.
@@ -330,7 +330,11 @@ these parts:
   minutes. The pilot can also type each time from 0:15 to 12:00 hours. One or two typed digits are hours, and
   more digits also have the minutes, so "230" is 2:30. An invalid time shows an error, and Updraft does not
   save it.
-- **Minimum finish height** is the altitude above MSL that the contest wants at the finish. It uses the altitude unit
+- **Max. start height** and **Max. start speed** are the highest altitude above MSL and the highest ground speed that
+  the contest permits at the start. They use the units of the [settings](settings.md) and are empty at first, which means
+  that there is no limit. The pilot can type a height from 0 to 5000 m and a speed from 0 to 360 km/h. Updraft rejects
+  other values with an error.
+- **Min. finish height** is the lowest altitude above MSL that the contest wants at the finish. It uses the altitude unit
   of the [settings](settings.md) and is empty at first, which means that there is none. The pilot can type a height
   from 0 to 5000 m. An invalid height shows an error, and Updraft does not save it. The value changes the
   [arrival height](#arrival-height) in the task panel. A lower glider still reaches the finish, but Updraft
@@ -339,7 +343,7 @@ these parts:
 The page opens at full height when the pilot taps a text field, so that the on-screen keyboard does not cover it.
 
 A selection applies at once, and the page stays open. A new rule set gives all points its zones, also the points
-with a [zone of their own](#zone-of-a-point). The minimum finish height stays. The minimum time stays when the
+with a [zone of their own](#zone-of-a-point). The limits for the start and the finish stay. The minimum time stays when the
 pilot selects Racing and then AAT again. In flight, the rule set gives the zones, and an area of an AAT does not
 [advance the next point](#navigation-target). The minimum time has no effect in flight yet. The IGC file does
 not contain the rules.
@@ -643,8 +647,8 @@ effect for 600 ms.
 
 The pilot can undo and redo each change of the points: an added, inserted, replaced, moved, or removed point, a new
 order, **Reverse**, **Close task**, and the removal of the finish with **Closed**. The steps also include each change
-of a [zone](#zone-page), of the [rule set](#rules), of the minimum time, and of the minimum finish height. A complete
-drag is one step. A canceled drag and a drop at the old place are no steps. A new change removes the steps that the
+of a [zone](#zone-page), of the [rule set](#rules), of the minimum time, and of a limit for the start or the finish. A
+complete drag is one step. A canceled drag and a drop at the old place are no steps. A new change removes the steps that the
 pilot can redo. **Fly here** does not change the points, so it has no step. A new [name](#name-of-a-task) has no step
 either.
 
@@ -805,7 +809,7 @@ values depend on the phase of the task:
 
 | Phase | Values |
 | --- | --- |
-| The next point is the start | Last start, task distance |
+| The next point is the start | Last start, present height and ground speed next to their limits, task distance |
 | On the task | Remaining distance, arrival height, task speed, speed of the last 60 minutes, time since the start |
 | After the finish, or while the glider already reached the finish and it is still the next point | Task speed, duration, start, finish, task distance |
 
@@ -822,6 +826,10 @@ values depend on the phase of the task:
 - **Last start** is the start that the next selection of another point [accepts](#start). The bar on the map does not show
   each of these starts, for example not after **Ignore** or for a start during the launch. While the pilot flies to the
   start again, it is the start of the earlier attempt until the glider starts again. Without a start, a dash shows.
+- **Height and ground speed** show only with a [limit for the start](#rules), which is below the value, for example
+  "max. 1500 m". The limit has the caution color while the value is above it. The height is the MSL altitude that Updraft
+  shows. A stale value has the color of a stale value. Without an altitude or a ground speed, a dash shows above the
+  limit. The ground speed is the present one, but the [speed at the start](#limits-of-the-start) is an average.
 - **Task speed** is the [covered distance](#task-speed) divided by the time since the start. After the finish, it is the
   task distance divided by the duration.
 - **Speed of the last 60 minutes** is the part of the way to the finish that the glider
@@ -834,14 +842,15 @@ values depend on the phase of the task:
 
 After the finish, the [skipped](#points) turnpoints and areas show above the values, for example "Not reached:
 2 · Trier". A skipped start shows only as "No start". A warning below the time of the finish tells when the glider was
-[too low](#height-at-the-finish).
+[too low](#height-at-the-finish). In each phase, a warning also tells when the start was above
+[its limits](#limits-of-the-start).
 
 The speeds and the time since the start have the color of a stale value while the position of the glider is stale.
 Without a position, they are a dash. The values after the finish need no position.
 
 An AAT has no distances, no arrival height, and no speeds in the panel, because they depend on the places that the glider
-reaches in the areas. It shows only the times, the skipped points, and the warning about the
-[height at the finish](#height-at-the-finish).
+reaches in the areas. It shows only the times, the values with a limit for the start, the skipped points, and the
+warnings about the start and the finish.
 
 ### Arrival height
 
@@ -870,6 +879,23 @@ The value has the color of a stale value while the position or the altitude of t
 position, an altitude, or a polar. Without a minimum finish height, it also shows while the elevation of the finish is not
 known. A [free point](#storage) without terrain data has no elevation. A dash also shows when the wind prevents the glide on a leg,
 but this needs a wind of about 400 km/h.
+
+### Limits of the start
+
+When the last start was above the maximum height or the maximum ground speed of the [rules](#rules), the start counts,
+but Updraft shows each problem, for example "30 m too high" and "12 km/h too fast". The
+[bar on the map](flight-view.md#detected-start) shows them, and the pilot can still accept the start. The panel shows the problems below the
+last start, below the time since the start, or after the finish below the start.
+
+- **Height at the start:** this is the MSL altitude that Updraft shows, interpolated between the two fixes around the
+  start. As at the [finish](#height-at-the-finish), a scorer uses the pressure altitude of the logger. There is no warning
+  when one of the two fixes has no altitude or a stale one.
+- **Speed at the start:** this is the average ground speed along the track from 8 seconds before to 8 seconds after the
+  start, as in the German contest rules (SWO 2026, 7.3.4). The warning thus appears about 8 seconds after the start. A turn
+  in this time does not make the speed lower. There is no warning when the recording began less than 8 seconds before the
+  start, or with a [position jump](flight-data.md#position-jumps) in this time.
+
+The warnings use the present limits, so they change when the pilot corrects a limit after the start.
 
 ### Height at the finish
 
@@ -1119,8 +1145,8 @@ A waypoint with an [unknown elevation](waypoints.md#unknown-elevations) follows 
 terrain data instead.
 
 The core owns all tasks, and the progress and the navigation target of the open one. The rules of a task are
-the rule set, the minimum time of an assigned area task, and the minimum finish height. The file `tasks.json`
-stores all tasks and which one is open. A stored task has an ID, the route, the rules, the [selections](#selections), the accepted
+the rule set, the minimum time of an assigned area task, the maximum height and the maximum ground speed at the start,
+and the minimum finish height. The file `tasks.json` stores all tasks and which one is open. A stored task has an ID, the route, the rules, the [selections](#selections), the accepted
 [starts](#start), two times in UTC of the device clock, and a name if the pilot gave it one:
 
 - **Last edit:** the time of the last change of the points, the zones, or the rules, or the time of the
@@ -1132,8 +1158,8 @@ stores all tasks and which one is open. A stored task has an ID, the route, the 
 A new name, an accepted start, a selection of the next point, a restart, and a retry after a failed save change neither of them.
 Different tasks can have the same name. Invalid points are left out, and the other points stay. A point with an
 invalid zone also stays, and it gets the zone of the rule set. An invalid rule set becomes Racing with the zones
-of DAeC SWO, and an invalid minimum time becomes 3 hours. An invalid minimum finish
-height is left out. A task with an invalid name has no name. Another task that is not open is left out when it has no ID or no valid point. An invalid selection or accepted start is left
+of DAeC SWO, and an invalid minimum time becomes 3 hours. An invalid limit for the start or the finish is
+left out. A task with an invalid name has no name. Another task that is not open is left out when it has no ID or no valid point. An invalid selection or accepted start is left
 out. Updraft logs a warning for each invalid value,
 and the app shows no message. When Updraft cannot read the file at all, it renames the file to `tasks.json.broken`
 and starts with one empty task. The task file `task.json` of an earlier version is not used. After a restart, the

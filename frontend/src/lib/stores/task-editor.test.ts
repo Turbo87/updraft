@@ -518,11 +518,11 @@ it('keeps the minimum finish height with another rule set and has a step for eac
   let { editor } = setup(0, 1);
   let height = () => editor.rules.minimumFinishHeightMeters;
 
-  editor.setMinimumFinishHeight(550);
+  editor.setLimit('minimumFinishHeight', 550);
   expect(editor.lastChange).toEqual({ change: 'minimumFinishHeight', by: 'edit' });
   editor.setRuleSet('aat');
   expect(height()).toBe(550);
-  editor.setMinimumFinishHeight(null);
+  editor.setLimit('minimumFinishHeight', null);
   expect(editor.rules).toEqual(AAT_RULES);
 
   editor.undo();
@@ -534,6 +534,32 @@ it('keeps the minimum finish height with another rule set and has a step for eac
   expect(height()).toBe(550);
 });
 
+it('has a step for each limit of the start', () => {
+  let { editor } = setup(0, 1);
+
+  editor.setLimit('maximumStartHeight', 1500);
+  editor.setLimit('maximumStartSpeed', 47.2);
+  let limits = { maximumStartHeightMeters: 1500, maximumStartSpeedMetersPerSecond: 47.2 };
+  expect(editor.rules).toEqual({ ...RACING_RULES, ...limits });
+  editor.undo();
+  expect(editor.rules).toEqual({ ...RACING_RULES, maximumStartHeightMeters: 1500 });
+  editor.undo();
+  expect(editor.rules).toEqual(RACING_RULES);
+});
+
+it('waits until the core publishes the maximum speed at the start', async () => {
+  let { editor, publishPoints, reply, sent } = setup(0, 1);
+  let points = [point(0), point(1)];
+
+  editor.setLimit('maximumStartSpeed', 47.2);
+  editor.setRuleSet('aat');
+  await reply();
+  publishPoints(points, RACING_RULES);
+  expect(sent()).toHaveLength(1);
+  publishPoints(points, { ...RACING_RULES, maximumStartSpeedMetersPerSecond: 47.2 });
+  expect(sent()).toHaveLength(2);
+});
+
 it('waits until the core publishes the minimum finish height', async () => {
   let { editor, publishPoints, reply, sent } = setup(0, 1);
   let points = [point(0), point(1)];
@@ -542,14 +568,14 @@ it('waits until the core publishes the minimum finish height', async () => {
     minimumFinishHeightMeters,
   });
 
-  editor.setMinimumFinishHeight(548.64);
+  editor.setLimit('minimumFinishHeight', 548.64);
   await reply();
   publishPoints(points, rules(500));
   expect(editor.rules.minimumFinishHeightMeters).toBe(548.64);
   // The value has a rounding error.
   publishPoints(points, rules(548.6400000000001));
   expect(editor.rules.minimumFinishHeightMeters).toBe(548.6400000000001);
-  editor.setMinimumFinishHeight(null);
+  editor.setLimit('minimumFinishHeight', null);
   await reply();
   expect(editor.rules).toEqual(RACING_RULES);
   publishPoints(points);
@@ -1028,8 +1054,10 @@ it('has the task at takeoff only while the points, the zones, or the rules diffe
     expect(editor.taskAtTakeoff).toBeNull();
   }
 
-  // The task sheet of the contest day can change this value without a new task.
-  editor.setMinimumFinishHeight(550);
+  // The task sheet of the contest day can change these values without a new task.
+  editor.setLimit('maximumStartHeight', 1500);
+  editor.setLimit('maximumStartSpeed', 47.2);
+  editor.setLimit('minimumFinishHeight', 550);
   expect(editor.taskAtTakeoff).toBeNull();
 
   // The new point has another ID at the same place.

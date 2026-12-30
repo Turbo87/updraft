@@ -17,7 +17,7 @@
   import type { EngineRunPromptStore } from '#lib/stores/engine-run-prompt.svelte.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { TrailStore } from '#lib/stores/trail.svelte.js';
-  import type { ReachedPoint } from '#lib/task/progress.js';
+  import type { ReachedPoint, StartProblems } from '#lib/task/progress.js';
 
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -29,6 +29,7 @@
   import MapOverlayControl from '#lib/MapOverlayControl.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import ReplayBar from '#lib/replay/ReplayBar.svelte';
+  import { startProblemTexts } from '#lib/task/progress.js';
   import AudioControl from './AudioControl.svelte';
   import DebugPanel from './DebugPanel.svelte';
   import DetectedStartBar from './DetectedStartBar.svelte';
@@ -52,6 +53,8 @@
     taskSaveFailed?: boolean;
     /** The start that the pilot can accept or ignore. */
     detectedStart?: TaskTime | null;
+    /** By how much the last start was above the limits of the task. */
+    startProblems?: StartProblems;
     /** The point of the task that the map shows as reached. */
     reachedPoint?: ReachedPoint | null;
     /** The question to the pilot about a detected engine run. */
@@ -95,6 +98,7 @@
     taskId,
     taskSaveFailed = false,
     detectedStart = null,
+    startProblems,
     reachedPoint = null,
     engineRunPrompt,
     navigation = null,
@@ -265,6 +269,8 @@
           {#if detectedStart}
             <DetectedStartBar
               start={detectedStart}
+              problems={startProblems &&
+                startProblemTexts(startProblems, units.altitude, units.speed)}
               disabled={replay !== null && replay.seek !== null}
               onAccept={() => client.changeTask(taskId, { type: 'acceptStart' })}
               onIgnore={() => client.changeTask(taskId, { type: 'ignoreStart' })}

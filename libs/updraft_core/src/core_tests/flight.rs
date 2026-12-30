@@ -25,7 +25,7 @@ impl Flight {
         flight
     }
 
-    /// Moves with a ground speed and a climb rate in m/s. Returns the effects of the last sample.
+    /// Moves with a ground speed and a climb rate in m/s. Returns the effects of the last fix and its sample.
     pub fn fly(&mut self, seconds: usize, speed: f64, climb: f64) -> Vec<Effect> {
         let mut effects = Vec::new();
         for _ in 0..seconds {

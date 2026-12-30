@@ -51,6 +51,8 @@
       distanceUnit: 'km',
       altitudeUnit: 'm',
       speedUnit: 'km/h',
+      altitude: { altitudeMslMeters: 1530, stale: false },
+      gps: { groundSpeedMetersPerSecond: 32.8, stale: false },
       guiding: true,
       onSelect: async () => {},
       onFly: async () => true,
@@ -82,6 +84,32 @@
   args={{
     task: { ...onTask, target: 0, progress: { reached: [null, null, null, null] } },
     values: { ...values, lastStart: null, timing: null },
+  }}
+/>
+<Story
+  name="Before the start with limits"
+  args={{
+    task: {
+      ...onTask,
+      target: 0,
+      progress: { reached: [null, null, null, null] },
+      rules: {
+        ...onTask.rules,
+        maximumStartHeightMeters: 1500,
+        maximumStartSpeedMetersPerSecond: 170 / 3.6,
+      },
+    },
+    values: { ...values, lastStart: null, timing: null },
+  }}
+/>
+<Story
+  name="After a start above the limits"
+  args={{
+    values: {
+      ...values,
+      aboveMaximumStartHeightMeters: 30,
+      aboveMaximumStartSpeedMetersPerSecond: 12 / 3.6,
+    },
   }}
 />
 <Story name="Without a start" args={{ values: { ...values, lastStart: null, timing: null } }} />

@@ -59,7 +59,7 @@ fn the_task_at_the_takeoff_stays_the_same_after_changes_in_flight() {
     let effects = assert_some!(first);
     flight.assert_airborne(true, FlightStateStatus::Provisional);
     assert_some_eq!(flight.at_takeoff(), task.clone());
-    let topic = Topic::Task(flight.core.task.snapshot());
+    let topic = Topic::Task(Box::new(flight.core.task.snapshot()));
     assert!(effects.contains(&Effect::Emit(topic)));
 
     flight.add_point();

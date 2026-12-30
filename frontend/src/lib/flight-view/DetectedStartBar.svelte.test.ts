@@ -4,7 +4,10 @@ import { page } from 'vitest/browser';
 
 import '../../app.css';
 
+import { getLocale } from '#lib/paraglide/runtime.js';
 import DetectedStartBar from './DetectedStartBar.svelte';
+
+vi.mock(import('#lib/paraglide/runtime.js'), { spy: true });
 
 let now = 0;
 
@@ -12,7 +15,10 @@ beforeEach(() => {
   now = 0;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(() => now);
-  return () => vi.restoreAllMocks();
+  return () => {
+    vi.restoreAllMocks();
+    vi.mocked(getLocale).mockReset();
+  };
 });
 
 /** Returns a start at a second after 13:04 in local time. */
@@ -39,6 +45,45 @@ it('shows the local time of the start with seconds', async () => {
   await expect.element(status).toHaveTextContent('Start detected 1:04:27 PM');
   await rerender({ start: startAt(5) });
   await expect.element(status).toHaveTextContent('Start detected 1:04:05 PM');
+});
+
+it('shows the problems of the start below its time', async () => {
+  let { rerender } = await renderBar();
+  let status = page.getByRole('status');
+  await rerender({ problems: ['12\u00a0km/h too fast'] });
+  await expect.element(status).toHaveTextContent(/^Start detected 1:04:27 PM 12 km\/h too fast$/);
+  await rerender({ problems: ['30\u00a0m too high', '12\u00a0km/h too fast'] });
+  await expect.element(status).toHaveTextContent(/PM 30 m too high · 12 km\/h too fast$/);
+});
+
+it.each([
+  ['above the buttons in portrait', 358, false],
+  ['beside the buttons in landscape', 544, true],
+])('keeps the place of the buttons when a problem appears %s', async (_, width, isBeside) => {
+  // The German text is short enough for the place beside the buttons.
+  vi.mocked(getLocale).mockReturnValue('de');
+  let fonts = ['600 18px Barlow', '700 26px "Barlow Semi Condensed"'];
+  await Promise.all(fonts.map((font) => document.fonts.load(font)));
+  let { rerender } = await renderBar();
+  let bar = page.getByRole('group').element() as HTMLElement;
+  bar.style.width = `${width}px`;
+  let places = () => {
+    let { bottom } = bar.getBoundingClientRect();
+    return [...bar.querySelectorAll('button')].map((button) => {
+      let { x, width, top } = button.getBoundingClientRect();
+      return { x, width, aboveBottom: bottom - top };
+    });
+  };
+  let before = places();
+  expect(before[0].x > bar.getBoundingClientRect().x + width / 3).toBe(isBeside);
+
+  let problems = ['30\u00a0m zu hoch', '12\u00a0km/h zu schnell'];
+  for (let shown of [problems.slice(1), problems]) {
+    let { height } = bar.getBoundingClientRect();
+    await rerender({ problems: shown });
+    expect(bar.getBoundingClientRect().height).toBeGreaterThanOrEqual(height);
+    expect(places()).toEqual(before);
+  }
 });
 
 it('accepts and ignores the start', async () => {

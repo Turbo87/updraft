@@ -12,6 +12,18 @@ export const RACING_ZONE_NAMES: Record<Exclude<RuleSet, 'aat'>, string> = {
   grandPrix: 'Grand Prix',
 };
 
+/**
+ * The optional limits of a contest for the start and the finish, with their fields in the rules. A start or a
+ * finish outside of a limit still counts.
+ */
+export const LIMIT_FIELDS = {
+  maximumStartHeight: 'maximumStartHeightMeters',
+  maximumStartSpeed: 'maximumStartSpeedMetersPerSecond',
+  minimumFinishHeight: 'minimumFinishHeightMeters',
+} as const satisfies Record<string, keyof TaskRules>;
+
+export type TaskLimit = keyof typeof LIMIT_FIELDS;
+
 /** Returns the type of the task with its default zones or its minimum time, such as `Racing · DMSt`. */
 export function rulesText({ ruleSet, minimumMinutes }: TaskRules): string {
   if (ruleSet === 'aat') return `${m.task_aat()} · ${formatMinimumTime(minimumMinutes)}\u00a0h`;

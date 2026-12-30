@@ -205,6 +205,12 @@ the UI opened by tapping the map to inspect a selected position and any nearby o
 **Main Menu**:
 the full-screen root for screens outside the Flight View, opened by the Flight View's Menu control.
 
+**Maximum start height**:
+the highest altitude above MSL that a contest permits at the start. A higher start still counts, but Updraft shows a warning.
+
+**Maximum start speed**:
+the highest ground speed that a contest permits at the start, as the average along the track from 8 seconds before to 8 seconds after it. A faster start still counts, but Updraft shows a warning.
+
 **Minimum finish height**:
 the altitude above MSL that a contest wants at the finish. A lower glider still reaches the finish, but Updraft shows a warning.
 

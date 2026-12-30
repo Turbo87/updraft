@@ -4,7 +4,7 @@ Asks the pilot on the map whether the last start begins the task.
 
 The bar ignores taps for 600 ms after it opens, after each tap, and after each new start. A tap for the
 earlier start then does not accept the new one, and a second tap in turbulence has no effect. The time of
-the tap counts, also when a slow phone handles the tap later.
+the tap counts, also when a slow phone handles the tap later. A new problem of the same start does not block taps.
 -->
 
 <script lang="ts">
@@ -18,6 +18,8 @@ the tap counts, also when a slow phone handles the tap later.
 
   type Props = {
     start: TaskTime;
+    /** The texts of the problems of this start, see `startProblemTexts()`. */
+    problems?: string[];
     /** The last start can change, so a tap must have no effect. */
     disabled?: boolean;
     /** Rejects if the start did not change. */
@@ -26,7 +28,7 @@ the tap counts, also when a slow phone handles the tap later.
     onIgnore: () => Promise<unknown>;
   };
 
-  let { start, disabled = false, onAccept, onIgnore }: Props = $props();
+  let { start, problems = [], disabled = false, onAccept, onIgnore }: Props = $props();
 
   const tapLock = new TapLock();
   let failed = $state(false);
@@ -54,6 +56,13 @@ the tap counts, also when a slow phone handles the tap later.
 
 <QuestionBar label={m.task_start_detected()}>
   {#snippet text()}{m.task_start_detected()} <strong>{time}</strong>{/snippet}
+  {#snippet details()}
+    <span class="problems">
+      {#each problems as problem, index (problem)}
+        {index > 0 ? ' · ' : ''}<span>{problem}</span>
+      {/each}
+    </span>
+  {/snippet}
   {#snippet actions()}
     <Button size="large" variant="secondary" {disabled} onclick={(event) => tap(event, onIgnore)}>
       {m.task_start_ignore()}
@@ -70,6 +79,14 @@ the tap counts, also when a slow phone handles the tap later.
     font: 700 min(1.625rem, 32px, 12cqi) / 1.1 var(--font-numeric);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+
+  .problems {
+    color: var(--color-caution-text);
+  }
+
+  .problems span {
+    display: inline-block;
   }
 
   .error {

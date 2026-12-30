@@ -343,7 +343,7 @@ it('keeps the distance circles above images that appear late or change', async (
   let expectImages = (images: string[]) =>
     vi.waitFor(() => {
       let order = mapState.map?.getLayersOrder().filter((id) => !id.includes('anchor'));
-      let circles = ['distance-circles-halo', 'distance-circles-line', 'distance-circle-labels'];
+      let circles = ['distance-circles-line', 'distance-circle-labels'];
       expect(order).toEqual([...images, ...circles, 'ownship-symbol']);
     }, MAP_WAIT_TIMEOUT);
   await view.rerender({ instruments: instrumentsFixture({ gps: gpsFixture() }) });

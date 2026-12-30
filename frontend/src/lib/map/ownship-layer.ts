@@ -9,6 +9,7 @@ import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import { MercatorCoordinate } from 'maplibre-gl';
 
 import { COLOR_EMERALD_300, COLOR_SLATE_900 } from './colors.generated';
+import { createProgram, glslColor } from './custom-layer';
 import { positionCoordinates } from './ownship';
 
 const ICON = 'updraft-sdf:glider';
@@ -19,12 +20,6 @@ const ICON = 'updraft-sdf:glider';
  * At this size, the ownship is larger than the symbols of all traffic.
  */
 const ICON_SIZE = 0.75;
-
-/** Converts a `#rrggbb` color to an opaque GLSL color. */
-function glslColor(hex: string): string {
-  let channels = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16) / 255);
-  return `vec4(${channels.map((channel) => channel.toFixed(4)).join(', ')}, 1.0)`;
-}
 
 /** Draws a quad. The corners are in clip space, in the order of a triangle strip. */
 const VERTEX_SHADER = `#version 300 es
@@ -98,8 +93,8 @@ function createIconTexture(gl: WebGL2RenderingContext, icon: StyleImage['data'])
  * - A camera that waits for the worker, or an `icon-translate` that corrects the offset, still
  *   shows the symbol in the wrong place in some frames.
  *
- * MapLibre does not restore a custom layer after the loss of the WebGL context. The owner of the
- * layer must add it to the map again.
+ * Add this layer with `mountCustomLayer()`, because MapLibre does not restore it after the loss of the
+ * WebGL context.
  */
 export class OwnshipLayer implements CustomLayerInterface {
   readonly id = 'ownship-symbol';
@@ -119,31 +114,12 @@ export class OwnshipLayer implements CustomLayerInterface {
     this.#map?.triggerRepaint();
   }
 
-  /**
-   * Compiles the shaders.
-   *
-   * Throws an error with the log of WebGL when the shaders do not compile or link.
-   */
+  /** Compiles the shaders. Throws the errors of `createProgram()`. */
   onAdd(map: MapLibreMap, gl: WebGL2RenderingContext) {
     this.#map = map;
     // After the loss of the WebGL context, the previous texture is not valid.
     this.#texture = null;
-    let program = (this.#program = gl.createProgram());
-    let shaders = [
-      [gl.VERTEX_SHADER, VERTEX_SHADER],
-      [gl.FRAGMENT_SHADER, FRAGMENT_SHADER],
-    ] as const;
-    for (let [type, source] of shaders) {
-      let shader = gl.createShader(type)!;
-      gl.shaderSource(shader, source);
-      gl.compileShader(shader);
-      gl.attachShader(program, shader);
-      gl.deleteShader(shader);
-    }
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
-      throw new Error(`Ownship shaders do not link: ${gl.getProgramInfoLog(program)}`);
-    }
+    this.#program = createProgram(gl, VERTEX_SHADER, FRAGMENT_SHADER);
   }
 
   render(gl: WebGL2RenderingContext, { defaultProjectionData }: CustomRenderMethodInput) {

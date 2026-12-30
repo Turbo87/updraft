@@ -2,6 +2,7 @@
 import type { HeightLimit } from "./HeightLimit";
 import type { MinimumMinutes } from "./MinimumMinutes";
 import type { RuleSet } from "./RuleSet";
+import type { SpeedLimit } from "./SpeedLimit";
 
 /**
  * The rules that the pilot selects for a task.
@@ -16,9 +17,20 @@ export type TaskRules = { ruleSet: RuleSet,
  */
 minimumMinutes: MinimumMinutes, 
 /**
- * The altitude above MSL that the contest wants at the finish, or `None` without one. A lower glider still
- * reaches the finish.
+ * The highest altitude above MSL that the contest permits at the start, or `None` without a limit. A start
+ * above it still counts.
  *
- * Each contest day can have another value, so a new task does not get the one of the task before it.
+ * Each contest day can have other limits for the start and the finish, so a new task does not get those of the
+ * task before it.
+ */
+maximumStartHeightMeters?: HeightLimit, 
+/**
+ * The highest ground speed that the contest permits at the start, or `None` without a limit. A faster start
+ * still counts.
+ */
+maximumStartSpeedMetersPerSecond?: SpeedLimit, 
+/**
+ * The lowest altitude above MSL that the contest wants at the finish, or `None` without a limit. A lower
+ * glider still reaches the finish.
  */
 minimumFinishHeightMeters?: HeightLimit, };

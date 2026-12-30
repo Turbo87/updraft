@@ -51,6 +51,8 @@ fn core_in_flight() -> Core {
     let rules = TaskRules {
         rule_set: RuleSet::Aat,
         minimum_minutes: assert_ok!(serde_json::from_str("150")),
+        maximum_start_height_meters: assert_ok!(serde_json::from_str("1500")),
+        maximum_start_speed_meters_per_second: assert_ok!(serde_json::from_str("47")),
         minimum_finish_height_meters: assert_ok!(serde_json::from_str("550")),
     };
     change_task(&mut core, TaskCommand::Edit { points, rules }, at(0));

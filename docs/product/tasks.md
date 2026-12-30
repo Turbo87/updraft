@@ -271,9 +271,9 @@ when Updraft removes the task. A [replay](replay.md) has no list and thus no suc
 
 ### New task
 
-**New task** opens an empty task with the [rules](#rules) of the open one, but without its minimum finish height and
-without a name. It has no question, because the earlier task stays in the [list](#list-of-tasks). The button is below
-the points and at the bottom of the list. In a [replay](replay.md), there is no such button.
+**New task** opens an empty task with the [rules](#rules) of the open one, but without a name and without the limits
+for the start and the finish, because each contest day can have others. It has no question, because the earlier task
+stays in the [list](#list-of-tasks). The button is below the points and at the bottom of the list. In a [replay](replay.md), there is no such button.
 
 While the empty task is open, Updraft flies without a task. This stops the task navigation, but a goto stays. The
 [add mode](#add-mode) starts, and the task gets its place in the list with its first point.
@@ -1119,8 +1119,8 @@ A waypoint with an [unknown elevation](waypoints.md#unknown-elevations) follows 
 terrain data instead.
 
 The core owns all tasks, and the progress and the navigation target of the open one. The rules of a task are
-the rule set, the minimum time of an assigned area task, and the minimum finish height. The file `tasks.json`
-stores all tasks and which one is open. A stored task has an ID, the route, the rules, the [selections](#selections), the accepted
+the rule set, the minimum time of an assigned area task, the maximum height and the maximum ground speed at the start,
+and the minimum finish height. The file `tasks.json` stores all tasks and which one is open. A stored task has an ID, the route, the rules, the [selections](#selections), the accepted
 [starts](#start), two times in UTC of the device clock, and a name if the pilot gave it one:
 
 - **Last edit:** the time of the last change of the points, the zones, or the rules, or the time of the
@@ -1132,8 +1132,8 @@ stores all tasks and which one is open. A stored task has an ID, the route, the 
 A new name, an accepted start, a selection of the next point, a restart, and a retry after a failed save change neither of them.
 Different tasks can have the same name. Invalid points are left out, and the other points stay. A point with an
 invalid zone also stays, and it gets the zone of the rule set. An invalid rule set becomes Racing with the zones
-of DAeC SWO, and an invalid minimum time becomes 3 hours. An invalid minimum finish
-height is left out. A task with an invalid name has no name. Another task that is not open is left out when it has no ID or no valid point. An invalid selection or accepted start is left
+of DAeC SWO, and an invalid minimum time becomes 3 hours. An invalid limit for the start or the finish is
+left out. A task with an invalid name has no name. Another task that is not open is left out when it has no ID or no valid point. An invalid selection or accepted start is left
 out. Updraft logs a warning for each invalid value,
 and the app shows no message. When Updraft cannot read the file at all, it renames the file to `tasks.json.broken`
 and starts with one empty task. The task file `task.json` of an earlier version is not used. After a restart, the

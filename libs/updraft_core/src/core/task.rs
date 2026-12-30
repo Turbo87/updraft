@@ -151,8 +151,9 @@ impl Input for OpenTask {
     }
 }
 
-/// Opens an empty task with this new ID and with the rules of the open task, but without a
-/// [minimum finish height](crate::TaskRules::minimum_finish_height_meters).
+/// Opens an empty task with this new ID and with the rule set and the minimum time of the open task. It has no
+/// limits for the start and the finish, such as a
+/// [maximum start height](crate::TaskRules::maximum_start_height_meters).
 ///
 /// This stops task navigation. Another navigation target stays.
 #[derive(Clone, Copy, Debug)]

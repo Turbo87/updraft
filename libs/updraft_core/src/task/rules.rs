@@ -3,7 +3,7 @@
 use super::zone::{RuleSetZones, Zone};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
-use updraft_units::{Length, MslAltitude};
+use updraft_units::{Length, MslAltitude, Speed};
 
 /// The rules that the pilot selects for a task.
 ///
@@ -19,10 +19,21 @@ pub struct TaskRules {
     /// pilot can change the rule set and go back.
     #[serde(default)]
     pub minimum_minutes: MinimumMinutes,
-    /// The altitude above MSL that the contest wants at the finish, or `None` without one. A lower glider still
-    /// reaches the finish.
+    /// The highest altitude above MSL that the contest permits at the start, or `None` without a limit. A start
+    /// above it still counts.
     ///
-    /// Each contest day can have another value, so a new task does not get the one of the task before it.
+    /// Each contest day can have other limits for the start and the finish, so a new task does not get those of the
+    /// task before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub maximum_start_height_meters: Option<HeightLimit>,
+    /// The highest ground speed that the contest permits at the start, or `None` without a limit. A faster start
+    /// still counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub maximum_start_speed_meters_per_second: Option<SpeedLimit>,
+    /// The lowest altitude above MSL that the contest wants at the finish, or `None` without a limit. A lower
+    /// glider still reaches the finish.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub minimum_finish_height_meters: Option<HeightLimit>,
@@ -78,6 +89,33 @@ impl<'de> Deserialize<'de> for HeightLimit {
             return Err(D::Error::custom("A height limit must be from 0 to 5000 m"));
         }
         Ok(Self(meters))
+    }
+}
+
+/// A ground speed limit from the task sheet of a contest, in meters per second.
+///
+/// Deserialization fails for a value below 0 m/s and above 100 m/s. This finds typing errors, because no contest
+/// has such a limit.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SpeedLimit(f64);
+
+// The limits exclude NaN, so equality is reflexive.
+impl Eq for SpeedLimit {}
+
+impl SpeedLimit {
+    pub fn speed(self) -> Speed {
+        Speed::from_meters_per_second(self.0)
+    }
+}
+
+impl<'de> Deserialize<'de> for SpeedLimit {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let meters_per_second = f64::deserialize(deserializer)?;
+        if !(0. ..=100.).contains(&meters_per_second) {
+            return Err(D::Error::custom("A speed limit must be from 0 to 100 m/s"));
+        }
+        Ok(Self(meters_per_second))
     }
 }
 
@@ -151,6 +189,7 @@ mod tests {
             assert_err!(load(invalid));
         }
     }
+
     #[test]
     fn a_height_limit_is_from_0_to_5000_meters() {
         let load = serde_json::from_value::<HeightLimit>;
@@ -160,6 +199,20 @@ mod tests {
             assert_eq!(assert_ok!(serde_json::to_value(height)), json!(meters));
         }
         for invalid in [json!(-1), json!(5001), json!("550")] {
+            assert_err!(load(invalid));
+        }
+    }
+
+    #[test]
+    fn a_speed_limit_is_from_0_to_100_meters_per_second() {
+        let load = serde_json::from_value::<SpeedLimit>;
+        for meters_per_second in [0., 47.25, 100.] {
+            let limit = assert_ok!(load(json!(meters_per_second)));
+            assert_eq!(limit.speed().as_meters_per_second(), meters_per_second);
+            let saved = assert_ok!(serde_json::to_value(limit));
+            assert_eq!(saved, json!(meters_per_second));
+        }
+        for invalid in [json!(-1), json!(100.1), json!("47")] {
             assert_err!(load(invalid));
         }
     }

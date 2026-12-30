@@ -361,8 +361,7 @@ mod tests {
         let mut zone = json!({"style":"symmetrical","r1Meters":3000.,"a1Degrees":180.,"r2Meters":0.,"a2Degrees":0.,"a12Degrees":0.,"line":false,"distanceToEdge":false});
         let free_point = json!({"id":1,"target":{"type":"mapPosition","latitudeDegrees":51.,"longitudeDegrees":6.},"elevationMeters":210.,"zone":zone});
         let points = [point(0, "Start"), free_point];
-        let rules =
-            json!({"ruleSet":"aat","minimumMinutes":150,"minimumFinishHeightMeters":548.64});
+        let rules = json!({"ruleSet":"aat","minimumMinutes":150,"maximumStartHeightMeters":1500.0,"maximumStartSpeedMetersPerSecond":47.25,"minimumFinishHeightMeters":548.64});
         assert_eq!(
             assert_ok!(invoke(
                 &app,

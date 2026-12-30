@@ -1,4 +1,5 @@
 use crate::flat_map::{Point, Track, is_clear_of_circle};
+use std::ops::RangeInclusive;
 use updraft_geo::LatLon;
 use updraft_units::{Angle, Length};
 
@@ -134,13 +135,19 @@ impl SectorZone {
         Point::new(self.center, self.axis, position)
     }
 
+    /// Returns the radii and the half angle of the inner sector, if the zone has one, and of the outer sector.
+    fn parts(&self) -> impl Iterator<Item = (RangeInclusive<Length>, Angle)> {
+        let inner = (Length::ZERO..=self.inner_radius, self.inner_half_angle);
+        let inner = (self.inner_half_angle > Angle::ZERO).then_some(inner);
+        let outer = self.inner_radius..=self.outer_radius();
+        inner.into_iter().chain([(outer, self.outer_half_angle)])
+    }
+
     fn contains_point(&self, point: Point) -> bool {
         let (distance, angle) = (point.distance_from_center(), point.angle_from_axis());
-        let is_in_inner_part = self.inner_half_angle > Angle::ZERO
-            && distance <= self.inner_radius
-            && angle <= self.inner_half_angle;
-        let is_in_outer_part = (self.inner_radius..=self.outer_radius()).contains(&distance)
-            && angle <= self.outer_half_angle;
-        is_in_inner_part || is_in_outer_part
+        let contains = |(radii, half_angle): (RangeInclusive<_>, _)| {
+            radii.contains(&distance) && angle <= half_angle
+        };
+        self.parts().any(contains)
     }
 }

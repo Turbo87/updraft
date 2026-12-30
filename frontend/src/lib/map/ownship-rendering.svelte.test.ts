@@ -62,19 +62,30 @@ function ownshipPixelWingspan(map: MapLibreMap): number {
  * Returns the center of the ownship symbol in the rendered frame in CSS pixels, or `null` without
  * a symbol.
  *
- * The test map draws nothing else. The green channel is high in the fill of the symbol and low in
- * its outline. As a weight, it gives the center with a precision of less than a pixel.
+ * The test map draws nothing else.
  */
 function ownshipPixelCenter(map: MapLibreMap): Point | null {
+  return pixelCenter(map, map.getCanvas().clientHeight);
+}
+
+/**
+ * Returns the center of the drawn pixels in the top `rows` of the rendered frame in CSS pixels, or
+ * `null` without a drawn pixel.
+ *
+ * The green channel is high in the fill of the ownship symbol and low in its outline. As a weight,
+ * it gives the center with a precision of less than a pixel.
+ */
+function pixelCenter(map: MapLibreMap, rows: number): Point | null {
   let { width, height, clientWidth } = map.getCanvas();
   let pixels = readPixels(map);
+  // WebGL returns the bottom row first.
+  let start = width * (height - Math.round(rows * (width / clientWidth)));
 
   let sum = new Point(0, 0);
   let total = 0;
-  for (let index = 0; index < width * height; index++) {
+  for (let index = start; index < width * height; index++) {
     let green = pixels[index * 4 + 1];
     if (green === 0) continue;
-    // WebGL returns the bottom row first.
     let pixel = new Point((index % width) + 0.5, height - Math.floor(index / width) - 0.5);
     sum._add(pixel._mult(green));
     total += green;
@@ -130,13 +141,12 @@ async function measureDistances(
 ) {
   await useFakeFrames();
   let start = performance.now();
+  // Each frame renders the ownship and the camera for the time of the frame before it.
   let movedAt = start;
   let distances: number[] = [];
-  map.on('move', () => {
-    movedAt = performance.now();
-  });
   map.on('render', () => {
     let expected = map.project(reckonedCoordinates((movedAt - start) / 1000)).add(pixelOffset);
+    movedAt = performance.now();
     distances.push(ownshipPixelCenter(map)?.dist(expected) ?? Infinity);
   });
 
@@ -167,6 +177,93 @@ it('draws the ownship in the same frame as the camera while the map returns to i
 
   expect(distances).toHaveLength(25);
   expect(Math.max(...distances)).toBeLessThan(0.5);
+});
+
+it('moves raster layers smoothly while the map follows the ownship', async () => {
+  let { map, view } = await renderRestingOwnship();
+  await useFakeFrames();
+  // This ownship moves about 0.2 pixels in each frame.
+  let gps = { ...MOVING_GPS, groundSpeedMetersPerSecond: 40 };
+  // `rerender()` sets the map style again, which removes layers from outside the style.
+  await view.rerender({ instruments: instrumentsFixture({ gps }) });
+
+  let canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 32;
+  let context = canvas.getContext('2d')!;
+  context.fillStyle = 'white';
+  // The transparent edge makes the borders of the square soft, so that they show parts of a pixel.
+  context.fillRect(8, 8, 16, 16);
+  // The image is north of the ownship, so that its pixels are not in the rows of the symbol.
+  let imageCenter = map.unproject([200, 50]);
+  let corner = (x: number, y: number) => map.unproject([x, y]).toArray();
+  map.addSource('image', {
+    type: 'image',
+    url: canvas.toDataURL(),
+    coordinates: [corner(184, 34), corner(216, 34), corner(216, 66), corner(184, 66)],
+  });
+  let paint = { 'raster-fade-duration': 0 };
+  map.addLayer({ id: 'image', type: 'raster', source: 'image', paint });
+  // `vi.waitFor()` would advance the fake time.
+  while (!map.getSource('image')!.loaded()) await new Promise((resolve) => setTimeout(resolve));
+  await vi.advanceTimersByTimeAsync(5 * 16);
+
+  let offsets: number[] = [];
+  map.on('render', () => {
+    let x = pixelCenter(map, 100)?.x ?? Infinity;
+    offsets.push(x - map.project(imageCenter).x);
+  });
+  await vi.advanceTimersByTimeAsync(20 * 16);
+
+  expect(offsets).toHaveLength(20);
+  expect(Math.max(...offsets) - Math.min(...offsets)).toBeLessThan(0.1);
+});
+
+it('lets the map become idle once when the ownship moves from the start', async () => {
+  await useFakeFrames();
+  let mapState = new MapState();
+  let instruments = instrumentsFixture({ gps: MOVING_GPS });
+  await render(MapComponent, { ...mapProps(mapState), instruments });
+  let map = mapState.map!;
+  let idle = false;
+  void map.once('idle', () => (idle = true));
+
+  // The map loads in real time. The fake time stays below the limit of dead reckoning, because the
+  // map also becomes idle when the ownship stops.
+  for (let frame = 0; frame < 85 && !idle; frame++) {
+    await vi.advanceTimersByTimeAsync(16);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  expect(idle).toBe(true);
+
+  await vi.advanceTimersByTimeAsync(2 * 16);
+  expect(map.isMoving()).toBe(true);
+});
+
+it('follows the ownship while a pressed mouse trembles', async () => {
+  let { map, view, pixelOffset } = await renderRestingOwnship();
+  await useFakeFrames();
+  await view.rerender({ instruments: instrumentsFixture({ gps: MOVING_GPS }) });
+  await vi.advanceTimersByTimeAsync(5 * 16);
+  let distances: number[] = [];
+  map.on('render', () => {
+    let expected = map.project(map.getCenter()).add(pixelOffset);
+    distances.push(ownshipPixelCenter(map)?.dist(expected) ?? Infinity);
+  });
+
+  let canvas = map.getCanvas();
+  let { left, top } = canvas.getBoundingClientRect();
+  let mouse = { clientX: left + 50, clientY: top + 50, buttons: 1, bubbles: true };
+  canvas.dispatchEvent(new MouseEvent('mousedown', mouse));
+  for (let frame = 0; frame < 20; frame++) {
+    // A shorter movement than 3 pixels is not a drag for MapLibre.
+    let clientX = mouse.clientX + (frame % 2);
+    canvas.dispatchEvent(new MouseEvent('mousemove', { ...mouse, clientX }));
+    await vi.advanceTimersByTimeAsync(16);
+  }
+  canvas.dispatchEvent(new MouseEvent('mouseup', { ...mouse, buttons: 0 }));
+
+  // The press cancels the camera step of one frame.
+  expect(Math.max(...distances.slice(1))).toBeLessThan(0.5);
 });
 
 it('keeps the ownship at the map center when each frame brings a new position', async () => {

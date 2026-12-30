@@ -261,6 +261,7 @@
     trackDegrees: () => trackDegrees,
     motion: () => motion,
     held: () => held,
+    idleReached: () => idleReached,
   });
   const displayed = $derived(ownshipFollower.displayed);
 

@@ -94,7 +94,9 @@ function reckonedCenter(seconds: number): [number, number] {
   return [position.longitudeDegrees, position.latitudeDegrees];
 }
 
+/** Renders the map first, because MapLibre applies the next step of a camera animation then. */
 function expectCenter(map: MapLibreMap, center: [number, number]) {
+  map.redraw();
   let [longitude, latitude] = map.getCenter().toArray();
   expect(longitude).toBeCloseTo(center[0], 9);
   expect(latitude).toBeCloseTo(center[1], 9);
@@ -2261,16 +2263,15 @@ it('does not cancel a zoom animation while it follows the ownship', async () => 
   await useFakeFrames();
   await view.rerender({ instruments: movingInstruments });
   await vi.advanceTimersByTimeAsync(20);
-  let camera = vi.spyOn(map, 'jumpTo');
 
   map.zoomTo(13, { duration: 300 });
   await vi.advanceTimersByTimeAsync(100);
   expect(map.isZooming()).toBe(true);
-  expect(camera).not.toHaveBeenCalled();
 
   await vi.advanceTimersByTimeAsync(400);
   expect(map.getZoom()).toBe(13);
-  expect(camera).toHaveBeenCalled();
+  // The last fake frame runs 512 milliseconds after the receive time.
+  expectCenter(map, reckonedCenter(0.512));
 });
 
 it('zooms around the center while it follows the ownship', async () => {

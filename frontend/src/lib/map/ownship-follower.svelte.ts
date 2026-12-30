@@ -1,3 +1,4 @@
+import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { MapState } from '#lib/map-state.svelte.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { GroundMotion } from './dead-reckoning';
@@ -8,6 +9,13 @@ import { DEAD_RECKONING_LIMIT_SECONDS, deadReckon } from './dead-reckoning';
 import { positionCoordinates } from './ownship';
 
 const RETURN_DURATION_MS = 300;
+
+/**
+ * The time after which the camera animation of `animateTo()` ends when no call continues it.
+ *
+ * It must be longer than the time between two frames, also on a slow device.
+ */
+const ANIMATION_TIMEOUT_MS = 250;
 
 /** The first and the last zoom of an animation. */
 type ZoomChange = { from: number; to: number };
@@ -24,6 +32,8 @@ type Inputs = {
   motion: () => GroundMotion | null;
   /** Whether the symbol stays at received positions, independent of `motion`. */
   held: () => boolean;
+  /** Whether the map has sent its first `idle` event. */
+  idleReached: () => boolean;
 };
 
 /**
@@ -50,6 +60,8 @@ export function createOwnshipFollower(inputs: Inputs) {
   /** The start of the Return to position ease. */
   let returning: { center: LatLon; zoom: ZoomChange | null; startedAt: number } | null = null;
   let frame: number | undefined;
+  /** Whether the current camera movement is the animation of `animateTo()`. */
+  let animating = false;
 
   // Dead reckoning uses the mode clock, so the time without it does not count.
   // This runs before `receive()`, so it never moves the receive time of a newer position.
@@ -79,6 +91,16 @@ export function createOwnshipFollower(inputs: Inputs) {
     map.scrollZoom.enable(options);
     map.touchZoomRotate.enable(options);
     untrack(requestFrame);
+  });
+
+  $effect(() => {
+    let currentMap = map;
+    if (!currentMap) return;
+    // MapLibre sends `moveend` when the animation ends or another movement replaces it,
+    // but not when `animateTo()` continues it.
+    let endAnimation = () => (animating = false);
+    currentMap.on('moveend', endAnimation);
+    return () => currentMap.off('moveend', endAnimation);
   });
 
   // Each change to follow mode eases back to the ownship.
@@ -142,22 +164,25 @@ export function createOwnshipFollower(inputs: Inputs) {
     }
 
     let reckoning = motion !== null && elapsedSeconds < DEAD_RECKONING_LIMIT_SECONDS;
-    if (follow(next.position, now) || reckoning) requestFrame();
+    if (follow(next.position, now, reckoning) || reckoning) requestFrame();
   }
 
   /**
    * Centers the map on the ownship and returns whether the camera needs more frames.
    *
-   * `jumpTo()` stops inertia and other animations, so the camera waits for their
+   * `reckoning` tells whether the ownship moves in each frame.
+   *
+   * A camera movement stops inertia and other animations, so the camera waits for their
    * end. It also waits during a drag, because a drag turns follow mode off.
    */
-  function follow(ownship: LatLon, now: number): boolean {
+  function follow(ownship: LatLon, now: number, reckoning: boolean): boolean {
     if (!map || !mapState.followMode) return false;
-    if (map.isMoving()) {
+    let gestures = [map.scrollZoom, map.touchZoomRotate, map.dragRotate, map.touchPitch];
+    let gesturing = gestures.some((gesture) => gesture.isActive());
+    if (map.isMoving() && !animating) {
       // A zoom by the user replaces the zoom of the return.
       if (returning) returning.zoom = null;
-      let gestures = [map.scrollZoom, map.touchZoomRotate, map.dragRotate, map.touchPitch];
-      if (!gestures.some((gesture) => gesture.isActive())) return true;
+      if (!gesturing) return true;
     }
 
     let center = ownship;
@@ -178,7 +203,16 @@ export function createOwnshipFollower(inputs: Inputs) {
     }
 
     let current = map.getCenter();
-    if (
+    // Each input event during a press cancels the next step of an animation.
+    let pressed = map.dragPan.isActive() || map.boxZoom.isActive();
+    // MapLibre never becomes idle during an animation. Before the first `idle` event, labels do not
+    // fade, and the map places all labels again in each frame.
+    let canAnimate = inputs.idleReached() && !gesturing && !pressed;
+    // An animation with a zoom would mark the map as zooming until the animation ends.
+    if (reckoning && canAnimate && zoom === undefined) {
+      animateTo(map, center);
+    } else if (
+      animating ||
       current.lat !== center.latitudeDegrees ||
       current.lng !== center.longitudeDegrees ||
       (zoom !== undefined && map.getZoom() !== zoom)
@@ -186,6 +220,26 @@ export function createOwnshipFollower(inputs: Inputs) {
       map.jumpTo({ center: positionCoordinates(center), zoom });
     }
     return returning !== null;
+  }
+
+  /**
+   * Moves the camera in an animation that the next call continues.
+   *
+   * In a frame without a camera animation or a gesture, MapLibre aligns the terrain and the raster
+   * layers to whole CSS pixels. With `jumpTo()` in each frame, these layers would move in steps of
+   * one pixel, while the vector layers and the ownship move smoothly.
+   */
+  function animateTo(map: MapLibreMap, center: LatLon) {
+    map.easeTo({
+      center: positionCoordinates(center),
+      duration: ANIMATION_TIMEOUT_MS,
+      // The first frame of the animation is at the target.
+      easing: () => 1,
+      easeId: 'ownship-follower',
+      // Reduced motion would replace the animation with a jump.
+      essential: true,
+    });
+    animating = true;
   }
 
   /** Starts the Return to position ease from the current camera center. */

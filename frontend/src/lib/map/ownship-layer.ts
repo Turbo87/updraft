@@ -84,9 +84,9 @@ function createIconTexture(gl: WebGL2RenderingContext, icon: StyleImage['data'])
  *
  * A MapLibre symbol layer is the better choice in general, because it needs no shader and works
  * with `queryRenderedFeatures()`. But MapLibre passes new data of a GeoJSON source through a
- * worker, while `jumpTo()` moves the camera in the next frame. The symbol then lags behind the
- * camera for one or more frames, and jumps out of the center of the map in follow mode. The
- * offset grows with the distance that the ownship moves in each frame.
+ * worker, while the camera moves in the next frame. The symbol then lags behind the camera for one
+ * or more frames, and jumps out of the center of the map in follow mode. The offset grows with the
+ * distance that the ownship moves in each frame.
  *
  * Replace this class with a symbol layer when MapLibre can move a symbol without the worker.
  * These alternatives do not work as well:

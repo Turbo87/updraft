@@ -288,6 +288,9 @@ items that the pilot can take out of the aircraft, such as a fin battery, an oxy
 **Replay**:
 the overlay that plays a recorded flight or a debug recording.
 
+**Required speed**:
+the speed that the pilot needs in an AAT to finish exactly at the end of the minimum time: the remaining distance divided by the time left. Before the start, it is the task distance divided by the minimum time.
+
 **Revoked key**:
 a key that Google no longer trusts, for example because it leaked. Google publishes a list with the serial numbers of the certificates of these keys. A signature with such a key is not valid.
 

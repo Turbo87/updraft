@@ -30,6 +30,7 @@ point.
   import { pointRole, pointSymbol } from '#lib/task/points.js';
   import {
     elapsedTimeText,
+    requiredSpeedText,
     skippedPoints,
     startProblemTexts,
     taskSpeedText,
@@ -116,15 +117,17 @@ point.
 
   /** Returns the values of the present phase: before the start, on the task, or after the finish. */
   function phaseValues(): NamedValue[] {
-    let { distanceMeters, lastStart, timing } = values;
+    let { distanceMeters, remainingDistance, lastStart, timing } = values;
     let { minimumMinutes } = task.rules;
+    let minimumSeconds = minimumMinutes * 60;
     let total = distanceValue(m.task_distance(), distanceMeters);
     let startProblems = startProblemTexts(values, altitudeUnit, speedUnit).map(warning);
     if (next === 0) {
       let start = { ...timeValue(m.task_last_start(), lastStart), lines: startProblems };
       let minimumTime = { name: m.task_minimum_time(), text: formatMinimumTime(minimumMinutes) };
       let startValues = [start, ...limitedValues()];
-      return isAat ? [minimumTime, total, ...startValues] : [...startValues, total];
+      if (!isAat) return [...startValues, total];
+      return [minimumTime, total, requiredValue(distanceMeters, minimumSeconds), ...startValues];
     }
 
     let speed = speedValue(m.task_speed(), timing?.speedMetersPerSecond ?? null);
@@ -140,7 +143,10 @@ point.
     }
 
     if (isAat) {
-      return [{ ...timeLeftValue(), lines: startProblems }, remainingValue(), arrivalValue()];
+      let secondsLeft = timing ? minimumSeconds - timing.elapsedSeconds : 0;
+      let required = requiredValue(remainingDistance?.meters ?? null, secondsLeft);
+      let timeLeft = { ...timeLeftValue(), lines: startProblems };
+      return [timeLeft, remainingValue(), required, arrivalValue()];
     }
     let stale = timing?.stale;
     let missing = lastStart ? '–' : m.task_no_start();
@@ -245,6 +251,13 @@ point.
     let stale = values.timing?.stale;
     if (metersPerSecond === null) return { name, text: '–', stale };
     return { name, text: taskSpeedText(metersPerSecond, speedUnit), unit: speedUnit, stale };
+  }
+
+  function requiredValue(meters: number | null, secondsLeft: number): NamedValue {
+    let name = m.task_required_speed();
+    let stale = values.timing?.stale;
+    let text = meters === null ? null : requiredSpeedText(meters, secondsLeft, speedUnit);
+    return text === null ? { name, text: '–', stale } : { name, text, unit: speedUnit, stale };
   }
 
   /** Shows `AM` and `PM` as a unit, so that a time needs less space. */

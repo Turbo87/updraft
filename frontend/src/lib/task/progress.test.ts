@@ -7,6 +7,7 @@ import {
   pointProgressText,
   reachedInFlight,
   reachedPointText,
+  requiredSpeedText,
   skippedPoints,
   startProblemTexts,
   taskSpeedText,
@@ -218,4 +219,20 @@ it('gives the elapsed time in hours', () => {
 it('gives a negative speed with a minus sign, but no negative zero', () => {
   expect(taskSpeedText(-2, 'km/h')).toBe('−7');
   expect(taskSpeedText(-0.1, 'km/h')).toBe('0');
+});
+
+it('gives the speed for a distance in the time left', () => {
+  expect(requiredSpeedText(236_200, 5_521, 'km/h')).toBe('154');
+  expect(requiredSpeedText(236_200, 5_521, 'kt')).toBe('83');
+  expect(requiredSpeedText(0, 60, 'km/h')).toBe('0');
+});
+
+it('gives no required speed without time left and with more than three digits', () => {
+  expect(requiredSpeedText(236_200, 0, 'km/h')).toBeNull();
+  expect(requiredSpeedText(0, 0, 'km/h')).toBeNull();
+  expect(requiredSpeedText(236_200, -720, 'km/h')).toBeNull();
+  // The limit is for the shown number, so 999.5 is too high.
+  expect(requiredSpeedText(999_400, 3_600, 'km/h')).toBe('999');
+  expect(requiredSpeedText(999_500, 3_600, 'km/h')).toBeNull();
+  expect(requiredSpeedText(999_500, 3_600, 'kt')).toBe('540');
 });

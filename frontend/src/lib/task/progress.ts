@@ -40,6 +40,20 @@ export function taskSpeedText(metersPerSecond: number, unit: SpeedUnit): string 
 }
 
 /**
+ * Returns the speed that the glider needs for a distance in the time left of an AAT, in the format of
+ * `taskSpeedText()`. Returns `null` when no time is left, and when the number has more than three digits.
+ */
+export function requiredSpeedText(
+  meters: number,
+  secondsLeft: number,
+  unit: SpeedUnit,
+): string | null {
+  if (secondsLeft <= 0) return null;
+  let text = taskSpeedText(meters / secondsLeft, unit);
+  return text.length > 3 ? null : text;
+}
+
+/**
  * Returns the indexes of the skipped points in the route, from 0 for the start.
  *
  * A skipped point has no time and comes before the next point or before a reached one, but is not the next point.

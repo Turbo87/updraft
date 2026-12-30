@@ -1060,6 +1060,7 @@
   "task_maximum": "max. {value} {unit}",
   "task_distance": "Aufgabe",
   "task_remaining": "Rest",
+  "task_required_speed": "Sollschnitt",
   "task_speed": "Schnitt",
   "task_last_hour": "Letzte 60 min",
   "task_since_start": "Zeit",

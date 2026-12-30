@@ -293,3 +293,52 @@ fn a_stationary_glider_visits_only_a_zone_that_it_is_in() {
     let outside = offset(CYLINDER, 400., 400.);
     assert_eq!(CYLINDER.visits(outside, outside), []);
 }
+
+/// The angle from the axis in degrees and the distance from the center in kilometers.
+type PolarPlace = (f64, f64);
+
+/// Positions outside of a zone with the nearest place in it.
+const NEAREST_PLACES: [(SectorZone, PolarPlace, PolarPlace); 13] = [
+    (CYLINDER, (70., 2.), (70., 0.5)),
+    (KEYHOLE, (10., 12.), (10., 10.)),
+    // Beside the outer sector, at a right angle to its side
+    (KEYHOLE, (75., 4.), (45., 3.464_101_615)),
+    (KEYHOLE, (-75., 4.), (-45., 3.464_101_615)),
+    (KEYHOLE, (50., 15.), (45., 10.)),
+    (KEYHOLE, (180., 3.), (180., 0.5)),
+    (OPEN_KEYHOLE, (75., 300.), (45., 259.807_621_1)),
+    (SECTOR, (180., 3.), (0., 0.)),
+    (RING, (30., 0.4), (30., 1.)),
+    (RING, (-120., 5.), (-120., 3.)),
+    // The inner sector is nearer than the outer one, and the other way round
+    (NARROW_KEYHOLE, (60., 1.2), (30., 1.039_230_485)),
+    (NARROW_KEYHOLE, (60., 1.9), (60., 2.)),
+    (NARROW_KEYHOLE, (120., 4.), (90., 3.464_101_615)),
+];
+
+#[test]
+fn the_nearest_place_is_on_the_edge_of_the_zone() {
+    for (zone, position, expected) in NEAREST_PLACES {
+        let [position, expected] = [position, expected].map(|(angle, kilometers)| {
+            let bearing = zone.axis + Angle::from_degrees(angle);
+            zone.center
+                .destination(bearing, Length::from_kilometers(kilometers))
+        });
+        assert!(!zone.contains(position), "{zone:?} {position:?}");
+        let error = zone.nearest_place(position).distance(expected);
+        assert_le!(error, Length::from_meters(0.001), "{zone:?} {position:?}");
+    }
+}
+
+#[test]
+fn a_position_in_the_zone_is_its_own_nearest_place() {
+    for (zone, (latitude, longitude), inside) in POSITIONS {
+        let position = LatLon::from_degrees(latitude, longitude);
+        let nearest = zone.nearest_place(position);
+        if inside {
+            assert_eq!(nearest, position, "{zone:?}");
+        } else {
+            assert_ne!(nearest, position, "{zone:?}");
+        }
+    }
+}

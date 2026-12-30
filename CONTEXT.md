@@ -37,7 +37,7 @@ a device that supplies measured true or indicated airspeed.
 _Avoid_: TAS input, TAS source
 
 **Area**:
-an intermediate point of an AAT. The pilot decides how far to fly into its observation zone.
+an intermediate point of an AAT. The pilot decides how far to fly into its observation zone. A reached area thus stays the next point until the pilot selects another point, or until the glider reaches the following one from outside of its zone.
 
 **Arm**:
 the distance of a part of the aircraft behind the reference datum of the flight manual. It is negative in front of the datum.
@@ -355,7 +355,7 @@ the control sheet that shows the next point and the values of the active task in
 one place of a task: the start, a turnpoint or an area, or the finish. It is a waypoint or a free point.
 
 **Task progress**:
-the reached task points and their times, derived from the flight recording, the route, the accepted starts, and the selections of the next point. Only the next point can be reached. A goto does not change the progress.
+the reached task points and their times, derived from the flight recording, the route, the accepted starts, and the selections of the next point. Only the next point can be reached, or the point after it when the next point is a reached area. A goto does not change the progress.
 
 **Task shape**:
 the form of the route of a racing task, such as an out and return or a triangle. Updraft finds it from the places of the task points. An AAT has none.

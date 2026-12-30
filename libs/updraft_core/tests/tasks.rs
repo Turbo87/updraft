@@ -1638,7 +1638,7 @@ fn a_glider_that_is_already_in_the_next_zones_reaches_them_at_the_same_moment() 
 }
 
 #[test]
-fn an_area_does_not_advance_the_target() {
+fn a_reached_area_stays_the_target() {
     let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (0.5, 1.), (1., 1.)]);
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.9)]);
     accept(&mut core);
@@ -1965,12 +1965,135 @@ fn an_undo_of_the_removal_selects_the_point_again() {
 const OVERLAPPING_AREAS: [(f64, f64); 4] = [(0., 0.), (0., 1.), (0., 1.3), (1., 1.3)];
 
 #[test]
-fn a_glider_in_two_areas_reaches_only_the_next_one() {
+fn an_entry_into_the_zone_after_a_reached_area_advances_the_target() {
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (1., 1.), (2., 1.)]);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.)]);
+    accept(&mut core);
+    fly(&mut core, 4, &[(0.5, 1.)]);
+    assert_some_eq!(task(&mut core).target, 1);
+    fly(&mut core, 5, &[(1., 1.)]);
+    assert_some_eq!(task(&mut core).target, 2);
+    assert_eq!(reached_count(&mut core), 3);
+    fly(&mut core, 6, &[(2., 1.)]);
+    assert_none!(navigation_target(&mut core));
+    let expected = [1_500_000, 2_820_157, 4_638_253, 5_954_782];
+    assert_eq!(times(&mut core), expected.map(Some));
+}
+
+#[test]
+fn a_glider_reaches_two_areas_between_two_fixes_at_their_own_times() {
     let mut core = zone_route(RuleSet::Aat, &OVERLAPPING_AREAS);
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.15)]);
     accept(&mut core);
+    let expected = [Some(1_500_000), Some(2_713_087), Some(2_974_184), None];
+    assert_eq!(times(&mut core), expected);
+    assert_some_eq!(task(&mut core).target, 2);
+}
+
+#[test]
+fn a_glider_that_is_already_in_the_next_area_must_enter_it_again() {
+    let mut core = in_second_area_first();
+    // The second area starts at 1.12°.
+    fly(&mut core, 7, &[(0., 1.13), (0., 1.11)]);
+    assert_some_eq!(task(&mut core).target, 1);
+    fly(&mut core, 9, &[(0., 1.13)]);
+    assert_some_eq!(task(&mut core).target, 2);
+    // The time is the same as after a selection.
+    let times = times(&mut core);
+    assert_some!(times[1]);
+    assert_eq!(times[2], times[1]);
+}
+
+#[test]
+fn the_finish_counts_only_after_the_last_area() {
+    // The finish is between the areas.
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (1., 1.), (0.5, 1.)]);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.)]);
+    accept(&mut core);
+    fly(&mut core, 4, &[(0.5, 1.), (0.7, 1.)]);
+    assert_some_eq!(task(&mut core).target, 1);
+    fly(&mut core, 6, &[(1., 1.)]);
+    assert_none!(finish_time(&mut core));
+    fly(&mut core, 7, &[(0.5, 1.)]);
+    assert_some!(finish_time(&mut core));
+    assert_none!(task(&mut core).target);
+}
+
+#[test]
+fn a_glider_that_reaches_the_last_area_in_the_finish_cylinder_must_enter_the_cylinder_again() {
+    // The finish cylinder ends at 0.855°, and the area starts at 0.82°.
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (0., 0.81)]);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.84)]);
+    accept(&mut core);
+    fly(&mut core, 4, &[(0., 0.9)]);
     assert_eq!(reached_count(&mut core), 2);
     assert_some_eq!(task(&mut core).target, 1);
+    fly(&mut core, 5, &[(0., 0.84)]);
+    assert_some_eq!(finish_time(&mut core), 4_751_404);
+}
+
+#[test]
+fn an_edit_after_an_automatic_change_can_target_the_area_before_it() {
+    let places = [(0., 0.), (0., 1.), (1., 1.), (2., 1.), (3., 1.)];
+    let mut core = zone_route(RuleSet::Aat, &places);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.)]);
+    accept(&mut core);
+    fly(&mut core, 4, &[(1., 1.)]);
+    assert_some_eq!(task(&mut core).target, 2);
+    let task = task(&mut core).route;
+    let inserted = TaskPoint::new(5, waypoint_at(0.5, 0.));
+    for (index, removed, target) in [(2, 0, 1), (2, 1, 1), (1, 1, 5), (3, 0, 2)] {
+        let mut points = task.points.clone();
+        points.splice(index..index + removed, [inserted.clone()]);
+        let rules = task.rules;
+        change(&mut core, TaskCommand::Edit { points, rules });
+        let target_after = self::task(&mut core).target;
+        assert_some_eq!(target_after, target, "{index}, {removed}");
+    }
+}
+
+#[test]
+fn a_return_waits_for_the_selected_area() {
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (1., 1.), (2., 1.)]);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.)]);
+    accept(&mut core);
+    fly(&mut core, 4, &[(1., 1.)]);
+    let before = times(&mut core);
+    change(&mut core, TaskCommand::Select { id: 1 });
+    // The glider leaves the second area and enters it again before it is in the first one.
+    fly(&mut core, 5, &[(0.5, 1.), (0.9, 1.), (0.5, 1.)]);
+    assert_some_eq!(task(&mut core).target, 1);
+    fly(&mut core, 8, &[(0., 1.), (0.5, 1.)]);
+    assert_some_eq!(task(&mut core).target, 1);
+    fly(&mut core, 10, &[(0.9, 1.)]);
+    assert_some_eq!(task(&mut core).target, 2);
+    assert_eq!(times(&mut core), before);
+    fly(&mut core, 11, &[(2., 1.)]);
+    assert_some!(finish_time(&mut core));
+}
+
+#[test]
+fn a_return_from_the_finish_waits_for_the_selected_area() {
+    let (mut core, finished) = finished_aat(None);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 6, &[(1.5, 1.), (2., 1.), (1.5, 1.)]);
+    assert_some_eq!(task(&mut core).target, 2);
+    assert_eq!(times(&mut core), finished);
+    fly(&mut core, 9, &[(1., 1.), (2., 1.)]);
+    assert_none!(task(&mut core).target);
+    assert_some_eq!(finish_time(&mut core), 9_954_782);
+}
+
+#[test]
+fn a_selection_that_is_too_early_and_corrected_does_not_wait() {
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (1., 1.), (2., 1.)]);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.)]);
+    accept(&mut core);
+    fly(&mut core, 4, &[(0.5, 1.)]);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    change(&mut core, TaskCommand::Select { id: 1 });
+    fly(&mut core, 5, &[(1., 1.)]);
+    assert_some_eq!(task(&mut core).target, 2);
 }
 
 #[test]
@@ -2144,25 +2267,6 @@ fn a_return_to_an_earlier_area_removes_the_finish() {
 }
 
 #[test]
-fn an_area_that_the_pilot_selects_in_it_counts_at_once() {
-    let mut core = zone_route(RuleSet::Aat, &OVERLAPPING_AREAS);
-    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.15)]);
-    accept(&mut core);
-    let [start, first, None, None] = times(&mut core)[..] else {
-        panic!("The glider should reach only the first area");
-    };
-    change(&mut core, TaskCommand::Select { id: 2 });
-    let second = Some(2_974_184);
-    assert_eq!(times(&mut core), [start, first, second, None]);
-    assert_some_eq!(task(&mut core).target, 2);
-
-    // Another selection of a reached area changes no time.
-    fly(&mut core, 4, &[(0., 1.14)]);
-    change(&mut core, TaskCommand::Select { id: 1 });
-    assert_eq!(times(&mut core), [start, first, second, None]);
-}
-
-#[test]
 fn an_area_that_the_pilot_selects_too_late_counts_at_the_first_entry() {
     let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0.5, 0.5), (0., 1.), (1., 1.)]);
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001)]);
@@ -2302,6 +2406,20 @@ fn a_late_start_does_not_reach_an_area_before_its_turn() {
         panic!("The glider should reach only the first area after the start");
     };
     assert_some_eq!(task(&mut core).target, 1);
+}
+
+#[test]
+fn the_finish_is_never_before_an_area_that_the_pilot_selects_during_a_wrong_position() {
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0.5, 0.5), (0., 1.), (0., 1.2)]);
+    fly_each_second(&mut core, 1, &[(0., -0.001), (0., 0.001)]);
+    accept(&mut core);
+    // The finish cylinder starts at 1.1551°. The last fix is a wrong position.
+    fly_each_second(&mut core, 3, &[(0., 1.1545); 4]);
+    fly_each_second(&mut core, 7, &[(0.5, 0.)]);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly_each_second(&mut core, 8, &[(0., 1.1562)]);
+    let expected = [Some(1500), None, Some(7000), Some(7000)];
+    assert_eq!(times(&mut core), expected);
 }
 
 #[test]

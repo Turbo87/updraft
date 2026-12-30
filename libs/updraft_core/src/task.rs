@@ -222,8 +222,8 @@ impl From<&Task> for OtherTask {
 /// The reached points of a task.
 ///
 /// Progress is derived from the route, the recorded fixes, and the actions of the pilot. Only the next
-/// point can be reached. While the start is the next point, a start counts only when the pilot accepts
-/// it.
+/// point can be reached, or the point after it when the next point is a reached area. While the start is
+/// the next point, a start counts only when the pilot accepts it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -286,7 +286,7 @@ pub enum TaskCommand {
     /// Makes a point the next one, as [`Self::Select`] does. Another primary navigation target stays.
     ///
     /// When the start is the next point, the first point after it only accepts the last start, as
-    /// [`Self::AcceptStart`] does. If the glider already reached this point, a later one is thus the next point.
+    /// [`Self::AcceptStart`] does. If the glider already reached this point, a later one can thus be the next point.
     MakeNext { id: u32 },
     /// Makes the first point after the start the next one, from the time of the last start.
     AcceptStart,

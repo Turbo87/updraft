@@ -344,9 +344,9 @@ The page opens at full height when the pilot taps a text field, so that the on-s
 
 A selection applies at once, and the page stays open. A new rule set gives all points its zones, also the points
 with a [zone of their own](#zone-of-a-point). The limits for the start and the finish stay. The minimum time stays when the
-pilot selects Racing and then AAT again. In flight, the rule set gives the zones, and an area of an AAT does not
-[advance the next point](#navigation-target). The minimum time has no effect in flight yet. The IGC file does
-not contain the rules.
+pilot selects Racing and then AAT again. In flight, the rule set gives the zones, and it tells whether a reached
+point [stays the next one](#navigation-target). The minimum time has no effect in flight yet. The IGC file does not
+contain the rules.
 
 While the page is open, the legs have no dots, and a drag on the map moves no point. The back button, the
 system Back, and a tap on the map close the page. The tap also has its normal effect, for example a new point
@@ -971,9 +971,9 @@ Task progress is the set of reached task points and their times. Progress and th
 the [accepted starts](#start) and the [selections](#selections) of the pilot. The result is the same in flight,
 after an edit, after a restart of the app, and in a [replay](replay.md).
 
-Only the next point can be reached. A start is an exception, because it can count again while the
-glider flies to a later point. While the start is the next point, a start counts only when the pilot
-[accepts](#start) it.
+Only the next point can be reached. In an AAT, this also applies to the point after a reached
+[area](#navigation-target). A start is an exception, because it can count again while the glider flies to a later point.
+While the start is the next point, a start counts only when the pilot [accepts](#start) it.
 
 Progress uses only the recorded fixes, in order. A fix without UTC, or a fix
 that the recorder drops, does not count. A new recording resets progress. The
@@ -995,7 +995,8 @@ Each point counts with its [zone](#zones):
 - **Start:** the glider crosses a start line in the direction of the first leg, or
   leaves another start zone.
 - **Turnpoint and area:** the glider enters the zone. When the glider reaches the previous point while it is
-  already in the zone, both count at the same moment.
+  already in the zone, both count at the same moment. After an area, this is different: the pilot must
+  [select](#selections) the point, or the glider must leave the zone and enter it again.
 - **Finish:** the glider crosses a finish line in the direction of the last leg. Each
   other finish zone counts in the same way as a turnpoint.
 
@@ -1037,23 +1038,38 @@ that the core restored at startup. Competition start gates wait for competition 
 ## Navigation target
 
 The navigation target of the task is its next point. At first, this is the start, until the pilot
-[accepts a start](#start). When the glider reaches the next point, the following point becomes the next one. After the finish, there is no next point.
-This clears primary navigation when it follows the task, also when a route change makes the finish count. A
-separate goto remains unchanged.
+[accepts a start](#start). When the glider reaches a turnpoint of a racing task, the following point becomes the next
+one. After the finish, there is no next point. This clears primary navigation when it follows the task, also when a
+route change makes the finish count. A separate goto remains unchanged.
 
 In an AAT, an area stays the next point after the glider reaches it, because the pilot
-decides how far to fly into the area. The pilot selects the next area and the finish
-with [**Fly here**](#points) or the [arrows](#arrows) of the task panel. The time of the area stays while the glider
-flies out of it and into it again.
+decides how far to fly into the area. The time of the area stays while the glider flies out of it and into it again.
+The following point becomes the next one in these ways:
+
+- **Selection:** the pilot uses [**Fly here**](#points) or the [arrows](#arrows) of the task panel.
+- **Entry:** the glider enters the next area. After the last area, it enters the finish zone or crosses the finish line.
+  The point is then also reached. A forgotten tap thus has no lasting effect. An area gets the same time as after a
+  [late selection](#selections). This is the time of the previous area when the glider was already in both.
+
+The entry must come from outside. When the areas overlap and the glider is already in the next one, the area stays the
+next point until a selection or a new entry. An area or a finish that the glider crosses before its turn does not change
+the next point. It can count only after a [late selection](#selections).
 
 The pilot can also select an earlier area again, for example to use the rest of the minimum time. All reached areas
 keep their times, and the later ones stay reached. Only a reached finish goes away as soon as the glider is in the
 earlier area. A chance flight through the finish zone thus does not end the task for good.
 
+When a later point is already reached, an entry changes the next point only after the glider was in the earlier area
+again. A circle at the edge of the zone that the glider just left thus does not cancel the return.
+
 A route change derives the next point again. For example, the pilot flies to the second point and inserts a
 point before it. The inserted point becomes the next one. If the second point stayed the next one,
 the pilot could miss the inserted point, and Updraft would not detect the finish. A
 point that the pilot inserts behind the glider also becomes the next one.
+
+In an AAT, only a selection or an entry leaves an area. For example, the second area became the next point by an entry,
+and the pilot inserts a point between the first and the second area. The first area then becomes the next point again. The
+removal of an area can have the same effect. The pilot then goes on with the arrow of the task panel.
 
 ### Start
 

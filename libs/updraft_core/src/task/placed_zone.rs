@@ -131,6 +131,22 @@ impl PlacedZone {
         }
     }
 
+    /// Returns where the track between two positions first crosses the line or enters another zone, as a fraction of
+    /// the way from the first position (0) to the second one (1). With `after`, only the part of the track after this
+    /// fraction counts.
+    ///
+    /// In contrast to [`Self::arrival()`], a glider that is already in the zone must leave it first.
+    pub fn entry(&self, from: LatLon, to: LatLon, after: Option<f64>) -> Option<f64> {
+        let is_after = |fraction: &f64| after.is_none_or(|after| *fraction > after);
+        match self {
+            Self::Line(line) => line.crossing(from, to).filter(is_after),
+            Self::Sector(sector) => {
+                let visits = sector.visits(from, to).into_iter();
+                visits.filter_map(|visit| visit.entry).find(is_after)
+            }
+        }
+    }
+
     /// Returns each visit to the zone on the track between two positions, see [`SectorZone::visits()`]. A line has
     /// no visits.
     pub fn visits(&self, from: LatLon, to: LatLon) -> Vec<ZoneVisit> {
@@ -413,6 +429,27 @@ mod tests {
             assert_abs_diff_eq!(start, 60., epsilon = 1e-9);
             assert_abs_diff_eq!(finish, 60., epsilon = 1e-9);
         }
+    }
+
+    #[test]
+    fn an_entry_needs_a_track_from_outside_of_the_zone() {
+        let center = LatLon::from_degrees(50., 7.);
+        let zone = PlacedZone::Sector(SectorZone {
+            center,
+            axis: Angle::ZERO,
+            outer_radius: Some(Length::from_kilometers(10.)),
+            outer_half_angle: Angle::from_degrees(45.),
+            inner_radius: Length::from_kilometers(1.),
+            inner_half_angle: HALF_CIRCLE,
+        });
+        // The track leaves the inner cylinder and then enters the outer sector.
+        let from = center.destination(Angle::from_degrees(90.), Length::from_kilometers(0.9));
+        let to = center.destination(Angle::from_degrees(30.), Length::from_kilometers(5.));
+        assert_some_eq!(zone.arrival(from, to, Some(0.01)), 0.01);
+        let entry = assert_some!(zone.entry(from, to, Some(0.01)));
+        assert_some_eq!(zone.entry(from, to, None), entry);
+        assert_none!(zone.entry(from, to, Some(entry)));
+        assert_none!(zone.entry(to, to, None));
     }
 
     #[test]

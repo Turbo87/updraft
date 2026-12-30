@@ -404,7 +404,7 @@ impl TaskState {
     }
 
     /// Returns the [remaining distance](RemainingDistance) from the position `from` of the glider, or `None`
-    /// without a next point and for an AAT.
+    /// without a next point.
     pub fn remaining_distance(&self, from: LatLon, cache: &NavigationCache) -> Option<Length> {
         let next = self.progress.next()?;
         let center = placed_zone::position(&self.route.points[next])?;
@@ -489,15 +489,20 @@ impl TaskState {
         let reached = self.progress.reached();
         let start = (*reached.first()?).filter(|_| next != Some(0))?;
         let finish = reached.last().copied().flatten();
+        // The scoring of an AAT measures the way through the places that the glider reached in the areas. The
+        // distances go through the centers, so they would give a wrong speed.
+        let has_speeds = self.route.rules.rule_set != RuleSet::Aat;
         // A finish that the pilot selects stays the next point when it is already reached.
         let is_finished = next.is_none_or(|next| next + 1 == reached.len());
         if let Some(finish) = finish.filter(|_| is_finished) {
-            return Some(TaskTiming::new(start, finish, self.distance(), false));
+            let distance = self.distance().filter(|_| has_speeds);
+            return Some(TaskTiming::new(start, finish, distance, false));
         }
 
         let stale = position_stale?;
         let now = self.last_fix?;
         let unix_milliseconds = now.unix_milliseconds();
+        let remaining = remaining.filter(|_| has_speeds);
         let covered = remaining.and_then(|it| self.progress.covered_distance(it));
         let mut timing = TaskTiming::new(start, TaskTime { unix_milliseconds }, covered, stale);
         if timing.elapsed_seconds < SPEED_LIMIT_SECONDS

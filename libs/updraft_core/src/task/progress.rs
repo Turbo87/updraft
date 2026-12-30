@@ -31,7 +31,7 @@ pub struct Course {
     /// The center of each point.
     centers: Vec<Option<LatLon>>,
     /// The distance and the initial bearing of the leg after each point except the finish. The last leg goes to
-    /// the center of the finish. Empty for an AAT.
+    /// the center of the finish.
     legs: Vec<(Length, Angle)>,
     /// Whether the turnpoints are the areas of an AAT.
     has_areas: bool,
@@ -46,9 +46,7 @@ pub struct Course {
 
 impl Course {
     pub fn of_task(task: &Task) -> Self {
-        let has_areas = task.rules.rule_set == RuleSet::Aat;
-        let has_distances = !has_areas && task.points.len() >= 2;
-        let points = if has_distances { &task.points[..] } else { &[] };
+        let points = &task.points[..];
         let finish_zone = task.point_zones().last();
         let finish_reduction = finish_zone.map_or(Length::ZERO, |zone| zone.distance_reduction());
         // The scoring measures the way from the center of a start line, and of the start of a DMSt task.
@@ -56,11 +54,11 @@ impl Course {
         let counts_from_center = has_start_line || task.rules.rule_set == RuleSet::Dmst;
         let second = points.get(1).filter(|_| !counts_from_center);
         let legs: Vec<_> = points.windows(2).map(leg).collect();
-        let distances = has_distances.then(|| distances_to_finish(&legs, finish_reduction));
+        let distances = (points.len() >= 2).then(|| distances_to_finish(&legs, finish_reduction));
         Self {
             zones: PlacedZone::of_task(task),
-            centers: task.points.iter().map(position).collect(),
-            has_areas,
+            centers: points.iter().map(position).collect(),
+            has_areas: task.rules.rule_set == RuleSet::Aat,
             distances_to_finish: distances.unwrap_or_default(),
             legs,
             finish_reduction,
@@ -68,8 +66,8 @@ impl Course {
         }
     }
 
-    /// Returns the length of the legs from the center of the point at `index` to the finish. `None` for an
-    /// AAT and for a task with fewer than two points.
+    /// Returns the length of the legs from the center of the point at `index` to the finish. `None` for a task
+    /// with fewer than two points.
     ///
     /// The legs go between the centers of the points, but the last one can end at the edge of the finish.
     pub fn distance_to_finish(&self, index: usize) -> Option<Length> {
@@ -237,13 +235,13 @@ impl Progress {
     }
 
     /// Returns the way from the start without the `remaining` distance to the finish, but not less than 0.
-    /// `None` without a start and for an AAT.
+    /// `None` without a start.
     pub fn covered_distance(&self, remaining: Length) -> Option<Length> {
         Some(shorten(self.attempt.distance_from_start?, remaining))
     }
 
     /// Returns by how much the way to the finish became shorter since `utc`. It is negative when the way became
-    /// longer. `None` without a next point, and for an AAT.
+    /// longer. `None` without a next point.
     ///
     /// `remaining` is the present distance from the glider to the finish, and `fixes` are those of
     /// [`Self::derive()`]. The way at `utc` goes through the points that the glider passed since then. A skipped
@@ -368,7 +366,7 @@ struct Attempt {
     next: Option<usize>,
     reached: Vec<Option<TaskTime>>,
     /// The length of the way from the start of this attempt to the finish, see
-    /// [`Course::distance_from_start()`]. `None` without a start and for an AAT.
+    /// [`Course::distance_from_start()`]. `None` without a start.
     distance_from_start: Option<Length>,
     /// The points from the start to the last reached one before the next point, see [`Self::passed_points()`].
     /// The start is not one of them.

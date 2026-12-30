@@ -14,10 +14,12 @@ pub struct TaskValues {
     /// The task distance in meters: the sum of the legs between the centers of the points. The last leg can
     /// end at the edge of the finish, see [`Zone::distance_to_edge`](super::Zone::distance_to_edge).
     ///
-    /// `None` with fewer than two points, and for an AAT, because its distance depends on the places that
-    /// the glider reaches in the areas.
+    /// In an AAT, the legs go through the centers of the areas, also after the finish. This is not the scored
+    /// distance, which goes through the places that the glider reached in the areas.
+    ///
+    /// `None` with fewer than two points.
     pub distance_meters: Option<f64>,
-    /// `None` without a position, without a next point, and for an AAT.
+    /// `None` without a position or without a next point.
     pub remaining_distance: Option<RemainingDistance>,
     /// The arrival height after a glide from the present altitude over the center of the next point and of each
     /// later one. It includes neither the terrain nor the height at a turnpoint.

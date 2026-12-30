@@ -342,8 +342,11 @@ it('draws the ownship again after the loss of the WebGL context', async () => {
   context.loseContext();
   await lost;
   expect(map.getLayer('ownship-symbol')).toBeUndefined();
-  expect(warn).toHaveBeenCalledExactlyOnceWith(
-    expect.stringContaining("Custom layer with id 'ownship-symbol' cannot be restored"),
+  let lostLayers = ['distance-circles-line', 'distance-circle-labels', 'ownship-symbol'];
+  expect(warn.mock.calls).toEqual(
+    lostLayers.map((id) => [
+      expect.stringContaining(`Custom layer with id '${id}' cannot be restored`),
+    ]),
   );
 
   let drawn: Point | null = null;

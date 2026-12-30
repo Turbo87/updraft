@@ -9,8 +9,7 @@ import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
 import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
 import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
 
-import { tick } from 'svelte';
-import { addProtocol, ErrorEvent, Point, removeProtocol } from 'maplibre-gl';
+import { addProtocol, ErrorEvent, removeProtocol } from 'maplibre-gl';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
@@ -46,7 +45,7 @@ import {
 import { deadReckon, groundMotion } from './dead-reckoning';
 import { FlightTrack } from './flight-track.svelte';
 import { useFakeFrames } from './frames.fixture';
-import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
+import { drawnDistanceCircles, MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
 import { OwnshipLayer } from './ownship-layer';
 import { zoneFeatures } from './task-zones';
@@ -1079,28 +1078,28 @@ describe('the distance circles', () => {
   async function renderCircles() {
     let rendered = await renderLoadedMap(positionInstruments);
     let { map } = rendered;
-    async function features<T extends GeoJSON.Geometry>(source: string) {
-      let data = await map.getSource<GeoJSONSource>(source)!.getData();
-      return (data as GeoJSON.FeatureCollection<T>).features;
-    }
     let expectCircles = (expected: number[]) =>
-      vi.waitFor(async () => {
-        let lines = await features('distance-circles');
-        expect(lines.map(({ properties }) => properties?.distance)).toEqual(expected);
-      }, MAP_WAIT_TIMEOUT);
-    let labels = () => features<GeoJSON.Point>('distance-circle-labels');
-    return { ...rendered, expectCircles, labels };
+      vi.waitFor(
+        () => expect(drawnDistanceCircles(map).distances).toEqual(expected),
+        MAP_WAIT_TIMEOUT,
+      );
+    let expectFirstText = (expected: string) =>
+      vi.waitFor(
+        () => expect(drawnDistanceCircles(map).labels[0]?.text).toBe(expected),
+        MAP_WAIT_TIMEOUT,
+      );
+    return { ...rendered, expectCircles, expectFirstText };
   }
 
   it('show the selected unit and need a position', async () => {
-    let { map, view, expectCircles, labels } = await renderCircles();
+    let { map, view, expectCircles, expectFirstText } = await renderCircles();
     map.jumpTo({ zoom: 10 });
     await expectCircles([5, 10]);
 
     let units = { ...metricUnits, distance: 'nm' as const };
     await view.rerender({ settings: settingsFixture({ units }) });
     await expectCircles([2, 5]);
-    expect((await labels())[0].properties).toEqual({ text: '2 nm' });
+    await expectFirstText('2 nm');
 
     await view.rerender({ instruments });
     await expectCircles([]);
@@ -1110,16 +1109,12 @@ describe('the distance circles', () => {
 
   it('show their labels in the format of the language', async () => {
     onTestFinished(() => applyLocaleSetting(null));
-    let { map, labels } = await renderCircles();
-    let expectText = (text: string) =>
-      vi.waitFor(async () => {
-        expect((await labels())[0].properties).toEqual({ text });
-      }, MAP_WAIT_TIMEOUT);
+    let { map, expectFirstText } = await renderCircles();
     map.jumpTo({ zoom: 13 });
-    await expectText('0.5 km');
+    await expectFirstText('0.5 km');
 
     applyLocaleSetting('de');
-    await expectText('0,5 km');
+    await expectFirstText('0,5 km');
   });
 
   it('do not show in the task editor', async () => {
@@ -1143,37 +1138,14 @@ describe('the distance circles', () => {
     await expectCircles([2, 5]);
   });
 
-  it('do not load again while the pilot moves the map', async () => {
-    let { map, mapState, expectCircles } = await renderCircles();
-    // The top of the outer circle is 19 pixels below the top of the map.
-    map.jumpTo({ zoom: 9.35 });
-    await expectCircles([5, 10]);
-    let spy = (id: string) => vi.spyOn(map.getSource<GeoJSONSource>(id)!, 'setData');
-    let lines = spy('distance-circles');
-    let labels = spy('distance-circle-labels');
-
-    mapState.followMode = false;
-    map.panBy([2, -2], { animate: false });
-    map.jumpTo({ zoom: 9.36 });
-    await tick();
-    expect(labels).not.toHaveBeenCalled();
-
-    // The top of the outer circle leaves the map, so its label moves.
-    map.panBy([0, 10], { animate: false });
-    await tick();
-    expect(labels).toHaveBeenCalledOnce();
-    expect(lines).not.toHaveBeenCalled();
-  });
-
   it('keep their labels out of the covered parts of the map', async () => {
-    let { map, mapState, labels } = await renderCircles();
+    let { map, mapState } = await renderCircles();
     let { clientWidth, clientHeight } = map.getCanvas();
     let middle = { x: clientWidth / 2, y: clientHeight / 2 };
     let radius = 2000 * pixelsPerMeter(50.824, 11);
     let expectLabel = (x: number, y: number) =>
-      vi.waitFor(async () => {
-        let [{ geometry }] = await labels();
-        let label = map.project(geometry.coordinates as [number, number]);
+      vi.waitFor(() => {
+        let [label] = drawnDistanceCircles(map).labels;
         expect(label.x).toBeCloseTo(x, 0);
         expect(label.y).toBeCloseTo(y, 0);
       }, MAP_WAIT_TIMEOUT);
@@ -1192,21 +1164,6 @@ describe('the distance circles', () => {
     map.getContainer().style.setProperty('--safe-area-top', `${covered}px`);
     map.resize();
     await expectLowered();
-  });
-
-  it('follow the dead-reckoned ownship in steps of half a pixel', async () => {
-    let { map, view } = await renderCircles();
-    await useFakeFrames();
-    let setData = vi.spyOn(map.getSource<GeoJSONSource>('distance-circles')!, 'setData');
-    await view.rerender({ instruments: movingInstruments });
-    await vi.advanceTimersByTimeAsync(1600);
-
-    // At zoom 11, the ownship moves half a pixel in about 0.4 of the 1.5 seconds.
-    expect(setData).toHaveBeenCalledTimes(3);
-    let { features } = setData.mock.lastCall![0] as GeoJSON.FeatureCollection<GeoJSON.LineString>;
-    let top = map.project(features[0].geometry.coordinates[0] as [number, number]);
-    let center = top.add(new Point(0, 2000 * pixelsPerMeter(50.824, 11)));
-    expect(center.dist(map.project(reckonedCenter(1.5)))).toBeLessThan(0.5);
   });
 });
 

@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
-import type { FeatureCollection, Point } from 'geojson';
-import type { GeoJSONSource } from 'maplibre-gl';
 import type { WeatherLayer, WeatherTile } from '#lib/client/index';
+import type { DistanceCircleLabelsLayer } from '#lib/map/distance-circles-layer';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments';
 
 import { expect } from '@playwright/test';
@@ -223,18 +222,17 @@ test('keeps the labels of the distance circles beside the controls', async ({ pa
 
   /** Returns the text of each label, and whether a control is at its center. */
   function labels() {
-    return page.evaluate(async () => {
+    return page.evaluate(() => {
       let map = window.__updraftApp!.mapState.map!;
-      let data = await map.getSource<GeoJSONSource>('distance-circle-labels')!.getData();
-      let { features } = data as FeatureCollection<Point, { text: string }>;
-      return features.map(({ geometry, properties }) => {
-        let { x, y } = map.project(geometry.coordinates as [number, number]);
+      let layer = map.getLayer('distance-circle-labels') as
+        { implementation: DistanceCircleLabelsLayer } | undefined;
+      return (layer?.implementation.drawn ?? []).map(({ text, x, y }) => {
         let controls = [...document.querySelectorAll('[role=status], :has(> input), button')];
         let covered = controls.some((control) => {
           let { left, top, right, bottom } = control.getBoundingClientRect();
           return x > left && x < right && y > top && y < bottom;
         });
-        return { text: properties.text, covered };
+        return { text, covered };
       });
     });
   }

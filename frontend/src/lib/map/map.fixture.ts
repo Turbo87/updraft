@@ -1,5 +1,7 @@
+import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { ComponentProps } from 'svelte';
 import type { MapState } from '#lib/map-state.svelte.js';
+import type { DistanceCircleLabelsLayer, DistanceCircleLinesLayer } from './distance-circles-layer';
 import type Map from './Map.svelte';
 
 import { FakeClient } from '#lib/client/fake.js';
@@ -34,4 +36,15 @@ export function pointTile(id: number): ArrayBuffer {
   let bytes = Uint8Array.fromHex('1a180a0474657374120b08001801220509802080202880207802');
   bytes[11] = id;
   return bytes.buffer;
+}
+
+/** Returns the distance circles and their labels in the last frame of the map. */
+export function drawnDistanceCircles(map: MapLibreMap) {
+  type CustomLayer<T> = { implementation: T } | undefined;
+  let lines = map.getLayer('distance-circles-line') as CustomLayer<DistanceCircleLinesLayer>;
+  let labels = map.getLayer('distance-circle-labels') as CustomLayer<DistanceCircleLabelsLayer>;
+  return {
+    distances: lines?.implementation.drawn ?? [],
+    labels: labels?.implementation.drawn ?? [],
+  };
 }

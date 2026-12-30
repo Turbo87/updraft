@@ -124,9 +124,8 @@ would not show the distance from the ownship. Far away from the ownship, there i
 circle in view. The [map inspector](map-inspector.md#header) shows the distance of a tapped
 position there.
 
-The circles move with the [dead-reckoned](#ownship-dead-reckoning) symbol in steps of about
-half a pixel. An update in each frame would need much more processor time without a visible
-difference.
+The lines and the labels move together with the [dead-reckoned](#ownship-dead-reckoning) symbol
+and the map, in the same frame. While the map follows the ownship, they stay still on the screen.
 
 The [weather view](weather.md#distance-circles) also shows the circles. The map shows no circles
 without a position and in the [task editor](tasks.md#task-editor), where the distance from the

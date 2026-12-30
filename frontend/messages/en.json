@@ -1014,7 +1014,6 @@
   "task_zone_distance_center": "Center",
   "task_zone_value_invalid": "Enter a number from {min} to {max}.",
   "task_zone_reset": "Use zone of the rules",
-  "task_aat_notice": "Updraft calculates no areas and distances in flight yet.",
   "task_rules": "Rules",
   "task_type": "Type",
   "task_racing": "Racing",

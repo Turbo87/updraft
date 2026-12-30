@@ -78,8 +78,7 @@ The sizes are always in m or km, also with another distance unit in the
 [settings](settings.md#display-units), because the rules use these units.
 
 In flight, the [progress](#progress) and the [navigation target](#navigation-target) use the zones that the
-map shows. The guidance goes to the center of each point, also in an AAT. For an AAT, a note above the list of
-the points tells that Updraft calculates no areas and distances in flight yet.
+map shows. The guidance goes to the center of each point, also in an AAT.
 
 The legs give the direction of a zone, unless it has a [fixed direction](#zone-page). A drag of a point thus
 also turns the zones of its neighbors:
@@ -354,11 +353,9 @@ in the [add mode](#add-mode).
 
 ### Points
 
-Above the points of an AAT, a note tells that Updraft calculates no areas and distances in flight yet. An
-empty task does not have it. The list has one row for each point, with the leg to this point above it. The
-row shows the name and the [zone](#zones). A circle shows the role: S for the start, the number of a turnpoint or
-area, and F for the finish. The mark "Next" shows the navigation target of the task, also while the primary navigation
-target is another one.
+The list has one row for each point, with the leg to this point above it. The row shows the name and the
+[zone](#zones). A circle shows the role: S for the start, the number of a turnpoint or area, and F for the finish. The
+mark "Next" shows the navigation target of the task, also while the primary navigation target is another one.
 
 The row of each reached point shows the time at which the glider reached it, and the row of the start the time at
 which the task started. A skipped point shows "Not reached", and a skipped start shows "No start". A point is skipped
@@ -817,8 +814,8 @@ An AAT shows other values in these phases:
 
 | Phase of an AAT | Values |
 | --- | --- |
-| The next point is the start | Minimum time, last start, present height and ground speed next to their limits |
-| On the task | Time left |
+| The next point is the start | Minimum time, task distance, last start, present height and ground speed next to their limits |
+| On the task | Time left, remaining distance, arrival height |
 | After the finish, or while the glider already reached the finish and it is still the next point | Duration, start, finish |
 
 - **Task distance** is the sum of the legs between the centers of the points. The last leg ends at the center of the
@@ -862,8 +859,10 @@ After the finish, the [skipped](#points) turnpoints and areas show above the val
 The speeds, the time since the start, and the time left have the color of a stale value while the position of the glider
 is stale. Without a position, they are a dash. The values after the finish need no position.
 
-An AAT has no distances, no arrival height, and no speeds in the panel, because they depend on the places that the glider
-reaches in the areas.
+In an AAT, the distances and the arrival height go through the centers of the areas. The way to the next area also ends at
+its center after the glider reached the area. The panel shows no task speed and no speed of the last 60 minutes, and after
+the finish no task distance. They depend on the places that the glider reached in the areas, and Updraft does not
+calculate these places yet.
 
 ### Arrival height
 

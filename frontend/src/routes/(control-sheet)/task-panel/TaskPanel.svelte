@@ -116,7 +116,7 @@ point.
 
   /** Returns the values of the present phase: before the start, on the task, or after the finish. */
   function phaseValues(): NamedValue[] {
-    let { distanceMeters, remainingDistance, lastStart, timing } = values;
+    let { distanceMeters, lastStart, timing } = values;
     let { minimumMinutes } = task.rules;
     let total = distanceValue(m.task_distance(), distanceMeters);
     let startProblems = startProblemTexts(values, altitudeUnit, speedUnit).map(warning);
@@ -124,7 +124,7 @@ point.
       let start = { ...timeValue(m.task_last_start(), lastStart), lines: startProblems };
       let minimumTime = { name: m.task_minimum_time(), text: formatMinimumTime(minimumMinutes) };
       let startValues = [start, ...limitedValues()];
-      return isAat ? [minimumTime, ...startValues] : [...startValues, total];
+      return isAat ? [minimumTime, total, ...startValues] : [...startValues, total];
     }
 
     let speed = speedValue(m.task_speed(), timing?.speedMetersPerSecond ?? null);
@@ -139,13 +139,14 @@ point.
       return isAat ? result : [speed, ...result, total];
     }
 
-    if (isAat) return [{ ...timeLeftValue(), lines: startProblems }];
+    if (isAat) {
+      return [{ ...timeLeftValue(), lines: startProblems }, remainingValue(), arrivalValue()];
+    }
     let stale = timing?.stale;
     let missing = lastStart ? '–' : m.task_no_start();
     let sinceStart = timing ? elapsedTimeText(timing.elapsedSeconds, 'short') : missing;
-    let remaining = distanceValue(m.task_remaining(), remainingDistance?.meters ?? null);
     return [
-      { ...remaining, stale: remainingDistance?.stale },
+      remainingValue(),
       arrivalValue(),
       speed,
       speedValue(m.task_last_hour(), timing?.lastHourSpeedMetersPerSecond ?? null),
@@ -221,6 +222,11 @@ point.
   function altitudeValue(name: string, meters: number | null): NamedValue {
     if (meters === null) return { name, text: '–' };
     return { name, text: formatAltitude(meters, altitudeUnit), unit: altitudeUnit };
+  }
+
+  function remainingValue(): NamedValue {
+    let { meters = null, stale } = values.remainingDistance ?? {};
+    return { ...distanceValue(m.task_remaining(), meters), stale };
   }
 
   function arrivalValue(): NamedValue {

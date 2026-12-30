@@ -162,10 +162,7 @@
   name="AAT"
   args={{
     task: { ...onTask, rules: AAT_RULES },
-    values: taskValuesFixture({
-      lastStart: start,
-      timing: taskTimingFixture({ elapsedSeconds: 5_279 }),
-    }),
+    values: { ...values, timing: taskTimingFixture({ elapsedSeconds: 5_279 }) },
   }}
 />
 

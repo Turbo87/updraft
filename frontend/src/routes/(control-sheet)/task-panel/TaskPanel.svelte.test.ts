@@ -357,39 +357,58 @@ it('shows the result also when the finish is still the next point', async () => 
   expect(shownValues().map(([name]) => name)).toEqual(names);
 });
 
-it('shows the minimum time and the time left for an AAT', async () => {
-  let timing = taskTimingFixture({ elapsedSeconds: 5_279 });
-  let values = taskValuesFixture({ lastStart: START, timing });
-  let { rerender } = await renderPanel(taskTo(10, { rules: AAT_RULES }), values);
+it('shows the plan of an AAT before the start', async () => {
+  let task = taskTo(10, { rules: { ...AAT_RULES, maximumStartHeightMeters: 1500 } });
+  await renderPanel(task, { ...VALUES, timing: null });
   expect(shownValues()).toEqual([
     ['Minimum time', '3:00'],
+    ['Task distance', '381 km'],
     ['Last start', '1:04:27 PM'],
+    ['Altitude', '1412 m'],
   ]);
-
-  await rerender({ task: taskTo(12, { rules: AAT_RULES }) });
-  await expect.element(sheet).toHaveTextContent('Next: Area 2 Trier');
-  expect(shownValues()).toEqual([['Time left', '1:33']]);
-  await rerender({ values: { ...values, timing: { ...timing, elapsedSeconds: 10_800 } } });
-  expect(shownValues()).toEqual([['Minimum time', '+0:00']]);
-  await rerender({
-    values: { ...values, timing: { ...timing, elapsedSeconds: 11_520, stale: true } },
-  });
-  expect(shownValues()).toEqual([['Minimum time', '+0:12']]);
-  expect(staleValues()).toEqual(['+0:12']);
-  expect(cautions()).toEqual([]);
-
-  // There is no position, for example after a restart.
-  await rerender({ values: { ...values, timing: null } });
-  expect(shownValues()).toEqual([['Time left', '–']]);
-  await rerender({ values: taskValuesFixture() });
-  expect(shownValues()).toEqual([['Time left', 'No start']]);
 });
 
-it('warns below the duration of an AAT when the finish was too early', async () => {
+it('shows the time left and the values for the rest of an AAT', async () => {
+  let { rerender } = await renderPanel(taskTo(12, { rules: AAT_RULES }));
+  await expect.element(sheet).toHaveTextContent('Next: Area 2 Trier');
+  let rest = [
+    ['Remaining', '236 km'],
+    ['Arrival', '−5640 m'],
+  ];
+  expect(shownValues()).toEqual([['Time left', '1:33'], ...rest]);
+  let timing = taskTimingFixture({ elapsedSeconds: 10_800 });
+  await rerender({ values: { ...VALUES, timing } });
+  expect(shownValues()).toEqual([['Minimum time', '+0:00'], ...rest]);
+  await rerender({
+    values: {
+      ...VALUES,
+      remainingDistance: { meters: 236_200, stale: true },
+      arrival: { marginMeters: -5_640, stale: true },
+      timing: taskTimingFixture({ elapsedSeconds: 11_520, stale: true }),
+    },
+  });
+  expect(shownValues()).toEqual([['Minimum time', '+0:12'], ...rest]);
+  expect(staleValues()).toEqual(['+0:12', '236 km', '−5640 m']);
+  expect(cautions()).toEqual([]);
+
+  await rerender({ values: { ...VALUES, lastStart: null, timing: null } });
+  expect(shownValues()).toEqual([['Time left', 'No start'], ...rest]);
+  // There is no position, for example after a restart.
+  await rerender({ values: taskValuesFixture({ distanceMeters: 381_400, lastStart: START }) });
+  expect(shownValues()).toEqual([
+    ['Time left', '–'],
+    ['Remaining', '–'],
+    ['Arrival', '–'],
+  ]);
+});
+
+it('shows only the times after the finish of an AAT, with a warning about an early one', async () => {
   let result = { progress: { reached: [START, START, START, FINISH] } };
   let task = taskTo(null, { ...result, rules: AAT_RULES });
-  let valuesAfter = (elapsedSeconds: number) =>
-    taskValuesFixture({ lastStart: START, timing: taskTimingFixture({ elapsedSeconds }) });
+  let valuesAfter = (elapsedSeconds: number): TaskValues => ({
+    ...FINISHED,
+    timing: taskTimingFixture({ elapsedSeconds }),
+  });
   let { rerender } = await renderPanel(task, valuesAfter(10_441));
   expect(shownValues()).toEqual([
     ['Duration', '2:54:01'],
@@ -401,7 +420,7 @@ it('warns below the duration of an AAT when the finish was too early', async () 
 
   await rerender({ values: valuesAfter(10_800) });
   expect(cautions()).toEqual([]);
-  await rerender({ values: taskValuesFixture() });
+  await rerender({ values: { ...FINISHED, lastStart: null, timing: null } });
   expect(shownValues()[0]).toEqual(['Duration', '–']);
   expect(cautions()).toEqual([]);
   // A racing task has no minimum time.

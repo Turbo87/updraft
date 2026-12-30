@@ -1003,8 +1003,13 @@ A [message on the map](flight-view.md#reached-point) shows each turnpoint, each 
 reaches in flight.
 
 When the glider reaches a point, the later points are no longer reached. A [return](#navigation-target) to a reached
-area of an AAT is an exception. A point that the pilot skips with a selection stays unreached, and the points after it
-count. A glider that misses a zone by a small distance does not reach the point.
+area of an AAT and a [late selection](#selections) of an area are exceptions. A point that the pilot skips with a
+selection stays unreached, and the points after it count. A glider that misses a zone by a small distance does not reach
+the point.
+
+In an AAT, the pilot can select an earlier area that has no time yet after a later one. The later points that the glider
+reached after its first visit to the earlier area stay. A later area with an earlier time is in the wrong order. It then
+counts only if the glider was in it again after this visit. Its new time has the same effect on the areas after it.
 
 While the start is the next point, Updraft detects each start and [asks the pilot](#start). After that, a new start
 counts at once in these cases:
@@ -1095,9 +1100,15 @@ start accepts the last [start](#start), and the task then begins again. Except f
 selection does not change the points that are already reached. When the pilot selects a turnpoint while the glider is in its zone, the glider
 must leave the zone and enter it again to reach the point.
 
-An area of an AAT counts at once when the glider is in it, because the areas can overlap. It has the time of the last
-recorded fix, and the later points are no longer reached. If the area is already reached, its time and those of the
-later areas do not change.
+The pilot can select an area of an AAT too late. The area then counts if the glider was in it after the last reached
+point before it, also when the glider left it again:
+
+- **Time:** the area has the time of the first entry after this point. If the glider was already in the area when it
+  reached this point, both have the same time.
+- **Without an entry:** the area counts only when the glider is in it at the selection, with the time of the last
+  recorded fix. This applies without a reached point before the area, and after a confirmed
+  [position jump](flight-data.md#position-jumps) into it.
+- **Already reached:** its time does not change.
 
 The pilot can select the finish too late, for example after a missed turnpoint. The finish then counts at once
 if the glider is in its zone or already crossed its line. The time is that of the last entry or crossing. It must

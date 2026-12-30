@@ -3,7 +3,7 @@
 use super::zone::{Zone, ZoneStyle};
 use super::{Task, TaskPoint};
 use updraft_geo::LatLon;
-use updraft_obs_zone::{LineZone, SectorZone};
+use updraft_obs_zone::{LineZone, SectorZone, ZoneVisit};
 use updraft_units::{Angle, Length};
 
 const HALF_CIRCLE: Angle = Angle::from_degrees(180.);
@@ -128,6 +128,15 @@ impl PlacedZone {
                     visits.find(|visit| visit.exit.is_none_or(|exit| exit > after + MIN_PART))?;
                 Some(visit.entry.map_or(after, |entry| entry.max(after)))
             }
+        }
+    }
+
+    /// Returns each visit to the zone on the track between two positions, see [`SectorZone::visits()`]. A line has
+    /// no visits.
+    pub fn visits(&self, from: LatLon, to: LatLon) -> Vec<ZoneVisit> {
+        match self {
+            Self::Line(_) => Vec::new(),
+            Self::Sector(sector) => sector.visits(from, to),
         }
     }
 

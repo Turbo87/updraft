@@ -2253,6 +2253,11 @@ fn task_values(core: &Core) -> TaskValues {
     assert_some!(values)
 }
 
+/// Returns the time of the last start in Unix milliseconds.
+fn last_start(core: &Core) -> Option<i64> {
+    Some(task_values(core).last_start?.unix_milliseconds)
+}
+
 /// Returns the length of a way along the equator in meters, as the sum of its legs.
 fn way(longitudes: &[f64]) -> f64 {
     let places = longitudes.iter().map(|it| LatLon::from_degrees(0., *it));
@@ -2422,7 +2427,6 @@ fn an_aat_has_no_distances() {
 
 #[test]
 fn the_task_values_have_the_start_that_the_next_selection_accepts() {
-    let last_start = |core: &Core| Some(task_values(core).last_start?.unix_milliseconds);
     let mut core = route();
     fix(&mut core, 0., 1000);
     assert_none!(last_start(&core));
@@ -2722,6 +2726,103 @@ fn a_finish_without_a_fresh_altitude_is_not_too_low() {
     assert_none!(sample.altitude_msl);
     assert_some!(finish_time(&mut core));
     assert_none!(task_values(&core).below_minimum_finish_height_meters);
+}
+
+#[test]
+fn the_task_values_tell_how_much_the_glider_was_too_high_at_the_start() {
+    let mut core = route();
+    set_rules(&mut core, rules_with_start_limits(Some(1000.), None));
+    let mut samples = vec![fix_with_altitude(&mut core, 0., Some(1100.), 50_000)];
+    assert_none!(task_values(&core).above_maximum_start_height_meters);
+    samples.push(fix_with_altitude(&mut core, 0.006, Some(1200.), 100_000));
+
+    // The value belongs to the last start, so it is there before the pilot accepts it.
+    let start = assert_some!(last_start(&core));
+    let altitude = altitude_between(&samples[0], &samples[1], start);
+    let too_high = assert_some!(task_values(&core).above_maximum_start_height_meters);
+    assert_abs_diff_eq!(too_high, altitude - 1000., epsilon = 1e-9);
+
+    // The value stays on the task and after a restart.
+    accept(&mut core);
+    samples.push(fix_with_altitude(&mut core, 0.01, Some(300.), 150_000));
+    let restarted = restarted(task(&mut core).route, samples);
+    for core in [&core, &restarted] {
+        let values = task_values(core);
+        assert_some_eq!(values.above_maximum_start_height_meters, too_high);
+    }
+
+    // The pilot corrects the limit after the start.
+    set_rules(
+        &mut core,
+        rules_with_start_limits(Some(altitude + 1.), None),
+    );
+    assert_none!(task_values(&core).above_maximum_start_height_meters);
+}
+
+/// Returns the place of the glider at a time in seconds. The ground speed is about 44.5 m/s. The glider crosses the
+/// start line at 0.5 s and turns to the north at 4 s.
+fn place_at_start(seconds: f64) -> (f64, f64) {
+    let north = (seconds - 4.).max(0.);
+    let east = seconds - 0.5 - north;
+    (north * 0.0004, east * 0.0004)
+}
+
+/// Returns a core after a flight with one fix at each of these seconds of [`place_at_start()`]. The task has this
+/// maximum ground speed at the start in meters per second.
+fn fly_start(seconds: std::ops::RangeInclusive<i32>, maximum_speed: f64) -> Core {
+    let mut core = zone_route(RuleSet::Racing, &RIGHT_ANGLE);
+    let rules = rules_with_start_limits(None, Some(maximum_speed));
+    set_rules(&mut core, rules);
+    let first = (1000 + seconds.start()) as u64;
+    let track: Vec<_> = seconds.map(|it| place_at_start(it.into())).collect();
+    fly_each_second(&mut core, first, &track);
+    assert_some_eq!(last_start(&core), 1_000_500);
+    core
+}
+
+#[test]
+fn the_speed_at_the_start_is_the_average_along_the_track_in_the_16_seconds_around_it() {
+    let too_fast = |core: &Core| task_values(core).above_maximum_start_speed_meters_per_second;
+    let speed = way_through(&[-7.5, 4., 8.5].map(place_at_start)) / 16.;
+    let above_limit = assert_some!(too_fast(&fly_start(-8..=9, 40.)));
+    assert_abs_diff_eq!(above_limit, speed - 40., epsilon = 1e-6);
+    // Later fixes do not change the value.
+    assert_some_eq!(too_fast(&fly_start(-8..=20, 40.)), above_limit);
+    assert_none!(too_fast(&fly_start(-8..=9, speed + 0.01)));
+
+    // The fixes must cover the complete 16 seconds.
+    assert_none!(too_fast(&fly_start(-8..=8, 40.)));
+    assert_none!(too_fast(&fly_start(-7..=9, 40.)));
+}
+
+#[test]
+fn the_speed_at_the_start_is_that_of_the_last_start() {
+    let mut core = fly_start(-8..=9, 10.);
+    let first = task_values(&core).above_maximum_start_speed_meters_per_second;
+    assert_some!(first);
+    // The glider flies back over the line and starts again with half of the speed.
+    let back = (0..14).map(|step| (0.002, 0.0011 - 0.0004 * f64::from(step)));
+    let again = (0..31).map(|step| (0.002, -0.0041 + 0.0002 * f64::from(step)));
+    fly_each_second(&mut core, 1010, &back.chain(again).collect::<Vec<_>>());
+    let speed = way_through(&[(0.002, 0.), (0.002, 0.0002)]);
+    let above_limit = task_values(&core).above_maximum_start_speed_meters_per_second;
+    assert_abs_diff_eq!(assert_some!(above_limit), speed - 10., epsilon = 1e-6);
+
+    // The pilot corrects the limit after the start.
+    set_rules(&mut core, rules_with_start_limits(None, Some(30.)));
+    assert_none!(task_values(&core).above_maximum_start_speed_meters_per_second);
+}
+
+#[test]
+fn a_position_jump_near_the_start_gives_no_speed() {
+    let mut core = fly_start(-8..=4, 40.);
+    let after_jump = (5..=12).map(|second| {
+        let (latitude, longitude) = place_at_start(second.into());
+        (latitude + 1., longitude)
+    });
+    fly_each_second(&mut core, 1005, &after_jump.collect::<Vec<_>>());
+    assert_some_eq!(last_start(&core), 1_000_500);
+    assert_none!(task_values(&core).above_maximum_start_speed_meters_per_second);
 }
 
 #[test]

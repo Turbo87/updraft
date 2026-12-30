@@ -34,6 +34,25 @@ pub struct TaskValues {
     /// While the start is the next point, the pilot did not accept this start yet, unless it is from an
     /// earlier attempt. A selection of another point accepts it, also when the app does not ask about it.
     pub last_start: Option<TaskTime>,
+    /// By how much the glider was above the
+    /// [maximum height](super::TaskRules::maximum_start_height_meters) at [`Self::last_start`], in meters.
+    ///
+    /// The altitude at the start comes from the MSL altitudes of the two fixes around it, by its time between them.
+    /// `None` when the glider was not too high, without a last start or a maximum height, and when one of the two
+    /// fixes has no fresh altitude.
+    pub above_maximum_start_height_meters: Option<f64>,
+    /// By how much the glider was above the
+    /// [maximum ground speed](super::TaskRules::maximum_start_speed_meters_per_second) at [`Self::last_start`].
+    ///
+    /// The speed at the start is the length of the track from 8 seconds before to 8 seconds after it, divided by
+    /// this time ([SWO 2026], section 7.3.4). The track goes in straight lines from fix to fix.
+    ///
+    /// `None` when the glider was not too fast, without a last start or a maximum speed, and in the first 8 seconds
+    /// after the start. It is also `None` when the recording began less than 8 seconds before the start, and with a
+    /// position jump in this time.
+    ///
+    /// [SWO 2026]: https://www.daec.de/media/files/2026/Segelflug/Regelwerke/SWO2026.pdf
+    pub above_maximum_start_speed_meters_per_second: Option<f64>,
     /// By how much the glider was below the
     /// [minimum finish height](super::TaskRules::minimum_finish_height_meters) at the finish, in meters.
     ///

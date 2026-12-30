@@ -10,7 +10,7 @@ use crate::task::TaskCommand;
 use crate::time::Timestamp;
 use crate::topic::Topic;
 use updraft_geo::LatLon;
-use updraft_units::Length;
+use updraft_units::{Length, Speed};
 
 impl Core {
     /// Clears the navigation target when it is the task and the task has no next point. This is so with fewer
@@ -56,6 +56,8 @@ impl Core {
         let cache = &self.task_navigation_cache;
         let remaining = position.and_then(|it| self.task.remaining_distance(it, cache));
         let remaining_distance = remaining.zip(position_stale);
+        let above_height = self.task.above_maximum_start_height();
+        let above_speed = self.task.above_maximum_start_speed();
         let below_minimum = self.task.below_minimum_finish_height();
         crate::TaskValues {
             distance_meters: self.task.distance().map(Length::as_meters),
@@ -67,6 +69,9 @@ impl Core {
             }),
             arrival: position.and_then(|it| self.task_arrival(it)),
             last_start: self.task.last_start(),
+            above_maximum_start_height_meters: above_height.map(Length::as_meters),
+            above_maximum_start_speed_meters_per_second: above_speed
+                .map(Speed::as_meters_per_second),
             below_minimum_finish_height_meters: below_minimum.map(Length::as_meters),
             timing: self
                 .task

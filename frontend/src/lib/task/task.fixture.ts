@@ -30,6 +30,8 @@ export function taskValuesFixture(values: Partial<TaskValues> = {}): TaskValues 
     remainingDistance: null,
     arrival: null,
     lastStart: null,
+    aboveMaximumStartHeightMeters: null,
+    aboveMaximumStartSpeedMetersPerSecond: null,
     belowMinimumFinishHeightMeters: null,
     timing: null,
     ...values,

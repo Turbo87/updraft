@@ -39,6 +39,8 @@ export class NavigationStore {
     remainingDistance: null,
     arrival: null,
     lastStart: null,
+    aboveMaximumStartHeightMeters: null,
+    aboveMaximumStartSpeedMetersPerSecond: null,
     belowMinimumFinishHeightMeters: null,
     timing: null,
   });

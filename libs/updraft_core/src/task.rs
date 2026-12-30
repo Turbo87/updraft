@@ -14,6 +14,7 @@ pub use name::TaskName;
 use progress::{Course, DetectedStart, PositionReport, Progress};
 pub use rules::{HeightLimit, MinimumMinutes, RuleSet, SpeedLimit, TaskRules};
 use serde::{Deserialize, Serialize};
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::time::Duration;
 use updraft_units::{Angle, Length, Speed};
@@ -323,6 +324,11 @@ pub struct TaskState {
     /// The values follow the terrain files, so they are not a part of the route, which the shell
     /// stores.
     waypoint_terrain: BTreeMap<u32, (crate::LatLon, f64)>,
+    /// The last result of [`Self::start_speed()`] with the UTC of its start.
+    ///
+    /// The core calculates [`TaskValues`] at each tick, and the geodesics between the fixes are slow. This matters
+    /// most for a seek in a replay, which does all ticks of the flight at once.
+    start_speed: Cell<Option<(UtcInstant, Speed)>>,
 }
 
 impl TaskState {
@@ -429,6 +435,35 @@ impl TaskState {
                 (distance, bearing)
             }
         }))
+    }
+
+    /// Returns [`TaskValues::above_maximum_start_height_meters`].
+    pub fn above_maximum_start_height(&self) -> Option<Length> {
+        let maximum = self.route.rules.maximum_start_height_meters?.altitude();
+        let altitude = progress::altitude_at(&self.fixes, self.last_start()?.utc())?;
+        (altitude > maximum).then(|| altitude.into_inner() - maximum.into_inner())
+    }
+
+    /// Returns [`TaskValues::above_maximum_start_speed_meters_per_second`].
+    pub fn above_maximum_start_speed(&self) -> Option<Speed> {
+        let rules = &self.route.rules;
+        let maximum = rules.maximum_start_speed_meters_per_second?.speed();
+        let speed = self.start_speed()?;
+        (speed > maximum).then(|| speed - maximum)
+    }
+
+    /// Returns the ground speed at the last start, see [`progress::average_speed_around()`].
+    fn start_speed(&self) -> Option<Speed> {
+        let start = self.last_start()?.utc();
+        if let Some((utc, speed)) = self.start_speed.get()
+            && utc == start
+        {
+            return Some(speed);
+        }
+        // The fixes around a start with a speed are complete, so its speed does not change any more.
+        let speed = progress::average_speed_around(&self.fixes, start)?;
+        self.start_speed.set(Some((start, speed)));
+        Some(speed)
     }
 
     /// Returns [`TaskValues::below_minimum_finish_height_meters`].
@@ -867,6 +902,7 @@ impl TaskState {
         self.fixes.clear();
         self.last_fix = None;
         self.ignored_until = None;
+        self.start_speed.take();
     }
 
     /// Passes a recorded fix to [`Self::held_back`] and returns the fixes that are accepted now.

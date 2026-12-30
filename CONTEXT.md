@@ -36,6 +36,9 @@ a specific user aircraft (registration, competition ID) created from a preset or
 a device that supplies measured true or indicated airspeed.
 _Avoid_: TAS input, TAS source
 
+**Area**:
+an intermediate point of an AAT. The pilot decides how far to fly into its observation zone. A reached area thus stays the next point until the pilot selects another point, or until the glider reaches the following one from outside of its zone.
+
 **Arm**:
 the distance of a part of the aircraft behind the reference datum of the flight manual. It is negative in front of the datum.
 _Avoid_: lever arm, moment arm
@@ -334,7 +337,7 @@ the last crossing of the start line or exit from the start zone while the start 
 a detected start from which the task begins. The pilot accepts it with a tap or with the selection of another point.
 
 **Reached point**:
-a task point that counts in the task progress and thus has a time. A message on the map shows each turnpoint and the finish that the glider reaches in flight.
+a task point that counts in the task progress and thus has a time. A message on the map shows each turnpoint, each area, and the finish that the glider reaches in flight.
 
 **Skipped point**:
 a task point without a time that comes before the next point or before a reached one. The next point itself is not skipped. The list of the points shows "Not reached" for it, or "No start" for the start.
@@ -349,10 +352,10 @@ the sum of the legs of a racing task between the centers of the points. The last
 the control sheet that shows the next point and the values of the active task in flight. Its arrows go to the previous and to the next point.
 
 **Task point**:
-one place of a task: the start, a turnpoint, or the finish. It is a waypoint or a free point.
+one place of a task: the start, a turnpoint or an area, or the finish. It is a waypoint or a free point.
 
 **Task progress**:
-the reached task points and their times, derived from the flight recording, the route, the accepted starts, and the selections of the next point. Only the next point can be reached. A goto does not change the progress.
+the reached task points and their times, derived from the flight recording, the route, the accepted starts, and the selections of the next point. Only the next point can be reached, or the point after it when the next point is a reached area. A goto does not change the progress.
 
 **Task shape**:
 the form of the route of a racing task, such as an out and return or a triangle. Updraft finds it from the places of the task points. An AAT has none.

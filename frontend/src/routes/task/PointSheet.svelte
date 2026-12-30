@@ -96,7 +96,7 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
     <SheetHeader {compact} back={{ label: m.back(), onclick: onBack }} {onClose}>
       <PointBadge {index} {count} />
       <div class="identity">
-        <span class="sr-only">{pointRole(index, count)}</span>
+        <span class="sr-only">{pointRole(index, count, taskEditor.rules.ruleSet)}</span>
         <h1>{pointName(point)}</h1>
         {#if place}<p>{place}</p>{/if}
         <p>

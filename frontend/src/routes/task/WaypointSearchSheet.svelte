@@ -97,7 +97,9 @@ that the on-screen keyboard opens with the page.
     // A new point moves the point at its index to the next one.
     let next = replaced ? place + 1 : place;
     let role = (index: number) =>
-      replaced || taskEditor.closed ? pointRole(index, points.length) : m.task_last_point();
+      replaced || taskEditor.closed
+        ? pointRole(index, points.length, taskEditor.rules.ruleSet)
+        : m.task_last_point();
     return points
       .map((point, index) => ({ point, text: role(index) }))
       .slice(Math.max(0, place - 1), next + 1);

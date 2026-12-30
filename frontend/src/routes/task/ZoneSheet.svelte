@@ -270,7 +270,7 @@ is open.
     <SheetHeader {compact} back={{ label: m.back(), onclick: onBack }} {onClose}>
       <PointBadge {index} count={points.length} />
       <div class="identity">
-        <span class="sr-only">{pointRole(index, points.length)}</span>
+        <span class="sr-only">{pointRole(index, points.length, taskEditor.rules.ruleSet)}</span>
         <h1>{pointName(point)}</h1>
         <p>{zoneText(zone)}</p>
       </div>

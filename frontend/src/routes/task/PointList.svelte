@@ -56,6 +56,7 @@ handle changes the order.
   $effect(() => () => drag.destroy());
 
   const points = $derived(taskEditor.points);
+  const ruleSet = $derived(taskEditor.rules.ruleSet);
   const total = $derived(totalDistance(legs));
 </script>
 
@@ -76,7 +77,7 @@ handle changes the order.
           <button type="button" onclick={() => onSelect(point.id)}>
             <PointBadge {index} count={points.length} marked={point.id === markedId} />
             <span class="text">
-              <span class="sr-only">{pointRole(index, points.length)}</span>
+              <span class="sr-only">{pointRole(index, points.length, ruleSet)}</span>
               <span class="name">{pointName(point)}</span>
               {#if place}<span class="detail">{place}</span>{/if}
               <span class="detail">

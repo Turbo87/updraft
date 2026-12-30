@@ -114,6 +114,7 @@ describe('reachedInFlight', () => {
     expect(reached([1, null, null, null], [1, 2, null, null])).toEqual({
       index: 1,
       count: 4,
+      ruleSet: 'racing',
       time: localTime(2),
       taskSpeed: 27.2,
       belowMinimumMeters: null,
@@ -121,6 +122,7 @@ describe('reachedInFlight', () => {
     expect(reached([1, 2, 3, null], [1, 2, 3, 4])).toEqual({
       index: 3,
       count: 4,
+      ruleSet: 'racing',
       time: localTime(4),
       taskSpeed: 27.2,
       belowMinimumMeters: 30,
@@ -156,12 +158,16 @@ describe('reachedInFlight', () => {
 });
 
 describe('reachedPointText', () => {
-  let values = { count: 4, taskSpeed: 27.2, belowMinimumMeters: null };
+  let values = { count: 4, ruleSet: 'racing' as const, taskSpeed: 27.2, belowMinimumMeters: null };
   let turnpoint = { ...values, index: 1, time: localTime(14, 3, 27) };
   let finish = { ...values, index: 3, time: localTime(16, 20, 41) };
 
   it('names a turnpoint', () => {
     expect(reachedPointText(turnpoint, 'km/h')).toBe('Turnpoint 1 reached');
+  });
+
+  it('names an area of an AAT', () => {
+    expect(reachedPointText({ ...turnpoint, ruleSet: 'aat' }, 'km/h')).toBe('Area 1 reached');
   });
 
   it('gives the time without seconds and the speed at the finish', () => {

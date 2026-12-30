@@ -52,7 +52,7 @@ Tells the pilot on the map which point of the task the glider reached, and when 
       The size follows large text only up to a limit. A long word then still fits beside the Return to
       position control on a narrow phone.
     */
-    font: 600 min(1.25rem, 24px) / 1.2 var(--font-ui);
+    font: 600 min(1.25rem, 23px) / 1.2 var(--font-ui);
     text-align: center;
     text-wrap: balance;
   }

@@ -200,10 +200,10 @@ shows an error in the bar.
 
 ## Reached point
 
-When the glider reaches a turnpoint or the finish of the task in flight, a message at the bottom of the map shows it
-for 10 seconds:
+When the glider reaches a turnpoint, an area, or the finish of the task in flight, a message at the bottom of the map
+shows it for 10 seconds:
 
-- "Turnpoint 1 reached", also for an area of an AAT.
+- "Turnpoint 1 reached", or "Area 1 reached" in an AAT.
 - "Finish 16:20 · 98 km/h" with the time of the finish in local time and the [task speed](tasks.md#task-panel) of the
   complete task. An AAT and a task without a start have no speed.
 - "30 m too low" in the caution color below the text for the finish, when the glider was

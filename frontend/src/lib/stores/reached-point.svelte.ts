@@ -8,7 +8,7 @@ import { reachedInFlight } from '#lib/task/progress.js';
 /** The time for which a reached point shows, in milliseconds. */
 const SHOW_TIME = 10_000;
 
-/** The turnpoint or the finish that the glider reached in the last 10 seconds. */
+/** The turnpoint, the area, or the finish that the glider reached in the last 10 seconds. */
 export class ReachedPointStore {
   current = $state.raw<ReachedPoint | null>(null);
   /** The last published task, or `null` when the next one can contain points that are not new. */

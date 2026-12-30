@@ -15,7 +15,7 @@ import {
   taskTimingFixture,
   taskValuesFixture,
 } from '#lib/task/task.fixture.js';
-import { RACING_RULES } from '#lib/task/zones.fixture.js';
+import { AAT_RULES, RACING_RULES } from '#lib/task/zones.fixture.js';
 import TaskPanel from './TaskPanel.svelte';
 
 vi.mock(import('#lib/paraglide/runtime.js'), { spy: true });
@@ -358,12 +358,13 @@ it('shows the result also when the finish is still the next point', async () => 
 it('shows only the times for an AAT', async () => {
   let timing = taskTimingFixture({ elapsedSeconds: 5_279 });
   let values = taskValuesFixture({ lastStart: START, timing });
-  let { rerender } = await renderPanel(taskTo(10), values);
+  let { rerender } = await renderPanel(taskTo(10, { rules: AAT_RULES }), values);
   expect(shownValues()).toEqual([['Last start', '1:04:27 PM']]);
-  await rerender({ task: taskTo(12) });
+  await rerender({ task: taskTo(12, { rules: AAT_RULES }) });
+  await expect.element(sheet).toHaveTextContent('Next: Area 2 Trier');
   expect(shownValues()).toEqual([['Since start', '1:27']]);
   let progress = { reached: [START, START, START, FINISH] };
-  await rerender({ task: taskTo(null, { progress }) });
+  await rerender({ task: taskTo(null, { rules: AAT_RULES, progress }) });
   expect(shownValues().map(([name]) => name)).toEqual(['Duration', 'Start', 'Finish']);
 });
 

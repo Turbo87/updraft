@@ -19,7 +19,10 @@ A row with a text field for a limit of the start or the finish. An empty field m
     quantity: Quantity;
     /** The highest value that the core accepts, in SI units. The lowest one is 0. */
     max: number;
-    /** Returns the error for a value that is not a number from 0 to `max`, which has the unit of `quantity`. */
+    /**
+     * Returns the error for a value that is not a number from 0 to `max`. The error has `max` as a whole number in
+     * the unit of `quantity`.
+     */
     invalid: (inputs: { max: string; unit: string }) => string;
     /** Receives the new limit in SI units, or `null` for none. */
     onChange: (value: number | null) => void;
@@ -45,7 +48,7 @@ A row with a text field for a limit of the start or the finish. An empty field m
     if (text === '') return undefined;
     let typed = parseQuantity(text, quantity);
     if (typed !== null && typed >= 0 && typed <= max) return undefined;
-    return invalid({ max: format(max), unit });
+    return invalid({ max: `${Math.floor(max * quantity.factor)}`, unit });
   }
 </script>
 
@@ -59,7 +62,7 @@ A row with a text field for a limit of the start or the finish. An empty field m
       {label}
       labelHidden
       {unit}
-      inputmode="numeric"
+      inputmode={quantity.decimals.max > 0 ? 'decimal' : 'numeric'}
       placeholder="–"
       value={value === undefined ? '' : format(value)}
       {normalize}
@@ -87,6 +90,9 @@ A row with a text field for a limit of the start or the finish. An empty field m
     flex: 1 1 5.5rem;
     min-width: 0;
     font: var(--text-row-label);
+    /* A long word breaks in a narrow side panel and with large text, so that the field does not cover it. */
+    overflow-wrap: anywhere;
+    hyphens: auto;
   }
 
   small {

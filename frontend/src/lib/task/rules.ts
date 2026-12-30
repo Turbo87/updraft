@@ -17,6 +17,8 @@ export const RACING_ZONE_NAMES: Record<Exclude<RuleSet, 'aat'>, string> = {
  * finish outside of a limit still counts.
  */
 export const LIMIT_FIELDS = {
+  maximumStartHeight: 'maximumStartHeightMeters',
+  maximumStartSpeed: 'maximumStartSpeedMetersPerSecond',
   minimumFinishHeight: 'minimumFinishHeightMeters',
 } as const satisfies Record<string, keyof TaskRules>;
 

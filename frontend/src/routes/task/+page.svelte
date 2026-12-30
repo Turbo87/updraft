@@ -810,6 +810,7 @@
   <RulesSheet
     {taskEditor}
     altitudeUnit={settings.current.units.altitude}
+    speedUnit={settings.current.units.speed}
     {onSave}
     {saving}
     bind:size={pageSize}

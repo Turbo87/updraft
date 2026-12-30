@@ -12,6 +12,7 @@
     args: {
       taskEditor: taskFixture([AACHEN, MARBURG, PADERBORN]).taskEditor,
       altitudeUnit: 'm',
+      speedUnit: 'km/h',
       size: 'full',
       onCoveredArea: () => {},
       onBack: () => {},
@@ -19,7 +20,13 @@
     },
   });
 
-  const rules = { ruleSet: 'aat', minimumMinutes: 180, minimumFinishHeightMeters: 550 } as const;
+  const rules = {
+    ruleSet: 'aat',
+    minimumMinutes: 180,
+    maximumStartHeightMeters: 1500,
+    maximumStartSpeedMetersPerSecond: 170 / 3.6,
+    minimumFinishHeightMeters: 550,
+  } as const;
 </script>
 
 {#snippet template(args: ComponentProps<typeof RulesSheet>)}

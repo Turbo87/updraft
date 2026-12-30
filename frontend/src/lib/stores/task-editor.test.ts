@@ -534,6 +534,32 @@ it('keeps the minimum finish height with another rule set and has a step for eac
   expect(height()).toBe(550);
 });
 
+it('has a step for each limit of the start', () => {
+  let { editor } = setup(0, 1);
+
+  editor.setLimit('maximumStartHeight', 1500);
+  editor.setLimit('maximumStartSpeed', 47.2);
+  let limits = { maximumStartHeightMeters: 1500, maximumStartSpeedMetersPerSecond: 47.2 };
+  expect(editor.rules).toEqual({ ...RACING_RULES, ...limits });
+  editor.undo();
+  expect(editor.rules).toEqual({ ...RACING_RULES, maximumStartHeightMeters: 1500 });
+  editor.undo();
+  expect(editor.rules).toEqual(RACING_RULES);
+});
+
+it('waits until the core publishes the maximum speed at the start', async () => {
+  let { editor, publishPoints, reply, sent } = setup(0, 1);
+  let points = [point(0), point(1)];
+
+  editor.setLimit('maximumStartSpeed', 47.2);
+  editor.setRuleSet('aat');
+  await reply();
+  publishPoints(points, RACING_RULES);
+  expect(sent()).toHaveLength(1);
+  publishPoints(points, { ...RACING_RULES, maximumStartSpeedMetersPerSecond: 47.2 });
+  expect(sent()).toHaveLength(2);
+});
+
 it('waits until the core publishes the minimum finish height', async () => {
   let { editor, publishPoints, reply, sent } = setup(0, 1);
   let points = [point(0), point(1)];
@@ -1028,7 +1054,9 @@ it('has the task at takeoff only while the points, the zones, or the rules diffe
     expect(editor.taskAtTakeoff).toBeNull();
   }
 
-  // The task sheet of the contest day can change this value without a new task.
+  // The task sheet of the contest day can change these values without a new task.
+  editor.setLimit('maximumStartHeight', 1500);
+  editor.setLimit('maximumStartSpeed', 47.2);
   editor.setLimit('minimumFinishHeight', 550);
   expect(editor.taskAtTakeoff).toBeNull();
 

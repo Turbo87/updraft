@@ -349,7 +349,7 @@ export class TaskEditor {
 
   /**
    * Changes a limit in SI units, or removes it with `null`. The core accepts a height from 0 to 5000 m above
-   * MSL.
+   * MSL and a ground speed from 0 to 100 m/s.
    */
   setLimit(limit: TaskLimit, value: number | null): void {
     let rules = { ...this.#task.rules, [LIMIT_FIELDS[limit]]: value ?? undefined };

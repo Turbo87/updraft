@@ -1,23 +1,24 @@
 <!--
 @component
 The sheet that selects the type of the task, the default zones of a racing task, the minimum time of an AAT, and
-the minimum finish height. It replaces `TaskSheet` while it is open.
+the limits for the start and the finish. It replaces `TaskSheet` while it is open.
 -->
 
 <script lang="ts">
   import type { ComponentProps } from 'svelte';
   import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
   import type { RuleSet } from '#lib/protocol/generated/RuleSet.js';
+  import type { SpeedUnit } from '#lib/protocol/generated/SpeedUnit.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
   import type { TaskEditor } from '#lib/stores/task-editor.svelte.js';
 
   import InlineChoiceGroup from '#lib/InlineChoiceGroup.svelte';
   import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
-  import { altitudeQuantity } from '#lib/quantity.js';
+  import { altitudeQuantity, speedQuantity } from '#lib/quantity.js';
   import RadioList from '#lib/RadioList.svelte';
   import SheetHeader from '#lib/SheetHeader.svelte';
-  import { RACING_ZONE_NAMES } from '#lib/task/rules.js';
+  import { LIMIT_FIELDS, RACING_ZONE_NAMES } from '#lib/task/rules.js';
   import FailureNotice from './FailureNotice.svelte';
   import HistoryButtons from './HistoryButtons.svelte';
   import LimitField from './LimitField.svelte';
@@ -27,6 +28,7 @@ the minimum finish height. It replaces `TaskSheet` while it is open.
     /** Has the rules with the changes that the core has not published yet. */
     taskEditor: TaskEditor;
     altitudeUnit: AltitudeUnit;
+    speedUnit: SpeedUnit;
     /** See `FailureNotice`. */
     onSave?: () => void;
     /** See `FailureNotice`. */
@@ -44,6 +46,7 @@ the minimum finish height. It replaces `TaskSheet` while it is open.
   let {
     taskEditor,
     altitudeUnit,
+    speedUnit,
     onSave,
     saving,
     size = $bindable(),
@@ -52,9 +55,6 @@ the minimum finish height. It replaces `TaskSheet` while it is open.
     onBack,
     onClose,
   }: Props = $props();
-
-  /** The highest height that the core accepts. */
-  const MAX_HEIGHT_METERS = 5000;
 
   type RacingRuleSet = keyof typeof RACING_ZONE_NAMES;
 
@@ -76,6 +76,25 @@ the minimum finish height. It replaces `TaskSheet` while it is open.
       description: descriptions[value](),
     })),
   );
+
+  // The highest values are those that the core accepts.
+  const height = $derived({
+    detail: m.task_height_limit_detail(),
+    quantity: altitudeQuantity(altitudeUnit),
+    max: 5000,
+    invalid: m.task_height_limit_invalid,
+  });
+  const speed = $derived({
+    detail: m.task_speed_limit_detail(),
+    quantity: speedQuantity(speedUnit),
+    max: 100,
+    invalid: m.task_speed_limit_invalid,
+  });
+  const limits = $derived([
+    { limit: 'maximumStartHeight', label: m.task_maximum_start_height(), ...height } as const,
+    { limit: 'maximumStartSpeed', label: m.task_maximum_start_speed(), ...speed } as const,
+    { limit: 'minimumFinishHeight', label: m.task_minimum_finish_height(), ...height } as const,
+  ]);
 
   /** Makes space for a text field above the on-screen keyboard. A lower sheet does not scroll. */
   function showCompletePage() {
@@ -124,16 +143,14 @@ the minimum finish height. It replaces `TaskSheet` while it is open.
         onChange={select}
       />
     {/if}
-    <LimitField
-      label={m.task_minimum_finish_height()}
-      detail={m.task_height_limit_detail()}
-      value={taskEditor.rules.minimumFinishHeightMeters}
-      quantity={altitudeQuantity(altitudeUnit)}
-      max={MAX_HEIGHT_METERS}
-      invalid={m.task_height_limit_invalid}
-      onChange={(meters) => taskEditor.setLimit('minimumFinishHeight', meters)}
-      onFocus={showCompletePage}
-    />
+    {#each limits as { limit, ...field } (limit)}
+      <LimitField
+        {...field}
+        value={taskEditor.rules[LIMIT_FIELDS[limit]]}
+        onChange={(value) => taskEditor.setLimit(limit, value)}
+        onFocus={showCompletePage}
+      />
+    {/each}
   </div>
 </MapSheet>
 

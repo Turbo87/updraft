@@ -98,7 +98,7 @@ cannot prove. They describe the tested environment, result, and limitations.
 ## Development guides
 
 - [Android platform](development/android.md) defines the current build,
-  foreground-session, permission, public-folder, GNSS, SPP, and activity boundaries.
+  foreground-session, permission, public-folder, file-picker, GNSS, SPP, and activity boundaries.
 - [Replay server](development/replay.md) defines the current NMEA and IGC TCP
   replay tool for development and manual testing.
 - [Testing](development/testing.md) defines test ownership, local checks, and

@@ -7,6 +7,13 @@ pub enum Error {
     #[cfg(mobile)]
     #[error(transparent)]
     PluginInvoke(#[from] tauri::plugin::mobile::PluginInvokeError),
+    #[cfg(target_os = "android")]
+    #[error(transparent)]
+    Jni(#[from] jni::errors::Error),
+    /// Kotlin has not shared the lock for the public folder yet.
+    #[cfg(target_os = "android")]
+    #[error("the lock for the public folder is not available")]
+    NoPublicFolderLock,
 }
 
 impl Serialize for Error {

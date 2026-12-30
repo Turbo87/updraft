@@ -226,12 +226,34 @@ syncs the folder. Only then it deletes the private file. The next app start dele
 - **Locks:** the shared storage has no file locks. The app locks only the private files. It never writes to a finished
   public file, so public files need no lock.
 - **Rename:** before Android 16, the shared storage has no rename that refuses to replace a file. The app checks
-  the name directly before the rename. One lock covers both steps. Only an app with direct access can still create a
-  file between the two steps.
+  the name directly before the rename. One lock covers both steps and the [file picker entry](#file-picker). It is a
+  Kotlin object, because the entry also works when the Rust library is not loaded. Only an app with direct access can
+  still create a file between the two steps.
 - **Window:** a move also works while the app has no window. The app keeps the path of the folder after the plugin
   supplied it once, normally at the app start.
 - **Free space:** a move needs the size of the files again. A debug recording moves only when 500 MB stay free after
   that, because a full storage would also stop the record of a flight. Otherwise it stays private.
+
+## File picker
+
+`PublicFilesProvider` shows the public folder in the system file picker. The title of the entry is the application
+label, so each installed build has its own entry. The entry also works while the app does not run, and it never shows a
+private file.
+
+Other apps can read, create, change, rename, and delete files and folders after the user picks them. Access to a
+folder includes the files that the app adds later. Android protects the provider with `MANAGE_DOCUMENTS`, which only the
+system has.
+
+- An app with read access cannot change a file. The provider rejects open modes such as `rt`, for which Android does not
+  ask for the write access.
+- A document ID is a path below the public folder. The provider rejects `.`, `..`, empty components, links, and names
+  that are not exactly equal to a name in the folder. The shared storage ignores upper and lower case, but the access
+  rights of Android do not.
+- Create and rename never replace a file.
+- Other apps cannot rename or delete the public folder, `flights`, and `debug`.
+- The provider does not support the copy and move operations, because old Android versions do not check that their
+  target is in the picked folder. File managers copy the content instead.
+- A deleted or renamed document loses the access of all apps, because a later file can have its name.
 
 ## Internal GNSS
 

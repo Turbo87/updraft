@@ -207,6 +207,10 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     private val application = activity.application
     private val keystoreThread = KeystoreThread()
 
+    init {
+        PublicFolderLock.shareWithRust()
+    }
+
     @Command
     fun documentDisplayName(invoke: Invoke) {
         val args = invoke.parseArgs(DocumentDisplayNameArgs::class.java)
@@ -332,7 +336,7 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
             val root = checkNotNull(publicFolder(application)) { "The shared storage is not mounted" }
             val file = File(args.path)
             require(file.startsWith(root)) { "The file is not in the public folder" }
-            revokeFileAccess(application, file)
+            revokeFileAccess(application, documentId(root, file), file)
             invoke.resolve()
         } catch (error: Exception) {
             invoke.reject("Could not revoke the access to the file: $error", error)

@@ -32,5 +32,17 @@
             android:name="aero.updraft.mobile.SessionService"
             android:exported="false"
             android:foregroundServiceType="location|connectedDevice|microphone" />
+
+        <!-- Only the system file picker has the permission. It grants access to what the user picks. -->
+        <provider
+            android:name="aero.updraft.mobile.PublicFilesProvider"
+            android:authorities="${applicationId}.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
     </application>
 </manifest>

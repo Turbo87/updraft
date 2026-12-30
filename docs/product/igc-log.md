@@ -384,7 +384,7 @@ writes, signs, or [moves](#public-folder). On a file system without file locks, 
 
 On Android, Delete removes the file from both folders. When the public file has other content than the private
 one, the public file stays and appears in the list. Delete also ends the access that other apps got to the public
-file through Share.
+file through Share or the [file picker](../development/android.md#file-picker).
 
 ## Limits
 

@@ -14,6 +14,9 @@ use tauri::AppHandle;
 use tempfile::TempPath;
 
 #[cfg(target_os = "android")]
+use tauri_plugin_updraft::with_public_folder_lock;
+
+#[cfg(target_os = "android")]
 mod phone;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -43,7 +46,7 @@ pub trait PublicStorage: Send + Sync {
     /// Returns an error when the shared storage does not answer.
     fn free_space(&self, folder: &Path) -> io::Result<u64>;
 
-    /// Ends the access that other apps have to a file through a share.
+    /// Ends the access that other apps have to a file through a share or the file picker.
     ///
     /// # Errors
     ///
@@ -523,10 +526,16 @@ fn has_same_content(left: &File, right: &File) -> io::Result<bool> {
 /// Before Android 16, the shared storage has no rename that refuses to replace a file. An app with direct
 /// access to the folder can thus still create a file between the check and the rename.
 fn rename_to_free_name(copy: TempPath, path: &Path) -> anyhow::Result<()> {
-    static LOCK: Mutex<()> = Mutex::new(());
-    let _guard = lock(&LOCK);
-    anyhow::ensure!(!exists(path)?, "a public file already has this name");
-    Ok(copy.persist(path)?)
+    with_public_folder_lock(|| {
+        anyhow::ensure!(!exists(path)?, "a public file already has this name");
+        Ok(copy.persist(path)?)
+    })?
+}
+
+/// Without a phone, no file picker changes the folder at the same time.
+#[cfg(not(target_os = "android"))]
+fn with_public_folder_lock<T>(change: impl FnOnce() -> T) -> anyhow::Result<T> {
+    Ok(change())
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

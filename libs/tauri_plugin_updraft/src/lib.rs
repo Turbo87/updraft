@@ -9,6 +9,8 @@ mod error;
 #[cfg(mobile)]
 mod mobile;
 mod models;
+#[cfg(target_os = "android")]
+mod public_folder_lock;
 
 pub use error::{Error, Result};
 pub use models::{
@@ -16,6 +18,8 @@ pub use models::{
     Constellation, DefaultNetwork, Fix, InternalGpsStatus, PhoneInfo, Satellite, SoundBlock,
     SppConnectionId, SppEvent,
 };
+#[cfg(target_os = "android")]
+pub use public_folder_lock::with_public_folder_lock;
 
 #[cfg(desktop)]
 use desktop::UpdraftMobile;

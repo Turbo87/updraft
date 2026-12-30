@@ -255,7 +255,7 @@ On Android, the finished IGC logs and debug recordings move to the
 move, a deletion, and a read there. One more thread for each kind of file does the moves, because this storage can be
 slow. The thread for the signatures tells the one for the IGC logs when a signature is settled. The thread that writes
 the IGC logs never waits for the public folder. For the flight number, it uses the names that another thread read
-last. The plugin supplies the path of the folder.
+last. The plugin supplies the path of the folder and its entry in the system file picker.
 
 Transport workers send bytes and connection state back through the driver.
 The core decides which configured transports should be active. The shell owns

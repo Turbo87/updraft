@@ -809,7 +809,7 @@ values depend on the phase of the task:
 
 | Phase | Values |
 | --- | --- |
-| The next point is the start | Last start, task distance |
+| The next point is the start | Last start, present height and ground speed next to their limits, task distance |
 | On the task | Remaining distance, arrival height, task speed, speed of the last 60 minutes, time since the start |
 | After the finish, or while the glider already reached the finish and it is still the next point | Task speed, duration, start, finish, task distance |
 
@@ -826,6 +826,9 @@ values depend on the phase of the task:
 - **Last start** is the start that the next selection of another point [accepts](#start). The bar on the map does not show
   each of these starts, for example not after **Ignore** or for a start during the launch. While the pilot flies to the
   start again, it is the start of the earlier attempt until the glider starts again. Without a start, a dash shows.
+- **Height and ground speed** show only with a [limit for the start](#rules), which is below the value, for example
+  "max. 1500 m". The limit has the caution color while the value is above it. The height is the MSL altitude that Updraft
+  shows.
 - **Task speed** is the [covered distance](#task-speed) divided by the time since the start. After the finish, it is the
   task distance divided by the duration.
 - **Speed of the last 60 minutes** is the part of the way to the finish that the glider

@@ -1054,6 +1054,7 @@
   "task_previous_point": "Previous point",
   "task_next_point": "Next point",
   "task_last_start": "Last start",
+  "task_maximum": "max. {value} {unit}",
   "task_distance": "Task distance",
   "task_remaining": "Remaining",
   "task_speed": "Task speed",

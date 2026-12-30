@@ -2,7 +2,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { WeatherTile } from '#lib/client/index.js';
 
 import { MercatorCoordinate } from 'maplibre-gl';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 
 import { gpsFixture, instrumentsFixture } from '#lib/instruments.fixture.js';
@@ -269,9 +269,12 @@ it('requests the map tiles of the rain again after more blocks', async () => {
 });
 
 it('shows a new time of the rain after its last loading map tile has left the map', async () => {
+  let otherTiles = Promise.withResolvers<Response>();
+  // All maps of this file share the queue of MapLibre for images, so each request must end.
+  onTestFinished(() => otherTiles.resolve(new Response(null, { status: 204 })));
   mockRainTiles(async (url) => {
     if (url.includes(`/${OLD.unixMilliseconds}/`)) return solidTile('red');
-    return url.endsWith('/7/66/43') ? solidTile('blue') : new Promise<Response>(() => {});
+    return url.endsWith('/7/66/43') ? solidTile('blue') : otherTiles.promise;
   });
   let mapState = new MapState();
   mapState.zoom = 6;

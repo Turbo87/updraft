@@ -2644,17 +2644,46 @@ fn fix_with_altitude(
     assert_some!(samples.next())
 }
 
-/// Changes only the minimum finish height of the task.
-fn set_minimum_finish_height(core: &mut Core, meters: f64) {
+/// Changes only the rules of the task.
+fn set_rules(core: &mut Core, rules: TaskRules) {
     let points = task(core).route.points;
-    let rules = rules_with_finish_height(meters);
     change(core, TaskCommand::Edit { points, rules });
+}
+
+/// Returns a core after a restart with this task and with the samples of a flight.
+fn restarted(route: Task, samples: Vec<Sample>) -> Core {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let utc = assert_some!(samples.last()).utc;
+    let samples = samples.into_iter().map(|sample| StoredSample {
+        sample,
+        terrain_elevation_meters: None,
+    });
+    let recording = RestoreRecording {
+        samples: samples.collect(),
+        stored_utc: Some(utc),
+        utc,
+        removed_engine_runs: Default::default(),
+    };
+    core.apply(recording, Timestamp::default());
+    restore(&mut core, route);
+    core
+}
+
+/// Returns the MSL altitude at `utc` in meters, on the straight line between two samples.
+fn altitude_between(before: &Sample, after: &Sample, utc: i64) -> f64 {
+    let [from, to] = [before, after].map(|sample| sample.utc.unix_milliseconds() as f64);
+    let fraction = (utc as f64 - from) / (to - from);
+    let [from, to] = [before, after].map(|sample| {
+        let altitude = assert_some!(sample.altitude_msl);
+        altitude.into_inner().as_meters()
+    });
+    from + fraction * (to - from)
 }
 
 #[test]
 fn the_task_values_tell_how_much_the_glider_was_too_low_at_the_finish() {
     let mut core = route();
-    set_minimum_finish_height(&mut core, 1000.);
+    set_rules(&mut core, rules_with_finish_height(1000.));
     let mut samples = vec![
         fix_with_altitude(&mut core, 0., Some(900.), 50_000),
         fix_with_altitude(&mut core, 0.006, Some(900.), 100_000),
@@ -2665,45 +2694,27 @@ fn the_task_values_tell_how_much_the_glider_was_too_low_at_the_finish() {
     samples.push(fix_with_altitude(&mut core, 0.04, Some(700.), 200_000));
 
     let finish = assert_some!(finish_time(&mut core));
-    let fraction = (finish - 150_000) as f64 / 50_000.;
-    let [before, after] = [2, 3].map(|index: usize| {
-        let altitude = assert_some!(samples[index].altitude_msl);
-        altitude.into_inner().as_meters()
-    });
-    let altitude = before + fraction * (after - before);
+    let altitude = altitude_between(&samples[2], &samples[3], finish);
     let too_low = assert_some!(task_values(&core).below_minimum_finish_height_meters);
     assert_abs_diff_eq!(too_low, 1000. - altitude, epsilon = 1e-9);
 
     // The value stays after the finish and after a restart.
     samples.push(fix_with_altitude(&mut core, 0.05, Some(300.), 250_000));
-    let mut restarted = Core::new(SettingsSnapshot::default());
-    let samples = samples.into_iter().map(|sample| StoredSample {
-        sample,
-        terrain_elevation_meters: None,
-    });
-    let utc = UtcInstant::from_unix_milliseconds(250_000);
-    let recording = RestoreRecording {
-        samples: samples.collect(),
-        stored_utc: Some(utc),
-        utc,
-        removed_engine_runs: Default::default(),
-    };
-    restarted.apply(recording, Timestamp::default());
-    restore(&mut restarted, task(&mut core).route);
+    let restarted = restarted(task(&mut core).route, samples);
     for core in [&core, &restarted] {
         let values = task_values(core);
         assert_some_eq!(values.below_minimum_finish_height_meters, too_low);
     }
 
     // The pilot corrects the value after the finish.
-    set_minimum_finish_height(&mut core, altitude - 1.);
+    set_rules(&mut core, rules_with_finish_height(altitude - 1.));
     assert_none!(task_values(&core).below_minimum_finish_height_meters);
 }
 
 #[test]
 fn a_finish_without_a_fresh_altitude_is_not_too_low() {
     let mut core = route();
-    set_minimum_finish_height(&mut core, 1000.);
+    set_rules(&mut core, rules_with_finish_height(1000.));
     fix_with_altitude(&mut core, 0., Some(900.), 50_000);
     change(&mut core, TaskCommand::Select { id: 2 });
     fix_with_altitude(&mut core, 0.03, Some(800.), 100_000);

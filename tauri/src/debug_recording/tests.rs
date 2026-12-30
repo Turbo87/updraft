@@ -312,7 +312,11 @@ async fn the_setting_starts_and_stops_the_recording() {
 /// The command has no effect, because the recorder has no microphone.
 async fn wait_for_worker(recorder: &DebugRecorder) {
     let (done, handled) = oneshot::channel();
-    assert_ok!(recorder.commands.send(Command::SetAudio(false, done)));
+    assert_ok!(
+        recorder
+            .commands
+            .send(Command::SetAudio(audio::AudioMode::Off, done))
+    );
     assert_err!(assert_ok!(handled.await));
 }
 

@@ -87,7 +87,7 @@ test('stops audio while water and Return to position remain available', async ({
       activeFile: 'recording.pcapng.gz',
       lastError: null,
       audio: {
-        enabled: true,
+        mode: 'on',
         state: 'recording',
         frames: 728 * 48_000,
         bytes: 48_000_000,

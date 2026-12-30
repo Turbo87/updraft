@@ -47,7 +47,8 @@
   {listFailed}
   {shareAction}
   {locale}
-  onAudioChange={(enabled) => client.setDebugAudio(enabled)}
+  engineNoiseMeasured={settings.current.microphoneEngineNoise}
+  onAudioChange={(mode) => client.setDebugAudio(mode)}
   onEnabledChange={(enabled) => client.changeSetting({ type: 'debugRecording', enabled })}
   onReplay={(name) => void replay.openDebugRecording(name)}
   onShare={(name, includeAudio) => client.shareDebugRecording(name, includeAudio)}

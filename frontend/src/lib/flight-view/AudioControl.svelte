@@ -1,6 +1,6 @@
 <!--
 @component
-Opens the microphone controls on the map. Only Stop audio changes the saved preference.
+Opens the microphone controls on the map. Only Stop audio changes the saved mode.
 -->
 <script lang="ts">
   import type { AudioStatus } from '#lib/client/index.js';
@@ -75,6 +75,7 @@ Opens the microphone controls on the map. Only Stop audio changes the saved pref
         <p role="alert">{m.audio_stop_error()}</p>
       {:else}
         <p>{status.low ? m.audio_low_detail() : m.audio_continues()}</p>
+        {#if status.mode === 'auto'}<p>{m.audio_stop_ends_auto()}</p>{/if}
       {/if}
       <div class="actions">
         <Button size="large" variant="secondary" onclick={close}>{m.close()}</Button>

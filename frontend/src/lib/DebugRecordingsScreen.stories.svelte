@@ -39,6 +39,7 @@
       listFailed: false,
       shareAction: 'share',
       locale: 'en-GB',
+      engineNoiseMeasured: true,
       onEnabledChange: fn(async () => {}),
       onReplay: fn(),
       onShare: fn(async () => {}),
@@ -77,6 +78,18 @@
 />
 
 <Story
+  name="Waiting for engine noise"
+  args={{
+    onAudioChange: fn(async () => {}),
+    status: {
+      activeFile: recordings[0].name,
+      lastError: null,
+      audio: { mode: 'auto', state: null, frames: 0, bytes: 0, low: false },
+    },
+  }}
+/>
+
+<Story
   name="Microphone"
   args={{
     onAudioChange: fn(async () => {}),
@@ -84,7 +97,7 @@
       activeFile: recordings[0].name,
       lastError: null,
       audio: {
-        enabled: true,
+        mode: 'on',
         state: 'recording',
         frames: 728 * 48_000,
         bytes: 48_000_000,

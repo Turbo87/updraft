@@ -5,7 +5,7 @@
   import AudioControl from './AudioControl.svelte';
 
   const status: AudioStatus = {
-    enabled: true,
+    mode: 'on',
     state: 'recording',
     frames: 728 * 48_000,
     bytes: 48_000_000,

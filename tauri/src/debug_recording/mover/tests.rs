@@ -1,3 +1,4 @@
+use super::super::audio::AudioMode;
 use super::super::audio::tests::{event, recorder_in};
 use super::super::tests::recording_names;
 use super::super::{
@@ -86,7 +87,7 @@ fn recording_moves_when_its_last_audio_file_closes() {
     let folders = PhoneFolders::new();
     let preferences = assert_ok!(tempfile::tempdir());
     let preference = preferences.path().join("audio.json");
-    assert_ok!(json_file::write(&preference, &true));
+    assert_ok!(json_file::write(&preference, &AudioMode::On));
     let (recorder, starts) = recorder_in(folders.folders.clone(), preferences.path(), true);
     recorder.start();
     let (segment, _) = assert_ok!(starts.recv_timeout(Duration::from_secs(5)));
@@ -111,7 +112,7 @@ fn audio_limit_counts_the_recordings_in_both_folders() {
     folders.write_public(SECOND, "no audio");
     let preferences = assert_ok!(tempfile::tempdir());
     let preference = preferences.path().join("audio.json");
-    assert_ok!(json_file::write(&preference, &true));
+    assert_ok!(json_file::write(&preference, &AudioMode::On));
     let (recorder, starts) = recorder_in(folders.folders.clone(), preferences.path(), false);
 
     recorder.start();

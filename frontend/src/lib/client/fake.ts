@@ -29,6 +29,7 @@ import type {
   AirspaceDistance,
   ArrivalSubscription,
   ArrivalUpdate,
+  AudioMode,
   BasemapStatus,
   BasemapSubscription,
   DebugRecordingFile,
@@ -633,15 +634,15 @@ export class FakeClient implements UpdraftClient {
     return subscribeStatus(this.#debugRecordingStatus, this.#debugRecordingListeners, onUpdate);
   }
 
-  async setDebugAudio(enabled: boolean): Promise<void> {
+  async setDebugAudio(mode: AudioMode): Promise<void> {
     let { activeFile, audio } = this.#debugRecordingStatus;
     if (!audio) throw new Error('No microphone');
     this.emitDebugRecordingStatus({
       ...this.#debugRecordingStatus,
       audio: {
         ...audio,
-        enabled,
-        state: activeFile && enabled ? 'recording' : null,
+        mode,
+        state: activeFile && mode === 'on' ? 'recording' : null,
       },
     });
   }

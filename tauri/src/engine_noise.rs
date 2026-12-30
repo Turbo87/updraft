@@ -1,8 +1,9 @@
 //! Calculates the engine noise level from the sound of the microphone, and passes it to the core.
 //!
-//! The core uses the levels for the IGC log and for the detection of engine runs. The app does not
-//! store this sound.
+//! The core uses the levels for the IGC log and for the detection of engine runs. The debug recorder
+//! uses them to start microphone audio. This module does not store the sound.
 
+use crate::debug_recording::DebugRecorder;
 use crate::driver::DriverHandle;
 use base64::prelude::*;
 use std::sync::Mutex;
@@ -70,13 +71,19 @@ impl Measurement {
     }
 }
 
-/// Builds the channel on which the platform reports the sound. The levels go to the core.
-pub fn sound_channel(handle: DriverHandle) -> Channel {
+/// Builds the channel on which the platform reports the sound. The levels go to the core and to
+/// `recorder`.
+pub fn sound_channel(handle: DriverHandle, recorder: DebugRecorder) -> Channel {
     let measurement = Mutex::new(Measurement::default());
     Channel::new(move |body| {
         let block = body.deserialize::<SoundBlock>().map_err(Into::into);
         match block.and_then(|it| measurement.lock().unwrap().measure(&it)) {
-            Ok(levels) => handle.post(levels),
+            Ok(levels) => {
+                for sample in &levels.0 {
+                    recorder.engine_noise(sample.level);
+                }
+                handle.post(levels);
+            }
             Err(error) => tracing::warn!(%error, "Discarded an unreadable block of sound"),
         }
         Ok(())
@@ -131,6 +138,7 @@ pub async fn run_microphone<R: tauri::Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::debug_recording::audio::tests::recorder_in;
     use crate::test_support::spawn_driver;
     use claims::{assert_err, assert_ok};
     use tracing_test::traced_test;
@@ -221,9 +229,38 @@ mod tests {
             AirspaceState::none_at_startup(),
         );
         let body = tauri::ipc::InvokeResponseBody::Json(r#"{"samples":""}"#.to_owned());
-        assert_ok!(sound_channel(driver).send(body));
+        let directory = assert_ok!(tempfile::tempdir());
+        let recorder = DebugRecorder::spawn(directory.path().into(), "Updraft".to_owned());
+        assert_ok!(sound_channel(driver, assert_ok!(recorder)).send(body));
 
         assert!(logs_contain("Discarded an unreadable block of sound"));
+    }
+
+    #[tokio::test]
+    async fn measured_level_reaches_the_debug_recorder() {
+        let driver = spawn_driver(
+            SettingsSnapshot::default(),
+            AirspaceState::none_at_startup(),
+        );
+        let directory = assert_ok!(tempfile::tempdir());
+        let preference = directory.path().join("audio.json");
+        assert_ok!(crate::json_file::write(&preference, &"auto"));
+        let recordings = directory.path().join("recordings");
+        let (recorder, starts) = recorder_in(recordings.as_path().into(), directory.path(), false);
+        recorder.start();
+
+        let channel = sound_channel(driver, recorder.clone());
+        for index in 0..16 {
+            let block = block(index * 250, &engine(index));
+            let body = serde_json::json!({
+                "elapsedRealtimeNanos": block.elapsed_realtime_nanos,
+                "samples": block.samples,
+            });
+            assert_ok!(channel.send(tauri::ipc::InvokeResponseBody::Json(body.to_string())));
+        }
+        assert_ok!(recorder.stop().await);
+
+        assert_eq!(starts.try_iter().count(), 1);
     }
 
     #[tokio::test]

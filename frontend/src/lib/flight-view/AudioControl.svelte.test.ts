@@ -9,7 +9,7 @@ import '../../app.css';
 import AudioControl from './AudioControl.svelte';
 
 const status: AudioStatus = {
-  enabled: true,
+  mode: 'on',
   state: 'recording',
   frames: 728 * 48_000,
   bytes: 48_000_000,
@@ -42,7 +42,7 @@ it('allows a retry after a failed stop', async () => {
   await stop.click();
   await expect.element(page.getByRole('alert')).toHaveTextContent('Could not stop audio');
   await stop.click();
-  await view.rerender({ status: { ...status, state: 'stopped', enabled: false } });
+  await view.rerender({ status: { ...status, state: 'stopped', mode: 'off' } });
   expect(onStop).toHaveBeenCalledTimes(2);
   await expect.element(page.getByRole('status')).toHaveTextContent('Audio stopped.');
 });
@@ -53,4 +53,20 @@ it('replaces the open panel with the reason for an automatic stop', async () => 
   await view.rerender({ status: { ...status, state: 'reserve' } });
   await expect.element(page.getByRole('button')).not.toBeInTheDocument();
   await expect.element(page.getByRole('link')).toHaveTextContent('Low device storage');
+});
+
+it('says that Stop audio also turns off the auto mode', async () => {
+  let view = await render(AudioControl, { status, open: true, onStop: vi.fn() });
+  let hint = page.getByText('Stop audio also turns off Auto.');
+  await expect.element(hint).not.toBeInTheDocument();
+  await view.rerender({ status: { ...status, mode: 'auto' } });
+  await expect.element(hint).toBeVisible();
+});
+
+it('shows nothing on the map while the auto mode waits', async () => {
+  let view = await render(AudioControl, {
+    status: { ...status, mode: 'auto', state: null },
+    onStop: vi.fn(),
+  });
+  expect(view.container.textContent?.trim()).toBe('');
 });

@@ -20,7 +20,7 @@ use tokio::sync::{oneshot, watch};
 use updraft_core::{ConnectionSpec, Topic};
 use updraft_debug_recording::{Dissector, InterfaceId, PcapNgWriteError, Writer};
 
-mod audio;
+pub(crate) mod audio;
 pub mod commands;
 mod mover;
 #[cfg(test)]
@@ -100,7 +100,9 @@ enum Command {
     Microphone(audio::Microphone),
     #[cfg(any(target_os = "android", test))]
     AudioEvent(tauri_plugin_updraft::AudioEvent),
-    SetAudio(bool, oneshot::Sender<anyhow::Result<()>>),
+    SetAudio(audio::AudioMode, oneshot::Sender<anyhow::Result<()>>),
+    #[cfg(any(target_os = "android", test))]
+    EngineNoise(u16),
     Start {
         utc: OffsetDateTime,
         started_at: Duration,
@@ -277,6 +279,14 @@ impl DebugRecorder {
         self.active.load(Ordering::Relaxed)
     }
 
+    /// Reports the engine noise level of the microphone, which can start microphone audio.
+    #[cfg(any(target_os = "android", test))]
+    pub fn engine_noise(&self, level: u16) {
+        if self.active.load(Ordering::Relaxed) {
+            let _ = self.commands.send(Command::EngineNoise(level));
+        }
+    }
+
     /// Adds a source for one connection to an external device.
     ///
     /// Each file gets an interface for the source while the source exists.
@@ -409,10 +419,33 @@ struct Recording {
 }
 
 impl Worker {
+    /// Returns a worker without a thread and without a public folder.
+    #[cfg(test)]
+    fn for_test(directory: &Path) -> Self {
+        Self {
+            folders: directory.into(),
+            mover: None,
+            user_application: "Updraft".to_owned(),
+            flush_interval: FLUSH_INTERVAL,
+            retry_interval: RETRY_INTERVAL,
+            next_retry: None,
+            active: Arc::default(),
+            sources: BTreeMap::new(),
+            microphone: None,
+            recording: None,
+            status: watch::channel(DebugRecordingStatus::default()).0,
+        }
+    }
+
     fn run(mut self, receiver: mpsc::Receiver<Command>) {
         loop {
+            let segment_end = self.audio_segment_end();
+            if segment_end.is_some_and(|end| end <= Instant::now()) {
+                self.end_audio_segment();
+                continue;
+            }
             let deadline = match &self.recording {
-                Some(recording) => Some(recording.next_flush),
+                Some(recording) => segment_end.into_iter().chain([recording.next_flush]).min(),
                 None => self.next_retry,
             };
             let received = match deadline {
@@ -445,9 +478,11 @@ impl Worker {
             }
             #[cfg(any(target_os = "android", test))]
             Command::AudioEvent(event) => self.audio_event(event),
-            Command::SetAudio(enabled, done) => {
-                let _ = done.send(self.set_audio(enabled));
+            Command::SetAudio(mode, done) => {
+                let _ = done.send(self.set_audio(mode));
             }
+            #[cfg(any(target_os = "android", test))]
+            Command::EngineNoise(level) => self.engine_noise(level),
             Command::Start { utc, started_at } => {
                 self.finish();
                 self.start(utc, started_at);

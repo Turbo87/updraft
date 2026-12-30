@@ -31,6 +31,7 @@ import type {
   AirspaceDistance,
   ArrivalSubscription,
   ArrivalUpdate,
+  AudioMode,
   BasemapStatus,
   BasemapSubscription,
   DebugRecordingFile,
@@ -407,8 +408,8 @@ export class TauriClient implements UpdraftClient {
     );
   }
 
-  setDebugAudio(enabled: boolean): Promise<void> {
-    return invoke('set_debug_audio', { enabled });
+  setDebugAudio(mode: AudioMode): Promise<void> {
+    return invoke('set_debug_audio', { mode });
   }
 
   subscribeOgnStatus(

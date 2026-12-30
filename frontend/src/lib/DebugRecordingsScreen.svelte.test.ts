@@ -30,6 +30,7 @@ function screenProps() {
     listFailed: false,
     shareAction: 'share',
     locale: 'en-GB',
+    engineNoiseMeasured: true,
     onEnabledChange: vi.fn(async () => {}),
     onReplay: vi.fn(),
     onShare: vi.fn(async () => {}),
@@ -235,37 +236,55 @@ it('keeps the saved choice after a storage stop and retries only on request', as
   let props = screenProps();
   let retry = Promise.withResolvers<void>();
   let onAudioChange = vi.fn(() => retry.promise);
-  let audio = { enabled: true, state: 'budget' as const, frames: 0, bytes: 0, low: false };
+  let audio = { mode: 'auto' as const, state: 'budget' as const, frames: 0, bytes: 0, low: false };
   render(DebugRecordingsScreen, {
     ...props,
     status: { ...props.status, audio },
     onAudioChange,
   });
-  await expect
-    .element(page.getByRole('switch', { name: 'Include microphone audio' }))
-    .toBeChecked();
+  await expect.element(page.getByRole('radio', { name: 'Auto' })).toBeChecked();
   await expect.element(page.getByRole('alert')).toHaveTextContent('1 GB limit reached');
   expect(onAudioChange).not.toHaveBeenCalled();
   await page.getByRole('button', { name: 'Retry audio' }).click();
-  expect(onAudioChange).toHaveBeenCalledExactlyOnceWith(true);
+  expect(onAudioChange).toHaveBeenCalledExactlyOnceWith('auto');
   await expect.element(page.getByText('Starting…')).toBeVisible();
   retry.resolve();
   await expect.element(page.getByText('Starting…')).not.toBeInTheDocument();
   expect(props.onEnabledChange).not.toHaveBeenCalled();
 });
 
-it('explains a denied microphone request and leaves the switch off', async () => {
+it('explains a denied microphone request and leaves the audio off', async () => {
   let props = screenProps();
   let onAudioChange = vi.fn().mockRejectedValueOnce('Microphone permission denied');
-  let audio = { enabled: false, state: null, frames: 0, bytes: 0, low: false };
+  let audio = { mode: 'off' as const, state: null, frames: 0, bytes: 0, low: false };
   render(DebugRecordingsScreen, {
     ...props,
     status: { ...props.status, audio },
     onAudioChange,
   });
-  let toggle = page.getByRole('switch', { name: 'Include microphone audio' });
-  await toggle.click();
-  expect(onAudioChange).toHaveBeenCalledExactlyOnceWith(true);
-  await expect.element(toggle).not.toBeChecked();
+  await page.getByText('Auto', { exact: true }).click();
+  expect(onAudioChange).toHaveBeenCalledExactlyOnceWith('auto');
+  await expect.element(page.getByRole('radio', { name: 'Off' })).toBeChecked();
   await expect.element(page.getByRole('alert')).toHaveTextContent('Check microphone access');
+});
+
+it.each([
+  [active.name, null, true, 'Waiting for engine noise'],
+  [active.name, 'stopped', true, 'Waiting for engine noise'],
+  [active.name, null, false, 'Engine noise measurement is off'],
+  [active.name, 'recording', true, 'Recording audio · 48 MB'],
+  [null, null, true, 'Starts with debug recording'],
+  [null, null, false, 'Engine noise measurement is off'],
+] as const)('shows what Auto does %#', async (activeFile, state, engineNoiseMeasured, text) => {
+  let props = screenProps();
+  let audio = { mode: 'auto' as const, state, frames: 0, bytes: 48_000_000, low: false };
+  render(DebugRecordingsScreen, {
+    ...props,
+    status: { activeFile, lastError: null, audio },
+    engineNoiseMeasured,
+    onAudioChange: vi.fn(async () => {}),
+  });
+  let group = page.getByRole('group', { name: 'Microphone audio' });
+  await expect.element(group.getByRole('radio', { name: 'Auto' })).toBeChecked();
+  await expect.element(page.getByText(text)).toBeVisible();
 });

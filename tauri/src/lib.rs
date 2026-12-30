@@ -196,7 +196,8 @@ fn start_session<R: tauri::Runtime>(
             log_session_start(mobile.start_session(fixes, quit_requests, microphone));
         });
         let _ = start.await;
-        let blocks = engine_noise::sound_channel(driver);
+        let recorder = app.state::<debug_recording::DebugRecorder>();
+        let blocks = engine_noise::sound_channel(driver, recorder.inner().clone());
         engine_noise::run_microphone(app, is_enabled, blocks).await;
     });
 }

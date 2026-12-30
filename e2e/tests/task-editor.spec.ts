@@ -1300,7 +1300,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
     }) => {
       await openEditor(page, app, LARGE_TASK);
       await rulesRow(page).click();
-      let height = rulesSheet(page).getByRole('textbox', { name: 'Minimum finish height' });
+      let height = rulesSheet(page).getByRole('textbox', { name: 'Min. finish height' });
       await height.click();
       // The keyboard opens after the sheet has its full height.
       await page.waitForTimeout(500);

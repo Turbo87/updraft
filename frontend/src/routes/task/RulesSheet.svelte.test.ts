@@ -91,7 +91,7 @@ it('saves a typed minimum time and rejects one outside of the limits', async () 
 });
 
 it('saves and removes the minimum finish height of each type', async () => {
-  let height = page.getByRole('textbox', { name: 'Minimum finish height' });
+  let height = page.getByRole('textbox', { name: 'Min. finish height' });
   for (let rules of [RACING_RULES, AAT_RULES]) {
     let { taskEditor } = await renderSheet(rules, { size: 'half' });
     await expect.element(height).toHaveValue('');
@@ -109,7 +109,7 @@ it('saves and removes the minimum finish height of each type', async () => {
 
 it('uses the altitude unit for the minimum finish height and its limits', async () => {
   let { taskEditor } = await renderSheet(RACING_RULES, { altitudeUnit: 'ft' });
-  let height = page.getByRole('textbox', { name: 'Minimum finish height' });
+  let height = page.getByRole('textbox', { name: 'Min. finish height' });
   let meters = () => taskEditor.rules.minimumFinishHeightMeters;
 
   await height.fill('1800');
@@ -154,6 +154,6 @@ it('is in the language of the settings', async () => {
 
   await expect.element(page.getByRole('heading')).toHaveTextContent('Regeln');
   await expect.element(page.getByText('Standardzonen')).toBeVisible();
-  let height = page.getByRole('textbox', { name: 'Mindesthöhe am Ziel' });
+  let height = page.getByRole('textbox', { name: 'Min. Ankunftshöhe' });
   await expect.element(height).toBeVisible();
 });

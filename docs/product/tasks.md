@@ -330,7 +330,7 @@ these parts:
   minutes. The pilot can also type each time from 0:15 to 12:00 hours. One or two typed digits are hours, and
   more digits also have the minutes, so "230" is 2:30. An invalid time shows an error, and Updraft does not
   save it.
-- **Minimum finish height** is the altitude above MSL that the contest wants at the finish. It uses the altitude unit
+- **Min. finish height** is the lowest altitude above MSL that the contest wants at the finish. It uses the altitude unit
   of the [settings](settings.md) and is empty at first, which means that there is none. The pilot can type a height
   from 0 to 5000 m. An invalid height shows an error, and Updraft does not save it. The value changes the
   [arrival height](#arrival-height) in the task panel. A lower glider still reaches the finish, but Updraft

@@ -127,7 +127,7 @@ mod tests {
         );
         let directory = assert_ok!(tempfile::tempdir());
         let recorder = assert_ok!(DebugRecorder::spawn(
-            directory.path().to_owned(),
+            directory.path().into(),
             "Updraft".to_owned()
         ));
         let channel = barometer_channel(driver, recorder.barometer());

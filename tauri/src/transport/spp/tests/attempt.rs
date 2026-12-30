@@ -62,7 +62,7 @@ async fn connected_bytes_reach_the_existing_nmea_path() {
 async fn bytes_reach_the_debug_recording_with_their_read_time() {
     let directory = assert_ok!(tempfile::tempdir());
     let recorder = assert_ok!(DebugRecorder::spawn(
-        directory.path().to_owned(),
+        directory.path().into(),
         "Updraft".to_owned()
     ));
     let spec = ConnectionSpec::BluetoothSpp {

@@ -1,7 +1,8 @@
 //! Coordinates microphone segments with the lifetime of the locked debug file.
 
-use super::{Recording, Worker, list_recordings};
+use super::{Recording, Worker, group_recordings, segment_name};
 use crate::json_file;
+use crate::public_folder::FileFolders;
 use anyhow::Context;
 use serde::Serialize;
 use std::fs::File;
@@ -70,14 +71,18 @@ impl Microphone {
         }
     }
 
-    fn start(&mut self, recording: &Recording) -> anyhow::Result<Option<AudioEvent>> {
+    /// Starts a segment. The limit for the audio counts the recordings in both folders.
+    fn start(
+        &mut self,
+        recording: &Recording,
+        folders: &FileFolders,
+    ) -> anyhow::Result<Option<AudioEvent>> {
         let path = &recording.path;
         let name = path
             .file_name()
             .context("Missing debug file name")?
             .to_string_lossy();
-        let directory = path.parent().context("Missing debug directory")?;
-        let groups = list_recordings(directory)?;
+        let groups = group_recordings(folders.files()?);
         let previous_bytes = groups
             .iter()
             .filter(|file| file.name == name || !file.audio.is_empty())
@@ -156,7 +161,7 @@ impl Worker {
             ..AudioStatus::default()
         };
         if let Some(recording) = &self.recording {
-            match mic.start(recording) {
+            match mic.start(recording, &self.folders) {
                 Ok(Some(event)) => self.audio_event(event),
                 Ok(None) => {}
                 Err(error) => {
@@ -179,7 +184,7 @@ impl Worker {
         }
         let current = segment.belongs_to(self.recording.as_ref());
         if event.state != AudioState::Recording {
-            mic.segment = None;
+            self.release_segment();
         }
         if current {
             self.report_audio(event);
@@ -209,12 +214,26 @@ impl Worker {
         if let Some(segment) = &mic.segment {
             let event = mic.capture.stop()?;
             let current = segment.belongs_to(self.recording.as_ref());
-            mic.segment = None;
+            self.release_segment();
             if current && let Some(event) = event {
                 self.report_audio(event);
             }
         }
         Ok(())
+    }
+
+    /// Forgets the closed segment. If its recording is already closed, all its files can move now.
+    fn release_segment(&mut self) {
+        let segment = self.microphone.as_mut().and_then(|mic| mic.segment.take());
+        if let Some(segment) = segment
+            && !segment.belongs_to(self.recording.as_ref())
+        {
+            // This releases the lock.
+            drop(segment.file);
+            if let Some((recording, _)) = segment_name(&segment.name) {
+                self.move_closed(Path::new(recording));
+            }
+        }
     }
 
     pub fn finish_audio(&mut self) {
@@ -300,7 +319,7 @@ mod android {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::debug_recording::{
         Command, DebugRecorder, RecordingFileError, commands, delete_recording, tests::summarize,
@@ -337,7 +356,16 @@ mod tests {
     }
 
     fn recorder(dir: &Path, timeout: bool) -> (DebugRecorder, mpsc::Receiver<(String, u64)>) {
-        let recorder = assert_ok!(DebugRecorder::spawn(dir.to_owned(), "Updraft".into()));
+        recorder_in(dir.into(), dir, timeout)
+    }
+
+    /// Returns a recorder with a simulated microphone, whose preference is in `dir`.
+    pub(in crate::debug_recording) fn recorder_in(
+        folders: FileFolders,
+        dir: &Path,
+        timeout: bool,
+    ) -> (DebugRecorder, mpsc::Receiver<(String, u64)>) {
+        let recorder = assert_ok!(DebugRecorder::spawn(folders, "Updraft".into()));
         let (sender, receiver) = mpsc::channel();
         let mic = Microphone::new(
             dir.join("audio.json"),
@@ -351,7 +379,7 @@ mod tests {
         (recorder, receiver)
     }
 
-    fn event(segment: String, state: AudioState) -> Command {
+    pub(in crate::debug_recording) fn event(segment: String, state: AudioState) -> Command {
         Command::AudioEvent(AudioEvent {
             state,
             segment,
@@ -429,7 +457,7 @@ mod tests {
         assert_ok!(recorder.stop().blocking_recv());
         assert!(logs_contain("Could not finish microphone capture"));
         std::assert_matches!(
-            delete_recording(dir, name),
+            delete_recording(&dir.into(), name),
             Err(RecordingFileError::BeingWritten)
         );
         assert_ok!(
@@ -438,7 +466,7 @@ mod tests {
                 .send(event(segment.clone(), AudioState::Stopped))
         );
         assert_ok!(recorder.stop().blocking_recv());
-        assert_ok!(delete_recording(dir, name));
+        assert_ok!(delete_recording(&dir.into(), name));
         recorder.start();
         let (next, _) = assert_ok!(starts.recv_timeout(Duration::from_secs(5)));
         assert_ok!(recorder.commands.send(event(next, AudioState::Stopped)));

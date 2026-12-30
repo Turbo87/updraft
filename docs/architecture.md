@@ -250,9 +250,10 @@ missing key to the status of the IGC log, and sends the status after each signat
 loads the list again. The plugin only creates, uses, lists, and deletes keys. All rules are in Rust, so the
 tests run without a phone. See [ADR 0012](adr/0012-each-igc-file-has-its-own-hardware-key.md).
 
-On Android, the finished IGC logs move to the
+On Android, the finished IGC logs and debug recordings move to the
 [public folder](development/android.md#public-folder). The `public_folder` module of the shell owns the rules for a
-move, a deletion, and a read there. One more thread does the moves, because this storage can be slow. The thread for the signatures tells this thread when a signature is settled. The thread that writes
+move, a deletion, and a read there. One more thread for each kind of file does the moves, because this storage can be
+slow. The thread for the signatures tells the one for the IGC logs when a signature is settled. The thread that writes
 the IGC logs never waits for the public folder. For the flight number, it uses the names that another thread read
 last. The plugin supplies the path of the folder.
 

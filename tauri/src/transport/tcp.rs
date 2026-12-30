@@ -261,7 +261,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn bytes_from_a_peer_reach_the_debug_recording() {
         let directory = tempfile::tempdir().expect("creates a directory");
-        let recorder = DebugRecorder::spawn(directory.path().to_owned(), "Updraft".to_owned())
+        let recorder = DebugRecorder::spawn(directory.path().into(), "Updraft".to_owned())
             .expect("spawns the recorder");
         let spec = ConnectionSpec::tcp("127.0.0.1", 4353);
         let source = recorder.external_device(&spec, 0);

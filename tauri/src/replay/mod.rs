@@ -11,7 +11,7 @@ pub mod profile;
 mod timeline;
 
 use crate::contest::ContestWorker;
-use crate::debug_recording::{DebugRecorder, closed_recording};
+use crate::debug_recording::{DebugRecorder, read_recording};
 use crate::driver::{Callbacks, Driver};
 use crate::file_picker::{FileBytesPickerState, PickedFileBytes};
 use crate::flight_recording::StoredRecording;
@@ -122,10 +122,8 @@ pub async fn replay_debug_recording(
     terrain: tauri::State<'_, Arc<Mutex<Terrain>>>,
     ogn: tauri::State<'_, Arc<OgnService>>,
 ) -> Result<bool, OpenReplayError> {
-    let directory = recorder.directory().to_owned();
-    let file = read_stored_file(name, move |name| {
-        Ok(std::fs::read(closed_recording(&directory, name)?)?)
-    });
+    let folders = recorder.folders().clone();
+    let file = read_stored_file(name, move |name| Ok(read_recording(&folders, name)?));
     open(file, &opening, &modes, &terrain, &ogn).await
 }
 

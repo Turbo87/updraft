@@ -189,7 +189,8 @@ identifies the segment. When `captureFrame` has a value, `timeNanos` is the
 hardware frame position. Start a new timeline for each segment. A `gap`
 report marks an interruption.
 
-The 100 MB startup cleanup applies only to debug recordings without audio.
+The 100 MB startup cleanup applies only to debug recordings without audio. This limit and the one for audio count
+the files in the private folder and in the [public folder](#public-folder).
 A group includes the debug file and all its segments, including partial files.
 The app counts existing groups when a segment starts. During capture it checks
 the growing group and free space before writes. It warns at 100 MB remaining
@@ -211,7 +212,8 @@ and a computer can reach this folder. The app needs no permission for it. Androi
 uninstalls the app.
 
 - `flights` has the [IGC files](../product/igc-log.md#public-folder).
-- `.nomedia` keeps the folder out of media apps. The app creates this file before each move, and also moves files
+- `debug` has the [debug recordings](../product/settings.md#debug-recordings) and their audio.
+- `.nomedia` keeps the audio out of music players. The app creates this file before each move, and also moves files
   when this fails.
 
 Apps with access to all files can read and change the folder directly. On older Android versions, this also applies
@@ -228,7 +230,8 @@ syncs the folder. Only then it deletes the private file. The next app start dele
   file between the two steps.
 - **Window:** a move also works while the app has no window. The app keeps the path of the folder after the plugin
   supplied it once, normally at the app start.
-- **Free space:** a move needs the size of the file again. Without this space, the file stays private.
+- **Free space:** a move needs the size of the files again. A debug recording moves only when 500 MB stay free after
+  that, because a full storage would also stop the record of a flight. Otherwise it stays private.
 
 ## Internal GNSS
 

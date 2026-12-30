@@ -175,7 +175,7 @@ mod tests {
     async fn record(payloads: &[&str]) -> String {
         let directory = assert_ok!(tempfile::tempdir());
         let recorder = assert_ok!(DebugRecorder::spawn(
-            directory.path().to_owned(),
+            directory.path().into(),
             "Updraft".to_owned()
         ));
         let channel = fix_channel(driver(), recorder.internal_gps());

@@ -25,7 +25,7 @@ fn bluetooth() -> ConnectionSpec {
 
 fn recorder(directory: &Path) -> DebugRecorder {
     assert_ok!(DebugRecorder::spawn(
-        directory.to_owned(),
+        directory.into(),
         "Updraft 1.2.3".to_owned()
     ))
 }
@@ -33,7 +33,7 @@ fn recorder(directory: &Path) -> DebugRecorder {
 /// Returns a recorder that tries again soon after an error.
 fn retrying_recorder(directory: &Path) -> DebugRecorder {
     assert_ok!(DebugRecorder::spawn_with_intervals(
-        directory.to_owned(),
+        directory.into(),
         "Updraft 1.2.3".to_owned(),
         FLUSH_INTERVAL,
         Duration::from_millis(50),
@@ -197,8 +197,8 @@ fn file_names_contain_the_utc_start_time_and_are_unique() {
         time::macros::time!(14:03:27.5),
     );
 
-    let first = assert_ok!(create_recording_file(directory.path(), start));
-    let second = assert_ok!(create_recording_file(directory.path(), start));
+    let first = assert_ok!(create_recording_file(&directory.path().into(), start));
+    let second = assert_ok!(create_recording_file(&directory.path().into(), start));
 
     assert_eq!(
         first.1.file_name().unwrap(),
@@ -240,7 +240,7 @@ fn a_file_that_cannot_be_created_stops_the_recording_until_the_next_start() {
 fn recording_is_flushed_while_it_runs() {
     let directory = assert_ok!(tempfile::tempdir());
     let recorder = assert_ok!(DebugRecorder::spawn_with_intervals(
-        directory.path().to_owned(),
+        directory.path().into(),
         "Updraft".to_owned(),
         Duration::from_millis(10),
         RETRY_INTERVAL,
@@ -359,7 +359,7 @@ fn retention_keeps_recordings_up_to_the_limit() {
     write_recording(directory.path(), "2026-12-09T10-00-00Z.pcapng.gz", 3);
     write_recording(directory.path(), "2026-12-09T11-00-00Z.pcapng.gz", 3);
 
-    remove_old_recordings(directory.path(), 6);
+    remove_old_recordings(&directory.path().into(), 6);
 
     assert_eq!(recording_names(directory.path()).len(), 2);
 }
@@ -373,7 +373,7 @@ fn retention_removes_the_oldest_recordings_above_the_limit() {
     write_recording(directory.path(), "2026-12-09T12-00-00Z.pcapng.gz", 3);
     write_recording(directory.path(), "unrelated.txt", 100);
 
-    remove_old_recordings(directory.path(), 7);
+    remove_old_recordings(&directory.path().into(), 7);
 
     assert_eq!(
         recording_names(directory.path()),
@@ -392,11 +392,11 @@ fn retention_keeps_a_recording_that_is_being_written() {
         time::macros::date!(2026 - 12 - 09),
         time::macros::time!(10:00),
     );
-    let (_locked, _) = assert_ok!(create_recording_file(directory.path(), start));
+    let (_locked, _) = assert_ok!(create_recording_file(&directory.path().into(), start));
     write_recording(directory.path(), "2026-12-09T11-00-00Z.pcapng.gz", 3);
     write_recording(directory.path(), "2026-12-09T12-00-00Z.pcapng.gz", 3);
 
-    remove_old_recordings(directory.path(), 0);
+    remove_old_recordings(&directory.path().into(), 0);
 
     assert_eq!(
         recording_names(directory.path()),
@@ -408,7 +408,7 @@ fn retention_keeps_a_recording_that_is_being_written() {
 fn retention_accepts_a_missing_directory() {
     let parent = assert_ok!(tempfile::tempdir());
 
-    remove_old_recordings(&parent.path().join("missing"), 0);
+    remove_old_recordings(&parent.path().join("missing").as_path().into(), 0);
 }
 
 #[tokio::test]
@@ -433,7 +433,7 @@ async fn stop_before_exit_gives_up_when_the_worker_does_not_respond() {
         active: Arc::default(),
         next_source: Arc::default(),
         status: watch::channel(DebugRecordingStatus::default()).1,
-        directory: Path::new("debug-recordings").into(),
+        folders: Path::new("debug-recordings").into(),
     };
 
     assert!(!recorder.stop_within(Duration::from_millis(10)).await);
@@ -605,7 +605,7 @@ fn list_contains_the_recordings_newest_first() {
     write_recording(directory.path(), "2026-12-10T08-00-00Z-1.pcapng.gz", 7);
     write_recording(directory.path(), "notes.txt", 11);
 
-    insta::assert_json_snapshot!(assert_ok!(list_recordings(directory.path())), @r#"
+    insta::assert_json_snapshot!(assert_ok!(list_recordings(&directory.path().into())), @r#"
     [
       {
         "name": "2026-12-10T08-00-00Z-1.pcapng.gz",
@@ -630,7 +630,9 @@ fn list_contains_the_recordings_newest_first() {
 fn list_of_a_missing_directory_is_empty() {
     let directory = assert_ok!(tempfile::tempdir());
 
-    let recordings = assert_ok!(list_recordings(&directory.path().join("missing")));
+    let recordings = assert_ok!(list_recordings(
+        &directory.path().join("missing").as_path().into()
+    ));
 
     assert_eq!(recordings, []);
 }
@@ -642,7 +644,7 @@ fn delete_removes_a_recording() {
     write_recording(directory.path(), "2026-12-10T08-00-00Z.pcapng.gz", 5);
 
     assert_ok!(delete_recording(
-        directory.path(),
+        &directory.path().into(),
         "2026-12-09T14-03-27Z.pcapng.gz"
     ));
 
@@ -657,11 +659,11 @@ fn delete_keeps_a_recording_that_is_being_written() {
         time::macros::date!(2026 - 12 - 09),
         time::macros::time!(14:03:27),
     );
-    let (_file, path) = assert_ok!(create_recording_file(directory.path(), start));
+    let (_file, path) = assert_ok!(create_recording_file(&directory.path().into(), start));
     let name = path.file_name().unwrap().to_str().unwrap();
 
     std::assert_matches!(
-        delete_recording(directory.path(), name),
+        delete_recording(&directory.path().into(), name),
         Err(RecordingFileError::BeingWritten)
     );
     assert_eq!(recording_names(directory.path()), [name]);
@@ -676,7 +678,7 @@ fn delete_rejects_other_files() {
 
     for name in ["../2026-12-09T14-03-27Z.pcapng.gz", "notes.txt"] {
         std::assert_matches!(
-            delete_recording(&directory, name),
+            delete_recording(&directory.as_path().into(), name),
             Err(RecordingFileError::UnknownFile)
         );
     }
@@ -687,45 +689,43 @@ fn delete_rejects_other_files() {
 }
 
 #[test]
-fn closed_recording_returns_the_path_of_a_closed_recording() {
+fn read_returns_the_content_of_a_closed_recording() {
     let directory = assert_ok!(tempfile::tempdir());
-    write_recording(directory.path(), "2026-12-09T14-03-27Z.pcapng.gz", 3);
+    let name = "2026-12-09T14-03-27Z.pcapng.gz";
+    write_recording(directory.path(), name, 3);
 
-    let path = assert_ok!(closed_recording(
-        directory.path(),
-        "2026-12-09T14-03-27Z.pcapng.gz"
-    ));
+    let content = read_recording(&directory.path().into(), name);
 
-    assert_eq!(
-        path,
-        directory.path().join("2026-12-09T14-03-27Z.pcapng.gz")
-    );
+    assert_eq!(assert_ok!(content), [0; 3]);
 }
 
 #[test]
-fn closed_recording_rejects_a_recording_that_is_being_written() {
+fn read_rejects_a_recording_that_is_being_written() {
     let directory = assert_ok!(tempfile::tempdir());
     let start = OffsetDateTime::new_utc(
         time::macros::date!(2026 - 12 - 09),
         time::macros::time!(14:03:27),
     );
-    let (_file, path) = assert_ok!(create_recording_file(directory.path(), start));
+    let (_file, path) = assert_ok!(create_recording_file(&directory.path().into(), start));
     let name = path.file_name().unwrap().to_str().unwrap();
 
     std::assert_matches!(
-        closed_recording(directory.path(), name),
+        read_recording(&directory.path().into(), name),
         Err(RecordingFileError::BeingWritten)
     );
 }
 
 #[test]
-fn closed_recording_rejects_other_files() {
+fn read_rejects_other_files() {
     let parent = assert_ok!(tempfile::tempdir());
     let directory = parent.path().join("debug-recordings");
     write_recording(parent.path(), "2026-12-09T14-03-27Z.pcapng.gz", 3);
 
     std::assert_matches!(
-        closed_recording(&directory, "../2026-12-09T14-03-27Z.pcapng.gz"),
+        read_recording(
+            &directory.as_path().into(),
+            "../2026-12-09T14-03-27Z.pcapng.gz"
+        ),
         Err(RecordingFileError::UnknownFile)
     );
 }
@@ -744,20 +744,20 @@ fn cleanup_and_sharing_preserve_audio_groups() {
     write_recording(dir, &unrelated, 13);
     write_recording(dir, "2026-12-09T14-03-27Z-1.pcapng.gz", 17);
 
-    remove_old_recordings(dir, 0);
-    let files = assert_ok!(list_recordings(dir));
+    remove_old_recordings(&dir.into(), 0);
+    let files = assert_ok!(list_recordings(&dir.into()));
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].size, 23);
     assert_eq!(
-        assert_ok!(recording_paths(dir, name, false)),
+        assert_ok!(recording_paths(&dir.into(), name, false)),
         [dir.join(name)]
     );
     assert_eq!(
-        assert_ok!(recording_paths(dir, name, true)),
+        assert_ok!(recording_paths(&dir.into(), name, true)),
         [dir.join(name), dir.join(segment), dir.join(partial)]
     );
 
-    assert_ok!(delete_recording(dir, name));
+    assert_ok!(delete_recording(&dir.into(), name));
     assert_eq!(recording_names(dir), [unrelated]);
 }
 
@@ -768,12 +768,12 @@ fn an_interrupted_first_segment_protects_the_entire_group() {
     let name = "2026-12-09T14-03-27Z.pcapng.gz";
     write_recording(dir, name, 1);
     write_recording(dir, &format!("{name}.1.flac.part"), 0);
-    remove_old_recordings(dir, 0);
+    remove_old_recordings(&dir.into(), 0);
     assert_eq!(recording_names(dir).len(), 2);
     let file = assert_ok!(File::open(dir.join(name)));
     assert_ok!(file.lock());
     std::assert_matches!(
-        delete_recording(dir, name),
+        delete_recording(&dir.into(), name),
         Err(RecordingFileError::BeingWritten)
     );
     assert_eq!(recording_names(dir).len(), 2);

@@ -531,6 +531,13 @@ Developer page.
 The page `/debug-recordings` records the data from devices and sensors, and manages the
 files. It links back to the Developer page.
 
+On Android, Updraft moves each closed recording with all its microphone audio to the folder `debug` in the
+[public folder](../development/android.md#public-folder). It does this in the background, and at each app
+start also for the recordings that are still private. Other apps, the user, and a computer can then read,
+change, and delete the files. The page lists the recordings of both folders. While Updraft moves a recording,
+Share and Delete show an error. Delete removes a recording from both folders, except public files that have
+other content than the private ones.
+
 When Updraft cannot start or write a debug recording, for example because the storage is full,
 it tries again with a new file every 30 s. The new file also starts a new segment of the
 microphone audio if that switch is on. The data from the time between is lost. The page shows

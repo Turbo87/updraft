@@ -334,7 +334,7 @@ the mass of the active aircraft with everything on board. It includes the curren
 _Avoid_: total mass, gross mass
 
 **Target of an area**:
-the place in an area of an AAT where the pilot plans to turn. The guidance, the remaining distance, the required speed, and the arrival height go through it. When the glider flies deeper into the next area, the target moves with it and stays at the best place. In German, its name is "Zielpunkt".
+the place in an area of an AAT where the pilot plans to turn. The guidance, the remaining distance, the required speed, and the arrival height go through it. The time plan gives this place. When the glider flies deeper into the next area, the target moves with it and stays at the best place. In German, its name is "Zielpunkt".
 
 **Task**:
 an ordered list of task points with its rules. Updraft stores several tasks, and one of them is the active task.
@@ -374,6 +374,9 @@ the covered distance divided by the time since the start. After the finish, it i
 
 **Time left**:
 the minimum time of an AAT minus the time since the start. After the minimum time, the task panel shows the time since its end instead, for example "Minimum time +0:12".
+
+**Time plan**:
+the prediction that gives the targets of an AAT, so that the flight ends shortly after the minimum time. It uses the MacCready setting of the pilot.
 
 **Trail**:
 the map rendering of the current flight recording. Also called snail trail.

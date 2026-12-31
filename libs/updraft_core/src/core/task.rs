@@ -6,7 +6,7 @@ use crate::fix::UtcInstant;
 use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::navigation::NavigationArrival;
-use crate::task::{RouteAhead, TaskCommand};
+use crate::task::{FlightConditions, RouteAhead, TaskCommand};
 use crate::time::Timestamp;
 use crate::topic::Topic;
 use updraft_geo::LatLon;
@@ -43,6 +43,19 @@ impl Core {
         (follows_task && flight.is_in_free_flight_since(utc)).then_some(start)
     }
 
+    /// Returns the [route ahead](crate::task::TaskState::route_ahead) for the present conditions.
+    pub(super) fn route_ahead(&self) -> Option<RouteAhead> {
+        self.task.route_ahead(|| {
+            let mac_cready = self.glide_performance.mac_cready.meters_per_second();
+            FlightConditions {
+                polar: self.glide_polar,
+                mac_cready: Speed::from_meters_per_second(mac_cready),
+                arrival_reserve: Length::from_meters(self.settings.arrival_reserve.meters()),
+                is_in_flight: self.is_in_flight(),
+            }
+        })
+    }
+
     pub(super) fn task_values(&self) -> crate::TaskValues {
         let gps = self.gps.published();
         let position_stale = gps.map(|gps| gps.stale);
@@ -54,23 +67,24 @@ impl Core {
             LatLon::from_degrees(latitude_degrees, longitude_degrees)
         });
         let cache = &self.task_navigation_cache;
-        let way = position.zip(self.task.route_ahead());
-        let way = way.as_ref();
+        let route = self.route_ahead();
+        let route = route.as_ref();
+        let way = position.zip(route);
         let remaining =
-            way.and_then(|(from, route)| self.task.remaining_distance(*from, route, cache));
+            way.and_then(|(from, route)| self.task.remaining_distance(from, route, cache));
         let remaining_distance = remaining.zip(position_stale);
         let above_height = self.task.above_maximum_start_height();
         let above_speed = self.task.above_maximum_start_speed();
         let below_minimum = self.task.below_minimum_finish_height();
         crate::TaskValues {
-            distance_meters: self.task.distance().map(Length::as_meters),
+            distance_meters: self.task.distance(route).map(Length::as_meters),
             remaining_distance: remaining_distance.map(|(distance, stale)| {
                 crate::RemainingDistance {
                     meters: distance.as_meters(),
                     stale,
                 }
             }),
-            arrival: way.and_then(|(from, route)| self.task_arrival(*from, route)),
+            arrival: way.and_then(|(from, route)| self.task_arrival(from, route)),
             last_start: self.task.last_start(),
             above_maximum_start_height_meters: above_height.map(Length::as_meters),
             above_maximum_start_speed_meters_per_second: above_speed
@@ -87,23 +101,13 @@ impl Core {
     fn task_arrival(&self, position: LatLon, route: &RouteAhead) -> Option<NavigationArrival> {
         let cache = &self.task_navigation_cache;
         let legs = self.task.remaining_legs(position, route, cache)?;
-        let glide = self.glide_snapshot();
-        let route = self.task.route();
-        if let Some(minimum) = route.rules.minimum_finish_height_meters {
-            let (altitude, stale) = glide.altitude_after(legs, Some(cache))?;
-            let margin = altitude - minimum.altitude().into_inner();
-            let margin_meters = margin.as_meters();
-            return Some(NavigationArrival {
-                margin_meters,
-                stale,
-            });
-        }
-        let finish = route.points.last()?;
-        let elevation = finish
-            .target
-            .elevation(self.task.terrain_elevation(finish))?;
-        let arrival = glide.arrival_after(legs, elevation.into_inner(), Some(cache))?;
-        Some(arrival.into())
+        let reserve = Length::from_meters(self.settings.arrival_reserve.meters());
+        let arrival_altitude = self.task.arrival_altitude(reserve)?;
+        let (altitude, stale) = self.glide_snapshot().altitude_after(legs, Some(cache))?;
+        Some(NavigationArrival {
+            margin_meters: (altitude - arrival_altitude).as_meters(),
+            stale,
+        })
     }
 
     fn other_tasks_topic(&self) -> Effect {
@@ -414,7 +418,9 @@ impl Sealed for TaskTargetElevation {}
 impl Input for TaskTargetElevation {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        core.task.set_target_elevation(self);
+        if let Some(route) = core.route_ahead() {
+            core.task.set_target_elevation(self, &route);
+        }
         Update::empty()
     }
 }

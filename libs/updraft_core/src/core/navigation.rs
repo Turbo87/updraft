@@ -26,7 +26,8 @@ impl Core {
 
     /// Returns where the task navigation goes when `point` is the next one, with the terrain elevation there.
     fn task_target(&self, point: &crate::TaskPoint) -> (crate::NavigationTarget, Option<f64>) {
-        match self.task.moved_target() {
+        let route = self.route_ahead();
+        match route.and_then(|route| self.task.moved_target(&route)) {
             Some(target) => (target, self.task.target_terrain_elevation()),
             None => (point.target.clone(), self.task.terrain_elevation(point)),
         }

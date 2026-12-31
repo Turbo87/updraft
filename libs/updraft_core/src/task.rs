@@ -1,3 +1,4 @@
+use crate::climb::Velocity;
 use crate::navigation_cache::NavigationCache;
 use crate::position_jump::{AcceptedFix, HeldBackFixes};
 use crate::{NavigationTarget, Sample, TaskPointElevation, TaskTargetElevation, UtcInstant};
@@ -9,6 +10,7 @@ mod progress;
 mod route_ahead;
 mod rules;
 mod scored_places;
+mod time_plan;
 mod values;
 mod zone;
 pub use action::{TaskAction, TaskSelection};
@@ -18,10 +20,12 @@ pub use route_ahead::RouteAhead;
 pub use rules::{HeightLimit, MinimumMinutes, RuleSet, SpeedLimit, TaskRules};
 use scored_places::CoveredDistance;
 use serde::{Deserialize, Serialize};
-use std::cell::{Cell, Ref, RefCell};
+use std::cell::{Cell, OnceCell, Ref, RefCell};
 use std::collections::BTreeMap;
 use std::time::Duration;
-use updraft_units::{Angle, Length, Speed};
+use time_plan::{PlanInputs, PlanMoment, Prediction, TimePlan};
+use updraft_polar::GlidePolar;
+use updraft_units::{Angle, Length, MslAltitude, Speed};
 pub use values::{RemainingDistance, TaskTiming, TaskValues};
 pub use zone::{RuleSetZones, Zone, ZoneStyle};
 
@@ -298,7 +302,33 @@ pub enum TaskCommand {
     IgnoreStart,
 }
 
-type RouteAheadKey = (usize, Vec<Option<TaskTime>>, usize);
+/// The time after the minimum time at which the plan of an AAT ends. An early finish costs much more speed than a late
+/// one, and the prediction is not exact.
+const TIME_RESERVE: Duration = Duration::from_secs(8 * 60);
+
+/// The time for which the time plan uses the last altitude when the fixes after it have none.
+const MAXIMUM_ALTITUDE_AGE: Duration = Duration::from_secs(5 * 60);
+
+/// The values from outside of the task that change its [route ahead](TaskState::route_ahead()).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FlightConditions {
+    /// The polar with the current water and bugs, or `None` when the aircraft has no polar.
+    pub polar: Option<GlidePolar>,
+    pub mac_cready: Speed,
+    pub arrival_reserve: Length,
+    pub is_in_flight: bool,
+}
+
+/// All values that change the result of [`TaskState::route_ahead_of_aat()`], except the [course](Course).
+#[derive(Debug, PartialEq)]
+struct RouteAheadInputs {
+    next: usize,
+    reached: Vec<Option<TaskTime>>,
+    fix_count: usize,
+    minimum_time: Duration,
+    arrival_altitude: Option<Length>,
+    conditions: FlightConditions,
+}
 
 #[derive(Debug, Default)]
 pub struct TaskState {
@@ -342,9 +372,10 @@ pub struct TaskState {
     scored_distance: RefCell<Option<(TaskProgress, Option<Length>)>>,
     /// The last result of [`Self::covered_distance()`]. The next one continues with it.
     covered_distance: RefCell<Option<CoveredDistance>>,
-    /// The last result of [`Self::route_ahead_of_aat()`] with the next point, the times of the reached points, and the
-    /// number of fixes that it is for.
-    route_ahead: RefCell<Option<(RouteAheadKey, Option<RouteAhead>)>>,
+    /// The last result of [`Self::route_ahead_of_aat()`] with the inputs that it is for.
+    route_ahead: RefCell<Option<(RouteAheadInputs, Option<RouteAhead>)>>,
+    /// The time plan for [`Self::course`], from its first use. `None` when a point has no position.
+    time_plan: OnceCell<Option<TimePlan>>,
 }
 
 impl TaskState {
@@ -415,7 +446,9 @@ impl TaskState {
     }
 
     /// Returns [`TaskValues::distance_meters`].
-    pub fn distance(&self) -> Option<Length> {
+    ///
+    /// `route` is the [route ahead](Self::route_ahead()).
+    pub fn distance(&self, route: Option<&RouteAhead>) -> Option<Length> {
         if self.route.rules.rule_set != RuleSet::Aat {
             return self.course.distance_to_finish(0);
         }
@@ -425,7 +458,7 @@ impl TaskState {
         if self.progress.next()? > 0 {
             return None;
         }
-        let legs = self.route_ahead()?.later_legs;
+        let legs = route?.later_legs.iter().copied();
         Some(self.course.length_of_legs(1, legs))
     }
 
@@ -460,15 +493,16 @@ impl TaskState {
         distance
     }
 
-    /// Returns the rest of the route from the next point, or `None` without a next point.
+    /// Returns the rest of the route from the next point, or `None` without a next point. `conditions` returns the
+    /// present conditions, which only an AAT needs.
     ///
-    /// In an AAT, it goes through the target of each area. A target begins at the [default
-    /// place](PlacedZone::default_target()) of the area. In the next area, it is at the best place that the glider
-    /// reached, as soon as this place gives at least the same task distance.
-    pub fn route_ahead(&self) -> Option<RouteAhead> {
+    /// In an AAT, the route goes through the target of each area. The targets are where the flight takes the available
+    /// time, see [`Self::targets()`]. In the next area, the target is at the best place that the glider reached, as soon
+    /// as this place gives at least the same task distance.
+    pub fn route_ahead(&self, conditions: impl FnOnce() -> FlightConditions) -> Option<RouteAhead> {
         let next = self.progress.next()?;
         if self.route.rules.rule_set == RuleSet::Aat {
-            return self.route_ahead_of_aat(next);
+            return self.route_ahead_of_aat(next, conditions());
         }
         Some(RouteAhead {
             target: self.course.centers[next]?,
@@ -476,32 +510,152 @@ impl TaskState {
         })
     }
 
-    fn route_ahead_of_aat(&self, next: usize) -> Option<RouteAhead> {
-        let key = (next, self.progress.reached().to_vec(), self.fixes.len());
+    fn route_ahead_of_aat(&self, next: usize, conditions: FlightConditions) -> Option<RouteAhead> {
+        let inputs = RouteAheadInputs {
+            next,
+            reached: self.progress.reached().to_vec(),
+            fix_count: self.fixes.len(),
+            minimum_time: self.route.rules.minimum_time(),
+            arrival_altitude: self.arrival_altitude(conditions.arrival_reserve),
+            conditions,
+        };
         if let Some((previous, route)) = &*self.route_ahead.borrow()
-            && *previous == key
+            && *previous == inputs
         {
             return route.clone();
         }
-        let places = (next..self.course.zones.len()).map(|index| self.course.default_target(index));
-        let route = places.collect::<Option<Vec<_>>>().and_then(|mut places| {
-            if self.course.is_area(next)
-                && let Some(covered) = self.covered_distance(next)
-                && let Some(best) = covered.best_place(next, places[0], places[1])
-            {
-                places[0] = best;
-            }
-            RouteAhead::through(&places)
-        });
-        self.route_ahead.replace(Some((key, route.clone())));
+        let route = self.targets(&inputs);
+        let route = route.and_then(|places| RouteAhead::through(&places));
+        self.route_ahead.replace(Some((inputs, route.clone())));
         route
     }
 
+    /// Returns the target of the next point and of each later one in an AAT. Each point that is not an area has its center.
+    ///
+    /// Without a polar, and on the task without a start, no time is known. The targets are then at the
+    /// [default places](placed_zone::PlacedZone::default_target()).
+    fn targets(&self, inputs: &RouteAheadInputs) -> Option<Vec<LatLon>> {
+        let next = inputs.next;
+        let first_area = next.max(1);
+        let is_area = self.course.is_area(first_area);
+        let covered = self
+            .course
+            .is_area(next)
+            .then(|| self.covered_distance(next));
+        let covered = covered.flatten();
+        let covered = covered.as_deref();
+
+        let points = first_area..self.course.zones.len();
+        let targets = points.map(|index| self.course.default_target(index));
+        let mut targets = targets.collect::<Option<Vec<_>>>()?;
+        let plan = self.time_plan.get_or_init(|| TimePlan::new(&self.course));
+        let plan = plan.as_ref().filter(|_| is_area);
+        let inputs_for = |targets: &[LatLon]| self.plan_inputs(inputs, covered, targets);
+        if let Some((plan, inputs)) = plan.zip(inputs_for(&targets)) {
+            targets = plan.targets(first_area, &inputs);
+            // The best places that the glider reached depend on the targets.
+            if let Some(changed) = inputs_for(&targets).filter(|changed| *changed != inputs) {
+                targets = plan.targets(first_area, &changed);
+            }
+        } else if let Some(covered) = covered
+            && let [target, following, ..] = targets[..]
+            && let Some(best) = covered.reached_place_beyond(next, target, following)
+        {
+            targets[0] = best;
+        }
+        if next == 0 {
+            targets.insert(0, self.course.centers[0]?);
+        }
+        Some(targets)
+    }
+
+    /// Returns the inputs of the time plan. While the start is the next point, the plan is for a start now.
+    ///
+    /// `targets` are those of the next area and of the later points. They tell which reached places are the best ones.
+    fn plan_inputs(
+        &self,
+        inputs: &RouteAheadInputs,
+        covered: Option<&CoveredDistance>,
+        targets: &[LatLon],
+    ) -> Option<PlanInputs> {
+        let conditions = &inputs.conditions;
+        let polar = conditions.polar.as_ref()?;
+        let available = inputs.minimum_time + TIME_RESERVE;
+        // The present MacCready setting also counts for an earlier moment.
+        let moment = |place, utc, elapsed, uses_height| {
+            let (altitude, wind) = self.altitude_and_wind(utc);
+            let height = altitude.zip(inputs.arrival_altitude);
+            let height = height.filter(|_| uses_height);
+            let height = height.map_or(Length::ZERO, |(altitude, arrival)| altitude - arrival);
+            let altitude = altitude.unwrap_or_default();
+            let mac_cready = conditions.mac_cready;
+            PlanMoment {
+                place,
+                prediction: Prediction::new(polar, mac_cready, altitude, height, wind),
+                available_seconds: available.saturating_sub(elapsed).as_secs_f64(),
+            }
+        };
+        let last = self.fixes.last().map(|last| last.fix);
+        if inputs.next == 0 {
+            let start = self.course.centers[0]?;
+            let utc = last.map(|last| last.utc);
+            return Some(PlanInputs {
+                previous: start,
+                entry: None,
+                now: moment(start, utc, Duration::ZERO, conditions.is_in_flight),
+                best: None,
+            });
+        }
+
+        let (start, last, covered) = (inputs.reached[0]?.utc(), last?, covered?);
+        let moment_at =
+            |place, utc: UtcInstant| moment(place, Some(utc), utc.saturating_since(start), true);
+        let &[target, following, ..] = targets else {
+            return None;
+        };
+        let best = covered.reached_place(inputs.next, following);
+        let reached = inputs.reached[inputs.next];
+        Some(PlanInputs {
+            previous: covered.place_before(inputs.next, target)?,
+            entry: reached.and_then(|reached| progress::position_at(&self.fixes, reached.utc())),
+            now: moment_at(last.position, last.utc),
+            best: best.map(|(place, utc)| moment_at(place, utc)),
+        })
+    }
+
+    /// Returns the altitude above MSL and the wind of the last fix until this time.
+    ///
+    /// For a fix without an altitude, the altitude is that of an earlier fix. A short time without an altitude would
+    /// otherwise move the targets of an AAT.
+    fn altitude_and_wind(&self, utc: Option<UtcInstant>) -> (Option<Length>, Velocity) {
+        let Some(utc) = utc else {
+            return Default::default();
+        };
+        let fixes = &self.fixes[..self.fixes.partition_point(|it| it.fix.utc <= utc)];
+        let oldest = utc.saturating_sub(MAXIMUM_ALTITUDE_AGE);
+        let mut recent = fixes.iter().rev().take_while(|it| it.fix.utc >= oldest);
+        let altitude = recent.find_map(|it| it.fix.altitude);
+        let wind = fixes.last().map(|last| last.fix.wind);
+        let altitude = altitude.map(MslAltitude::into_inner);
+        (altitude, wind.unwrap_or_default())
+    }
+
+    /// Returns the altitude above MSL that the glider needs at the end of the way to the finish. This is the minimum
+    /// finish height, or the elevation of the finish with this reserve. `None` when the elevation is not known.
+    pub fn arrival_altitude(&self, reserve: Length) -> Option<Length> {
+        if let Some(minimum) = self.route.rules.minimum_finish_height_meters {
+            return Some(minimum.altitude().into_inner());
+        }
+        let finish = self.route.points.last()?;
+        let elevation = finish.target.elevation(self.terrain_elevation(finish))?;
+        Some(elevation.into_inner() + reserve)
+    }
+
     /// Returns the target of the next area as a map position. `None` when it is at the center of the area, and without a
-    /// next area.
-    pub fn moved_target(&self) -> Option<NavigationTarget> {
+    /// next area. `route` is the [route ahead](Self::route_ahead()).
+    pub fn moved_target(&self, route: &RouteAhead) -> Option<NavigationTarget> {
         let center = self.course.centers[self.progress.next()?]?;
-        let target = self.route_ahead()?.target;
+        let target = route.target;
         (target != center).then(|| NavigationTarget::MapPosition {
             latitude_degrees: target.latitude().as_degrees(),
             longitude_degrees: target.longitude().as_degrees(),
@@ -599,7 +753,8 @@ impl TaskState {
         let start = (*reached.first()?).filter(|_| next != Some(0))?;
         let rules = &self.route.rules;
         if let Some(finish) = self.finish() {
-            let (distance, minimum) = (self.distance(), rules.minimum_time());
+            // The distance after the finish does not depend on the route ahead.
+            let (distance, minimum) = (self.distance(None), rules.minimum_time());
             return Some(TaskTiming::new(start, finish, distance, minimum, false));
         }
 
@@ -685,9 +840,10 @@ impl TaskState {
         (self.target()?.id == id).then_some(meters)
     }
 
-    /// Sets the terrain elevation at the [moved target](Self::moved_target()).
-    pub fn set_target_elevation(&mut self, update: TaskTargetElevation) {
-        let position = self.moved_target().and_then(|target| target.position());
+    /// Sets the terrain elevation at the [moved target](Self::moved_target()) of this `route`.
+    pub fn set_target_elevation(&mut self, update: TaskTargetElevation, route: &RouteAhead) {
+        let target = self.moved_target(route);
+        let position = target.and_then(|target| target.position());
         if position == Some(update.position) {
             let meters = update.meters.filter(|meters| meters.is_finite());
             self.target_terrain = self.target().map(|point| point.id).zip(meters);
@@ -1011,6 +1167,7 @@ impl TaskState {
         self.scored_distance.take();
         self.covered_distance.take();
         self.route_ahead.take();
+        self.time_plan.take();
     }
 
     /// Replaces the fixes with the samples of the restored recording and
@@ -1066,10 +1223,11 @@ impl TaskState {
     fn accept_fixes(&mut self, sample: &Sample) -> Vec<AcceptedFix<PositionReport>> {
         let Sample { position, utc, .. } = *sample;
         self.last_fix = Some(utc);
-        let altitude = sample.altitude_msl;
+        let last_wind = self.fixes.last().map(|last| last.fix.wind);
         let fix = PositionReport {
             position,
-            altitude,
+            altitude: sample.altitude_msl,
+            wind: sample.wind.or(last_wind).unwrap_or_default(),
             utc,
         };
         self.held_back.observe(utc, position, fix)

@@ -3,6 +3,7 @@
 use super::placed_zone::{PlacedZone, position};
 use super::{RuleSet, Task, TaskAction, TaskPoint, TaskTime};
 use crate::UtcInstant;
+use crate::climb::Velocity;
 use crate::position_jump::AcceptedFix;
 use std::time::Duration;
 use updraft_geo::LatLon;
@@ -14,12 +15,14 @@ const START_SPEED_MARGIN: Duration = Duration::from_secs(8);
 
 pub type Fixes = [AcceptedFix<PositionReport>];
 
-/// The position, the altitude, and the UTC of a recorded fix.
+/// The position, the altitude, the wind, and the UTC of a recorded fix.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PositionReport {
     pub position: LatLon,
     /// See [`Sample::altitude_msl`](crate::Sample::altitude_msl). Always `None` at the center of a task point.
     pub altitude: Option<MslAltitude>,
+    /// The last known wind at this time, or 0 before the first measurement and at the center of a task point.
+    pub wind: Velocity,
     pub utc: UtcInstant,
 }
 
@@ -38,7 +41,7 @@ pub struct Course {
     /// See [`Self::distance_to_finish()`].
     distances_to_finish: Vec<Length>,
     /// See [`Zone::distance_reduction()`](super::Zone::distance_reduction).
-    finish_reduction: Length,
+    pub finish_reduction: Length,
     /// The center of the first point after the start when [`Self::distance_from_start()`] begins at the place
     /// of the start. `None` when it begins at the center.
     point_after_start: Option<LatLon>,
@@ -519,6 +522,7 @@ impl Attempt {
             self.passed.push(PositionReport {
                 position,
                 altitude: None,
+                wind: Velocity::default(),
                 utc: time.utc(),
             });
         }

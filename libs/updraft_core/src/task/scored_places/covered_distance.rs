@@ -166,16 +166,41 @@ impl CoveredDistance {
         self.last() - earlier
     }
 
+    /// Returns the place that counts before the area at `area` when the way goes on to `target`: the origin, or the best
+    /// place in the last reached area before. The area itself can be a skipped one that the pilot selected again.
+    pub fn place_before(&self, area: usize, target: LatLon) -> Option<LatLon> {
+        let leg = self.legs.iter().rposition(|leg| leg.begin < area)?;
+        Some(self.longest_way_over(leg, target)?.1.position)
+    }
+
     /// Returns the place that the glider reached in the area at `area` and that gives the longest task distance when the
-    /// way goes on to the `following` place. `None` when the way over `target` is longer, and without such a place.
-    pub fn best_place(&self, area: usize, target: LatLon, following: LatLon) -> Option<LatLon> {
-        let nodes = &self.search.nodes;
-        let stage = self.legs.iter().position(|leg| leg.begin == area)?;
-        let [before, stage] = [stage.checked_sub(1)?, stage].map(|it| &self.search.stages[it]);
-        let (way, best) = stage.longest_way_to(nodes, following)?;
-        let (way_to_target, _) = before.longest_way_to(nodes, target)?;
+    /// way goes on to the `following` place, with its time.
+    pub fn reached_place(&self, area: usize, following: LatLon) -> Option<(LatLon, UtcInstant)> {
+        let leg = self.legs.iter().position(|leg| leg.begin == area)?;
+        let (_, place) = self.longest_way_over(leg, following)?;
+        Some((place.position, place.utc))
+    }
+
+    /// Returns the [`Self::reached_place()`] when the way over it is at least as long as the way over `target`.
+    pub fn reached_place_beyond(
+        &self,
+        area: usize,
+        target: LatLon,
+        following: LatLon,
+    ) -> Option<LatLon> {
+        let leg = self.legs.iter().position(|leg| leg.begin == area)?;
+        let (way, best) = self.longest_way_over(leg, following)?;
+        let (way_to_target, _) = self.longest_way_over(leg.checked_sub(1)?, target)?;
         let way_over_target = way_to_target + target.distance(following).as_meters();
-        (way >= way_over_target).then(|| nodes[best].place.position)
+        (way >= way_over_target).then_some(best.position)
+    }
+
+    /// Returns the length in meters of the longest way over the begin of the leg at this index to this place, and the
+    /// place at the begin.
+    fn longest_way_over(&self, leg: usize, to: LatLon) -> Option<(f64, &Candidate)> {
+        let nodes = &self.search.nodes;
+        let (way, node) = self.search.stages[leg].longest_way_to(nodes, to)?;
+        Some((way, &nodes[node].place))
     }
 
     /// Whether [`Self::update()`] only needs the fixes after the last used one.

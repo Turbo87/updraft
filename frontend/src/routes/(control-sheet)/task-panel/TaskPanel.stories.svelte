@@ -169,8 +169,9 @@
       progress: { reached: [start, localTime(14, 31), localTime(15, 7), localTime(15, 58, 28)] },
     },
     values: taskValuesFixture({
+      distanceMeters: 351_800,
       lastStart: start,
-      timing: taskTimingFixture({ elapsedSeconds: 10_441 }),
+      timing: taskTimingFixture({ elapsedSeconds: 10_441, speedMetersPerSecond: 32.6 }),
     }),
   }}
 />

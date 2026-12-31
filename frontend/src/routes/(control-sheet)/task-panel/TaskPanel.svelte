@@ -134,12 +134,13 @@ point.
     if (showsResult) {
       let tooLow = values.belowMinimumFinishHeightMeters;
       let lines = tooLow === null ? [] : [warning(tooLowText(tooLow, altitudeUnit))];
-      let result = [
+      return [
+        speed,
         durationValue(),
         { ...timeValue(m.task_start(), lastStart, m.task_no_start()), lines: startProblems },
         { ...timeValue(m.task_finish(), finish), lines },
+        total,
       ];
-      return isAat ? result : [speed, ...result, total];
     }
 
     if (isAat) {

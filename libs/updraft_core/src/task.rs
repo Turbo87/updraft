@@ -528,21 +528,22 @@ impl TaskState {
         let next = self.progress.next();
         let reached = self.progress.reached();
         let start = (*reached.first()?).filter(|_| next != Some(0))?;
-        // The scoring of an AAT measures the way through the places that the glider reached in the areas. The
-        // remaining distance goes through the centers, so it would give a wrong speed. The speed after the finish must
-        // also count the minimum time.
-        let has_speeds = self.route.rules.rule_set != RuleSet::Aat;
+        let rules = &self.route.rules;
         if let Some(finish) = self.finish() {
-            let distance = self.distance().filter(|_| has_speeds);
-            return Some(TaskTiming::new(start, finish, distance, false));
+            let (distance, minimum) = (self.distance(), rules.minimum_time());
+            return Some(TaskTiming::new(start, finish, distance, minimum, false));
         }
 
         let stale = position_stale?;
         let now = self.last_fix?;
-        let unix_milliseconds = now.unix_milliseconds();
-        let remaining = remaining.filter(|_| has_speeds);
+        let end = TaskTime {
+            unix_milliseconds: now.unix_milliseconds(),
+        };
+        // The scoring of an AAT measures the way through the places that the glider reached in the areas. The
+        // remaining distance goes through the centers, so it would give a wrong speed.
+        let remaining = remaining.filter(|_| rules.rule_set != RuleSet::Aat);
         let covered = remaining.and_then(|it| self.progress.covered_distance(it));
-        let mut timing = TaskTiming::new(start, TaskTime { unix_milliseconds }, covered, stale);
+        let mut timing = TaskTiming::new(start, end, covered, Duration::ZERO, stale);
         if timing.elapsed_seconds < SPEED_LIMIT_SECONDS
             && let Some(speed) = timing.speed_meters_per_second
             && vne().is_some_and(|vne| speed > vne.as_meters_per_second())

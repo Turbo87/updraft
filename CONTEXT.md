@@ -367,7 +367,7 @@ the reached task points and their times, derived from the flight recording, the 
 the form of the route of a racing task, such as an out and return or a triangle. Updraft finds it from the places of the task points. An AAT has none.
 
 **Task speed**:
-the covered distance divided by the time since the start. After the finish, it is the task distance divided by the duration. An AAT has none.
+the covered distance divided by the time since the start. After the finish, it is the task distance divided by the duration, or by the minimum time of an AAT when the duration is shorter. An AAT has none before the finish.
 
 **Time left**:
 the minimum time of an AAT minus the time since the start. After the minimum time, the task panel shows the time since its end instead, for example "Minimum time +0:12".

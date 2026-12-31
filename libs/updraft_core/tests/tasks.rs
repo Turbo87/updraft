@@ -3237,7 +3237,7 @@ fn the_task_has_no_time_and_no_speed_without_a_start() {
 }
 
 #[test]
-fn an_aat_has_the_time_since_the_start_but_no_speed() {
+fn an_aat_has_no_speed_before_the_finish() {
     let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.9)]);
     accept(&mut core);
@@ -3250,15 +3250,33 @@ fn an_aat_has_the_time_since_the_start_but_no_speed() {
     assert_eq!(timing(&core), on_task);
     change(&mut core, TaskCommand::Select { id: 2 });
     fly(&mut core, 4, &[(0.2, 1.), (0.4, 1.), (0.6, 1.)]);
-    assert_eq!(timing(&core).elapsed_seconds, 4500);
-    assert_none!(timing(&core).last_hour_speed_meters_per_second);
-    fly(&mut core, 7, &[(0.95, 1.), (0.96, 1.)]);
-    let finish = assert_some!(finish_time(&mut core));
-    let finished = TaskTiming {
-        elapsed_seconds: (finish / 1000 - 1500) as u32,
+    let on_task = TaskTiming {
+        elapsed_seconds: 4500,
         ..on_task
     };
-    assert_eq!(timing(&core), finished);
+    assert_eq!(timing(&core), on_task);
+}
+
+#[test]
+fn the_speed_of_a_finished_aat_counts_at_least_the_minimum_time() {
+    let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.1)]);
+    accept(&mut core);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 4, &[(0.95, 1.), (0.96, 1.)]);
+    let finish = assert_some!(finish_time(&mut core));
+    let duration = (finish - 1_500_000) as f64 / 1000.;
+    let distance = way_through(&[(0., 0.), (0., 1.1), (1., 1.)]) - 5000.;
+    // The glider needs almost 50 minutes.
+    for (minimum_minutes, seconds) in [(180, 10_800.), (50, 3000.), (49, duration)] {
+        let rules = json!({"ruleSet": "aat", "minimumMinutes": minimum_minutes});
+        set_rules(&mut core, assert_ok!(serde_json::from_value(rules)));
+        let timing = timing(&core);
+        assert_eq!(timing.elapsed_seconds, 2978);
+        let speed = assert_some!(timing.speed_meters_per_second);
+        assert_abs_diff_eq!(speed, distance / seconds, epsilon = 1e-3);
+        assert_none!(timing.last_hour_speed_meters_per_second);
+    }
 }
 
 /// Flies to a longitude with this altitude above the ellipsoid, or without a new one. Returns the sample that the

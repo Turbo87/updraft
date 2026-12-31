@@ -23,7 +23,7 @@
 <Story name="Turnpoint" />
 <Story name="Area" args={{ point: { ...finish, index: 1, ruleSet: 'aat' } }} />
 <Story name="Finish" args={{ point: finish }} />
-<Story name="Finish of an AAT" args={{ point: { ...finish, ruleSet: 'aat', taskSpeed: null } }} />
+<Story name="Finish without a start" args={{ point: { ...finish, taskSpeed: null } }} />
 <Story
   name="Finish below the minimum height"
   args={{ point: { ...finish, belowMinimumMeters: 30 } }}

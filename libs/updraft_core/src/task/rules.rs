@@ -3,6 +3,7 @@
 use super::zone::{RuleSetZones, Zone};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
+use std::time::Duration;
 use updraft_units::{Length, MslAltitude, Speed};
 
 /// The rules that the pilot selects for a task.
@@ -37,6 +38,16 @@ pub struct TaskRules {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub minimum_finish_height_meters: Option<HeightLimit>,
+}
+
+impl TaskRules {
+    /// Returns the minimum time of an assigned area task, and 0 for each other rule set.
+    pub fn minimum_time(&self) -> Duration {
+        match self.rule_set {
+            RuleSet::Aat => Duration::from_secs(u64::from(self.minimum_minutes.0) * 60),
+            _ => Duration::ZERO,
+        }
+    }
 }
 
 /// The minimum time of an assigned area task in minutes.

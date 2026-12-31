@@ -20,9 +20,12 @@ elapsedSeconds: number,
  * but not below 0. It counts from the center of a start line and of the start of a DMSt task, as the
  * scoring does. For another start zone, it counts from the place at which the glider left the zone.
  *
- * `None` for an AAT. In the first 5 minutes, it is also `None` while it is above V<sub>NE</sub> of the
- * active aircraft. A DMSt task gives such speeds, because the way from the center of the start to the edge
- * of its zone counts as covered at the moment of the start.
+ * In an AAT, the duration counts at least the [minimum time](super::TaskRules::minimum_minutes), as in the
+ * scoring. Before the finish, the speed of an AAT is `None`.
+ *
+ * In the first 5 minutes, it is also `None` while it is above V<sub>NE</sub> of the active aircraft. A DMSt
+ * task gives such speeds, because the way from the center of the start to the edge of its zone counts as covered
+ * at the moment of the start.
  */
 speedMetersPerSecond: number | null, 
 /**

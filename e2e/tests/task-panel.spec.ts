@@ -95,12 +95,18 @@ test('shows the plan, the time left, and the result of an AAT', async ({ page, a
   await emitValues({
     remainingDistance: { meters: 18_400, stale: false },
     lastStart: localTime(13),
-    timing: taskTimingFixture({ elapsedSeconds: 9_000 }),
+    timing: taskTimingFixture({
+      elapsedSeconds: 9_000,
+      speedMetersPerSecond: 27.2,
+      lastHourSpeedMetersPerSecond: 28.9,
+    }),
   });
   await expect(panel(page)).toContainText('Next: Area 1');
   await expect(panel(page)).toContainText(/Time left\s*0:30/);
   await expect(panel(page)).toContainText(/Remaining\s*18\s*km/);
   await expect(panel(page)).toContainText(/Required\s*37\s*km\/h/);
+  await expect(panel(page)).toContainText(/Task speed\s*98\s*km\/h/);
+  await expect(panel(page)).toContainText(/Last 60 min\s*104\s*km\/h/);
 
   let reached = [localTime(13), localTime(14), localTime(15, 54)];
   await app.emit({ topic: 'task', value: taskTo(null, { ...aat, progress: { reached } }) });

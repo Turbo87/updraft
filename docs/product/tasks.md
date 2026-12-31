@@ -815,7 +815,7 @@ An AAT shows other values before the finish:
 | Phase of an AAT | Values |
 | --- | --- |
 | The next point is the start | Minimum time, task distance, required speed, last start, present height and ground speed next to their limits |
-| On the task | Time left, remaining distance, required speed, arrival height |
+| On the task | Time left, remaining distance, required speed, task speed, speed of the last 60 minutes, arrival height |
 
 - **Task distance** is the sum of the legs between the centers of the points. The last leg ends at the center of the
   finish, or at the edge of its cylinder, as [**Distance to**](#distances) tells. The distance does not contain the way
@@ -839,9 +839,8 @@ An AAT shows other values before the finish:
 - **Task speed** is the [covered distance](#task-speed) divided by the time since the start. After the finish, it is the
   task distance divided by the duration. When an AAT is shorter than the minimum time, it is the task distance divided by
   the minimum time, as in the contest rules.
-- **Speed of the last 60 minutes** is the part of the way to the finish that the glider
-  [covered](#speed-of-the-last-60-minutes) in this time, divided by 60 minutes. In the first 60 minutes after the start, a
-  dash shows.
+- **Speed of the last 60 minutes** is the way that the glider [covered](#speed-of-the-last-60-minutes) in this time,
+  divided by 60 minutes. In the first 60 minutes after the start, a dash shows.
 - **Time since the start** is in hours and minutes. It ends at the last recorded fix, so it stops while the position is stale.
   Without a start, it shows "No start", and the speeds are a dash.
 - **Time left** is the [minimum time](#rules) of an AAT minus the time since the start, in hours and minutes. When the
@@ -867,16 +866,16 @@ The speeds, the time since the start, and the time left have the color of a stal
 is stale. Without a position, they are a dash. The values after the finish and the required speed before the start need
 no position.
 
-Before the finish of an AAT, the distances and the arrival height go through the centers of the areas. The way to the next
-area also ends at its center after the glider reached the area. The panel shows no task speed and no speed of the last 60
-minutes in this time, because they depend on the places that the glider reached in the areas.
+Before the finish of an AAT, the distances, the required speed, and the arrival height go through the centers of the areas.
+The way to the next area also ends at its center after the glider reached the area. The task speed and the speed of the
+last 60 minutes use the [places that the glider reached in the areas](#covered-distance-of-an-aat) instead.
 
 ### Scored places
 
 After the finish of an AAT, the task distance goes through one place in each area. Updraft selects the places that together
 give the longest distance, in the order of the areas and of the flight. This is the rule of the FAI Sporting Code Section 3
-Annex A, 6.3.2. The distance begins as the [covered distance](#task-speed) of a racing task, and it ends at the edge or at
-the center of the finish, as [**Distance to**](#distances) tells.
+Annex A, 6.3.2. The distance begins as the [covered distance](#task-speed), and it ends at the edge or at the center of
+the finish, as [**Distance to**](#distances) tells.
 
 - **Reached area:** a place is a recorded fix in the area between the start and the finish. A better place still counts
   after the pilot selected the next point. After a start, the time of a selection thus has no effect on the distance.
@@ -953,8 +952,9 @@ finish.
 
 ### Task speed
 
-The covered distance is the way from the start over all points to the finish minus the remaining distance, but not below
-0. The panel does not show it. The start zone tells where this way begins:
+The covered distance of a racing task is the way from the start over all points to the finish minus the remaining
+distance, but not below 0. An AAT has [its own rule](#covered-distance-of-an-aat). The panel does not show the covered
+distance. The start zone tells where the way begins:
 
 - **Start line, and each start of a DMSt task:** at the center of the start. The contest rules measure from the
   center of a start line. The declared distance of the DMSt also counts from the center.
@@ -966,13 +966,37 @@ speed is then too high for some minutes. In the first 5 minutes, a dash shows wh
 [VNE](aircraft.md#speeds) of the active aircraft. Without a VNE, there is no such limit. There is also none after the 5
 minutes, because a real speed over the ground can be above VNE in high wave with a tailwind.
 
-With a skipped point, the covered distance still contains the legs to and from this point.
+With a skipped turnpoint, the covered distance still contains the legs to and from this point.
+
+### Covered distance of an AAT
+
+Before the finish, the covered distance of an AAT is the distance that the contest rules give for a flight that ends at
+the present position. It has two parts:
+
+- **The way to a place in a reached area,** through one place in each area before it. This part is 0 until the glider
+  reaches the first area.
+- **The covered part of the way to the next area.** This way ends at the place in the next area that is nearest to the
+  glider. The covered part is its length minus the distance from the glider to this end, but not below 0. After the last
+  area, the way ends at the center of the finish, also when the task distance ends at the edge.
+
+Updraft uses the places that give the longest distance, as for the [scored places](#scored-places). This has some
+effects:
+
+- **At the entry into an area,** the distance has no step. While the glider has only places near the edge, a longer way
+  that ends in the area before still counts.
+- **A flight back** makes the distance shorter, but not shorter than the way to the best place in the reached areas.
+- **A skipped area** counts at once with the place at which the glider was closest to it until now, or with the best
+  place in it. The speed thus has no step when the glider reaches the area after it. A scorer gives no distance after a
+  missed area.
+- **Before a sector,** the distance can change by some kilometers in one step, because the nearest place can change from
+  one side of the sector to another one.
+- **The minimum time** has no effect on the task speed before the finish.
 
 ### Speed of the last 60 minutes
 
-This speed compares the present distance to the finish with the distance 60 minutes before the last recorded fix. The
-earlier distance goes from the place of the glider at that time over the points that the glider passed since then to the
-next point, and along the legs to the finish:
+In a racing task, this speed compares the present distance to the finish with the distance 60 minutes before the last
+recorded fix. The earlier distance goes from the place of the glider at that time over the points that the glider passed
+since then to the next point, and along the legs to the finish:
 
 - **A reached point** counts with its center.
 - **A skipped point** counts with the place at which the glider was closest to it. The legs to and from its center thus
@@ -986,6 +1010,11 @@ zone. A corrected selection has no effect on the speed.
 The earlier distance uses the present points and zones. A change of the legs after the next point thus does not change
 the speed. When the distance to the finish is longer than 60 minutes ago, the speed is negative, for example after the
 pilot goes back to an earlier point.
+
+In an AAT, this speed is the growth of the [covered distance](#covered-distance-of-an-aat) in the last 60 minutes. The
+earlier distance uses the flight up to that time, the present points and zones, and the present
+[selections](#selections). A late selection thus gives the same speed as an early one. The speed is negative when the
+covered distance became shorter.
 
 ### Arrows
 

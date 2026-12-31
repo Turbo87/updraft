@@ -175,13 +175,7 @@
     }),
   }}
 />
-<Story
-  name="AAT"
-  args={{
-    task: { ...onTask, rules: AAT_RULES },
-    values: { ...values, timing: taskTimingFixture({ elapsedSeconds: 5_279 }) },
-  }}
-/>
+<Story name="AAT" args={{ task: { ...onTask, rules: AAT_RULES } }} />
 
 <style>
   .map-placeholder {

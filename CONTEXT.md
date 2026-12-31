@@ -77,7 +77,7 @@ a route through recorded fixes that obeys the rules of an online contest, such a
 a sheet over the Flight View with a few controls for the flight, such as MC or the QNH, opened by the Main Menu.
 
 **Covered distance**:
-the part of a racing task that the glider has behind it: the way from the start over all points to the finish minus the remaining distance, but not below 0. The way begins at the center of a start line and of the start of a DMSt task, and at the place of the start for another start zone. The task panel does not show it.
+the part of a task that the glider has behind it. In a racing task, this is the way from the start over all points to the finish minus the remaining distance, but not below 0. In an AAT, it is the way to a place in a reached area, plus the part of the way to the next area that the glider covered. The places that give the longest distance count. The way begins at the center of a start line and of the start of a DMSt task, and at the place of the start for another start zone. The task panel does not show it.
 
 **CUP**:
 SeeYou waypoint/task file format.
@@ -320,7 +320,7 @@ the lines of an IGC file that its signature covers. Observers and other programs
 the fixed Flight View region that normally shows the focused target and is temporarily replaced by the highest-priority warning.
 
 **Speed of the last 60 minutes**:
-the part of the way to the finish of a racing task that the glider covered in the last 60 minutes, divided by 60 minutes. A skipped point counts with the place at which the glider was closest to it. An AAT has none.
+the part of the way to the finish of a racing task that the glider covered in the last 60 minutes, divided by 60 minutes. A skipped point counts with the place at which the glider was closest to it. In an AAT, it is the growth of the covered distance in this time, divided by 60 minutes.
 
 **SPP**:
 Bluetooth Serial Port Profile (classic Bluetooth serial).
@@ -367,7 +367,7 @@ the reached task points and their times, derived from the flight recording, the 
 the form of the route of a racing task, such as an out and return or a triangle. Updraft finds it from the places of the task points. An AAT has none.
 
 **Task speed**:
-the covered distance divided by the time since the start. After the finish, it is the task distance divided by the duration, or by the minimum time of an AAT when the duration is shorter. An AAT has none before the finish.
+the covered distance divided by the time since the start. After the finish, it is the task distance divided by the duration, or by the minimum time of an AAT when the duration is shorter.
 
 **Time left**:
 the minimum time of an AAT minus the time since the start. After the minimum time, the task panel shows the time since its end instead, for example "Minimum time +0:12".

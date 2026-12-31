@@ -37,6 +37,7 @@ impl Random {
 
 /// A flight with 100 s between two fixes.
 struct Flight {
+    task: Task,
     course: Course,
     fixes: Vec<AcceptedFix<PositionReport>>,
     reached: Vec<Option<TaskTime>>,
@@ -73,9 +74,10 @@ impl Flight {
         let around_line = [place(-1., 0.), place(1., 0.)];
         let mut track = around_line.to_vec();
         for _ in 0..random.below(5) + 3 {
-            let area = areas[random.below(3) as usize];
+            // Sometimes the glider is at the finish before its turn.
+            let center = places[random.below(4) as usize + 1];
             let count = random.below(12) + 1;
-            track.extend((0..count).map(|_| random.place(area, 45.)));
+            track.extend((0..count).map(|_| random.place(center, 45.)));
         }
         track.push(places[4]);
         let fixes: Vec<_> = (0..)
@@ -95,7 +97,7 @@ impl Flight {
         let mut selections: Vec<_> = (0..random.below(6))
             .map(|_| {
                 let index = 1 + random.below(last as u64) as i64;
-                (index, 1 + random.below(3) as u32)
+                (index, 1 + random.below(4) as u32)
             })
             .collect();
         selections.sort_unstable();
@@ -115,34 +117,83 @@ impl Flight {
         let course = Course::of_task(&task);
         let reached = Progress::derive(&course, &task, &fixes).reached().to_vec();
         Self {
+            task,
             course,
             fixes,
             reached,
         }
     }
 
-    /// Returns the scored distance from a comparison of all pairs of fixes. `None` when no fixes give a way through all
-    /// reached areas.
-    fn complete_search(&self) -> Option<f64> {
-        let [Some(start), .., Some(finish)] = &self.reached[..] else {
-            return None;
-        };
-        // The first place is that of the start.
-        let mut places = vec![position_at(&self.fixes, start.utc())?];
-        let fixes = self.fixes.iter().map(|it| it.fix);
-        let fixes = fixes.filter(|fix| (start.utc()..=finish.utc()).contains(&fix.utc));
-        places.extend(fixes.map(|fix| fix.position));
+    /// Removes the tracks between all fixes, because the complete search knows no places between two fixes. The
+    /// [reached points](Self::reached) stay those of the original tracks.
+    fn without_tracks(&self) -> Vec<AcceptedFix<PositionReport>> {
+        let mut fixes = self.fixes.clone();
+        fixes[1..].iter_mut().for_each(|it| it.follows_jump = true);
+        fixes
+    }
+
+    /// Returns the scored distance from a complete search.
+    fn scored_distance(&self) -> Option<f64> {
         let end = self.course.centers[4]?;
         // The finish cylinder has a radius of 5 km.
         let to_finish = |place: LatLon| place.distance(end).as_meters() - 5_000.;
+        let [start, areas @ .., Some(finish)] = &self.reached[..] else {
+            return None;
+        };
+        let reached = (1..).zip(areas).filter(|(_, time)| time.is_some());
+        let reached: Vec<_> = reached.map(|(area, _)| area).collect();
+        self.complete_search((*start)?, &reached, 4, finish.utc(), to_finish)
+    }
+
+    /// Returns the covered distance at the fix `last` from a complete search for each reached area and for the start.
+    fn covered_distance(
+        &self,
+        reached: &[Option<TaskTime>],
+        next: usize,
+        last: PositionReport,
+    ) -> Option<f64> {
+        let is_later = |index: usize| reached[index..4].iter().any(Option::is_some);
+        let is_skipped =
+            |index: usize| reached[index].is_none() && (index < next || is_later(index));
+        let ends: Vec<_> = (1..5).filter(|index| !is_skipped(*index)).collect();
+        let covered = (0..ends.len()).map(|count| {
+            let (before, end) = (&ends[..count], ends[count]);
+            let is_reached = |area: &usize| reached[*area].is_some_and(|it| it.utc() <= last.utc);
+            if !before.last().is_none_or(is_reached) {
+                return None;
+            }
+            let nearest = match &self.course.zones[end] {
+                Some(PlacedZone::Sector(zone)) if end < 4 => zone.nearest_place(last.position),
+                _ => self.course.centers[end]?,
+            };
+            let rest = last.position.distance(nearest).as_meters();
+            let part = |place: LatLon| (place.distance(nearest).as_meters() - rest).max(0.);
+            self.complete_search(reached[0]?, before, end, last.utc, part)
+        });
+        covered.flatten().max_by(f64::total_cmp)
+    }
+
+    /// Returns the length of the best way through the areas before the point at `end` from a comparison of all pairs of
+    /// fixes until `last`. The way goes through the `reached` areas, and the others are skipped. `to_end` returns the
+    /// length of its last part. `None` when no fixes give a way through all reached areas.
+    fn complete_search(
+        &self,
+        start: TaskTime,
+        reached: &[usize],
+        end: usize,
+        last: UtcInstant,
+        to_end: impl Fn(LatLon) -> f64,
+    ) -> Option<f64> {
+        // The first place is that of the start.
+        let mut places = vec![position_at(&self.fixes, start.utc())?];
+        let fixes = self.fixes.iter().map(|it| it.fix);
+        let fixes = fixes.filter(|fix| (start.utc()..=last).contains(&fix.utc));
+        places.extend(fixes.map(|fix| fix.position));
         let distance_to = |index: usize, place: LatLon| {
             let zone = self.course.zones[index].as_ref();
             zone.map_or(f64::INFINITY, |zone| zone.distance(place).as_meters())
         };
 
-        let reached: Vec<_> = (1..4)
-            .filter(|index| self.reached[*index].is_some())
-            .collect();
         let deviations = reached.iter().map(|&area| {
             let deviation = |place: &LatLon| match distance_to(area, *place) {
                 0. => 0.,
@@ -153,12 +204,12 @@ impl Flight {
             std::iter::once(f64::INFINITY).chain(fixes).collect()
         });
         let origin = self.course.centers[0]?;
-        let scored = longest_way(origin, &places, &deviations.collect::<Vec<_>>(), to_finish)?;
+        let scored = longest_way(origin, &places, &deviations.collect::<Vec<_>>(), &to_end)?;
 
         let mut way = 0.;
         let (mut from, mut first) = (origin, 0);
-        let mut areas = 1..4;
-        let next = reached.into_iter().zip(scored).map(Some).chain([None]);
+        let mut areas = 1..end;
+        let next = reached.iter().copied().zip(scored).map(Some).chain([None]);
         for next in next {
             let skipped = areas
                 .by_ref()
@@ -166,7 +217,7 @@ impl Flight {
             let last = next.map_or(places.len() - 1, |(_, place)| place);
             let to_next = |place: LatLon| match next {
                 Some((_, next)) => place.distance(places[next]).as_meters(),
-                None => to_finish(place),
+                None => to_end(place),
             };
             let window = &places[first..=last];
             let deviations = skipped.map(|area| {
@@ -249,19 +300,58 @@ fn the_scored_distance_is_that_of_a_complete_search() {
     // The number of compared flights by the number of reached areas
     let mut compared = [0; 4];
     for _ in 0..400 {
-        let mut flight = Flight::random(&mut random);
-        // The complete search knows no places between two fixes. With a position jump before each fix,
-        // `scored_distance()` does not use the track either. The reached points stay those of the original track.
-        flight.fixes[2..]
-            .iter_mut()
-            .for_each(|it| it.follows_jump = true);
-        let Some(expected) = flight.complete_search() else {
+        let flight = Flight::random(&mut random);
+        let Some(expected) = flight.scored_distance() else {
             continue;
         };
-        let distance = scored_distance(&flight.course, &flight.reached, &flight.fixes);
+        let fixes = flight.without_tracks();
+        let distance = scored_distance(&flight.course, &flight.reached, &fixes);
         let distance = assert_some!(distance).as_meters();
         assert_abs_diff_eq!(distance, expected, epsilon = 1e-3);
         compared[flight.reached[1..4].iter().flatten().count()] += 1;
     }
     assert_ge!(compared.iter().min(), Some(&5));
+}
+
+#[test]
+fn the_covered_distance_is_that_of_a_complete_search() {
+    let mut random = Random(2);
+    // The number of compared fixes by the number of reached areas, and by the number of skipped ones before the next point
+    let (mut compared, mut compared_skipped) = ([0; 4], [0; 4]);
+    for _ in 0..60 {
+        let flight = Flight::random(&mut random);
+        let fixes = flight.without_tracks();
+        let mut covered = None;
+        for count in 3..flight.fixes.len() {
+            let last = flight.fixes[count - 1].fix;
+            let mut task = flight.task.clone();
+            task.actions.retain(|action| action.utc() <= last.utc);
+            let progress = Progress::derive(&flight.course, &task, &flight.fixes[..count]);
+            let (reached, Some(next)) = (progress.reached(), progress.next()) else {
+                continue;
+            };
+            covered =
+                CoveredDistance::update(covered, &flight.course, reached, next, &fixes[..count]);
+            if random.below(4) > 0 {
+                continue;
+            }
+            let covered = assert_some!(&covered);
+            let expected = |fix| assert_some!(flight.covered_distance(reached, next, fix));
+            let distance = expected(last);
+            assert_abs_diff_eq!(covered.last().as_meters(), distance, epsilon = 1e-3);
+            // The last hour has 36 fixes before the last one.
+            let start = assert_some!(reached[0]).utc();
+            let first = fixes.partition_point(|it| it.fix.utc < start);
+            let first = first.max(count.saturating_sub(37));
+            let earlier = first + random.below((count - first) as u64) as usize;
+            let earlier = flight.fixes[earlier].fix;
+            let growth = distance - expected(earlier);
+            let since = covered.since(earlier.utc).as_meters();
+            assert_abs_diff_eq!(since, growth, epsilon = 1e-3);
+            compared[reached[1..4].iter().flatten().count()] += 1;
+            let skipped = reached[1..next].iter().filter(|time| time.is_none());
+            compared_skipped[skipped.count()] += 1;
+        }
+    }
+    assert_ge!(compared.iter().chain(&compared_skipped).min(), Some(&5));
 }

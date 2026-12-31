@@ -20,23 +20,34 @@ elapsedSeconds: number,
  * but not below 0. It counts from the center of a start line and of the start of a DMSt task, as the
  * scoring does. For another start zone, it counts from the place at which the glider left the zone.
  *
- * In an AAT, the duration counts at least the [minimum time](super::TaskRules::minimum_minutes), as in the
- * scoring. Before the finish, the speed of an AAT is `None`.
+ * In an AAT, the covered distance is instead the way from the start to a place in a reached area, plus the part of
+ * the way to the next area that the glider covered. This part is the distance from the place to the nearest place
+ * of the next area, minus the distance from the glider to this nearest place, but not below 0. After the last
+ * area, the center of the finish takes the role of the nearest place. The places that give the longest distance
+ * count. A skipped area counts with the best place in it, or with the place at which the glider was closest to it.
  *
- * In the first 5 minutes, it is also `None` while it is above V<sub>NE</sub> of the active aircraft. A DMSt
+ * After the finish, the duration of an AAT counts at least the
+ * [minimum time](super::TaskRules::minimum_minutes), as in the scoring.
+ *
+ * In the first 5 minutes, the speed is `None` while it is above V<sub>NE</sub> of the active aircraft. A DMSt
  * task gives such speeds, because the way from the center of the start to the edge of its zone counts as covered
  * at the moment of the start.
  */
 speedMetersPerSecond: number | null, 
 /**
- * The speed of the last 60 minutes: the part of the way to the finish that the glider covered in this time,
- * divided by 60 minutes. It is negative when the glider is farther from the finish than before.
+ * The speed of the last 60 minutes.
  *
- * A reached point counts with its center. A skipped point counts with the place at which the glider was closest
- * to it, in the order of the points. The legs to and from its center thus do not count, unlike in
- * [`Self::speed_meters_per_second`].
+ * In a racing task, this is the part of the way to the finish that the glider covered in this time, divided by 60
+ * minutes. It is negative when the glider is farther from the finish than before. A reached point counts with its
+ * center. A skipped point counts with the place at which the glider was closest to it, in the order of the points.
+ * The legs to and from its center thus do not count, unlike in [`Self::speed_meters_per_second`].
  *
- * `None` in the first 60 minutes, after the finish, and for an AAT.
+ * In an AAT, this is the growth of the covered distance of [`Self::speed_meters_per_second`] in this time, divided
+ * by 60 minutes. It is negative when the covered distance became shorter. The earlier distance uses the last fix
+ * that is not later than 60 minutes ago, and the present selections of the pilot. A late selection thus gives the
+ * same speed as an early one.
+ *
+ * `None` in the first 60 minutes and after the finish.
  */
 lastHourSpeedMetersPerSecond: number | null, 
 /**

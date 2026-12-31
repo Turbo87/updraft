@@ -408,38 +408,43 @@ it('shows the range of an AAT below the task distance and the required speed', a
   expect(linesBelow('Required')).toEqual([]);
 });
 
-it('shows the time left and the values for the rest of an AAT', async () => {
+it('shows the time left, the values for the rest, and the speeds of an AAT', async () => {
   let { rerender } = await renderPanel(taskTo(12, { rules: AAT_RULES }));
   await expect.element(sheet).toHaveTextContent('Next: Area 2 Trier');
-  let restWith = (requiredSpeed: string) => [
+  let valuesWith = (requiredSpeed: string, speeds = ['99 km/h', '104 km/h']) => [
     ['Remaining', '236 km'],
     ['Required', requiredSpeed],
+    ['Task speed', speeds[0]],
+    ['Last 60 min', speeds[1]],
     ['Arrival', '−5640 m'],
   ];
-  expect(shownValues()).toEqual([['Time left', '1:33'], ...restWith('154 km/h')]);
-  let timing = taskTimingFixture({ elapsedSeconds: 10_800 });
+  expect(shownValues()).toEqual([['Time left', '1:33'], ...valuesWith('154 km/h')]);
+  let timing = { ...VALUES.timing!, elapsedSeconds: 10_800 };
   await rerender({ values: { ...VALUES, timing } });
-  expect(shownValues()).toEqual([['Minimum time', '+0:00'], ...restWith('–')]);
+  expect(shownValues()).toEqual([['Minimum time', '+0:00'], ...valuesWith('–')]);
   await rerender({
     values: {
       ...VALUES,
       remainingDistance: { meters: 236_200, stale: true },
       arrival: { marginMeters: -5_640, stale: true },
-      timing: taskTimingFixture({ elapsedSeconds: 11_520, stale: true }),
+      timing: { ...timing, elapsedSeconds: 11_520, stale: true },
     },
   });
-  expect(shownValues()).toEqual([['Minimum time', '+0:12'], ...restWith('–')]);
-  expect(staleValues()).toEqual(['+0:12', '236 km', '–', '−5640 m']);
+  expect(shownValues()).toEqual([['Minimum time', '+0:12'], ...valuesWith('–')]);
+  let stale = ['+0:12', '236 km', '–', '99 km/h', '104 km/h', '−5640 m'];
+  expect(staleValues()).toEqual(stale);
   expect(cautions()).toEqual([]);
 
   await rerender({ values: { ...VALUES, lastStart: null, timing: null } });
-  expect(shownValues()).toEqual([['Time left', 'No start'], ...restWith('–')]);
+  expect(shownValues()).toEqual([['Time left', 'No start'], ...valuesWith('–', ['–', '–'])]);
   // There is no position, for example after a restart.
   await rerender({ values: taskValuesFixture({ distanceMeters: 381_400, lastStart: START }) });
   expect(shownValues()).toEqual([
     ['Time left', '–'],
     ['Remaining', '–'],
     ['Required', '–'],
+    ['Task speed', '–'],
+    ['Last 60 min', '–'],
     ['Arrival', '–'],
   ]);
 });

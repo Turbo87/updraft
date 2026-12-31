@@ -2,6 +2,7 @@ import type { FeatureCollection, MultiLineString, Point, Position } from 'geojso
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 import type { TaskValues } from '#lib/protocol/generated/TaskValues.js';
 
+import { isArea } from '#lib/task/areas.js';
 import { zoneOf } from '#lib/task/zones.js';
 import { equalDistanceLine } from './equal-distance';
 import { placeCoordinates, routeCoordinates } from './task-route';
@@ -23,6 +24,8 @@ type TargetMark = {
   /** Whether Updraft guides to the target. */
   next: boolean;
   manual: boolean;
+  /** Whether the details of its area are open. */
+  selected: boolean;
 };
 
 /**
@@ -47,20 +50,24 @@ export function routeInFlight(
 }
 
 /**
- * Returns the targets of the areas that get a mark, from the next area on. An automatic target has no mark while Updraft
- * guides to it, because the marker of the navigation target is there.
+ * Returns the targets of the areas that get a mark, from the next area on. `selectedId` is the ID of the area with the
+ * open details. An automatic target of another area has no mark while Updraft guides to it, because the marker of the
+ * navigation target is there.
  */
 export function targetMarks(
   { task, places, nextIndex, manualTargets }: RouteInFlight,
   guidesToTask: boolean,
+  selectedId: number | null = null,
 ): FeatureCollection<Point, TargetMark> {
   let features = places.slice(0, -1).flatMap((coordinates, index) => {
     if (index < Math.max(1, nextIndex)) return [];
     let next = guidesToTask && index === nextIndex;
-    let manual = manualTargets.includes(task.points[index].id);
-    if (next && !manual) return [];
+    let { id } = task.points[index];
+    let manual = manualTargets.includes(id);
+    let selected = id === selectedId;
+    if (next && !manual && !selected) return [];
     let geometry = { type: 'Point' as const, coordinates };
-    return [{ type: 'Feature' as const, geometry, properties: { next, manual } }];
+    return [{ type: 'Feature' as const, geometry, properties: { next, manual, selected } }];
   });
   return { type: 'FeatureCollection', features };
 }
@@ -73,9 +80,8 @@ export function equalDistanceLines({ task, places, nextIndex }: RouteInFlight): 
   let { points, zones, progress } = task;
   let centers = routeCoordinates(points);
   let lines = centers.flatMap((center, index) => {
-    let isArea = index > 0 && index < points.length - 1;
     let isSkipped = index < nextIndex && !progress.reached[index];
-    if (!isArea || isSkipped) return [];
+    if (!isArea(task, index) || isSkipped) return [];
     let zone = zoneOf(points[index], index, points.length, zones);
     let [before, place, after] = places.slice(index - 1);
     return equalDistanceLine(zone, zoneAxis(points, index, zone), center, [before, place, after]);

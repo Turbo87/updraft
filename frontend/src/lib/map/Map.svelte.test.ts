@@ -2092,7 +2092,8 @@ it('keeps the order of the flight, target, task, and airspace layers that appear
     'task-target-marks',
     'navigation-target-marker',
     'waypoint-labels',
-    'manual-target-marks',
+    'selected-target-ring',
+    'large-target-marks',
     'manual-target-locks',
     'traffic-fixed',
   ];

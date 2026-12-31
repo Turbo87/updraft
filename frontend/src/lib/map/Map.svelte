@@ -79,7 +79,7 @@
   const NAVIGATION_ANCHOR = 'navigation-anchor';
   /** The navigation target stays below this empty layer, and the marks of a flight stay above it. */
   const FLIGHT_MARKS_ANCHOR = 'flight-marks-anchor';
-  /** The waypoints stay below this empty layer, and the manual targets of the task stay above it. */
+  /** The waypoints stay below this empty layer, and the large marks of the targets stay above it. */
   const WAYPOINT_ANCHOR = 'waypoint-anchor';
   /** All other layers stay below this empty layer, and the labels of the task stay above it. */
   const TASK_LABEL_ANCHOR = 'task-label-anchor';
@@ -429,8 +429,9 @@
             <RouteInFlight
               route={shownRouteInFlight}
               guidesToTask={navigation?.target.type === 'task'}
+              selectedId={mapState.selectedAreaId}
               beforeId={NAVIGATION_ANCHOR}
-              manualBeforeId="traffic-fixed"
+              largeBeforeId="traffic-fixed"
             />
           {/if}
           {let { selectedTraffic } = $derived(mapState)}

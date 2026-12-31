@@ -26,6 +26,8 @@ export class MapState {
    * selected traffic target and the ownship. It is only set while there is a flight track.
    */
   wholeFlight = $state(false);
+  /** The ID of the AAT area whose details are open, or `null` without such an area. Its target has a ring. */
+  selectedAreaId = $state<number | null>(null);
   /** Whether the map shows a dot in the middle of each leg of the task. A drag of it inserts a point. */
   showLegDots = $state(false);
   /** The ID of the task point whose details are open, or `null` without such a point. */

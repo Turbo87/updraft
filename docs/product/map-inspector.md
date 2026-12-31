@@ -15,8 +15,8 @@ did not open from the map, the map replaces the route entry.
 ## Navigation between results and details
 
 The [airspace details](airspace.md#map-and-details), the
-[traffic details](traffic.md#inspection-and-details), and the
-[engine run details](#engine-run-details) open in the same sheet. From the
+[traffic details](traffic.md#inspection-and-details), the
+[engine run details](#engine-run-details), and the [area details](#area-details) open in the same sheet. From the
 map, the history is never deeper than the map, the results, and the details:
 
 - The back button in the header and the system Back return to the results. The
@@ -82,11 +82,11 @@ sheet.
 
 ## Results
 
-The results show engine runs, waypoints, airspaces, and traffic, in this order. A kind
-without results has no section. One loading line shows until all results are
+The results show the areas of the open [task](tasks.md), engine runs, waypoints, airspaces, and traffic, in this
+order. A kind without results has no section. One loading line shows until all results are
 ready, so that no row moves while the user taps it. A traffic row shows a
 [buddy](traffic.md#buddies) with a ring around the symbol. An engine run row shows the start and
-the duration of the run. When nothing is at the position, a placeholder shows.
+the duration of the run. An area row shows the number, the name, and the zone of the area. When nothing is at the position, a placeholder shows.
 
 ## Engine run details
 
@@ -119,6 +119,29 @@ is no longer available.
 The buttons ignore taps for 600 ms after the details open and after each change, so that an accidental
 second tap has no effect.
 
+## Area details
+
+The details show an area of an assigned area task (AAT). The pilot sees the effect of its [target](tasks.md#targets) on
+the rest of the task and can fix the target. The sheet is only as high as its content and has no fixed heights. In
+portrait, it covers the infoboxes, as each sheet does.
+
+- **Map:** it shows the complete area. The target has a ring, and the marker of the selected position is hidden.
+- **Values:** the time left, the remaining distance, and the required speed of the [task panel](tasks.md#task-panel).
+  Before the start, these are the minimum time, the task distance, and the required speed.
+- **Automatic** and **Fixed:** this switch tells whether the target is automatic or
+  [manual](tasks.md#manual-targets). "Fixed" keeps the target at its present place. "Automatic" gives it back to the
+  [time plan](tasks.md#time-plan). During a [seek](replay.md#seek) in a replay, the switch has no effect.
+- **Arrows:** they open the details of the previous and of the next area. They go only to areas with a target, so not to
+  an area before the next point. They do not change the next point, unlike the arrows of the task panel.
+- **Area before the next point:** it has no target any more. The switch, the arrows, and the ring are hidden. The values
+  for the rest of the task stay. After the finish, there are no values either. The details stay open when the next point
+  goes past the area.
+- **Missing area:** when the open task does not have the area any more, the sheet tells this.
+
+The switch and the arrows ignore taps for 600 ms after the details open and after each tap. A second tap in turbulence then
+does not fix a target. After a tap on the switch, the map stays in place when the height of the sheet changes. A change
+that fails shows an error in the sheet.
+
 ## Follow mode and camera
 
 The map inspector suspends follow mode. The nearby route moves the camera so that the
@@ -129,7 +152,7 @@ The [traffic details](traffic.md#open-target-on-the-map) fit it to the target an
 ownship, or to the [whole flight](traffic.md#whole-flight) of the target. They hide the marker
 of the selected position, because the target moves. The
 [engine run details](#engine-run-details) fit it to the part of the run that the
-[trail](settings.md#map-settings) shows.
+[trail](settings.md#map-settings) shows. The [area details](#area-details) fit it to the area.
 While the results are open and the sheet changes its height or the device
 rotates, the camera keeps the position in the middle of that area, unless the
 user dragged the map after the selection. At full height in portrait, the camera
@@ -144,7 +167,7 @@ the airspace details keep their camera, although the ownship is then in another 
 the user returns to the map, follow mode turns on, also if it was off before the end of the
 replay. It stays off only if the user dragged the map after the end of the replay.
 
-The results link to engine run, waypoint, airspace, and traffic detail routes. Follow mode
+The results link to area, engine run, waypoint, airspace, and traffic detail routes. Follow mode
 stays suspended while a detail route is open. The waypoint details cover the map.
 When the user goes back from them, the sheet shows again, the results load again, and
 the camera moves to the selected position again.
@@ -164,6 +187,9 @@ Below zoom 6, the map shows no waypoints. The radius for waypoints then stays at
 distance of zoom 6, which is about 19 km at a latitude of 50 degrees. At zoom 4, it would
 otherwise be about 75 km. The radius for traffic is always 24 pixels, because the map shows
 traffic at each zoom.
+
+An area matches when it contains the selected position. The frontend finds the areas in the open task, so they follow each
+change of it.
 
 An engine run matches when its start marker or its stop marker is within 24 pixels of the
 position. The markers count at the place where the map shows them, also with

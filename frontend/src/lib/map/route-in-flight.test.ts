@@ -38,10 +38,11 @@ function values(route = PLACES) {
 function mark(
   { places }: RouteInFlight,
   index: number,
-  properties: { next?: boolean; manual?: boolean } = {},
+  marks: { next?: boolean; manual?: boolean; selected?: boolean } = {},
 ) {
   let geometry = { type: 'Point', coordinates: places[index] };
-  return { type: 'Feature', geometry, properties: { next: false, manual: false, ...properties } };
+  let properties = { next: false, manual: false, selected: false, ...marks };
+  return { type: 'Feature', geometry, properties };
 }
 
 it('has one place for each point and the index of the next point', () => {
@@ -81,6 +82,19 @@ it('marks each manual target, also the next one', () => {
   expect(targetMarks(route, true).features).toEqual([next, mark(route, 2), last]);
   let later = mark(route, 1, { manual: true });
   expect(targetMarks(route, false).features).toEqual([later, mark(route, 2), last]);
+});
+
+it('marks the target of the area with the open details', () => {
+  let route = routeInFlight(aat(11), values())!;
+  let next = mark(route, 1, { next: true, selected: true });
+  expect(targetMarks(route, true, 11).features).toEqual([next, mark(route, 2), mark(route, 3)]);
+  let later = mark(route, 2, { selected: true });
+  expect(targetMarks(route, true, 12).features).toEqual([later, mark(route, 3)]);
+});
+
+it('does not mark an area with open details before the next point', () => {
+  let route = routeInFlight(aat(12, 2), values())!;
+  expect(targetMarks(route, true, 11).features).toEqual([mark(route, 3)]);
 });
 
 it.each([

@@ -41,7 +41,8 @@ These parts of the map have a fixed order, from bottom to top:
 10. Labels of the distance circles
 11. Ring of the open traffic target
 12. Waypoints and old traffic targets
-13. Marks of the [manual targets](tasks.md#manual-targets), so that no waypoint covers a padlock
+13. Marks of the [manual targets](tasks.md#manual-targets) and of the target of the
+    [open area](map-inspector.md#area-details), so that no waypoint covers them
 14. All other traffic targets
 15. Label of the open traffic target
 16. Ownship symbol

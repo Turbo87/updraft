@@ -915,6 +915,8 @@ into the area or past the target. The guidance and the remaining values then go 
 [next point](#navigation-target) changes. The other targets stay automatic and [share](#time-plan) the changed time. When
 no other area can balance the change, the flight ends earlier or later than planned.
 
+- **How to fix a target:** the switch in the [details of the area](map-inspector.md#area-details) fixes the target at its
+  present place, or makes it automatic again.
 - **In the area:** the target cannot be outside of its area. A place outside gives the nearest place at the edge.
 - **With the task:** a manual target is a part of the [stored task](#storage). It stays after a restart, in a
   [copy](#copy-of-a-task), on another day, and after **New flight**. A [replay](replay.md) begins with the present targets.

@@ -34,6 +34,15 @@ pub enum NavigationTarget {
     },
 }
 
+impl From<LatLon> for NavigationTarget {
+    fn from(position: LatLon) -> Self {
+        Self::MapPosition {
+            latitude_degrees: position.latitude_degrees,
+            longitude_degrees: position.longitude_degrees,
+        }
+    }
+}
+
 impl NavigationTarget {
     pub fn matches(&self, other: &Self) -> bool {
         match (self, other) {

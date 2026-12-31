@@ -3,10 +3,10 @@ use crate::external_device::PublishedExternalDevice;
 use crate::fix::FixTime as CoreFixTime;
 use crate::settings::Settings;
 use crate::traffic::TrafficUpdate;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use updraft_units::Speed;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct LatLon {

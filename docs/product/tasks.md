@@ -220,8 +220,8 @@ the task there.
 ### Copy of a task
 
 **Copy** on the [page of a task](#name-of-a-task) opens a copy of this task at once. The copy has the same points,
-[zones](#zones), [rules](#rules), [selections](#selections), and accepted [starts](#start), and the original stays
-in the list. The copy opens like [another task from the list](#list-of-tasks): the undo steps end, and a goto stays. The next point is
+[zones](#zones), [rules](#rules), [selections](#selections), accepted [starts](#start), and
+[manual targets](#manual-targets), and the original stays in the list. The copy opens like [another task from the list](#list-of-tasks): the undo steps end, and a goto stays. The next point is
 the same as in the original.
 
 - **Name:** the copy has the name with the lowest number from 2 on that no other task has. A copy of "Task A" is
@@ -875,7 +875,8 @@ Before the finish of an AAT, the distances, the required speed, and the arrival 
 ### Targets
 
 Each area of an AAT has a target, which is the place where the pilot plans to turn. The target bar, the course line, and
-the remaining values go to the target of the next area.
+the remaining values go to the target of the next area. A target is automatic until the pilot
+[moves it](#manual-targets). These rules apply to an automatic target:
 
 - **Before the area:** the target is where the pilot has to turn, so that the flight ends shortly after the minimum time.
   The [time plan](#time-plan) gives this place.
@@ -893,15 +894,35 @@ the remaining values go to the target of the next area.
 - **After the turn:** the target bar and the remaining values go back to the target until the
   [next point](#navigation-target) changes, because Updraft cannot know whether the pilot turned for good. A tap on the
   right [arrow](#arrows) shows the values for the way from the glider to the next area.
-- **Arrival height:** the target bar uses the terrain elevation at the target, and a dash shows without terrain data. A
-  target at the center has the elevation of the task point.
 
 In an area almost on the direct way between the points before and after it, the best place can be near the entry. The
 target is then behind the glider until the next point changes. After a selection of an earlier area, the later areas also
 begin with a new target, although the glider already reached them.
 
-The target follows from the task, the flight, and the present conditions, so it is not stored. It does not change the
-declaration in the IGC file, the [scored places](#scored-places), or the task speed.
+An automatic target follows from the task, the flight, and the present conditions, so it is not stored.
+
+These rules apply to each target:
+
+- **Arrival height:** the target bar uses the terrain elevation at the target, and a dash shows without terrain data. A
+  target at the center has the elevation of the task point.
+- **No effect:** a target does not change the declaration in the IGC file, the [scored places](#scored-places), or the
+  task speed.
+
+### Manual targets
+
+A manual target is at the place to which the pilot moved it. It never moves by itself, also when the glider flies deeper
+into the area or past the target. The guidance and the remaining values then go back to it until the
+[next point](#navigation-target) changes. The other targets stay automatic and [share](#time-plan) the changed time. When
+no other area can balance the change, the flight ends earlier or later than planned.
+
+- **In the area:** the target cannot be outside of its area. A place outside gives the nearest place at the edge.
+- **With the task:** a manual target is a part of the [stored task](#storage). It stays after a restart, in a
+  [copy](#copy-of-a-task), on another day, and after **New flight**. A [replay](replay.md) begins with the present targets.
+- **Change of the task:** when the target is outside of its area after a change, it is automatic. The same applies when the
+  point is not an area any more. An undo brings the manual target back, and so does each later change after which the area
+  contains it again.
+- **No edit:** a moved target is not a change of the route. It has no [undo step](#undo-and-redo), and it changes neither
+  the time of the last edit nor the progress.
 
 ### Time plan
 
@@ -909,7 +930,8 @@ The time plan of an AAT gives the [targets](#targets) from the next area on. The
 [minimum time](#rules), because an early finish costs much more speed than a late one, and the prediction is not exact.
 The pilot sets this time with the [time reserve](settings.md#glide-settings).
 
-- **Range:** each target is between the place of the shortest and the place of the longest route through its area. All
+- **Range:** each automatic target is between the place of the shortest and the place of the longest route through its
+  area. A [manual target](#manual-targets) is the only place of its area in the plan. All automatic
   targets are at the same part of the way between these places, so they share each change of the time. This includes the
   area in which the glider is. The shortest route begins at the glider, and in a reached area at the place of the entry.
   The longest route begins at the start, or at the best place in the area before. When the target is at a reached place,
@@ -926,10 +948,10 @@ The pilot sets this time with the [time reserve](settings.md#glide-settings).
   not count on the ground or while the elevation of the finish is not known.
 - **Before the start:** the plan is for a start now with the complete minimum time.
 
-A target begins at the center of the area without a polar, and on the task without a start or without a position. This is
-also so in a sector, where the center is a corner. When the center is outside of the area, the target is at the inner edge,
-in the middle direction of the area. The rule for a reached place still applies. An area without an outer limit always has
-its target at the center until the glider reaches a better place.
+An automatic target begins at the center of the area without a polar, and on the task without a start or without a
+position. This is also so in a sector, where the center is a corner. When the center is outside of the area, the target is
+at the inner edge, in the middle direction of the area. The rule for a reached place still applies. In
+an area without an outer limit, the automatic target is always at the center until the glider reaches a better place.
 
 ### Scored places
 
@@ -1353,7 +1375,8 @@ terrain data instead.
 The core owns all tasks, and the progress and the navigation target of the open one. The rules of a task are
 the rule set, the minimum time of an assigned area task, the maximum height and the maximum ground speed at the start,
 and the minimum finish height. The file `tasks.json` stores all tasks and which one is open. A stored task has an ID, the route, the rules, the [selections](#selections), the accepted
-[starts](#start), two times in UTC of the device clock, and a name if the pilot gave it one:
+[starts](#start), the [manual targets](#manual-targets), two times in UTC of the device clock, and a name if the pilot
+gave it one:
 
 - **Last edit:** the time of the last change of the points, the zones, or the rules, or the time of the
   [copy](#copy-of-a-task).
@@ -1361,12 +1384,13 @@ and the minimum finish height. The file `tasks.json` stores all tasks and which 
   [IGC file](igc-log.md#task) contains it. A change of only the rules or a [zone](#zone-of-a-point) does not
   change it, because the IGC file does not contain them.
 
-A new name, an accepted start, a selection of the next point, a restart, and a retry after a failed save change neither of them.
+A new name, an accepted start, a selection of the next point, a moved target, a restart, and a retry after a failed save
+change neither of them.
 Different tasks can have the same name. Invalid points are left out, and the other points stay. A point with an
 invalid zone also stays, and it gets the zone of the rule set. An invalid rule set becomes Racing with the zones
 of DAeC SWO, and an invalid minimum time becomes 3 hours. An invalid limit for the start or the finish is
-left out. A task with an invalid name has no name. Another task that is not open is left out when it has no ID or no valid point. An invalid selection or accepted start is left
-out. Updraft logs a warning for each invalid value,
+left out. A task with an invalid name has no name. Another task that is not open is left out when it has no ID or no valid point. An
+invalid selection, accepted start, or manual target is left out. Updraft logs a warning for each invalid value,
 and the app shows no message. When Updraft cannot read the file at all, it renames the file to `tasks.json.broken`
 and starts with one empty task. The task file `task.json` of an earlier version is not used. After a restart, the
 core derives progress from the restored flight recording, the stored accepted starts, and the stored selections. The next point, the start,

@@ -158,7 +158,7 @@ It compares each `task` topic with the one before it, except after a seek and a 
 topics together. The core sends the `taskValues` topic before the `task` topic of the same change, because the message
 for the finish shows values of the finish, such as the speed. For the same reason, it sends the `detectedStart` topic
 after the `taskValues` topic, which has the problems of this start. The shell creates the ID of each task. It saves all tasks in one file,
-with the actions of the pilot, but without the progress and the next point, because the core derives them.
+with the actions of the pilot and the targets that the pilot moved, but without the progress and the next point, because the core derives them.
 See [ADR 0013](adr/0013-the-task-file-stores-the-actions-of-the-pilot.md). A shell worker saves them and the
 primary target when the task changes, because the core clears the primary target at the
 finish without a command.

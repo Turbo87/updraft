@@ -45,6 +45,7 @@ PublishedTask {
         edited_at: None,
         declared_at: None,
         actions: [],
+        manual_targets: [],
     },
     target: Some(
         0,

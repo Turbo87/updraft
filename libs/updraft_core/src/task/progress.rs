@@ -26,7 +26,11 @@ pub struct PositionReport {
     pub utc: UtcInstant,
 }
 
-/// The values of a task that change only with its points and rules.
+/// A manual target farther than this outside of its area has no effect. A rounding error can put a target at the edge a
+/// little outside.
+const MAXIMUM_TARGET_DEVIATION: Length = Length::from_meters(1.);
+
+/// The values of a task that change only with its points, its rules, and its manual targets.
 #[derive(Debug, Default)]
 pub struct Course {
     /// The zone of each point, from [`PlacedZone::of_task()`].
@@ -45,6 +49,8 @@ pub struct Course {
     /// The center of the first point after the start when [`Self::distance_from_start()`] begins at the place
     /// of the start. `None` when it begins at the center.
     point_after_start: Option<LatLon>,
+    /// See [`Self::manual_target()`].
+    manual_targets: Vec<Option<LatLon>>,
 }
 
 impl Course {
@@ -58,7 +64,7 @@ impl Course {
         let second = points.get(1).filter(|_| !counts_from_center);
         let legs: Vec<_> = points.windows(2).map(leg).collect();
         let distances = (points.len() >= 2).then(|| distances_to_finish(&legs, finish_reduction));
-        Self {
+        let mut course = Self {
             zones: PlacedZone::of_task(task),
             centers: points.iter().map(position).collect(),
             has_areas: task.rules.rule_set == RuleSet::Aat,
@@ -66,7 +72,23 @@ impl Course {
             legs,
             finish_reduction,
             point_after_start: second.and_then(position),
-        }
+            manual_targets: Vec::new(),
+        };
+        course.set_manual_targets(task);
+        course
+    }
+
+    /// Replaces the manual targets with those of `task`, which must have the points and the rules of
+    /// [`Self::of_task()`].
+    pub fn set_manual_targets(&mut self, task: &Task) {
+        let points = task.points.iter().enumerate();
+        let targets = points.map(|(index, point)| {
+            let target = task.manual_targets.iter().find(|it| it.id == point.id)?;
+            let place = target.position.into();
+            let deviation = self.area(index)?.distance(place);
+            (deviation <= MAXIMUM_TARGET_DEVIATION).then_some(place)
+        });
+        self.manual_targets = targets.collect();
     }
 
     /// Returns the length of the legs from the center of the point at `index` to the finish. `None` for a task
@@ -135,8 +157,27 @@ impl Course {
 
     /// Returns the center of the point at `index`, or for an area its [default target](PlacedZone::default_target()).
     pub fn default_target(&self, index: usize) -> Option<LatLon> {
-        let zone = self.zones[index].as_ref().filter(|_| self.is_area(index));
-        zone.map_or(self.centers[index], |zone| Some(zone.default_target()))
+        let area = self.area(index);
+        area.map_or(self.centers[index], |area| Some(area.default_target()))
+    }
+
+    /// Returns the target of the area at `index` that the pilot moved. `None` for an automatic target, also when the
+    /// manual one is outside of the area, and for each other point.
+    pub fn manual_target(&self, index: usize) -> Option<LatLon> {
+        self.manual_targets[index]
+    }
+
+    /// Returns the place of the point at `index` on the route ahead when there is no time plan. This is the
+    /// [manual target](Self::manual_target()), or the [default one](Self::default_target()).
+    pub fn target_without_plan(&self, index: usize) -> Option<LatLon> {
+        let manual = self.manual_target(index);
+        manual.or_else(|| self.default_target(index))
+    }
+
+    /// Returns the zone of the point at `index` when it is an area. `None` also for an area without a zone, see
+    /// [`PlacedZone::of_task()`].
+    pub fn area(&self, index: usize) -> Option<&PlacedZone> {
+        self.zones[index].as_ref().filter(|_| self.is_area(index))
     }
 
     pub fn is_area(&self, index: usize) -> bool {

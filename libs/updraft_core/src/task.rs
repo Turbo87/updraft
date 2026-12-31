@@ -6,6 +6,7 @@ use crate::{
 };
 use updraft_geo::LatLon;
 mod action;
+mod manual_target;
 mod name;
 mod placed_zone;
 mod progress;
@@ -16,6 +17,7 @@ mod time_plan;
 mod values;
 mod zone;
 pub use action::{TaskAction, TaskSelection};
+pub use manual_target::ManualTarget;
 pub use name::TaskName;
 use progress::{Course, DetectedStart, PositionReport, Progress};
 pub use route_ahead::RouteAhead;
@@ -134,11 +136,17 @@ pub struct Task {
     /// The actions of the pilot in the present flight recording, in their order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub actions: Vec<TaskAction>,
+    /// The targets that the pilot moved, with at most one for each point.
+    ///
+    /// A target has no effect while its point is no area of an AAT, and while it is outside of the area. It stays in
+    /// the list then, and also after the removal of its point, so that the undo of an edit brings it back.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub manual_targets: Vec<ManualTarget>,
 }
 
 impl Task {
-    /// Returns the task without the points that [`Self::push()`] rejects. A turnpoint with a line gets the
-    /// zone of the rule set.
+    /// Returns the task without the points that [`Self::push()`] rejects, and without the targets that have an
+    /// invalid position. A turnpoint with a line gets the zone of the rule set.
     fn without_invalid_values(self) -> Self {
         let mut valid = Self {
             points: Vec::with_capacity(self.points.len()),
@@ -157,6 +165,17 @@ impl Task {
                 point.zone = None;
             }
         }
+        valid.manual_targets.retain(|target| {
+            let result = target.validate();
+            if let Err(error) = result {
+                tracing::warn!(
+                    id = target.id,
+                    error,
+                    "Ignored an invalid target of an area"
+                );
+            }
+            result.is_ok()
+        });
         valid
     }
 
@@ -302,6 +321,15 @@ pub enum TaskCommand {
     AcceptStart,
     /// Hides the last start until the next one. A selection of another point still accepts it.
     IgnoreStart,
+    /// Moves the target of an AAT area to a position, or makes it automatic again with `None`.
+    ///
+    /// For a position outside of the area, the target is at the nearest place in the area. The target stays there until
+    /// the next command. This is no edit of the task, so [`Task::edited_at`], [`Task::declared_at`], and the progress
+    /// stay the same.
+    SetTarget {
+        id: u32,
+        position: Option<crate::LatLon>,
+    },
 }
 
 /// The time for which the time plan uses the last altitude when the fixes after it have none.
@@ -344,7 +372,7 @@ pub struct TaskState {
     fixes: Vec<AcceptedFix<PositionReport>>,
     /// The UTC of the last recorded fix, which can still be held back.
     last_fix: Option<UtcInstant>,
-    /// The values of [`Self::route`], from the last [`Self::derive_progress()`].
+    /// The values of [`Self::route`].
     course: Course,
     progress: Progress,
     /// The UTC of the last accepted fix when the pilot ignored a start. This hides each start up to this time,
@@ -509,7 +537,7 @@ impl TaskState {
     ///
     /// In an AAT, the route goes through the target of each area. The targets are where the flight takes the available
     /// time, see [`Self::targets()`]. In the next area, the target is at the best place that the glider reached, as soon
-    /// as this place gives at least the same task distance.
+    /// as this place gives at least the same task distance. A manual target stays where the pilot moved it.
     pub fn route_ahead(&self, conditions: impl FnOnce() -> FlightConditions) -> Option<RouteAhead> {
         let next = self.progress.next()?;
         if self.route.rules.rule_set == RuleSet::Aat {
@@ -573,7 +601,7 @@ impl TaskState {
 
     /// Returns the target of the next point and of each later one in an AAT. Each point that is not an area has its center.
     ///
-    /// Without a polar, and on the task without a start, no time is known. The targets are then at the
+    /// Without a polar, and on the task without a start, no time is known. The automatic targets are then at the
     /// [default places](placed_zone::PlacedZone::default_target()).
     fn targets(&self, inputs: &RouteAheadInputs) -> Option<Vec<LatLon>> {
         let next = inputs.next;
@@ -587,7 +615,7 @@ impl TaskState {
         let covered = covered.as_deref();
 
         let points = first_area..self.course.zones.len();
-        let targets = points.map(|index| self.course.default_target(index));
+        let targets = points.map(|index| self.course.target_without_plan(index));
         let mut targets = targets.collect::<Option<Vec<_>>>()?;
         let plan = self.time_plan.get_or_init(|| TimePlan::new(&self.course));
         let plan = plan.as_ref().filter(|_| is_area);
@@ -599,6 +627,7 @@ impl TaskState {
                 targets = plan.targets(first_area, &changed);
             }
         } else if let Some(covered) = covered
+            && self.course.manual_target(next).is_none()
             && let [target, following, ..] = targets[..]
             && let Some(best) = covered.reached_place_beyond(next, target, following)
         {
@@ -654,7 +683,9 @@ impl TaskState {
         let &[target, following, ..] = targets else {
             return None;
         };
+        let is_automatic = self.course.manual_target(inputs.next).is_none();
         let best = covered.reached_place(inputs.next, following);
+        let best = best.filter(|_| is_automatic);
         let reached = inputs.reached[inputs.next];
         Some(PlanInputs {
             previous: covered.place_before(inputs.next, target)?,
@@ -692,15 +723,14 @@ impl TaskState {
         Some(elevation.into_inner() + reserve)
     }
 
-    /// Returns the target of the next area as a map position. `None` when it is at the center of the area, and without a
-    /// next area. `route` is the [route ahead](Self::route_ahead()).
+    /// Returns the target of the next area as a map position. `None` when it is less than 1 m from the center of the area,
+    /// and without a next area. `route` is the [route ahead](Self::route_ahead()).
+    ///
+    /// A target that the pilot fixes at the center can have a rounding error from its way through the frontend.
     pub fn moved_target(&self, route: &RouteAhead) -> Option<NavigationTarget> {
         let center = self.course.centers[self.progress.next()?]?;
-        let target = route.target;
-        (target != center).then(|| NavigationTarget::MapPosition {
-            latitude_degrees: target.latitude().as_degrees(),
-            longitude_degrees: target.longitude().as_degrees(),
-        })
+        let is_moved = route.target.distance(center) >= Length::from_meters(1.);
+        is_moved.then(|| crate::LatLon::from(route.target).into())
     }
 
     /// Returns the [remaining distance](RemainingDistance) from the position `from` of the glider along the
@@ -1131,6 +1161,7 @@ impl TaskState {
                     edited_at: utc,
                     declared_at: utc,
                     actions: self.route.actions.clone(),
+                    manual_targets: self.route.manual_targets.clone(),
                 };
                 for mut point in points {
                     if point.needs_elevation() {
@@ -1183,8 +1214,31 @@ impl TaskState {
                 self.progress.detected_start().ok_or("No start detected")?;
                 self.ignored_until = self.fixes.last().map(|last| last.fix.utc);
             }
+            TaskCommand::SetTarget { id, position } => {
+                let target = position.map(|position| self.target_in_area(id, position));
+                let target = target.transpose()?;
+                self.route.manual_targets.retain(|other| other.id != id);
+                self.route.manual_targets.extend(target);
+                self.course.set_manual_targets(&self.route);
+                self.route_ahead.take();
+                self.time_plan.take();
+            }
         }
         Ok(())
+    }
+
+    /// Returns a manual target at the place in the area of the point with this ID that is nearest to `position`.
+    fn target_in_area(
+        &self,
+        id: u32,
+        position: crate::LatLon,
+    ) -> Result<ManualTarget, &'static str> {
+        ManualTarget { id, position }.validate()?;
+        let index = self.route.points.iter().position(|point| point.id == id);
+        let area = index.and_then(|index| self.course.area(index));
+        let area = area.ok_or("The point is not an area")?;
+        let position = area.nearest_place(position.into()).into();
+        Ok(ManualTarget { id, position })
     }
 
     /// Whether the point with this ID is the first one after a start that the pilot can accept.

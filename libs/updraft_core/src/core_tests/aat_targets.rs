@@ -12,6 +12,8 @@ use updraft_egm96::msl_to_ellipsoidal;
 use updraft_geo::LatLon;
 use updraft_units::{Angle, Length, MslAltitude, Speed};
 
+mod manual;
+
 /// A place in km to the east and to the north of the start.
 type Place = (f64, f64);
 

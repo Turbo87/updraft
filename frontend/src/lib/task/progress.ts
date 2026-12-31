@@ -66,6 +66,15 @@ export function skippedPoints({ points, target, progress: { reached } }: Publish
 }
 
 /**
+ * Tells whether the task has a result: after the finish, and while the pilot selected a finish that already counts. This
+ * finish stays the next point.
+ */
+export function hasResult({ points, target, progress: { reached } }: PublishedTask): boolean {
+  if (points.length < 2) return false;
+  return target === null || (target === points.at(-1)?.id && !!reached.at(-1));
+}
+
+/**
  * Returns the time at which the glider reached the point with this ID, or `Not reached` for a
  * [skipped point]{@link skippedPoints}. A skipped start is `No start`. All other points have no text.
  *

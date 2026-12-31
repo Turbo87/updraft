@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   elapsedTimeText,
+  hasResult,
   pointProgressText,
   reachedInFlight,
   reachedPointText,
@@ -201,6 +202,15 @@ it('tells how much a start was above its limits', () => {
   // Each start above a limit has a problem, so it must not tell 0.
   let small = ['1\u00a0m too high', '1\u00a0km/h too fast'];
   expect(startProblemTexts(problems(0.2, 0.1), 'm', 'km/h')).toEqual(small);
+});
+
+it('has a result after the finish, also while the finish is selected again', () => {
+  expect(hasResult(taskWith([1, 2, 3, 4], null))).toBe(true);
+  expect(hasResult(taskWith([1, 2, 3, 4], 13))).toBe(true);
+  expect(hasResult(taskWith([1, 2, 3, null], 13))).toBe(false);
+  // The pilot goes back to an area after a finish that was too early.
+  expect(hasResult(taskWith([1, 2, 3, 4], 12))).toBe(false);
+  expect(hasResult(publishedTaskFixture())).toBe(false);
 });
 
 it('returns the skipped points', () => {

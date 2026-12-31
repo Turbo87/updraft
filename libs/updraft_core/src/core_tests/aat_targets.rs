@@ -144,6 +144,132 @@ fn a_target_begins_at_the_center_and_moves_with_the_glider_to_the_best_place() {
     assert_way(&core, (52., 32.), &[(52., 32.), FINISH]);
 }
 
+/// Expects that the route in flight goes through these places.
+#[track_caller]
+fn assert_route(core: &Core, places: &[Place]) {
+    let route = core.task_values().route;
+    assert_eq!(route.len(), places.len());
+    for (place, expected) in route.iter().zip(places) {
+        let place = LatLon::from_degrees(place.latitude_degrees, place.longitude_degrees);
+        let deviation = place.distance(position(*expected)).as_meters();
+        assert_abs_diff_eq!(deviation, 0., epsilon = 1.);
+    }
+}
+
+#[test]
+fn the_route_goes_through_the_scored_places_and_then_through_the_targets() {
+    let way = [START, AREA, NEXT_AREA, FINISH];
+    let mut core = core_on_aat(&way);
+    assert_route(&core, &way);
+    let (deep, back) = ((-10., 65.), (20., 55.));
+    start(&mut core, &[deep, back]);
+    assert_route(&core, &[START, deep, NEXT_AREA, FINISH]);
+    change_task(&mut core, TaskCommand::Select { id: 2 }, at(4_000_000));
+    assert_route(&core, &[START, deep, NEXT_AREA, FINISH]);
+
+    // A better place still counts after the selection.
+    let deeper = (-12., 68.);
+    fly(&mut core, 5, &[deeper, back]);
+    assert_route(&core, &[START, deeper, NEXT_AREA, FINISH]);
+    let next = (60., 38.);
+    fly(&mut core, 7, &[next]);
+    assert_route(&core, &[START, deeper, next, FINISH]);
+    change_task(&mut core, TaskCommand::Select { id: 3 }, at(7_000_000));
+    assert_route(&core, &[START, deeper, next, FINISH]);
+
+    // After a return, the later areas have their targets, also when the glider reached them.
+    change_task(&mut core, TaskCommand::Select { id: 1 }, at(7_000_000));
+    assert_route(&core, &[START, deeper, NEXT_AREA, FINISH]);
+    // An earlier attempt has no effect.
+    change_task(&mut core, TaskCommand::Select { id: 0 }, at(7_000_000));
+    assert_route(&core, &way);
+}
+
+#[test]
+fn the_route_to_a_reached_place_does_not_go_through_later_places() {
+    let mut core = core_on_aat(&[START, AREA, NEXT_AREA, FINISH]);
+    let (first, next) = ((0., 65.), (60., 38.));
+    start(&mut core, &[first]);
+    change_task(&mut core, TaskCommand::Select { id: 2 }, at(3_000_000));
+    fly(&mut core, 4, &[next]);
+    // The glider returns to a better place in the first area.
+    fly(&mut core, 5, &[(-4., 68.)]);
+    assert_route(&core, &[START, first, next, FINISH]);
+}
+
+#[test]
+fn the_route_goes_through_the_closest_place_to_a_skipped_area() {
+    let mut core = core_on_aat(&[START, AREA, NEXT_AREA, FINISH]);
+    start(&mut core, &[]);
+    change_task(&mut core, TaskCommand::Select { id: 2 }, at(2_000_000));
+    let closest = (15., 40.);
+    fly(&mut core, 3, &[(10., 20.), closest]);
+    assert_route(&core, &[START, closest, NEXT_AREA, FINISH]);
+    fly(&mut core, 5, &[(25., 32.)]);
+    assert_route(&core, &[START, closest, NEXT_AREA, FINISH]);
+    let next = (60., 38.);
+    fly(&mut core, 6, &[next, (55., 25.)]);
+    assert_route(&core, &[START, closest, next, FINISH]);
+    change_task(&mut core, TaskCommand::Select { id: 3 }, at(7_000_000));
+    assert_route(&core, &[START, closest, next, FINISH]);
+}
+
+#[test]
+fn the_route_without_a_start_uses_the_complete_flight_for_a_skipped_area() {
+    let way = [START, AREA, NEXT_AREA, FINISH];
+    let mut core = core_on_aat(&way);
+    change_task(&mut core, TaskCommand::Select { id: 2 }, at(0));
+    // Without a fix, there is no closest place.
+    assert_route(&core, &way);
+    let closest = (15., 40.);
+    fly(&mut core, 1, &[(10., 20.), closest, (25., 32.)]);
+    change_task(&mut core, TaskCommand::Select { id: 2 }, at(3_000_000));
+    assert_route(&core, &[START, closest, NEXT_AREA, FINISH]);
+    let next = (60., 38.);
+    fly(&mut core, 4, &[next]);
+    assert_route(&core, &[START, closest, next, FINISH]);
+}
+
+#[test]
+fn the_route_does_not_change_at_the_finish() {
+    // The last area contains the finish cylinder with a radius of 5 km.
+    let mut core = core_on_aat(&[START, AREA, (5., 10.), FINISH]);
+    start(&mut core, &[AREA, (5., 20.), (5., 0.1)]);
+    assert_none!(core.task.target());
+    // The glider returns to the last area. The way to the center of the finish is longer over the new place, but the way
+    // to its edge is not.
+    change_task(&mut core, TaskCommand::Select { id: 2 }, at(5_000_000));
+    fly(&mut core, 6, &[(12., 8.)]);
+    change_task(&mut core, TaskCommand::Select { id: 3 }, at(6_000_000));
+    let route = [START, AREA, (5., 0.1), FINISH];
+    assert_route(&core, &route);
+    fly(&mut core, 7, &[(5., 1.)]);
+    assert_none!(core.task.target());
+    assert_route(&core, &route);
+}
+
+#[test]
+fn the_route_goes_through_the_places_at_the_reached_times_without_other_places() {
+    let mut core = core_on_aat(&[START, (0., 60.), (15., 60.), (30., 60.), FINISH]);
+    // The track between these places enters the first area before it leaves the third one. The second area thus has no
+    // place between them.
+    start(&mut core, &[(25., 60.), (5., 60.)]);
+    for id in [2, 3, 4] {
+        change_task(&mut core, TaskCommand::Select { id }, at(4_000_000));
+    }
+    let entry = (20., 60.);
+    assert_route(&core, &[START, entry, entry, entry, FINISH]);
+}
+
+#[test]
+fn a_racing_task_has_no_route_in_flight() {
+    let mut core = core_on_aat(&[START, AREA, NEXT_AREA, FINISH]);
+    let points = core.task.route().points.clone();
+    let rules = TaskRules::default();
+    change_task(&mut core, TaskCommand::Edit { points, rules }, at(0));
+    assert_eq!(core.task_values().route, []);
+}
+
 #[test]
 fn a_target_can_be_behind_the_glider_in_an_area_on_the_direct_way() {
     let next_area = (0., 120.);

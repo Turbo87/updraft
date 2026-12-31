@@ -306,8 +306,8 @@ fn the_scored_distance_is_that_of_a_complete_search() {
             continue;
         };
         let fixes = flight.without_tracks();
-        let distance = scored_distance(&flight.course, &flight.reached, &fixes);
-        let distance = assert_some!(distance).as_meters();
+        let route = assert_some!(scored_route(&flight.course, &flight.reached, &fixes));
+        let distance = route.distance.as_meters();
         assert_abs_diff_eq!(distance, expected, epsilon = 1e-3);
         compared[flight.reached[1..4].iter().flatten().count()] += 1;
     }
@@ -315,7 +315,7 @@ fn the_scored_distance_is_that_of_a_complete_search() {
 }
 
 #[test]
-fn the_covered_distance_is_that_of_a_complete_search() {
+fn the_covered_distance_and_the_places_are_those_of_a_complete_search() {
     let mut random = Random(2);
     // The number of compared fixes by the number of reached areas, and by the number of skipped ones before the next point
     let (mut compared, mut compared_skipped) = ([0; 4], [0; 4]);
@@ -336,13 +336,27 @@ fn the_covered_distance_is_that_of_a_complete_search() {
             if random.below(4) > 0 {
                 continue;
             }
-            let covered = assert_some!(&covered);
+            let covered = assert_some!(&mut covered);
+            let areas: Vec<_> = (1..next).filter(|area| reached[*area].is_some()).collect();
+            let start = assert_some!(reached[0]);
+            let target = random.place(assert_some!(flight.course.centers[next]), 45.);
+            let to_target = |place: LatLon| place.distance(target).as_meters();
+            let expected = flight.complete_search(start, &areas, next, last.utc, to_target);
+            let places = covered.places_before(&flight.course, &fixes[..count], next, target);
+            // Without the tracks, a reached area can have no place.
+            assert_eq!(places.is_some(), expected.is_some());
+            if let Some((places, expected)) = places.zip(expected) {
+                assert_eq!(places.len(), next);
+                let legs = places.windows(2).map(|leg| leg[0].distance(leg[1]));
+                let way = legs.map(Length::as_meters).sum::<f64>() + to_target(places[next - 1]);
+                assert_abs_diff_eq!(way, expected, epsilon = 1e-3);
+            }
+
             let expected = |fix| assert_some!(flight.covered_distance(reached, next, fix));
             let distance = expected(last);
             assert_abs_diff_eq!(covered.last().as_meters(), distance, epsilon = 1e-3);
             // The last hour has 36 fixes before the last one.
-            let start = assert_some!(reached[0]).utc();
-            let first = fixes.partition_point(|it| it.fix.utc < start);
+            let first = fixes.partition_point(|it| it.fix.utc < start.utc());
             let first = first.max(count.saturating_sub(37));
             let earlier = first + random.below((count - first) as u64) as usize;
             let earlier = flight.fixes[earlier].fix;

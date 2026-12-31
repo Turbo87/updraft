@@ -1,17 +1,28 @@
 use super::TaskTime;
+use crate::LatLon;
 use crate::navigation::NavigationArrival;
 use serde::Serialize;
 use std::time::Duration;
 use updraft_units::Length;
 
-/// The values of the open task that the task panel shows.
+/// The values of the open task for the task panel, and its route in flight for the map.
 ///
 /// They have a topic of their own, because the shell saves files after each change of
 /// [`Topic::Task`](crate::Topic::Task), and these values change with each position.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TaskValues {
+    /// The places of the route in flight of an AAT, one for each task point. The list is empty in a racing task, whose
+    /// route goes through the centers of the points.
+    ///
+    /// The route begins where [`Self::distance_meters`] begins after the finish, and ends at the center of the finish. In
+    /// each area before the next point, it goes through the place that counts for the task distance. These places
+    /// together give the longest way to the target of the next area. From the next area on, it goes through the targets,
+    /// also in a reached area. While the start is the next point, an earlier attempt has no effect.
+    ///
+    /// After the finish, the route goes through all places that count for [`Self::distance_meters`].
+    pub route: Vec<LatLon>,
     /// The task distance in meters: the sum of the legs between the centers of the points. The last leg can
     /// end at the edge of the finish, see [`Zone::distance_to_edge`](super::Zone::distance_to_edge).
     ///

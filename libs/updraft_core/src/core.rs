@@ -273,9 +273,8 @@ impl Core {
         // also shows the problems of a start as soon as it gets the detected start.
         let task_values = self.task_values();
         if before.task_values != task_values {
-            update
-                .effects
-                .push(Effect::Emit(Topic::TaskValues(task_values)));
+            let topic = Topic::TaskValues(task_values.clone());
+            update.effects.push(Effect::Emit(topic));
         }
         let task = if self.task.is_published_as(&before.task) {
             before.task

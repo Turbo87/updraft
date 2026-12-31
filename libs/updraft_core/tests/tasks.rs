@@ -3236,25 +3236,104 @@ fn the_task_has_no_time_and_no_speed_without_a_start() {
     assert_none!(task_values(&core).timing);
 }
 
+/// Returns the length of the way through these places and the covered part of the way from the last one to the next area,
+/// which is a cylinder of 20 km. The part goes to the place in this area that is nearest to the glider.
+fn covered_distance(places: &[(f64, f64)], next_area: (f64, f64), glider: (f64, f64)) -> f64 {
+    let [center, position] = [next_area, glider].map(|(lat, lon)| LatLon::from_degrees(lat, lon));
+    let radius = Length::from_kilometers(20.);
+    let nearest = center.destination(center.bearing(position), radius);
+    let [latitude, longitude] = [nearest.latitude(), nearest.longitude()];
+    let nearest = (latitude.as_degrees(), longitude.as_degrees());
+    way_through(&[places, &[nearest]].concat()) - way_through(&[glider, nearest])
+}
+
 #[test]
-fn an_aat_has_no_speed_before_the_finish() {
-    let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
-    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.9)]);
+fn the_task_speed_of_an_aat_counts_the_covered_distance() {
+    let [start, area, next_area, finish] = [(0., 0.), (0., 1.), (1., 1.), (2., 1.)];
+    let mut core = zone_route(RuleSet::Aat, &[start, area, next_area, finish]);
+    // The glider crosses the start line beside its center.
+    fly(&mut core, 1, &[(0.05, -0.001), (0.05, 0.001)]);
     accept(&mut core);
-    let on_task = TaskTiming {
-        elapsed_seconds: 1500,
-        speed_meters_per_second: None,
-        last_hour_speed_meters_per_second: None,
-        stale: false,
+    let mut assert_covered = |select: Option<u32>, index: u64, glider, covered: f64| {
+        if let Some(id) = select {
+            change(&mut core, TaskCommand::Select { id });
+        }
+        fly(&mut core, index, &[glider]);
+        assert_speed(&core, covered, 1_500_000, 1_000_000 * index as i64);
     };
-    assert_eq!(timing(&core), on_task);
+    let glider = (0.1, 0.5);
+    assert_covered(None, 3, glider, covered_distance(&[start], area, glider));
+    // The way to a place in the area counts, also after the glider flew back toward the start.
+    let best = (0., 1.1);
+    let to_best = way_through(&[start, best]);
+    assert_covered(None, 4, best, to_best);
+    assert_covered(None, 5, (0., 0.4), to_best);
+
+    let glider = (0.4, 1.1);
+    let toward_next = covered_distance(&[start, best], next_area, glider);
+    assert_covered(Some(2), 6, glider, toward_next);
+    assert_covered(None, 7, (-0.3, 1.), to_best);
+    // The glider reaches the next area.
+    let second = (1.1, 0.9);
+    let to_second = way_through(&[start, best, second]);
+    assert_covered(None, 9, second, to_second);
+
+    // The way goes to the center of the finish, although the task distance ends at the edge.
+    let glider = (1.9, 1.);
+    let to_finish = to_second + way_through(&[second, finish]) - way_through(&[glider, finish]);
+    assert_covered(Some(3), 10, glider, to_finish);
+}
+
+#[test]
+fn an_area_that_the_pilot_skips_counts_at_once_in_the_task_speed() {
+    let [start, skipped, area] = [(0., 0.), (0., 1.), (1., 1.)];
+    // The glider passes the first area in the south.
+    let track = [(-0.3, 0.7), (-0.2, 1.), (0., 1.5), (0.4, 1.3)];
+    let glider = track[3];
+    let covered = covered_distance(&[start, track[1]], area, glider);
+    // The time of the selection does not matter.
+    for tap in 0..=track.len() {
+        let mut core = zone_route(RuleSet::Aat, &[start, skipped, area, (1., 0.)]);
+        fly(&mut core, 1, &[(0., -0.001), (0., 0.001)]);
+        accept(&mut core);
+        fly(&mut core, 3, &track[..tap]);
+        change(&mut core, TaskCommand::Select { id: 2 });
+        fly(&mut core, 3 + tap as u64, &track[tap..]);
+        assert_speed(&core, covered, 1_500_000, 6_000_000);
+    }
+}
+
+#[test]
+fn an_area_that_the_pilot_selects_after_the_finish_is_not_skipped() {
+    let [start, area, next_area, finish] = [(0., 0.), (0., 1.), (1., 1.), (0., 2.)];
+    let mut core = zone_route(RuleSet::Aat, &[start, area, next_area, finish]);
+    let best = (0., 1.1);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), best]);
+    accept(&mut core);
+    change(&mut core, TaskCommand::Select { id: 3 });
+    fly(&mut core, 4, &[(0., 1.98)]);
+    assert_some!(finish_time(&mut core));
+
     change(&mut core, TaskCommand::Select { id: 2 });
-    fly(&mut core, 4, &[(0.2, 1.), (0.4, 1.), (0.6, 1.)]);
-    let on_task = TaskTiming {
-        elapsed_seconds: 4500,
-        ..on_task
-    };
-    assert_eq!(timing(&core), on_task);
+    let glider = (0.4, 1.5);
+    fly(&mut core, 5, &[glider]);
+    let covered = covered_distance(&[start, best], next_area, glider);
+    assert_speed(&core, covered, 1_500_000, 5_000_000);
+}
+
+#[test]
+fn the_covered_distance_of_an_aat_begins_at_the_place_of_the_start() {
+    let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
+    let mut points = points(&mut core, &[0, 1, 2]);
+    points[0].zone = Some(RuleSet::Dmst.zones().start);
+    let rules = task(&mut core).route.rules;
+    change(&mut core, TaskCommand::Edit { points, rules });
+    let glider = (0., 0.3);
+    fly(&mut core, 1, &[(0., 0.), glider]);
+    accept(&mut core);
+    let start = assert_some!(times(&mut core)[0]);
+    let covered = way_through(&[exit_to_the_east(0., 1.), glider]);
+    assert_speed(&core, covered, start, 2_000_000);
 }
 
 #[test]

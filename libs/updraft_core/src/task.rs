@@ -14,6 +14,7 @@ pub use action::{TaskAction, TaskSelection};
 pub use name::TaskName;
 use progress::{Course, DetectedStart, PositionReport, Progress};
 pub use rules::{HeightLimit, MinimumMinutes, RuleSet, SpeedLimit, TaskRules};
+use scored_places::CoveredDistance;
 use serde::{Deserialize, Serialize};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -333,6 +334,8 @@ pub struct TaskState {
     /// The last [scored distance](scored_places::scored_distance()) with the reached points that it is for. The core
     /// also needs it at each tick, and the search goes through all fixes of the flight.
     scored_distance: RefCell<Option<(TaskProgress, Option<Length>)>>,
+    /// The last result of [`Self::covered_distance_of_aat()`]. The next one continues with it.
+    covered_distance: RefCell<Option<CoveredDistance>>,
 }
 
 impl TaskState {
@@ -539,10 +542,12 @@ impl TaskState {
         let end = TaskTime {
             unix_milliseconds: now.unix_milliseconds(),
         };
-        // The scoring of an AAT measures the way through the places that the glider reached in the areas. The
-        // remaining distance goes through the centers, so it would give a wrong speed.
-        let remaining = remaining.filter(|_| rules.rule_set != RuleSet::Aat);
-        let covered = remaining.and_then(|it| self.progress.covered_distance(it));
+        let covered = match rules.rule_set {
+            // The remaining distance goes through the centers of the areas, but the scoring of an AAT measures the way
+            // through the places that the glider reached in them.
+            RuleSet::Aat => self.covered_distance_of_aat(),
+            _ => remaining.and_then(|it| self.progress.covered_distance(it)),
+        };
         let mut timing = TaskTiming::new(start, end, covered, Duration::ZERO, stale);
         if timing.elapsed_seconds < SPEED_LIMIT_SECONDS
             && let Some(speed) = timing.speed_meters_per_second
@@ -550,9 +555,20 @@ impl TaskState {
         {
             timing.speed_meters_per_second = None;
         }
+        let remaining = remaining.filter(|_| rules.rule_set != RuleSet::Aat);
         let last_hour = remaining.and_then(|it| self.last_hour_speed(start, now, it));
         timing.last_hour_speed_meters_per_second = last_hour.map(Speed::as_meters_per_second);
         Some(timing)
+    }
+
+    /// Returns the [`CoveredDistance`] at the last accepted fix. `None` without a next point or without a start.
+    fn covered_distance_of_aat(&self) -> Option<Length> {
+        let next = self.progress.next()?;
+        let mut covered = self.covered_distance.borrow_mut();
+        let reached = self.progress.reached();
+        *covered =
+            CoveredDistance::update(covered.take(), &self.course, reached, next, &self.fixes);
+        Some(covered.as_ref()?.distance)
     }
 
     /// Returns [`TaskTiming::last_hour_speed_meters_per_second`].
@@ -904,6 +920,7 @@ impl TaskState {
         self.course = Course::of_task(&self.route);
         self.progress = Progress::derive(&self.course, &self.route, &self.fixes);
         self.scored_distance.take();
+        self.covered_distance.take();
     }
 
     /// Replaces the fixes with the samples of the restored recording and
@@ -951,6 +968,7 @@ impl TaskState {
         self.ignored_until = None;
         self.start_speed.take();
         self.scored_distance.take();
+        self.covered_distance.take();
     }
 
     /// Passes a recorded fix to [`Self::held_back`] and returns the fixes that are accepted now.

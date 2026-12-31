@@ -1,7 +1,6 @@
 use super::super::progress::{PositionReport, Progress};
 use super::super::zone::Zone;
 use super::super::{RuleSet, Task, TaskAction, TaskPoint, TaskRules, TaskSelection};
-use super::covered_distance::CoveredDistance;
 use super::*;
 use crate::NavigationTarget;
 use crate::position_jump::AcceptedFix;

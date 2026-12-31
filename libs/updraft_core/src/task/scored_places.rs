@@ -4,16 +4,13 @@
 //! of the areas and of the time (FAI Sporting Code Section 3 Annex A, 6.3.2). [`Search`] finds them without a comparison
 //! of all fixes.
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the task speed of an AAT will use it")
-)]
 mod covered_distance;
 
 use super::TaskTime;
 use super::placed_zone::PlacedZone;
 use super::progress::{Course, Fixes, place_between, position_at, time_between};
 use crate::UtcInstant;
+pub use covered_distance::CoveredDistance;
 use std::ops::RangeInclusive;
 use updraft_geo::LatLon;
 use updraft_units::Length;

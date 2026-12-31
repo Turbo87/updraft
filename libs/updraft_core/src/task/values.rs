@@ -102,10 +102,16 @@ pub struct TaskTiming {
     /// but not below 0. It counts from the center of a start line and of the start of a DMSt task, as the
     /// scoring does. For another start zone, it counts from the place at which the glider left the zone.
     ///
-    /// In an AAT, the duration counts at least the [minimum time](super::TaskRules::minimum_minutes), as in the
-    /// scoring. Before the finish, the speed of an AAT is `None`.
+    /// In an AAT, the covered distance is instead the way from the start to a place in a reached area, plus the part of
+    /// the way to the next area that the glider covered. This part is the distance from the place to the nearest place
+    /// of the next area, minus the distance from the glider to this nearest place, but not below 0. After the last
+    /// area, the center of the finish takes the role of the nearest place. The places that give the longest distance
+    /// count. A skipped area counts with the best place in it, or with the place at which the glider was closest to it.
     ///
-    /// In the first 5 minutes, it is also `None` while it is above V<sub>NE</sub> of the active aircraft. A DMSt
+    /// After the finish, the duration of an AAT counts at least the
+    /// [minimum time](super::TaskRules::minimum_minutes), as in the scoring.
+    ///
+    /// In the first 5 minutes, the speed is `None` while it is above V<sub>NE</sub> of the active aircraft. A DMSt
     /// task gives such speeds, because the way from the center of the start to the edge of its zone counts as covered
     /// at the moment of the start.
     pub speed_meters_per_second: Option<f64>,

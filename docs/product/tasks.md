@@ -974,6 +974,27 @@ area. While the pilot flies to another target, the next area has the dot too.
 The [task editor](#task-editor) shows the route through the centers, because the pilot edits these places there. A racing
 task has no route in flight.
 
+### Line of equal distance
+
+A dashed line in each area of an AAT shows all places that give the same task distance as the place of the
+[route in flight](#route-in-flight) in this area. To make the task longer, the pilot crosses the line to its outer side. A
+flight along the line gives no distance.
+
+The line is a part of an ellipse. Its foci are the places of the route before and after the area, and in the last area the
+center of the finish. The line ends at the edge of the area. When both sides of a narrow ellipse go through the area, the
+area has two lines.
+
+An area has no line in these cases:
+
+- **Skipped area:** the pilot does not plan a turn there.
+- **Place almost on the direct way:** the ellipse is then very narrow, and its lines would only be along the route. This
+  applies when half of its width is less than 5 % of the outer radius of the area.
+- **Place with the shortest or the longest distance:** the ellipse only touches the edge of the area there. The
+  [time plan](#time-plan) gives such places with too little or too much time, and the shortest ones also with a MacCready
+  setting of 0. The next area can still have a line then, because its shortest route begins at the glider and not at the
+  place before the area.
+- **Area without an outer limit:** it has no edge at which the line can end.
+
 ### Arrival height
 
 The glide begins at the present altitude. It goes to the center of the next point, or in an AAT to the

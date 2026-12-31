@@ -2079,6 +2079,7 @@ it('keeps the order of the flight, target, task, and airspace layers that appear
   await view.rerender({ showTaskLabels: false, routeInFlight: route });
   let layersInFlight = [
     'task-zone-outline',
+    'equal-distance-lines',
     'route-in-flight-line',
     'task-target-marks',
     'navigation-target-marker',

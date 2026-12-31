@@ -5,7 +5,8 @@ import { expect, it } from 'vitest';
 
 import { localTime, publishedTaskFixture } from '#lib/task/task.fixture.js';
 import { AAT_RULES, AAT_ZONES } from '#lib/task/zones.fixture.js';
-import { routeInFlight, targetMarks } from './route-in-flight';
+import { equalDistanceLine } from './equal-distance';
+import { equalDistanceLines, routeInFlight, targetMarks } from './route-in-flight';
 
 const PLACES: LatLon[] = [179, -179.5, -179, 179.5, 179].map((longitudeDegrees, index) => ({
   latitudeDegrees: 50 + index / 10,
@@ -56,4 +57,22 @@ it.each([
 it('also marks the next target while the pilot flies to another place', () => {
   let route = routeInFlight(aat(12, 2), { route: PLACES })!;
   expect(targetMarks(route, false).coordinates).toEqual(route.places.slice(2, 4));
+});
+
+it.each([
+  { state: 'on the task', target: 12, reachedCount: 2, areas: [1, 2, 3] },
+  { state: 'after a skipped area', target: 13, reachedCount: 2, areas: [1, 3] },
+  { state: 'after the finish', target: null, reachedCount: 3, areas: [1, 2] },
+])('has the lines of equal distance $state', ({ target, reachedCount, areas }) => {
+  let route = routeInFlight(aat(target, reachedCount), { route: PLACES })!;
+  let lines = areas.flatMap((index) => {
+    let [before, place, after] = route.places.slice(index - 1);
+    let area = PLACES[index];
+    let center = [area.longitudeDegrees, area.latitudeDegrees];
+    return equalDistanceLine(AAT_ZONES.turnpoint, 0, center, [before, place, after]);
+  });
+  expect(lines.length).toBeGreaterThanOrEqual(areas.length);
+  expect(equalDistanceLines(route).coordinates).toHaveLength(lines.length);
+  let ends = equalDistanceLines(route).coordinates.map((line) => line[0][1]);
+  expect(ends).toEqual(lines.map((line) => expect.closeTo(line[0][1], 6)));
 });

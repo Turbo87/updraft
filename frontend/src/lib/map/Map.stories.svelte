@@ -5,17 +5,21 @@
   import { expect, waitFor } from 'storybook/test';
 
   import { FakeClient } from '#lib/client/fake.js';
+  import { waypointNavigation } from '#lib/flight-view/navigation.fixture.js';
   import { instrumentsFixture } from '#lib/instruments.fixture.js';
   import { MapState } from '#lib/map-state.svelte.js';
   import { settingsFixture } from '#lib/settings.fixture.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import { TrailStore } from '#lib/stores/trail.svelte.js';
+  import { publishedTaskFixture } from '#lib/task/task.fixture.js';
+  import { AAT_RULES, AAT_ZONES } from '#lib/task/zones.fixture.js';
   import { trafficRecord, trafficTarget } from '#lib/traffic.fixture.js';
   import preview from '../../../.storybook/preview';
   import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
   import { arrivalFixture } from './arrival.fixture';
   import { MAP_WAIT_TIMEOUT } from './map.fixture';
   import Map from './Map.svelte';
+  import { routeInFlight } from './route-in-flight';
 
   const arrivalMap = new MapState();
   const arrivalClient = new FakeClient();
@@ -100,6 +104,24 @@
   openTargetMapState.selectedTraffic = traffic.current.get('000006');
   const buddiesMapState = new MapState();
   buddiesMapState.selectedTraffic = traffic.current.get('000006');
+
+  /** Returns positions from their longitudes and latitudes. */
+  const positions = (...places: [longitude: number, latitude: number][]) =>
+    places.map(([longitudeDegrees, latitudeDegrees]) => ({ longitudeDegrees, latitudeDegrees }));
+
+  const aatCenters = positions([6.186, 50.823], [6.9, 51.1], [6.7, 50.45], [6.186, 50.823]);
+  const aat = publishedTaskFixture({
+    points: aatCenters.map((position, id) => ({
+      id,
+      target: { type: 'mapPosition', ...position },
+    })),
+    rules: AAT_RULES,
+    zones: AAT_ZONES,
+    target: 1,
+  });
+  const aatPlaces = positions([6.186, 50.823], [6.95, 51.15], [6.75, 50.38], [6.186, 50.823]);
+  const aatMapState = new MapState();
+  aatMapState.zoom = 8;
 
   const { Story } = preview.meta({
     title: 'Map/Map',
@@ -221,6 +243,27 @@
     });
     let url = `data:application/geo+json,${encodeURIComponent(JSON.stringify(arrivalFixture))}`;
     arrivalClient.emitArrivals({ generation: 1, url });
+  }}
+  {template}
+/>
+
+<Story
+  name="AAT in flight"
+  args={{
+    airspace: { generation: 0, sources: [] },
+    instruments,
+    mapState: aatMapState,
+    traffic: new TrafficStore(),
+    taskPoints: aat.points,
+    taskZones: aat.zones,
+    nextTaskPointId: 1,
+    routeInFlight: routeInFlight(aat, { route: aatPlaces }),
+    navigation: {
+      ...waypointNavigation('Area 1'),
+      target: { type: 'task' },
+      position: aatPlaces[1],
+    },
+    testMode: true,
   }}
   {template}
 />

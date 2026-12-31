@@ -1,8 +1,11 @@
-import type { MultiPoint, Position } from 'geojson';
+import type { MultiLineString, MultiPoint, Position } from 'geojson';
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 import type { TaskValues } from '#lib/protocol/generated/TaskValues.js';
 
-import { placeCoordinates } from './task-route';
+import { zoneOf } from '#lib/task/zones.js';
+import { equalDistanceLine } from './equal-distance';
+import { placeCoordinates, routeCoordinates } from './task-route';
+import { zoneAxis } from './task-zones';
 
 /** The route in flight of an AAT with the task that it belongs to. */
 export type RouteInFlight = {
@@ -43,4 +46,22 @@ export function targetMarks(
 ): MultiPoint {
   let first = Math.max(1, guidesToTask ? nextIndex + 1 : nextIndex);
   return { type: 'MultiPoint', coordinates: places.slice(first, -1) };
+}
+
+/**
+ * Returns the lines of equal distance through the places of the route, see `equalDistanceLine()`. A skipped area has no
+ * line.
+ */
+export function equalDistanceLines({ task, places, nextIndex }: RouteInFlight): MultiLineString {
+  let { points, zones, progress } = task;
+  let centers = routeCoordinates(points);
+  let lines = centers.flatMap((center, index) => {
+    let isArea = index > 0 && index < points.length - 1;
+    let isSkipped = index < nextIndex && !progress.reached[index];
+    if (!isArea || isSkipped) return [];
+    let zone = zoneOf(points[index], index, points.length, zones);
+    let [before, place, after] = places.slice(index - 1);
+    return equalDistanceLine(zone, zoneAxis(points, index, zone), center, [before, place, after]);
+  });
+  return { type: 'MultiLineString', coordinates: lines };
 }

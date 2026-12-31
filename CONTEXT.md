@@ -196,6 +196,9 @@ _Avoid_: touchdown, as the name of the published time
 **Leg**:
 the line between two task points that follow each other. Its length and its direction apply to the centers of the points. The length of the last leg can end at the edge of the finish cylinder.
 
+**Line of equal distance**:
+the places in an area of an AAT that give the same task distance as the place of the route in flight in this area. The map shows them as a dashed line up to the edge of the area.
+
 **Log file**:
 the text file with the technical messages of the app for one UTC day. Not an IGC log.
 

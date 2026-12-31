@@ -210,7 +210,11 @@ function arc(center: Position, radiusMeters: number, from: number, to: number): 
  * Returns the position at a distance and a true bearing from another one, on the WGS84 ellipsoid. Its
  * longitude is outside of ±180° when it is on the other side of the antimeridian.
  */
-function destination([longitude, latitude]: Position, meters: number, bearing: number): Position {
+export function destination(
+  [longitude, latitude]: Position,
+  meters: number,
+  bearing: number,
+): Position {
   let output = Geodesic.STANDARD | Geodesic.LONG_UNROLL;
   let result = Geodesic.WGS84.Direct(latitude, longitude, bearing, meters, output);
   return [result.lon2!, result.lat2!];

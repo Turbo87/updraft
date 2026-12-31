@@ -20,9 +20,9 @@ pub use name::TaskName;
 use progress::{Course, DetectedStart, PositionReport, Progress};
 pub use route_ahead::RouteAhead;
 pub use rules::{HeightLimit, MinimumMinutes, RuleSet, SpeedLimit, TaskRules};
-use scored_places::CoveredDistance;
+use scored_places::{CoveredDistance, ScoredRoute};
 use serde::{Deserialize, Serialize};
-use std::cell::{Cell, OnceCell, Ref, RefCell};
+use std::cell::{Cell, OnceCell, RefCell, RefMut};
 use std::collections::BTreeMap;
 use std::time::Duration;
 use time_plan::{PlanInputs, PlanMoment, Prediction, TimePlan};
@@ -366,9 +366,9 @@ pub struct TaskState {
     /// The core calculates [`TaskValues`] at each tick, and the geodesics between the fixes are slow. This matters
     /// most for a seek in a replay, which does all ticks of the flight at once.
     start_speed: Cell<Option<(UtcInstant, Speed)>>,
-    /// The last [scored distance](scored_places::scored_distance()) with the reached points that it is for. The core
-    /// also needs it at each tick, and the search goes through all fixes of the flight.
-    scored_distance: RefCell<Option<(TaskProgress, Option<Length>)>>,
+    /// The last [scored route](scored_places::scored_route()) with the reached points that it is for. The core also needs
+    /// it at each tick, and the search goes through all fixes of the flight.
+    scored_route: RefCell<Option<(TaskProgress, Option<ScoredRoute>)>>,
     /// The last result of [`Self::covered_distance()`]. The next one continues with it.
     covered_distance: RefCell<Option<CoveredDistance>>,
     /// The last result of [`Self::route_ahead_of_aat()`] with the inputs that it is for.
@@ -452,13 +452,25 @@ impl TaskState {
             return self.course.distance_to_finish(0);
         }
         if let Some(finish) = self.finish() {
-            return self.scored_distance(finish);
+            return Some(self.scored_route(finish)?.distance);
         }
         if self.progress.next()? > 0 {
             return None;
         }
         let legs = route?.later_legs.iter().copied();
         Some(self.course.length_of_legs(1, legs))
+    }
+
+    /// Returns [`TaskValues::route`].
+    ///
+    /// `route` is the [route ahead](Self::route_ahead()).
+    pub fn route_in_flight(&self, route: Option<&RouteAhead>) -> Vec<LatLon> {
+        let is_aat = self.route.rules.rule_set == RuleSet::Aat;
+        let places = match self.finish().filter(|_| is_aat) {
+            Some(finish) => self.scored_route(finish).map(|route| route.places),
+            None => route.map(|route| route.places.clone()),
+        };
+        places.unwrap_or_default()
     }
 
     /// Returns the time of the finish that ended the present attempt. `None` when the pilot flies to another point
@@ -472,24 +484,24 @@ impl TaskState {
             .then_some(finish)
     }
 
-    /// Returns the distance of an AAT that ended at `finish`, see [`scored_places::scored_distance()`].
-    fn scored_distance(&self, finish: TaskTime) -> Option<Length> {
+    /// Returns the route of an AAT that ended at `finish`, see [`scored_places::scored_route()`].
+    fn scored_route(&self, finish: TaskTime) -> Option<ScoredRoute> {
         let reached = self.progress.reached();
-        if let Some((progress, distance)) = &*self.scored_distance.borrow()
+        if let Some((progress, route)) = &*self.scored_route.borrow()
             && progress.reached == reached
         {
-            return *distance;
+            return route.clone();
         }
-        let distance = scored_places::scored_distance(&self.course, reached, &self.fixes);
+        let route = scored_places::scored_route(&self.course, reached, &self.fixes);
         // The pilot can select the finish while a possible position jump holds back the last fixes. The next fix can
-        // then still change the distance.
+        // then still change the route.
         let last_fix = self.fixes.last().map(|last| last.fix.utc);
         if last_fix >= Some(finish.utc()) {
             let reached = reached.to_vec();
             let progress = TaskProgress { reached };
-            self.scored_distance.replace(Some((progress, distance)));
+            self.scored_route.replace(Some((progress, route.clone())));
         }
-        distance
+        route
     }
 
     /// Returns the rest of the route from the next point, or `None` without a next point. `conditions` returns the
@@ -506,6 +518,7 @@ impl TaskState {
         Some(RouteAhead {
             target: self.course.centers[next]?,
             later_legs: self.course.legs_to_finish(next)?.to_vec(),
+            places: Vec::new(),
         })
     }
 
@@ -523,10 +536,39 @@ impl TaskState {
         {
             return route.clone();
         }
-        let route = self.targets(&inputs);
-        let route = route.and_then(|places| RouteAhead::through(&places));
+        let targets = self.targets(&inputs);
+        let route = targets.and_then(|targets| {
+            let places = self.places_before(next, targets[0])?.into_iter();
+            RouteAhead::of_aat(places.chain(targets).collect(), next)
+        });
         self.route_ahead.replace(Some((inputs, route.clone())));
         route
+    }
+
+    /// Returns the places of an AAT that count before the next point, see [`TaskValues::route`]. `target` is the place of
+    /// this point.
+    ///
+    /// In rare cases, the fixes give no way through all reached areas, for example when three areas overlap and the
+    /// glider leaves one of them shortly after it enters another one. The place of the glider at the time when it reached
+    /// an area then counts, and a skipped area has its [default target](Course::default_target()). The skipped areas also
+    /// have it without a fix.
+    fn places_before(&self, next: usize, target: LatLon) -> Option<Vec<LatLon>> {
+        if next == 0 {
+            return Some(Vec::new());
+        }
+        let covered = self.covered_distance(next);
+        let places = covered
+            .and_then(|mut covered| covered.places_before(&self.course, &self.fixes, next, target));
+        places.or_else(|| {
+            let points = self.progress.reached()[..next].iter().enumerate();
+            let places = points.map(|(index, reached)| {
+                let reached = reached.filter(|_| self.course.is_area(index));
+                reached
+                    .and_then(|time| progress::position_at(&self.fixes, time.utc()))
+                    .or_else(|| self.course.default_target(index))
+            });
+            places.collect()
+        })
     }
 
     /// Returns the target of the next point and of each later one in an AAT. Each point that is not an area has its center.
@@ -807,12 +849,12 @@ impl TaskState {
     }
 
     /// Returns the [`CoveredDistance`] of an AAT with this next point.
-    fn covered_distance(&self, next: usize) -> Option<Ref<'_, CoveredDistance>> {
+    fn covered_distance(&self, next: usize) -> Option<RefMut<'_, CoveredDistance>> {
         let previous = self.covered_distance.take();
         let reached = self.progress.reached();
         let covered = CoveredDistance::update(previous, &self.course, reached, next, &self.fixes);
         self.covered_distance.replace(covered);
-        Ref::filter_map(self.covered_distance.borrow(), Option::as_ref).ok()
+        RefMut::filter_map(self.covered_distance.borrow_mut(), Option::as_mut).ok()
     }
 
     /// Returns the elevation that a point of the route has at the same place.
@@ -1163,7 +1205,7 @@ impl TaskState {
     fn derive_progress(&mut self) {
         self.course = Course::of_task(&self.route);
         self.progress = Progress::derive(&self.course, &self.route, &self.fixes);
-        self.scored_distance.take();
+        self.scored_route.take();
         self.covered_distance.take();
         self.route_ahead.take();
         self.time_plan.take();
@@ -1213,7 +1255,7 @@ impl TaskState {
         self.last_fix = None;
         self.ignored_until = None;
         self.start_speed.take();
-        self.scored_distance.take();
+        self.scored_route.take();
         self.covered_distance.take();
         self.route_ahead.take();
     }

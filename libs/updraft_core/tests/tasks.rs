@@ -2853,12 +2853,19 @@ fn the_distances_of_an_aat_go_through_the_targets_of_the_areas() {
     assert_remaining(&core, &[(-0.1, 1.05), finish], 1e-6);
 }
 
-/// Expects that the task distance goes through these latitudes and longitudes to the edge of a finish cylinder of 5 km.
+/// Expects that the route and the task distance go through these latitudes and longitudes. The distance ends at the edge
+/// of a finish cylinder of 5 km.
 #[track_caller]
 fn assert_scored(core: &Core, places: &[(f64, f64)]) {
-    let distance = assert_some!(task_values(core).distance_meters);
+    let values = task_values(core);
+    let distance = assert_some!(values.distance_meters);
     // The start at a place has a rounding error of up to 1 ms.
     assert_abs_diff_eq!(distance, way_through(places) - 5000., epsilon = 0.1);
+    assert_eq!(values.route.len(), places.len());
+    for (place, (latitude, longitude)) in values.route.iter().zip(places) {
+        assert_abs_diff_eq!(place.latitude_degrees, latitude, epsilon = 1e-6);
+        assert_abs_diff_eq!(place.longitude_degrees, longitude, epsilon = 1e-6);
+    }
 }
 
 #[test]

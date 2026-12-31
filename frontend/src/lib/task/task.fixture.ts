@@ -26,6 +26,7 @@ export function publishedTaskFixture(values: Partial<PublishedTask> = {}): Publi
 /** Returns the values of a task without points, with some other values. */
 export function taskValuesFixture(values: Partial<TaskValues> = {}): TaskValues {
   return {
+    route: [],
     distanceMeters: null,
     remainingDistance: null,
     arrival: null,

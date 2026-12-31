@@ -23,7 +23,7 @@ use updraft_units::Length;
 /// The places that make the sum longest count, and the first part can end in each reached area. Directly after the entry
 /// into an area, a way that ends in the area before is often longer, because the glider has only places near the edge.
 ///
-/// A skipped area counts as in [`scored_distance()`](super::scored_distance()): the places in the reached areas do not
+/// A skipped area counts as in [`scored_route()`](super::scored_route()): the places in the reached areas do not
 /// depend on it. In the second part, its place is the best or the closest one between the last of these places and now.
 #[derive(Debug)]
 pub struct CoveredDistance {
@@ -31,15 +31,22 @@ pub struct CoveredDistance {
     /// The search in the areas that are not skipped. Each [stage](Search::stages) is the begin of the leg with the same
     /// index.
     search: Search,
-    /// The length in meters of the way to each node of [`Self::search`], through the places in the skipped areas.
-    ways: Vec<f64>,
+    /// The way to each node of [`Self::search`], with the places in the skipped areas after the node before.
+    ways: Vec<Way>,
     /// The times of the start and of the areas that the glider reached until the last used fix.
     reached: Vec<Option<TaskTime>>,
     /// The number of used fixes, with those before the start.
     fix_count: usize,
-    /// The covered distances at the start and at each used fix with their times. In front of the last [`HOUR`], there is
-    /// only the latest one.
+    /// The covered distances at the start and at each used fix with their times. Without a start, they begin at the first
+    /// fix. In front of the last [`HOUR`], there is only the latest one.
     recent: VecDeque<(UtcInstant, Length)>,
+}
+
+/// The length of a way, and the places in the skipped areas of its last [`Leg`].
+#[derive(Debug, Default)]
+struct Way {
+    meters: f64,
+    skipped: Vec<LatLon>,
 }
 
 /// The way between two points that are not skipped, with only skipped areas between them.
@@ -74,9 +81,10 @@ impl CoveredDistance {
         next: usize,
         fixes: &Fixes,
     ) -> Option<Self> {
-        // Without a start, the fixes count from the first reached area on.
-        let (_, points) = reached.split_last()?;
-        let start = points.iter().flatten().next()?.utc();
+        let start = match reached.first()? {
+            Some(start) => start.utc(),
+            None => fixes.first()?.fix.utc,
+        };
         let start_place = position_at(fixes, start)?;
         let origin = course.origin(reached[0].map(|_| start_place))?;
         let mut legs = Vec::new();
@@ -101,7 +109,7 @@ impl CoveredDistance {
         let mut covered = Self {
             legs,
             search,
-            ways: vec![0.],
+            ways: vec![Way::default()],
             reached: reached_until(reached, start),
             fix_count: fixes.partition_point(|it| it.fix.utc < start),
             recent: VecDeque::new(),
@@ -112,10 +120,13 @@ impl CoveredDistance {
 
     /// Returns the distances until the last of these fixes. `reached` has the times of the
     /// [reached points](crate::TaskProgress::reached), and `next` is the index of the next point. `None` without a
-    /// start and without a reached area. Without a start, the way begins at the center of the start.
+    /// fix, and when a point has no position.
+    ///
+    /// Without a start, the way begins at the center of the start. For a skipped area, all fixes then count, and in a
+    /// reached area only those from the first reached area on.
     ///
     /// Only the fixes after those of `previous` are new. When the skipped areas or the reached points until its last fix
-    /// changed, for example after a late selection, the calculation begins again at the start. `previous` must be of the
+    /// changed, for example after a late selection, the calculation begins again. `previous` must be of the
     /// same course and the same recording.
     pub fn update(
         previous: Option<Self>,
@@ -133,7 +144,7 @@ impl CoveredDistance {
         let last = fixes.last()?.fix.utc;
         let hour_ago = last.saturating_sub(HOUR);
         for index in covered.fix_count..fixes.len() {
-            covered.add_fix(course, fixes, index);
+            covered.add_fix(course, reached, fixes, index);
             let is_recent = fixes.get(index + 1).is_none_or(|it| it.fix.utc > hour_ago);
             if is_recent {
                 let fix = fixes[index].fix;
@@ -195,6 +206,47 @@ impl CoveredDistance {
         (way >= way_over_target).then_some(best.position)
     }
 
+    /// Returns the places that count before the point at `next` when the way goes on to `target`: the origin, and one place
+    /// for each area. When the target is a place that the glider reached in this area, only earlier places count.
+    ///
+    /// The course and the fixes are those of [`Self::update()`].
+    pub fn places_before(
+        &mut self,
+        course: &Course,
+        fixes: &Fixes,
+        next: usize,
+        target: LatLon,
+    ) -> Option<Vec<LatLon>> {
+        let nodes = &self.search.nodes;
+        // The way to the finish ends where the distances of the task end, so that the places stay the same at the finish.
+        let to_target = |place: LatLon| course.shorten_way_to(next, place.distance(target));
+        let (last, skipped) = if let Some(node) = self.node_at(next, target) {
+            (nodes[node].previous?, self.ways[node].skipped.clone())
+        } else {
+            let leg = self.legs.iter().rposition(|leg| leg.begin < next)?;
+            let (_, node) = self.search.stages[leg].longest_way(nodes, to_target)?;
+            let begin = (node, &nodes[node].place);
+            let skipped = self.legs[leg].skipped_before(course, fixes, begin, next, to_target);
+            (node, skipped)
+        };
+        let mut places = Vec::new();
+        for node in self.search.nodes_to(last).into_iter().rev() {
+            places.extend_from_slice(&self.ways[node].skipped);
+            places.push(self.search.nodes[node].place.position);
+        }
+        places.extend(skipped);
+        Some(places)
+    }
+
+    /// Returns the index of the node of a kept place in the area at `area`.
+    fn node_at(&self, area: usize, place: LatLon) -> Option<usize> {
+        let stage = self.legs.iter().position(|leg| leg.begin == area)?;
+        let nodes = &self.search.nodes;
+        let corners = self.search.stages[stage].corners();
+        let corners = corners.filter(|index| nodes[*index].place.position == place);
+        corners.max_by(|a, b| nodes[*a].way.total_cmp(&nodes[*b].way))
+    }
+
     /// Returns the length in meters of the longest way over the begin of the leg at this index to this place, and the
     /// place at the begin.
     fn longest_way_over(&self, leg: usize, to: LatLon) -> Option<(f64, &Candidate)> {
@@ -207,13 +259,24 @@ impl CoveredDistance {
     fn continues_with(&self, reached: &[Option<TaskTime>], next: usize, fixes: &Fixes) -> bool {
         let ends = self.legs.iter().map(|leg| leg.end);
         let last_fix = self.fix_count.checked_sub(1).and_then(|it| fixes.get(it));
-        ends.eq(leg_ends(reached, next))
+        // A new start is later than the last used fix, but the way begins again there.
+        self.reached.first() == reached.first()
+            && ends.eq(leg_ends(reached, next))
             && last_fix.is_some_and(|it| self.reached == reached_until(reached, it.fix.utc))
     }
 
     /// Uses the track to the fix at `index`.
-    fn add_fix(&mut self, course: &Course, fixes: &Fixes, index: usize) {
+    fn add_fix(
+        &mut self,
+        course: &Course,
+        reached: &[Option<TaskTime>],
+        fixes: &Fixes,
+        index: usize,
+    ) {
         let start = self.search.nodes[0].place.utc;
+        // Without a start, a place in an area counts only from the first reached area on.
+        let points = reached.split_last().map_or(&[][..], |(_, points)| points);
+        let first_reached = points.iter().flatten().next();
         let mut places = Vec::new();
         for (stage, leg) in self.legs.iter_mut().enumerate() {
             leg.add_fix(course, fixes, index, start);
@@ -224,7 +287,7 @@ impl CoveredDistance {
                 places.extend(candidates.into_iter().map(|place| (stage, place)));
             }
         }
-        places.retain(|(_, place)| place.utc >= start);
+        places.retain(|(_, place)| first_reached.is_some_and(|it| place.utc >= it.utc()));
         places.sort_by_key(|(stage, place)| (place.utc, *stage));
         for (stage, place) in places {
             let Some(previous) = self.search.add(stage, place) else {
@@ -232,8 +295,10 @@ impl CoveredDistance {
             };
             let to_place = |from: LatLon| from.distance(place.position);
             let begin = (previous, &self.search.nodes[previous].place);
-            let leg = self.legs[stage - 1].length(course, fixes, begin, place.utc, to_place);
-            self.ways.push(self.ways[previous] + leg);
+            let leg = &mut self.legs[stage - 1];
+            let mut way = leg.longest_way(course, fixes, begin, place.utc, to_place);
+            way.meters += self.ways[previous].meters;
+            self.ways.push(way);
         }
     }
 
@@ -275,8 +340,8 @@ impl CoveredDistance {
                 continue;
             };
             let begin = (node, &nodes[node].place);
-            let part = leg.length(course, fixes, begin, utc, covered_part);
-            longest = f64::max(longest, self.ways[node] + part);
+            let part = leg.longest_way(course, fixes, begin, utc, covered_part);
+            longest = f64::max(longest, self.ways[node].meters + part.meters);
         }
         self.recent.push_back((utc, Length::from_meters(longest)));
         Some(())
@@ -298,22 +363,63 @@ impl Leg {
         self.candidates[first..].sort_by_key(|(stage, place)| (place.utc, *stage));
     }
 
-    /// Returns the length of the way over this leg in meters, through the best places in the skipped areas until `utc`.
-    /// `begin` is the place at the begin with the index of its node, and `to_end` returns the length of the way from the
-    /// last place to the end.
+    /// Returns the way over this leg through the best places in the skipped areas until `utc`. `begin` is the place at the
+    /// begin with the index of its node, and `to_end` returns the length of the way from the last place to the end.
     ///
     /// The search only goes forward, so `utc` must not be before that of an earlier call with the same node.
-    fn length(
+    fn longest_way(
+        &mut self,
+        course: &Course,
+        fixes: &Fixes,
+        begin: (usize, &Candidate),
+        utc: UtcInstant,
+        to_end: impl Fn(LatLon) -> Length,
+    ) -> Way {
+        if self.skipped.is_empty() {
+            return Way {
+                meters: to_end(begin.1.position).as_meters(),
+                skipped: Vec::new(),
+            };
+        }
+        let search = self.search_from(course, fixes, begin, utc);
+        let longest = search.longest_way(to_end);
+        let (meters, node) = longest.expect("each skipped area should have the place at the begin");
+        let places = search.places_to(node).into_iter();
+        Way {
+            meters,
+            skipped: places.map(|place| place.position).collect(),
+        }
+    }
+
+    /// Returns the best places in the skipped areas before the point at `next`, which can be a skipped one too. `to_next`
+    /// returns the length of the way from the last place to this point. The other parameters are those of
+    /// [`Self::longest_way()`].
+    fn skipped_before(
+        &mut self,
+        course: &Course,
+        fixes: &Fixes,
+        begin: (usize, &Candidate),
+        next: usize,
+        to_next: impl Fn(LatLon) -> Length,
+    ) -> Vec<LatLon> {
+        let count = self.skipped.partition_point(|(area, _)| *area < next);
+        let Some(last) = fixes.last().filter(|_| count > 0) else {
+            return Vec::new();
+        };
+        let search = self.search_from(course, fixes, begin, last.fix.utc);
+        let longest = search.stages[count].longest_way(&search.nodes, to_next);
+        let places = longest.map_or_else(Vec::new, |(_, node)| search.places_to(node));
+        places.into_iter().map(|place| place.position).collect()
+    }
+
+    /// Returns the search in the skipped areas after the place `begin` until `utc`, see [`Self::longest_way()`].
+    fn search_from(
         &mut self,
         course: &Course,
         fixes: &Fixes,
         (node, begin): (usize, &Candidate),
         utc: UtcInstant,
-        to_end: impl Fn(LatLon) -> Length,
-    ) -> f64 {
-        if self.skipped.is_empty() {
-            return to_end(begin.position).as_meters();
-        }
+    ) -> &Search {
         let detour = self.detours.entry(node).or_insert_with(|| {
             let centers: Vec<_> = self.skipped.iter().map(|(_, center)| *center).collect();
             let mut search = Search::new(begin.position, &centers);
@@ -339,9 +445,7 @@ impl Leg {
             detour.search.add(stage, place);
             detour.candidate_count += 1;
         }
-        let longest = detour.search.longest_way(to_end);
-        let (way, _) = longest.expect("each skipped area should have the place at the begin");
-        way
+        &detour.search
     }
 }
 

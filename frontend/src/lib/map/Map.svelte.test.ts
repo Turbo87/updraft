@@ -1,9 +1,10 @@
-import type { FeatureCollection, Position } from 'geojson';
+import type { FeatureCollection, LineString, MultiPoint, Position } from 'geojson';
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import type { UpdraftClient } from '#lib/client/index.js';
 import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
 import type { BuddyColor } from '#lib/protocol/generated/BuddyColor.js';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
+import type { Navigation } from '#lib/protocol/generated/Navigation.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
 import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
 import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
@@ -27,7 +28,8 @@ import { EMPTY_DERIVED_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
 import { SettingsStore } from '#lib/stores/settings.svelte.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { TrailStore } from '#lib/stores/trail.svelte.js';
-import { RACING_ZONES } from '#lib/task/zones.fixture.js';
+import { publishedTaskFixture } from '#lib/task/task.fixture.js';
+import { AAT_RULES, AAT_ZONES, RACING_ZONES } from '#lib/task/zones.fixture.js';
 import { trafficRecord, trafficTarget } from '#lib/traffic.fixture.js';
 import { weglideFlight, weglideTrackPoint } from '#lib/weglide.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
@@ -48,6 +50,7 @@ import { useFakeFrames } from './frames.fixture';
 import { drawnDistanceCircles, MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
 import { OwnshipLayer } from './ownship-layer';
+import { routeInFlight } from './route-in-flight';
 import { zoneFeatures } from './task-zones';
 import { trafficFeatureCollection } from './traffic';
 import { pixelsPerMeter, trailColor, trailTranslate } from './trail';
@@ -2068,6 +2071,24 @@ it('keeps the order of the flight, target, task, and airspace layers that appear
   });
   await vi.waitFor(() => expect(order()).toEqual(layers), MAP_WAIT_TIMEOUT);
 
+  // The route in flight has the place of the route through the centers.
+  let { route } = aatRoute([
+    [6, 51],
+    [6, 52],
+  ]);
+  await view.rerender({ showTaskLabels: false, routeInFlight: route });
+  let layersInFlight = [
+    'task-zone-outline',
+    'equal-distance-lines',
+    'route-in-flight-line',
+    'task-target-marks',
+    'navigation-target-marker',
+  ];
+  let orderInFlight = () => map.getLayersOrder().filter((id) => layersInFlight.includes(id));
+  await vi.waitFor(() => expect(orderInFlight()).toEqual(layersInFlight), MAP_WAIT_TIMEOUT);
+  await view.rerender({ showTaskLabels: true });
+  await vi.waitFor(() => expect(order()).toEqual(layers), MAP_WAIT_TIMEOUT);
+
   mapState.weatherImages = { satellite: null, rain: null };
   let weatherLayers = ['distance-circles-line', 'distance-circle-labels', 'ownship-symbol'];
   await vi.waitFor(() => expect(order()).toEqual(weatherLayers), MAP_WAIT_TIMEOUT);
@@ -2108,6 +2129,55 @@ it('marks the zone of the next point outside of the task editor', async () => {
 
   await view.rerender({ showTaskLabels: true });
   await vi.waitFor(async () => expect(await marked()).toEqual([false, false, false]));
+});
+
+/** Returns the route in flight of an AAT with two areas. The glider is on the way to the first one. */
+function aatRoute(targets: Position[]) {
+  let { target } = waypointNavigation('Aachen');
+  let points = [0, 1, 2, 3].map((id) => ({
+    id,
+    target: { ...target, latitudeDegrees: 50 + id, longitudeDegrees: 6 },
+  }));
+  let task = publishedTaskFixture({ points, target: 1, rules: AAT_RULES, zones: AAT_ZONES });
+  let places = [[6, 50], ...targets, [6, 53]];
+  let route = places.map(([longitudeDegrees, latitudeDegrees]) => ({
+    longitudeDegrees,
+    latitudeDegrees,
+  }));
+  return { task, places, route: routeInFlight(task, { route }) };
+}
+
+it('draws the route in flight instead of the route through the centers', async () => {
+  let { map, view } = await renderLoadedMap();
+  let first = [
+    [6.1, 51],
+    [6.2, 52],
+  ];
+  let { task, places, route } = aatRoute(first);
+  let navigation: Navigation = { ...waypointNavigation('Aachen'), target: { type: 'task' } };
+  let props = { taskPoints: task.points, taskZones: task.zones, navigation, routeInFlight: route };
+  await view.rerender(props);
+  let data = async (id: string) => {
+    let source = await vi.waitUntil(() => map.getSource<GeoJSONSource>(id));
+    return ((await source.getData()) as LineString | MultiPoint).coordinates;
+  };
+  expect(await data('route-in-flight')).toEqual(places);
+  expect(await data('task-targets')).toEqual([first[1]]);
+  expect(map.getSource('task-route')).toBeUndefined();
+
+  let moved = aatRoute([first[0], [6.3, 52]]);
+  await view.rerender({ routeInFlight: moved.route });
+  await vi.waitFor(async () => expect(await data('route-in-flight')).toEqual(moved.places));
+
+  // The next target gets a mark while another target has the marker.
+  await view.rerender({ navigation: waypointNavigation('Aachen') });
+  await vi.waitFor(async () =>
+    expect(await data('task-targets')).toEqual(moved.places.slice(1, 3)),
+  );
+
+  await view.rerender({ showTaskLabels: true });
+  await vi.waitFor(() => expect(map.getSource('route-in-flight')).toBeUndefined());
+  expect(await data('task-route')).toEqual([0, 1, 2, 3].map((index) => [6, 50 + index]));
 });
 
 it('reports the visible area only in normal mode', async () => {

@@ -17,6 +17,7 @@
   import { closeTopmostLayer } from '#lib/close-on-back.svelte.js';
   import FlightBoundaryDialog from '#lib/flight-view/FlightBoundaryDialog.svelte';
   import FlightView from '#lib/flight-view/FlightView.svelte';
+  import { routeInFlight } from '#lib/map/route-in-flight.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import { setReplayContext } from '#lib/replay/replay-context.js';
   import ReplayOpeningDialog from '#lib/replay/ReplayOpeningDialog.svelte';
@@ -111,6 +112,7 @@
     taskPoints={taskEditor.points}
     taskZones={navigation.task.zones}
     nextTaskPointId={navigation.task.target}
+    routeInFlight={routeInFlight(navigation.task, navigation.taskValues)}
     navigation={navigation.current}
     pins={navigation.pins}
     {client}

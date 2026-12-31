@@ -32,19 +32,27 @@ struct Candidate {
     deviation: f64,
 }
 
-/// Returns the distance of a finished AAT from the start through the scored places to the finish. `None` before the
-/// finish.
+/// The route of a finished AAT through the scored places.
+#[derive(Clone, Debug)]
+pub struct ScoredRoute {
+    /// The [origin](Course::origin()), one place for each area, and the center of the finish.
+    pub places: Vec<LatLon>,
+    /// The length of the route. It ends where the other distances of the task end.
+    pub distance: Length,
+}
+
+/// Returns the route of a finished AAT, or `None` before the finish.
 ///
 /// `reached` has the times of the [reached points](super::TaskProgress::reached), and `fixes` are those of the flight
-/// recording. The distance begins at the [origin](Course::origin()) and ends where the other distances of the task end.
+/// recording.
 ///
 /// The places in the reached areas follow only from these areas. An area that is not reached then counts with the best
 /// place between them, or with the place at which the glider was closest to the area.
-pub fn scored_distance(
+pub fn scored_route(
     course: &Course,
     reached: &[Option<TaskTime>],
     fixes: &Fixes,
-) -> Option<Length> {
+) -> Option<ScoredRoute> {
     let [start, areas @ .., finish] = reached else {
         return None;
     };
@@ -60,7 +68,8 @@ pub fn scored_distance(
     let window = reached.iter().flatten().next()?.utc()..=finish;
     let mut scored = reached_places(course, areas, fixes, window, origin, to_finish)?.into_iter();
 
-    let mut way = Length::ZERO;
+    let mut distance = Length::ZERO;
+    let mut places = vec![origin];
     let mut position = origin;
     // Without a start, the complete flight before the finish counts for the first skipped areas.
     let mut utc = start.map_or(fixes.first()?.fix.utc, TaskTime::utc);
@@ -78,16 +87,19 @@ pub fn scored_distance(
         };
         let window = utc..=next.map_or(finish, |next| next.utc);
         for place in skipped_places(course, &skipped, fixes, window, position, to_next) {
-            way += position.distance(place.position);
+            distance += position.distance(place.position);
             position = place.position;
+            places.push(position);
         }
-        way += to_next(position);
+        distance += to_next(position);
         if let Some(next) = next {
             (position, utc) = (next.position, next.utc);
+            places.push(position);
         }
         skipped.clear();
     }
-    Some(way)
+    places.push(end);
+    Some(ScoredRoute { places, distance })
 }
 
 /// Returns the best place in each reached area. `areas` has the times of all areas, and `to_finish` returns the length of
@@ -342,16 +354,24 @@ impl Search {
             self.add(stage, place);
         }
 
-        let mut best = self.longest_way(to_end).map(|(_, index)| index);
-        let mut places = Vec::new();
-        while let Some(index) = best {
-            let node = &self.nodes[index];
-            places.push(node.place);
-            best = node.previous;
-        }
-        places.pop();
-        places.reverse();
-        places
+        let best = self.longest_way(to_end);
+        best.map_or_else(Vec::new, |(_, index)| self.places_to(index))
+    }
+
+    /// Returns the places on the longest way to the node at `index`. The first one is in the first area, and the last one
+    /// is that of the node. The list is empty for the origin.
+    fn places_to(&self, index: usize) -> Vec<Candidate> {
+        let mut nodes = self.nodes_to(index);
+        // The last node is the origin.
+        nodes.pop();
+        let places = nodes.iter().rev().map(|index| self.nodes[*index].place);
+        places.collect()
+    }
+
+    /// Returns the indexes of the nodes on the longest way to the node at `index`, from this node back to the origin.
+    fn nodes_to(&self, index: usize) -> Vec<usize> {
+        let nodes = std::iter::successors(Some(index), |index| self.nodes[*index].previous);
+        nodes.collect()
     }
 
     /// Returns the length in meters of the longest way through all areas to the end, and the index of the node of its

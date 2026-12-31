@@ -1,6 +1,7 @@
 import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { Zone } from '#lib/protocol/generated/Zone.js';
+import type { Leg } from './legs.js';
 
 import { m } from '#lib/paraglide/messages.js';
 import { formatDisplayNumber } from '#lib/quantity.js';
@@ -66,6 +67,23 @@ export function finishReduction(points: TaskPoint[], zones: RuleSetZones): numbe
   let zone = zoneOf(points[last], last, points.length, zones);
   let endsAtEdge = zone.distanceToEdge && !zone.line && isCylinder(zone);
   return endsAtEdge ? (zone.r1Meters ?? 0) : 0;
+}
+
+/**
+ * Tells whether a zone that is not a line contains the place at the end of a leg from the task point. `axis` is the
+ * direction in which the zone opens, see `zoneAxis()`.
+ */
+export function isInZone(
+  { r1Meters, a1Degrees, r2Meters, a2Degrees }: Zone,
+  axis: number,
+  { distanceMeters, bearingDegrees }: Leg,
+): boolean {
+  let angle = Math.abs(((bearingDegrees - axis + 900) % 360) - 180);
+  // With an angle of 0°, no place inside of R2 belongs to the zone, not even its center.
+  let hasInnerSector = a2Degrees > 0;
+  if (hasInnerSector && distanceMeters <= r2Meters && angle <= a2Degrees) return true;
+  let isInRing = distanceMeters >= r2Meters && distanceMeters <= (r1Meters ?? Infinity);
+  return isInRing && angle <= a1Degrees;
 }
 
 /** Tells whether a zone that is not a line is a sector of 90° with a cylinder around the point. */

@@ -1,6 +1,7 @@
 <!--
 @component
-The route of the task with its zones. It also marks the legs that the preview of a new point changes.
+The zones of the task and the route through the centers of its points. It also marks the legs that the preview of a new
+point changes.
 -->
 
 <script lang="ts">
@@ -23,9 +24,11 @@ The route of the task with its zones. It also marks the legs that the preview of
     nextId: number | null;
     /** The ID of the point that is not inserted yet, or `null` without such a point. */
     previewedId: number | null;
+    /** Hides the route and the preview, because the map shows the route in flight instead. */
+    zonesOnly: boolean;
     beforeId: string;
   };
-  let { points, zones, selectedId, nextId, previewedId, beforeId }: Props = $props();
+  let { points, zones, selectedId, nextId, previewedId, zonesOnly, beforeId }: Props = $props();
   const coordinates = $derived(routeCoordinates(points));
 </script>
 
@@ -60,7 +63,7 @@ The route of the task with its zones. It also marks the legs that the preview of
   </GeoJSONSource>
 {/if}
 
-{#if coordinates.length >= 2}
+{#if !zonesOnly && coordinates.length >= 2}
   <GeoJSONSource id="task-route" data={{ type: 'LineString', coordinates }}>
     <LineLayer
       id="task-route-line"

@@ -77,7 +77,13 @@ impl Core {
         let above_height = self.task.above_maximum_start_height();
         let above_speed = self.task.above_maximum_start_speed();
         let below_minimum = self.task.below_minimum_finish_height();
+        let places = self.task.route_in_flight(route).into_iter();
+        let places = places.map(|place| crate::LatLon {
+            latitude_degrees: place.latitude().as_degrees(),
+            longitude_degrees: place.longitude().as_degrees(),
+        });
         crate::TaskValues {
+            route: places.collect(),
             distance_meters: self.task.distance(route).map(Length::as_meters),
             remaining_distance: remaining_distance.map(|(distance, stale)| {
                 crate::RemainingDistance {

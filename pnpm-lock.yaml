@@ -358,8 +358,8 @@ importers:
         specifier: 4.8.2
         version: 4.8.2(picomatch@4.0.7)(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)
       svelte-maplibre-gl:
-        specifier: 2.4.1
-        version: 2.4.1(maplibre-gl@6.23.1(patch_hash=d63a91f3f1b1880884be54c2e4d2680503c22bd8214e6ef748bfaa480673f09d)(@types/react@19.3.4)(react@19.3.1))(svelte@5.63.0(@typescript-eslint/types@8.77.0))
+        specifier: 2.4.2
+        version: 2.4.2(maplibre-gl@6.23.1(patch_hash=d63a91f3f1b1880884be54c2e4d2680503c22bd8214e6ef748bfaa480673f09d)(@types/react@19.3.4)(react@19.3.1))(svelte@5.63.0(@typescript-eslint/types@8.77.0))
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -2784,8 +2784,8 @@ packages:
       svelte:
         optional: true
 
-  svelte-maplibre-gl@2.4.1:
-    resolution: {integrity: sha512-t6ac+wYm1bZXyNRa0xCddzZG9FttuLpnFKMInhbuLwc6FRUUuiC+jY9y5mH+G+o0Aw4fea6mDV38Ud9dXWPmng==}
+  svelte-maplibre-gl@2.4.2:
+    resolution: {integrity: sha512-55Ih+qScQ5i0vpeLzVFXwYuT/DFEncvh4sS/7tunnXhrgw66uxvLLl/LdhGw2G00gR2ovpnRBSlJlKOLyuGJDA==}
     peerDependencies:
       maplibre-gl: ^5.19.0 || ^6.0.0
       svelte: '>=5.0.0'
@@ -5269,7 +5269,7 @@ snapshots:
     optionalDependencies:
       svelte: 5.63.0(@typescript-eslint/types@8.77.0)
 
-  svelte-maplibre-gl@2.4.1(maplibre-gl@6.23.1(patch_hash=d63a91f3f1b1880884be54c2e4d2680503c22bd8214e6ef748bfaa480673f09d)(@types/react@19.3.4)(react@19.3.1))(svelte@5.63.0(@typescript-eslint/types@8.77.0)):
+  svelte-maplibre-gl@2.4.2(maplibre-gl@6.23.1(patch_hash=d63a91f3f1b1880884be54c2e4d2680503c22bd8214e6ef748bfaa480673f09d)(@types/react@19.3.4)(react@19.3.1))(svelte@5.63.0(@typescript-eslint/types@8.77.0)):
     dependencies:
       maplibre-gl: 6.23.1(patch_hash=d63a91f3f1b1880884be54c2e4d2680503c22bd8214e6ef748bfaa480673f09d)(@types/react@19.3.4)(react@19.3.1)
       svelte: 5.63.0(@typescript-eslint/types@8.77.0)

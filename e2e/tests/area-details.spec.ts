@@ -105,6 +105,18 @@ function screenPlaces(page: Page, positions: LatLon[]) {
   }, positions);
 }
 
+function positionAt(page: Page, { x, y }: { x: number; y: number }): Promise<LatLon> {
+  return page.evaluate(
+    ([x, y]) => {
+      let map = window.__updraftApp!.mapState.map!;
+      let { left, top } = map.getCanvas().getBoundingClientRect();
+      let { lat: latitudeDegrees, lng: longitudeDegrees } = map.unproject([x - left, y - top]);
+      return { latitudeDegrees, longitudeDegrees };
+    },
+    [x, y],
+  );
+}
+
 /** Expects that the map shows the complete area above the sheet. */
 async function expectAreaInView(page: Page, number: number) {
   await waitForCamera(page);
@@ -201,6 +213,87 @@ test('keeps the map in place when a change fails, and shows the error', async ({
   await waitForCamera(page);
   let after = await screenPlaces(page, CENTERS);
   expect(after).toEqual(before.map(({ x, y }) => ({ x: expect.closeTo(x), y: expect.closeTo(y) })));
+});
+
+test('moves the target with a tap in the area and at its edge', async ({ page, app }) => {
+  await openFirstArea(page, app);
+  let before = await screenPlaces(page, CENTERS);
+  // The area ends 0.18° to the north of its center.
+  let places = [at(51.1, 6.15), at(51.38, 6.2)];
+  let [inside, edge] = await screenPlaces(page, places);
+  await page.mouse.click(inside.x, inside.y);
+  await page.mouse.click(edge.x, edge.y - 15);
+  await expect.poll(async () => (await app.navigationCommands()).length).toBe(2);
+  let moved = (await app.navigationCommands()).map(([, , command]) => command);
+  let near = ({ latitudeDegrees, longitudeDegrees }: LatLon) => ({
+    latitudeDegrees: expect.closeTo(latitudeDegrees, 2),
+    longitudeDegrees: expect.closeTo(longitudeDegrees, 2),
+  });
+  let beyond = await positionAt(page, { x: edge.x, y: edge.y - 15 });
+  expect(moved).toEqual([
+    { type: 'setTarget', id: 1, position: near(places[0]) },
+    { type: 'setTarget', id: 1, position: near(beyond) },
+  ]);
+
+  // A tap on the mark moves nothing, and the map does not move.
+  let [mark] = await screenPlaces(page, [ROUTE[1]]);
+  await page.mouse.click(mark.x + 8, mark.y);
+  expect(await screenPlaces(page, CENTERS)).toEqual(before);
+  expect(await app.navigationCommands()).toHaveLength(2);
+
+  await page.mouse.click(edge.x, edge.y - 40);
+  await expect(list(page)).toBeVisible();
+  expect(await app.navigationCommands()).toHaveLength(2);
+});
+
+test('does not move the target with a drag of the map or during a seek', async ({ page, app }) => {
+  await openFirstArea(page, app);
+  let [start] = await screenPlaces(page, [at(51.15, 6.1)]);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 40, start.y + 30, { steps: 5 });
+  await page.mouse.up();
+  await waitForCamera(page);
+
+  let replay = {
+    fileName: 'Flight.igc',
+    unixMilliseconds: Date.UTC(2026, 6, 4, 12),
+    playback: 'playing',
+    speed: 1,
+    seek: { target: 0, percent: 50 },
+  } as const;
+  await app.emit({ topic: 'replay', value: replay });
+  await expect(area(page, 1).getByRole('button', { name: 'Fixed' })).toBeDisabled();
+  let [place] = await screenPlaces(page, [at(51.1, 6.15)]);
+  await page.mouse.click(place.x, place.y);
+  await expect(area(page, 1)).toBeVisible();
+  expect(await app.navigationCommands()).toEqual([]);
+});
+
+test('ignores a tap that stops the map, and then still shows the complete area', async ({
+  page,
+  app,
+}) => {
+  await app.open('/nearby/51.15/6.2');
+  await emitTask(app);
+  await waitForCamera(page);
+  let row = list(page).getByRole('link', { name: 'Bravo' });
+  await row.click();
+  await page.waitForFunction(() => window.__updraftApp!.mapState.map!.isMoving());
+  // The buttons and the map also ignore taps directly after the details open.
+  await page.mouse.click(195, 200);
+  await expectAreaInView(page, 1);
+
+  // The same applies after the buttons accept taps again.
+  await page.waitForTimeout(600);
+  await area(page, 1).getByRole('button', { name: 'Next area' }).click();
+  await page.waitForTimeout(600);
+  await page.evaluate(() => {
+    window.__updraftApp!.mapState.map!.easeTo({ zoom: 9, duration: 5_000 });
+  });
+  await page.mouse.click(195, 300);
+  await expectAreaInView(page, 2);
+  expect(await app.navigationCommands()).toEqual([]);
 });
 
 test('shows only the values of the rest in an area behind the glider', async ({ page, app }) => {

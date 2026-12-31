@@ -438,6 +438,9 @@ get the state from `getMapInspector()`.
     },
     setInset,
     keepCamera: () => (cameraKept = true),
+    continueFit: () => {
+      if (mapState.map && !movedSinceDetails && !cameraKept) fitDetails(mapState.map);
+    },
   });
 </script>
 

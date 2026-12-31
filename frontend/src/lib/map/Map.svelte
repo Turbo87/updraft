@@ -294,7 +294,7 @@
   }
 
   function inspectMapPosition(event: MapMouseEvent) {
-    if (weatherOpen) return;
+    if (weatherOpen || mapState.tapHandler?.(event)) return;
     let { lat: latitudeDegrees, lng: longitudeDegrees } = event.lngLat;
     onInspect?.({ latitudeDegrees, longitudeDegrees }, event.target.getZoom());
   }

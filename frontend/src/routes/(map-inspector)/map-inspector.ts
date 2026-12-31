@@ -45,6 +45,11 @@ export type MapInspector = {
    * height of the sheet changes.
    */
   readonly keepCamera: () => void;
+  /**
+   * Fits the camera to the open details again after a touch that stopped this movement. It has no effect after
+   * `keepCamera()`, and after the user moved the map.
+   */
+  readonly continueFit: () => void;
 };
 
 export const [getMapInspector, setMapInspector] = createContext<MapInspector>();

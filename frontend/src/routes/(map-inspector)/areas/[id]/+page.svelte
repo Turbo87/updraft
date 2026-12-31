@@ -1,4 +1,9 @@
+<!--
+The details of an area of an AAT. The pilot moves the target of the area with a tap on the map. The core moves a place
+beside the area to its edge.
+-->
 <script lang="ts">
+  import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 
   import { goto } from '$app/navigation';
@@ -6,19 +11,26 @@
   import { page } from '$app/state';
 
   import { getAppContext } from '#lib/app-context.js';
+  import { closestLongitude } from '#lib/geographic-position.js';
   import { canGoBackToList, goBackToList, returnToMap } from '#lib/map-inspector-history.js';
+  import { HIT_RADIUS_PIXELS } from '#lib/map/hit-radius.js';
   import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { TapLock } from '#lib/tap-lock.js';
+  import { areaEdges, isInArea } from '#lib/task/areas.js';
   import { planValues } from '#lib/task/named-values.js';
   import NamedValues from '#lib/task/NamedValues.svelte';
   import { hasResult } from '#lib/task/progress.js';
   import { pointName } from '../../../task/free-point';
   import { getMapInspector } from '../../map-inspector';
   import AreaTargetBar from './AreaTargetBar.svelte';
+  import { edgeDistance } from './edge-distance';
 
-  const { client, navigation, replay, settings } = getAppContext();
+  /** The radius of the mark of the target, in CSS pixels. A tap on it would move the target by a random distance. */
+  const MARK_RADIUS = 12;
+
+  const { client, mapState, navigation, replay, settings } = getAppContext();
   const inspector = getMapInspector();
   const task = $derived(navigation.task);
   const values = $derived(navigation.taskValues);
@@ -60,6 +72,54 @@
       }
     });
   }
+
+  /** Whether the last touch of the map stopped a movement. The pilot then did not aim at a place. */
+  let stoppedMap = false;
+
+  /** Moves the target to a tapped place in the area or directly beside it. Other taps select a position. */
+  function handleMapTap({ target: map, lngLat, point: tapped, originalEvent }: MapMouseEvent) {
+    if (tapLock.ignores(originalEvent)) {
+      inspector.continueFit();
+      return true;
+    }
+    if (index === null || !hasTarget) return false;
+    let { lat: latitudeDegrees, lng: longitudeDegrees } = lngLat.wrap();
+    let position = { latitudeDegrees, longitudeDegrees };
+    let project = ([longitude, latitude]: number[]) =>
+      map.project([closestLongitude(longitude, lngLat.lng), latitude]);
+    if (!isInArea(task, index, position)) {
+      let edges = areaEdges(task, index).map((edge) => edge.map(project));
+      if (edgeDistance(edges, tapped) > HIT_RADIUS_PIXELS) return false;
+    }
+    let target = values.route[index];
+    let mark = target && project([target.longitudeDegrees, target.latitudeDegrees]);
+    let isOnMark = mark && mark.dist(tapped) <= MARK_RADIUS;
+    if (stoppedMap) inspector.continueFit();
+    else if (!seeking && !isOnMark) setTarget(position);
+    return true;
+  }
+
+  $effect(() => {
+    mapState.tapHandler = handleMapTap;
+    return () => (mapState.tapHandler = null);
+  });
+
+  /** Remembers whether the map moves at the begin of a touch, because MapLibre then stops it. */
+  function watchTouches(map: MapLibreMap) {
+    let container = map.getCanvasContainer();
+    let touch = () => (stoppedMap = map.isMoving());
+    container.addEventListener('pointerdown', touch, { capture: true });
+    return () => container.removeEventListener('pointerdown', touch, { capture: true });
+  }
+  $effect(() => mapState.map && watchTouches(mapState.map));
+
+  // A quick second tap moves the target again. It must not zoom the map.
+  $effect(() => {
+    let map = mapState.map;
+    if (!map || !hasTarget) return;
+    map.doubleClickZoom.disable();
+    return () => map.doubleClickZoom.enable();
+  });
 
   function openArea(index: number) {
     let id = String(task.points[index].id);

@@ -6,7 +6,7 @@ A normal map tap opens `/nearby/[latitude]/[longitude]`. The route stores each
 coordinate with six decimal places. A marker shows the selected position on the
 map. The map inspector is a sheet above the flight view. The sheet does not
 block map input outside the sheet, so a map tap while the sheet is open selects
-a new position. A new selection replaces the history entry of the route, so one
+a new position. Only the [area details](#area-details) use some taps themselves. A new selection replaces the history entry of the route, so one
 Back returns to the map. Back and the close button close the sheet. The close
 button and Navigate here add no history entry, so a later Back does not open the
 sheet again. After a map tap, they go back to the map entry. For a route that
@@ -122,7 +122,7 @@ second tap has no effect.
 ## Area details
 
 The details show an area of an assigned area task (AAT). The pilot sees the effect of its [target](tasks.md#targets) on
-the rest of the task and can fix the target. The sheet is only as high as its content and has no fixed heights. In
+the rest of the task and can move the target. The sheet is only as high as its content and has no fixed heights. In
 portrait, it covers the infoboxes, as each sheet does.
 
 - **Map:** it shows the complete area. The target has a ring, and the marker of the selected position is hidden.
@@ -130,7 +130,12 @@ portrait, it covers the infoboxes, as each sheet does.
   Before the start, these are the minimum time, the task distance, and the required speed.
 - **Automatic** and **Fixed:** this switch tells whether the target is automatic or
   [manual](tasks.md#manual-targets). "Fixed" keeps the target at its present place. "Automatic" gives it back to the
-  [time plan](tasks.md#time-plan). During a [seek](replay.md#seek) in a replay, the switch has no effect.
+  [time plan](tasks.md#time-plan). During a [seek](replay.md#seek) in a replay, the switch and a tap in the area have no
+  effect.
+- **Tap on the map:** a tap in the area moves the target to this place and makes it manual. It counts at once, without a
+  confirmation, and the map does not move. The target does not snap to a waypoint. A tap up to 24 pixels outside of the
+  area moves the target to the nearest place at its edge. Each other tap outside of the area selects a new position. A tap
+  on the mark of the target has no effect.
 - **Arrows:** they open the details of the previous and of the next area. They go only to areas with a target, so not to
   an area before the next point. They do not change the next point, unlike the arrows of the task panel.
 - **Area before the next point:** it has no target any more. The switch, the arrows, and the ring are hidden. The values
@@ -138,9 +143,16 @@ portrait, it covers the infoboxes, as each sheet does.
   goes past the area.
 - **Missing area:** when the open task does not have the area any more, the sheet tells this.
 
-The switch and the arrows ignore taps for 600 ms after the details open and after each tap. A second tap in turbulence then
-does not fix a target. After a tap on the switch, the map stays in place when the height of the sheet changes. A change
-that fails shows an error in the sheet.
+Some taps have no effect, because they are probably accidents:
+
+- The switch, the arrows, and the map ignore taps for 600 ms after the details open, after an arrow or the switch, and after the area
+  loses its target. This is for a second tap in turbulence.
+- A tap that stops a moving map does not move the target. The map then goes on to show the complete area, unless the pilot
+  moved the map.
+- A double tap does not zoom the map.
+
+After a change of the target, the map also stays in place when the height of the sheet changes. A change that fails shows
+an error in the sheet.
 
 ## Follow mode and camera
 

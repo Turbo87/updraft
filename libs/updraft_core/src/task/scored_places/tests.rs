@@ -121,39 +121,112 @@ impl Flight {
         }
     }
 
-    /// Returns the longest distance through one fix in each reached area, or `None` when no fixes give a way
-    /// through all of them. This compares all pairs of fixes.
+    /// Returns the scored distance from a comparison of all pairs of fixes. `None` when no fixes give a way through all
+    /// reached areas.
     fn complete_search(&self) -> Option<f64> {
-        let [Some(start), areas @ .., Some(finish)] = &self.reached[..] else {
+        let [Some(start), .., Some(finish)] = &self.reached[..] else {
             return None;
         };
-        let scored = self.fixes.iter().map(|it| it.fix);
-        let scored = scored.filter(|fix| (start.utc()..=finish.utc()).contains(&fix.utc));
-        let origin = self.course.centers[0]?;
-        let places: Vec<_> = std::iter::once(origin)
-            .chain(scored.map(|fix| fix.position))
-            .collect();
-        let distance = |from: LatLon, to: LatLon| from.distance(to).as_meters();
-
-        // The longest way to each place as the one in the last area. At first, there is only the origin.
-        let mut ways = vec![None; places.len()];
-        ways[0] = Some(0.);
-        for (index, _) in (1..).zip(areas).filter(|(_, time)| time.is_some()) {
-            let zone = self.course.zones[index].as_ref()?;
-            let way_to = |to: usize| {
-                let earlier = (0..=to).filter(|_| to > 0 && zone.contains(places[to]));
-                let ways = earlier
-                    .filter_map(|from| Some(ways[from]? + distance(places[from], places[to])));
-                ways.max_by(f64::total_cmp)
-            };
-            ways = (0..places.len()).map(way_to).collect();
-        }
+        // The first place is that of the start.
+        let mut places = vec![position_at(&self.fixes, start.utc())?];
+        let fixes = self.fixes.iter().map(|it| it.fix);
+        let fixes = fixes.filter(|fix| (start.utc()..=finish.utc()).contains(&fix.utc));
+        places.extend(fixes.map(|fix| fix.position));
         let end = self.course.centers[4]?;
-        let ways = places.iter().zip(ways);
         // The finish cylinder has a radius of 5 km.
-        let ways = ways.filter_map(|(place, way)| Some(way? + distance(*place, end) - 5_000.));
-        ways.max_by(f64::total_cmp)
+        let to_finish = |place: LatLon| place.distance(end).as_meters() - 5_000.;
+        let distance_to = |index: usize, place: LatLon| {
+            let zone = self.course.zones[index].as_ref();
+            zone.map_or(f64::INFINITY, |zone| zone.distance(place).as_meters())
+        };
+
+        let reached: Vec<_> = (1..4)
+            .filter(|index| self.reached[*index].is_some())
+            .collect();
+        let deviations = reached.iter().map(|&area| {
+            let deviation = |place: &LatLon| match distance_to(area, *place) {
+                0. => 0.,
+                _ => f64::INFINITY,
+            };
+            // The place of the start is not a fix.
+            let fixes = places[1..].iter().map(deviation);
+            std::iter::once(f64::INFINITY).chain(fixes).collect()
+        });
+        let origin = self.course.centers[0]?;
+        let scored = longest_way(origin, &places, &deviations.collect::<Vec<_>>(), to_finish)?;
+
+        let mut way = 0.;
+        let (mut from, mut first) = (origin, 0);
+        let mut areas = 1..4;
+        let next = reached.into_iter().zip(scored).map(Some).chain([None]);
+        for next in next {
+            let skipped = areas
+                .by_ref()
+                .take_while(|area| next.is_none_or(|(next, _)| next != *area));
+            let last = next.map_or(places.len() - 1, |(_, place)| place);
+            let to_next = |place: LatLon| match next {
+                Some((_, next)) => place.distance(places[next]).as_meters(),
+                None => to_finish(place),
+            };
+            let window = &places[first..=last];
+            let deviations = skipped.map(|area| {
+                let mut deviations: Vec<_> =
+                    window.iter().map(|it| distance_to(area, *it)).collect();
+                // The place of the start is between two fixes, and each other place is a fix.
+                deviations[0] = deviations[0].max(if first == 0 { INTERPOLATED } else { 0. });
+                deviations
+            });
+            for place in longest_way(from, window, &deviations.collect::<Vec<_>>(), to_next)? {
+                way += from.distance(window[place]).as_meters();
+                from = window[place];
+            }
+            way += to_next(from);
+            (from, first) = (places[last], last);
+        }
+        Some(way)
     }
+}
+
+/// Returns the index of one place for each area, in the order of the places. `deviations` has the deviations of all
+/// places from each area. The sum of these is as small as possible, and the way is then as long as possible.
+fn longest_way(
+    origin: LatLon,
+    places: &[LatLon],
+    deviations: &[Vec<f64>],
+    to_end: impl Fn(LatLon) -> f64,
+) -> Option<Vec<usize>> {
+    let compare = |a: &(f64, f64, Vec<usize>), b: &(f64, f64, Vec<usize>)| {
+        a.0.total_cmp(&b.0).then(b.1.total_cmp(&a.1))
+    };
+    // The deviation, the length, and the places of the best way to each place.
+    let mut ways: Vec<Vec<_>> = vec![vec![(0., 0., Vec::new())]; places.len()];
+    for deviations in deviations {
+        let way_to = |to: usize| {
+            let earlier = ways[..=to]
+                .iter()
+                .flatten()
+                .map(|(deviation, way, indexes)| {
+                    let from = indexes.last().map_or(origin, |index| places[*index]);
+                    let way = way + from.distance(places[to]).as_meters();
+                    (
+                        deviation + deviations[to],
+                        way,
+                        [&indexes[..], &[to]].concat(),
+                    )
+                });
+            earlier
+                .filter(|way| way.0.is_finite())
+                .min_by(compare)
+                .into_iter()
+                .collect()
+        };
+        ways = (0..places.len()).map(way_to).collect();
+    }
+    let ways = ways.into_iter().flatten().map(|(deviation, way, indexes)| {
+        let last = indexes.last().map_or(origin, |index| places[*index]);
+        (deviation, way + to_end(last), indexes)
+    });
+    Some(ways.min_by(compare)?.2)
 }
 
 fn point(id: u32, place: LatLon) -> TaskPoint {
@@ -173,17 +246,22 @@ fn utc(index: i64) -> UtcInstant {
 #[test]
 fn the_scored_distance_is_that_of_a_complete_search() {
     let mut random = Random(1);
-    let mut compared = 0;
-    for _ in 0..200 {
-        let flight = Flight::random(&mut random);
-        // Without a fix in each reached area, a place between two fixes counts.
+    // The number of compared flights by the number of reached areas
+    let mut compared = [0; 4];
+    for _ in 0..400 {
+        let mut flight = Flight::random(&mut random);
+        // The complete search knows no places between two fixes. With a position jump before each fix,
+        // `scored_distance()` does not use the track either. The reached points stay those of the original track.
+        flight.fixes[2..]
+            .iter_mut()
+            .for_each(|it| it.follows_jump = true);
         let Some(expected) = flight.complete_search() else {
             continue;
         };
         let distance = scored_distance(&flight.course, &flight.reached, &flight.fixes);
         let distance = assert_some!(distance).as_meters();
         assert_abs_diff_eq!(distance, expected, epsilon = 1e-3);
-        compared += 1;
+        compared[flight.reached[1..4].iter().flatten().count()] += 1;
     }
-    assert_ge!(compared, 100);
+    assert_ge!(compared.iter().min(), Some(&5));
 }

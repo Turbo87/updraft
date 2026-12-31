@@ -16,9 +16,10 @@ export type TaskValues = {
  * end at the edge of the finish, see [`Zone::distance_to_edge`](super::Zone::distance_to_edge).
  *
  * In an AAT, the legs go through the centers of the areas until the finish. After it, they go through the places
- * that count for a scorer: one place in each reached area, which together give the longest distance. The first
- * leg then begins at the center of a start line, and also without a start. For another start zone, it begins at
- * the place of the start.
+ * that count for a scorer: one place in each reached area, which together give the longest distance. An area that
+ * the glider did not reach counts with the best place in it, or with the place at which the glider was closest
+ * to it. The first leg then begins at the center of a start line, and also without a start. For another start
+ * zone, it begins at the place of the start.
  *
  * `None` with fewer than two points.
  */

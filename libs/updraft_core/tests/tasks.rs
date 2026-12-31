@@ -2960,6 +2960,54 @@ fn an_area_without_a_fix_counts_with_the_track() {
 }
 
 #[test]
+fn a_skipped_area_counts_with_the_closest_or_the_best_place() {
+    let task = [(0., 0.), (0., 1.), (1., 1.), (1., 0.)];
+    for (track, scored) in [
+        // The glider passes the first area in the south.
+        ([(-0.3, 0.7), (-0.2, 1.), (-0.2, 1.4)], (-0.2, 1.)),
+        // It flies through the area after the pilot skipped it.
+        ([(0.1, 0.9), (0., 1.1), (0., 1.05)], (0., 1.1)),
+        // Only the track between two fixes goes through the area.
+        ([(0., 0.3), (0., 0.7), (0., 1.3)], exit_to_the_east(1., 20.)),
+    ] {
+        let mut core = zone_route(RuleSet::Aat, &task);
+        fly(&mut core, 1, &[(0., -0.001), (0., 0.001)]);
+        accept(&mut core);
+        change(&mut core, TaskCommand::Select { id: 2 });
+        fly(&mut core, 3, &track);
+        fly(&mut core, 6, &[(1., 1.1), (1., 0.03)]);
+        assert_none!(times(&mut core)[1]);
+        assert_scored(&core, &[(0., 0.), scored, (1., 1.1), (1., 0.)]);
+    }
+}
+
+#[test]
+fn a_skipped_area_near_the_start_line_counts_with_a_place_of_the_glider() {
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 0.02), (1., 0.), (2., 0.)]);
+    let mut points = points(&mut core, &[0, 1, 2, 3]);
+    points[1].zone = Some(RuleSet::GrandPrix.zones().turnpoint);
+    let rules = task(&mut core).route.rules;
+    change(&mut core, TaskCommand::Edit { points, rules });
+    // The center of the line is nearer to the area, but the glider crosses the line 5.5 km beside it.
+    fly(&mut core, 1, &[(0.05, -0.001), (0.05, 0.001)]);
+    accept(&mut core);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 3, &[(1., 0.1), (1.97, 0.)]);
+    assert_scored(&core, &[(0., 0.), (0.05, 0.001), (1., 0.1), (2., 0.)]);
+}
+
+#[test]
+fn a_finished_aat_without_reached_areas_has_a_scored_distance() {
+    // Without a start, the complete flight before the finish counts.
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (1., 1.), (1., 0.)]);
+    fly(&mut core, 1, &[(0., 0.75), (0.8, 0.8), (1., 0.4)]);
+    change(&mut core, TaskCommand::Select { id: 3 });
+    fly(&mut core, 4, &[(1., 0.03)]);
+    assert_eq!(reached_count(&mut core), 1);
+    assert_scored(&core, &[(0., 0.), (0., 0.75), (0.8, 0.8), (1., 0.)]);
+}
+
+#[test]
 fn the_scored_distance_begins_at_the_place_of_the_start() {
     let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
     let mut points = points(&mut core, &[0, 1, 2]);

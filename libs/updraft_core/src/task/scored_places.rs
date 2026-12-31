@@ -21,7 +21,8 @@ const INTERPOLATED: f64 = 0.001;
 struct Candidate {
     position: LatLon,
     utc: UtcInstant,
-    /// This is 0 for a fix in the area, and [`INTERPOLATED`] for another place in it.
+    /// The distance from this place to the area in meters. This is 0 for a fix in the area, and [`INTERPOLATED`] for
+    /// another place in it.
     ///
     /// The search first makes the sum of the deviations of all areas as small as possible, and then the way as long
     /// as possible.
@@ -34,7 +35,8 @@ struct Candidate {
 /// `reached` has the times of the [reached points](super::TaskProgress::reached), and `fixes` are those of the flight
 /// recording. The distance begins at the [origin](Course::origin()) and ends where the other distances of the task end.
 ///
-/// The way leaves out an area that is not reached.
+/// The places in the reached areas follow only from these areas. An area that is not reached then counts with the best
+/// place between them, or with the place at which the glider was closest to the area.
 pub fn scored_distance(
     course: &Course,
     reached: &[Option<TaskTime>],
@@ -53,15 +55,36 @@ pub fn scored_distance(
     // The fixes count from the start on, or from the first reached area without a start. An area can have fixes before
     // its own time after a position jump into it, and they count too.
     let window = reached.iter().flatten().next()?.utc()..=finish;
-    let places = reached_places(course, areas, fixes, window, origin, to_finish)?;
+    let mut scored = reached_places(course, areas, fixes, window, origin, to_finish)?.into_iter();
 
     let mut way = Length::ZERO;
-    let mut previous = origin;
-    for place in places {
-        way += previous.distance(place.position);
-        previous = place.position;
+    let mut position = origin;
+    // Without a start, the complete flight before the finish counts for the first skipped areas.
+    let mut utc = start.map_or(fixes.first()?.fix.utc, TaskTime::utc);
+    let mut skipped = Vec::new();
+    for (index, time) in reached.iter().enumerate().skip(1) {
+        if time.is_none() {
+            skipped.push(index);
+            continue;
+        }
+        // There is one place for each reached area, and thus none for the finish.
+        let next = scored.next();
+        let to_next = |place: LatLon| match next {
+            Some(next) => place.distance(next.position),
+            None => to_finish(place),
+        };
+        let window = utc..=next.map_or(finish, |next| next.utc);
+        for place in skipped_places(course, &skipped, fixes, window, position, to_next) {
+            way += position.distance(place.position);
+            position = place.position;
+        }
+        way += to_next(position);
+        if let Some(next) = next {
+            (position, utc) = (next.position, next.utc);
+        }
+        skipped.clear();
     }
-    Some(way + to_finish(previous))
+    Some(way)
 }
 
 /// Returns the best place in each reached area. `areas` has the times of all areas, and `to_finish` returns the length of
@@ -81,7 +104,7 @@ fn reached_places(
             continue;
         };
         let zone = course.zones[index].as_ref()?;
-        let mut places = candidates_in(zone, fixes, window.clone());
+        let mut places = candidates_in(Some(zone), fixes, window.clone(), |_| None);
         places.extend(place_at(zone, fixes, time.utc()));
         candidates.push(places);
         centers.push(course.centers[index]?);
@@ -89,42 +112,85 @@ fn reached_places(
     Some(Search::new(origin, &centers).run(&candidates, to_finish))
 }
 
-/// Returns the fixes in a zone in this time, and the places at which the track enters and leaves the zone.
+/// Returns the best places for consecutive areas that are not reached. `window` is the time between the scored places
+/// before and after them. `origin` is the first of these places, and `to_next` returns the length of the way to the
+/// second one.
+fn skipped_places(
+    course: &Course,
+    areas: &[usize],
+    fixes: &Fixes,
+    window: RangeInclusive<UtcInstant>,
+    origin: LatLon,
+    to_next: impl Fn(LatLon) -> Length,
+) -> Vec<Candidate> {
+    let mut centers = Vec::new();
+    let mut candidates = Vec::new();
+    // The way can begin at the center of the start, but the glider was at another place.
+    let first = position_at(fixes, *window.start());
+    for &index in areas {
+        let Some(center) = course.centers[index] else {
+            continue;
+        };
+        let zone = course.zones[index].as_ref();
+        let deviation = |position: LatLon| match zone {
+            Some(zone) => zone.distance(position).as_meters(),
+            None => position.distance(center).as_meters(),
+        };
+        let mut places = candidates_in(zone, fixes, window.clone(), |it| Some(deviation(it)));
+        places.extend(first.map(|position| Candidate {
+            position,
+            utc: *window.start(),
+            deviation: deviation(position).max(INTERPOLATED),
+        }));
+        candidates.push(places);
+        centers.push(center);
+    }
+    Search::new(origin, &centers).run(&candidates, to_next)
+}
+
+/// Returns the fixes in a zone in this time, and the places at which the track enters and leaves the zone. For each fix
+/// outside of the zone, `outside` returns the deviation, or `None` when the fix does not count.
 ///
 /// The track over a position jump has no such places, but the fix after the jump counts as each other fix.
 fn candidates_in(
-    zone: &PlacedZone,
+    zone: Option<&PlacedZone>,
     fixes: &Fixes,
     window: RangeInclusive<UtcInstant>,
+    outside: impl Fn(LatLon) -> Option<f64>,
 ) -> Vec<Candidate> {
     let first = fixes.partition_point(|it| it.fix.utc < *window.start());
-    // The last track can end after the window.
-    let end = fixes
-        .len()
-        .min(fixes.partition_point(|it| it.fix.utc <= *window.end()) + 1);
+    let end = fixes.partition_point(|it| it.fix.utc <= *window.end());
     let mut candidates = Vec::new();
-    for index in first..end {
+    // The last track can end after the window.
+    for index in first..fixes.len().min(end + 1) {
         let to = fixes[index];
-        let mut is_inside = None;
-        if index > 0 && !to.follows_jump {
-            let (from, to) = (fixes[index - 1].fix, to.fix);
+        let position = to.fix.position;
+        let is_inside = if let Some(zone) = zone
+            && let Some(from) = index.checked_sub(1)
+            && !to.follows_jump
+        {
+            let (from, to) = (fixes[from].fix, to.fix);
             let visits = zone.visits(from.position, to.position);
-            is_inside = Some(visits.last().is_some_and(|last| last.exit.is_none()));
             let limits = visits.iter().flat_map(|visit| [visit.entry, visit.exit]);
             candidates.extend(limits.flatten().map(|fraction| Candidate {
                 position: place_between(from, to, fraction),
                 utc: time_between(from, to, fraction).utc(),
                 deviation: INTERPOLATED,
             }));
-        }
-        let position = to.fix.position;
-        if is_inside.unwrap_or_else(|| zone.contains(position)) {
-            candidates.push(Candidate {
-                position,
-                utc: to.fix.utc,
-                deviation: 0.,
-            });
-        }
+            visits.last().is_some_and(|last| last.exit.is_none())
+        } else {
+            zone.is_some_and(|zone| zone.contains(position))
+        };
+        let deviation = if is_inside {
+            Some(0.)
+        } else {
+            outside(position)
+        };
+        candidates.extend(deviation.map(|deviation| Candidate {
+            position,
+            utc: to.fix.utc,
+            deviation,
+        }));
     }
     candidates.retain(|candidate| window.contains(&candidate.utc));
     candidates

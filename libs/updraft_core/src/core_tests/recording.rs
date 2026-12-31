@@ -655,6 +655,30 @@ fn two_selections_give_the_same_aat_live_after_a_restart_and_after_an_edit() {
     }
 }
 
+/// The pilot selects the first area and the finish while the wrong second position is held back. The glider was in both
+/// before it. The place of the skipped second area is at the time of these selections, between the first and the third
+/// fix.
+#[test]
+fn a_finish_during_a_wrong_position_gives_the_same_scored_distance_after_a_restart() {
+    let track = [(1000, 50.3), (1001, 52.0), (1002, 50.301), (1003, 50.302)];
+    let route = [
+        ("Start", 50.0),
+        ("Area 1", 50.3),
+        ("Area 2", 51.0),
+        ("Finish", 50.3),
+    ];
+    let selections = [1, 3].map(|id| (1, TaskCommand::Select { id }));
+    let restarts = 1..track.len();
+    let progress = assert_same_task_after_restart_and_edit(
+        &route,
+        RuleSet::Aat,
+        &track,
+        &selections,
+        restarts,
+    );
+    assert_some!(progress.reached[3]);
+}
+
 /// Returns the core after a restart of the app that restores these samples and the tasks of `core`.
 fn restart(core: &Core, samples: &[StoredSample]) -> Core {
     let stored_utc = samples.last().map(|it| it.sample.utc);

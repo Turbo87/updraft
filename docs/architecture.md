@@ -147,8 +147,8 @@ has its own calculation, because the zones follow a drag before the core knows t
 use the same reference values. The `updraft_obs_zone` crate detects how a track enters, leaves, or crosses a
 zone, and has no knowledge of tasks. The `detectedStart` topic publishes the start that the pilot can accept
 or ignore. The core decides when the app asks, because this depends on the flight state and on the primary
-target. The `taskValues` topic publishes the places of the route in flight of an AAT
-for the map. It also publishes the distances, the arrival height at the finish, the last start, how much the
+target. The `taskValues` topic publishes the places of the
+[route in flight](product/tasks.md#route-in-flight) of an AAT for the map. It also publishes the distances, the arrival height at the finish, the last start, how much the
 glider was above the limits of the start and below the minimum finish height, the speeds, and the time since the start
 for the [task panel](product/tasks.md#task-panel). It is separate from the `task` topic, because each change of that topic saves files, and the remaining distance changes with each position. The frontend
 calculates the time left and the required speed of an AAT from these values and from the minimum time in the `task`

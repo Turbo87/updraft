@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { AudioStatus, ReplayProfile, UpdraftClient } from '#lib/client/index.js';
   import type { MapState } from '#lib/map-state.svelte.js';
+  import type { RouteInFlight } from '#lib/map/route-in-flight.js';
   import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
   import type { Instruments } from '#lib/protocol/generated/Instruments.js';
   import type { Navigation as NavigationState } from '#lib/protocol/generated/Navigation.js';
@@ -49,6 +50,8 @@
     taskZones?: RuleSetZones;
     /** The ID of the next point of the task, or `null` without one. */
     nextTaskPointId?: number | null;
+    /** The route in flight of an AAT. */
+    routeInFlight?: RouteInFlight | null;
     taskId: TaskId;
     taskSaveFailed?: boolean;
     /** The start that the pilot can accept or ignore. */
@@ -95,6 +98,7 @@
     taskPoints,
     taskZones,
     nextTaskPointId,
+    routeInFlight,
     taskId,
     taskSaveFailed = false,
     detectedStart = null,
@@ -203,6 +207,7 @@
         {taskPoints}
         {taskZones}
         {nextTaskPointId}
+        {routeInFlight}
         showTaskLabels={taskEditorOpen}
         {navigation}
         {client}

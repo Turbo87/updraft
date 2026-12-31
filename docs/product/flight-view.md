@@ -31,7 +31,7 @@ These parts of the map have a fixed order, from bottom to top:
 1. The [flight track](traffic.md#flight-track) of the open traffic target
 2. Lines of the [distance circles](#distance-circles)
 3. Airspaces
-4. Task route and [zones](tasks.md#zones)
+4. [Zones](tasks.md#zones) of the task, its route, and the marks of the [targets](tasks.md#route-in-flight) of an AAT
 5. Target marker and course line
 6. Takeoff, hours, and arrows on the [route](traffic.md#route-of-the-flight) of the open traffic target
 7. Line to the [open traffic target](traffic.md#open-target-on-the-map)

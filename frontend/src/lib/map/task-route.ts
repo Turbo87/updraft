@@ -1,4 +1,5 @@
 import type { FeatureCollection, LineString, Position } from 'geojson';
+import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 
 import { closestLongitude } from '#lib/geographic-position.js';
@@ -10,10 +11,14 @@ import { closestLongitude } from '#lib/geographic-position.js';
  * world.
  */
 export function routeCoordinates(points: TaskPoint[]): [number, number][] {
+  let targets = points.map(({ target }) => target);
+  return placeCoordinates(targets.filter((target) => 'latitudeDegrees' in target));
+}
+
+/** Returns the longitude and the latitude of each place on a route, as `routeCoordinates()` does. */
+export function placeCoordinates(places: LatLon[]): [number, number][] {
   let coordinates: [number, number][] = [];
-  for (let { target } of points) {
-    if (!('latitudeDegrees' in target)) continue;
-    let { latitudeDegrees, longitudeDegrees } = target;
+  for (let { latitudeDegrees, longitudeDegrees } of places) {
     let previous = coordinates.at(-1)?.[0] ?? longitudeDegrees;
     coordinates.push([closestLongitude(longitudeDegrees, previous), latitudeDegrees]);
   }

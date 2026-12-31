@@ -18,6 +18,7 @@
   import type { WaypointStatus } from '#lib/protocol/generated/WaypointStatus.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { TrailStore } from '#lib/stores/trail.svelte.js';
+  import type { RouteInFlight as RouteInFlightState } from './route-in-flight';
   import type { TrafficLabelOptions } from './traffic';
 
   import { convertFileSrc } from '@tauri-apps/api/core';
@@ -34,6 +35,7 @@
   import { createOwnshipFollower } from './ownship-follower.svelte.js';
   import Ownship from './Ownship.svelte';
   import ReturnToPositionButton from './ReturnToPositionButton.svelte';
+  import RouteInFlight from './RouteInFlight.svelte';
   import SelectedAirspace from './SelectedAirspace.svelte';
   import SelectedTraffic from './SelectedTraffic.svelte';
   import { routeCoordinates } from './task-route';
@@ -85,6 +87,8 @@
     taskZones?: RuleSetZones;
     /** The ID of the next point, or `null` without one. Its zone has a thicker line. */
     nextTaskPointId?: number | null;
+    /** Replaces the route through the centers of the task points, except with `showTaskLabels`. */
+    routeInFlight?: RouteInFlightState | null;
     /**
      * Shows the roles and the names of the task points, and the lengths of the legs. Hides the distance
      * circles and the mark of the next zone.
@@ -120,6 +124,7 @@
     taskPoints = [],
     taskZones,
     nextTaskPointId = null,
+    routeInFlight = null,
     showTaskLabels = false,
     navigation = null,
     client,
@@ -163,6 +168,8 @@
   const showHitAreas = $derived(settings.developerMode && settings.hitAreas);
   /** In the task editor, the distances from the ownship rarely matter, and the task needs the space. */
   const showDistanceCircles = $derived(settings.distanceCircles && !showTaskLabels);
+  /** The task editor shows the centers, because these are the places that the pilot edits there. */
+  const shownRouteInFlight = $derived(showTaskLabels ? null : routeInFlight);
   const trafficLabelOptions = $derived<TrafficLabelOptions>({
     altitudeUnit: units.altitude,
     verticalSpeedUnit: units.verticalSpeed,
@@ -401,8 +408,16 @@
             selectedId={mapState.selectedPointId}
             nextId={showTaskLabels ? null : nextTaskPointId}
             previewedId={mapState.previewedPointId}
+            zonesOnly={shownRouteInFlight !== null}
             beforeId={NAVIGATION_ANCHOR}
           />
+          {#if shownRouteInFlight}
+            <RouteInFlight
+              route={shownRouteInFlight}
+              guidesToTask={navigation?.target.type === 'task'}
+              beforeId={NAVIGATION_ANCHOR}
+            />
+          {/if}
           <Traffic
             {traffic}
             labelOptions={trafficLabelOptions}

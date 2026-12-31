@@ -14,7 +14,8 @@ closed when it has at least three points and its start and finish are at the sam
 
 The [task editor](#task-editor) searches the enabled waypoint data. Add points, change their
 order, or remove them. The map displays the route and the [zone](#zones) of each point, also outside of the
-editor.
+editor. The route goes through the centers of the points. Outside of the editor, the route of an AAT is the
+[route in flight](#route-in-flight).
 
 The editor and the map show each change at once, also when the pilot is faster than the core.
 It sends the changes one after the other, in the order of the pilot. Each change contains the ID of the
@@ -950,6 +951,28 @@ the finish, as [**Distance to**](#distances) tells.
   time of the first reached area on. For a skipped area before it, all earlier fixes of the flight count.
 
 The places can change when the glider goes back to an area after the finish and finishes again.
+
+### Route in flight
+
+The Flight View shows the route of an AAT through one place in each area. The remaining values of the panel go through the
+same places from the next point on:
+
+- **Areas before the next point:** the scored place of the flight until now. The places follow the same rules as the
+  [scored places](#scored-places) after the finish, but they give the longest way to the target of the next area. They can
+  thus change until the finish. An area that is not reached has the place at which the glider was closest to it, or the best
+  place in it.
+- **Next area and later areas:** the [target](#targets), also in an area that the glider already reached before the pilot
+  went back to an earlier one.
+- **Start as the next point:** the route goes from the center of the start through the targets. An earlier attempt has no
+  effect.
+- **After the finish:** the route goes through all scored places.
+
+The route begins where the task distance begins, and ends at the center of the finish. A dot in the color of the task marks
+the target of each area from the next one on. The marker of the navigation target takes the place of the dot in the next
+area. While the pilot flies to another target, the next area has the dot too.
+
+The [task editor](#task-editor) shows the route through the centers, because the pilot edits these places there. A racing
+task has no route in flight.
 
 ### Arrival height
 

@@ -294,11 +294,14 @@ the speed that the pilot needs in an AAT to finish exactly at the end of the min
 **Revoked key**:
 a key that Google no longer trusts, for example because it leaked. Google publishes a list with the serial numbers of the certificates of these keys. A signature with such a key is not valid.
 
+**Route in flight**:
+the route of an AAT on the map outside of the task editor. It goes through the scored places before the next point and through the targets from the next point on. After the finish, it goes through all scored places.
+
 **Rule set**:
 the rules that give the type of a task and the default observation zone of each task point: DAeC SWO, DMSt, FAI, or Grand Prix for a racing task, or those of an AAT.
 
 **Scored place**:
-the place in an area of an AAT that counts for the task distance after the finish. The scored places of all areas together give the longest distance, in the order of the areas and of the flight.
+the place in an area of an AAT that counts for the task distance after the finish. The scored places of all areas together give the longest distance, in the order of the areas and of the flight. Before the finish, they give the longest way to the target of the next area.
 
 **Screen**:
 a full-screen destination opened from Main Menu, such as Devices or Flight Review.

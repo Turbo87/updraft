@@ -334,7 +334,7 @@ pub struct TaskState {
     /// The last [scored distance](scored_places::scored_distance()) with the reached points that it is for. The core
     /// also needs it at each tick, and the search goes through all fixes of the flight.
     scored_distance: RefCell<Option<(TaskProgress, Option<Length>)>>,
-    /// The last result of [`Self::covered_distance_of_aat()`]. The next one continues with it.
+    /// The covered distance of an AAT at the last [`Self::timing()`]. The next one continues with it.
     covered_distance: RefCell<Option<CoveredDistance>>,
 }
 
@@ -542,12 +542,12 @@ impl TaskState {
         let end = TaskTime {
             unix_milliseconds: now.unix_milliseconds(),
         };
-        let covered = match rules.rule_set {
-            // The remaining distance goes through the centers of the areas, but the scoring of an AAT measures the way
-            // through the places that the glider reached in them.
-            RuleSet::Aat => self.covered_distance_of_aat(),
-            _ => remaining.and_then(|it| self.progress.covered_distance(it)),
+        let hour_ago = Some(now.saturating_sub(HOUR)).filter(|utc| *utc >= start.utc());
+        let distances = match rules.rule_set {
+            RuleSet::Aat => self.covered_distances_of_aat(hour_ago),
+            _ => remaining.and_then(|it| self.covered_distances(it, hour_ago)),
         };
+        let (covered, last_hour) = distances.unzip();
         let mut timing = TaskTiming::new(start, end, covered, Duration::ZERO, stale);
         if timing.elapsed_seconds < SPEED_LIMIT_SECONDS
             && let Some(speed) = timing.speed_meters_per_second
@@ -555,36 +555,39 @@ impl TaskState {
         {
             timing.speed_meters_per_second = None;
         }
-        let remaining = remaining.filter(|_| rules.rule_set != RuleSet::Aat);
-        let last_hour = remaining.and_then(|it| self.last_hour_speed(start, now, it));
+        let last_hour = last_hour.flatten().map(|covered| covered / HOUR);
         timing.last_hour_speed_meters_per_second = last_hour.map(Speed::as_meters_per_second);
         Some(timing)
     }
 
-    /// Returns the [`CoveredDistance`] at the last accepted fix. `None` without a next point or without a start.
-    fn covered_distance_of_aat(&self) -> Option<Length> {
-        let next = self.progress.next()?;
-        let mut covered = self.covered_distance.borrow_mut();
-        let reached = self.progress.reached();
-        *covered =
-            CoveredDistance::update(covered.take(), &self.course, reached, next, &self.fixes);
-        Some(covered.as_ref()?.distance)
+    /// Returns the covered distance of a racing task, and by how much the way to the finish became shorter since
+    /// `hour_ago`, see [`Progress::covered_since()`]. `remaining` is the
+    /// [remaining distance](Self::remaining_distance()).
+    fn covered_distances(
+        &self,
+        remaining: Length,
+        hour_ago: Option<UtcInstant>,
+    ) -> Option<(Length, Option<Length>)> {
+        let covered = self.progress.covered_distance(remaining)?;
+        let (course, fixes) = (&self.course, &self.fixes);
+        let since = |utc| self.progress.covered_since(utc, course, fixes, remaining);
+        Some((covered, hour_ago.and_then(since)))
     }
 
-    /// Returns [`TaskTiming::last_hour_speed_meters_per_second`].
-    fn last_hour_speed(
+    /// Returns the [`CoveredDistance`] of an AAT, and by how much it grew since `hour_ago`.
+    ///
+    /// The remaining distance goes through the centers of the areas, but the scoring measures the way through the places
+    /// that the glider reached in them.
+    fn covered_distances_of_aat(
         &self,
-        start: TaskTime,
-        now: UtcInstant,
-        remaining: Length,
-    ) -> Option<Speed> {
-        let since = now.saturating_sub(HOUR);
-        if since < start.utc() {
-            return None;
-        }
-        let progress = &self.progress;
-        let covered = progress.covered_since(since, &self.course, &self.fixes, remaining)?;
-        Some(covered / HOUR)
+        hour_ago: Option<UtcInstant>,
+    ) -> Option<(Length, Option<Length>)> {
+        let (reached, next) = (self.progress.reached(), self.progress.next()?);
+        let mut covered = self.covered_distance.borrow_mut();
+        *covered =
+            CoveredDistance::update(covered.take(), &self.course, reached, next, &self.fixes);
+        let covered = covered.as_ref()?;
+        Some((covered.last(), hour_ago.map(|utc| covered.since(utc))))
     }
 
     /// Returns the elevation that a point of the route has at the same place.

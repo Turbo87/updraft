@@ -1,10 +1,10 @@
 //! The covered distance of an AAT in flight.
 
-use super::super::TaskTime;
 use super::super::progress::{Course, Fixes, position_at};
+use super::super::{HOUR, TaskTime};
 use super::{Candidate, INTERPOLATED, Search, distance_to_area, track_candidates};
 use crate::UtcInstant;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use updraft_geo::LatLon;
 use updraft_units::Length;
 
@@ -37,8 +37,9 @@ pub struct CoveredDistance {
     reached: Vec<Option<TaskTime>>,
     /// The number of used fixes, with those before the start.
     fix_count: usize,
-    /// The covered distance at the last used fix.
-    pub distance: Length,
+    /// The covered distances at the start and at each used fix with their times. In front of the last [`HOUR`], there is
+    /// only the latest one.
+    recent: VecDeque<(UtcInstant, Length)>,
 }
 
 /// The way between two points that are not skipped, with only skipped areas between them.
@@ -66,7 +67,7 @@ struct Detour {
 }
 
 impl CoveredDistance {
-    /// Returns the distance before the first fix after the start. The parameters are those of [`Self::update()`].
+    /// Returns the distance at the start. The parameters are those of [`Self::update()`].
     fn new(
         course: &Course,
         reached: &[Option<TaskTime>],
@@ -74,7 +75,8 @@ impl CoveredDistance {
         fixes: &Fixes,
     ) -> Option<Self> {
         let start = (*reached.first()?)?.utc();
-        let origin = course.origin(position_at(fixes, start))?;
+        let start_place = position_at(fixes, start)?;
+        let origin = course.origin(Some(start_place))?;
         let mut legs = Vec::new();
         let mut centers = Vec::new();
         let mut begin = 0;
@@ -94,17 +96,19 @@ impl CoveredDistance {
         centers.pop();
         let mut search = Search::new(origin, &centers);
         search.nodes[0].place.utc = start;
-        Some(Self {
+        let mut covered = Self {
             legs,
             search,
             ways: vec![0.],
             reached: reached_until(reached, start),
             fix_count: fixes.partition_point(|it| it.fix.utc < start),
-            distance: Length::ZERO,
-        })
+            recent: VecDeque::new(),
+        };
+        covered.push_distance(course, reached, fixes, start_place, start)?;
+        Some(covered)
     }
 
-    /// Returns the distance at the last of these fixes. `reached` has the times of the
+    /// Returns the distances until the last of these fixes. `reached` has the times of the
     /// [reached points](crate::TaskProgress::reached), and `next` is the index of the next point. `None` without a
     /// start.
     ///
@@ -124,13 +128,40 @@ impl CoveredDistance {
             Some(covered) => covered,
             None => Self::new(course, reached, next, fixes)?,
         };
+        let last = fixes.last()?.fix.utc;
+        let hour_ago = last.saturating_sub(HOUR);
         for index in covered.fix_count..fixes.len() {
             covered.add_fix(course, fixes, index);
+            let is_recent = fixes.get(index + 1).is_none_or(|it| it.fix.utc > hour_ago);
+            if is_recent {
+                let fix = fixes[index].fix;
+                covered.push_distance(course, reached, fixes, fix.position, fix.utc)?;
+            }
+        }
+        while let Some((utc, _)) = covered.recent.get(1)
+            && *utc <= hour_ago
+        {
+            covered.recent.pop_front();
         }
         covered.fix_count = fixes.len();
-        covered.reached = reached_until(reached, fixes.last()?.fix.utc);
-        covered.distance = covered.distance_at_last_fix(course, fixes)?;
+        covered.reached = reached_until(reached, last);
         Some(covered)
+    }
+
+    /// Returns the distance at the last used fix.
+    pub fn last(&self) -> Length {
+        let last = self.recent.back();
+        last.expect("the start should have a distance").1
+    }
+
+    /// Returns by how much the distance grew since the last fix that is not later than `utc`. It is negative when the
+    /// distance became shorter. `utc` must be in the last [`HOUR`] and not before the start.
+    ///
+    /// The earlier distance uses the skipped areas and the times of the reached points of [`Self::update()`].
+    pub fn since(&self, utc: UtcInstant) -> Length {
+        let later = self.recent.partition_point(|(it, _)| *it <= utc);
+        let (_, earlier) = self.recent[later.saturating_sub(1)];
+        self.last() - earlier
     }
 
     /// Whether [`Self::update()`] only needs the fixes after the last used one.
@@ -167,21 +198,28 @@ impl CoveredDistance {
         }
     }
 
-    /// Returns the value of [`Self::distance`]. `None` when a point has no position.
-    fn distance_at_last_fix(&mut self, course: &Course, fixes: &Fixes) -> Option<Length> {
-        let last = fixes.last()?.fix;
+    /// Adds the distance for this place and time of the glider to [`Self::recent`]. The search must have all fixes until
+    /// this time, and none after it. `None` when a point has no position.
+    fn push_distance(
+        &mut self,
+        course: &Course,
+        reached: &[Option<TaskTime>],
+        fixes: &Fixes,
+        glider: LatLon,
+        utc: UtcInstant,
+    ) -> Option<()> {
         let mut longest = 0.;
         for (stage, leg) in self.search.stages.iter().zip(&mut self.legs) {
-            if self.reached[leg.begin].is_none() {
+            if reached[leg.begin].is_none_or(|time| time.utc() > utc) {
                 continue;
             }
             let area = course.zones[leg.end].as_ref();
             let area = area.filter(|_| leg.end + 1 < course.zones.len());
             let nearest = match area {
-                Some(zone) => zone.nearest_place(last.position),
+                Some(zone) => zone.nearest_place(glider),
                 None => course.centers[leg.end]?,
             };
-            let rest = last.position.distance(nearest);
+            let rest = glider.distance(nearest);
             let covered_part = |from: LatLon| {
                 let part = from.distance(nearest) - rest;
                 Length::from_meters(part.as_meters().max(0.))
@@ -198,10 +236,11 @@ impl CoveredDistance {
                 continue;
             };
             let begin = (node, &nodes[node].place);
-            let part = leg.length(course, fixes, begin, last.utc, covered_part);
+            let part = leg.length(course, fixes, begin, utc, covered_part);
             longest = f64::max(longest, self.ways[node] + part);
         }
-        Some(Length::from_meters(longest))
+        self.recent.push_back((utc, Length::from_meters(longest)));
+        Some(())
     }
 }
 

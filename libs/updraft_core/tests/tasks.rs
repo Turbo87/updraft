@@ -3645,6 +3645,74 @@ fn the_speed_of_the_last_hour_counts_the_covered_distance() {
     assert_none!(timing(&core).last_hour_speed_meters_per_second);
 }
 
+const AAT: [(f64, f64); 4] = [(0., 0.), (0., 1.), (1., 1.), (2., 1.)];
+/// A flight through both areas of [`AAT`]. The glider reaches the first area at the fifth place, and the second one at
+/// the last place.
+const AAT_FLIGHT: [(f64, f64); 9] = [
+    (0., -0.001),
+    (0., 0.001),
+    (0., 0.3),
+    (0., 0.6),
+    (0., 0.9),
+    (0., 1.1),
+    (0.2, 1.1),
+    (0.5, 1.1),
+    (0.9, 1.),
+];
+
+/// Edits [`AAT`] in a way that does not change the covered distance before the last area.
+fn move_finish(core: &mut Core) {
+    let Task {
+        mut points, rules, ..
+    } = task(core).route;
+    points[3].target = waypoint_at(3., 1.);
+    change(core, TaskCommand::Edit { points, rules });
+}
+
+#[test]
+fn the_speed_of_the_last_hour_of_an_aat_counts_the_covered_distance() {
+    let [start, _, next_area, _] = AAT;
+    let mut core = zone_route(RuleSet::Aat, &AAT);
+    fly_each_ten_minutes(&mut core, 0, &AAT_FLIGHT[..2]);
+    accept(&mut core);
+    fly_each_ten_minutes(&mut core, 2, &AAT_FLIGHT[2..7]);
+    assert_none!(timing(&core).last_hour_speed_meters_per_second);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    let (best, glider) = (AAT_FLIGHT[5], AAT_FLIGHT[7]);
+    fly_each_ten_minutes(&mut core, 7, &[glider]);
+    let between_areas = covered_distance(&[start, best], next_area, glider);
+    let growth = between_areas - way_through(&[start, AAT_FLIGHT[1]]);
+    assert_last_hour(&core, growth);
+    // Between two fixes, the earlier one counts, also after an edit that begins the calculation again.
+    position_fix(&mut core, glider.0, glider.1, 4_500_000);
+    assert_last_hour(&core, growth);
+    move_finish(&mut core);
+    assert_last_hour(&core, growth);
+
+    // The glider flies back, and only the way to the place in the first area is left.
+    fly_each_ten_minutes(&mut core, 8, &[(0., 1.3); 6]);
+    assert_last_hour(&core, way_through(&[start, best]) - between_areas);
+}
+
+#[test]
+fn a_late_selection_does_not_change_the_speed_of_the_last_hour_of_an_aat() {
+    // The glider was before the first area 60 minutes ago.
+    let covered = way_through(&[AAT[0], AAT_FLIGHT[5], AAT_FLIGHT[8]]);
+    let covered = covered - way_through(&[AAT[0], AAT_FLIGHT[2]]);
+    for tap in 5..=AAT_FLIGHT.len() {
+        let mut core = zone_route(RuleSet::Aat, &AAT);
+        fly_each_ten_minutes(&mut core, 0, &AAT_FLIGHT[..2]);
+        accept(&mut core);
+        fly_each_ten_minutes(&mut core, 2, &AAT_FLIGHT[2..tap]);
+        change(&mut core, TaskCommand::Select { id: 2 });
+        fly_each_ten_minutes(&mut core, tap as u64, &AAT_FLIGHT[tap..]);
+        assert_last_hour(&core, covered);
+
+        move_finish(&mut core);
+        assert_last_hour(&core, covered);
+    }
+}
+
 #[test]
 fn the_speed_of_the_last_hour_measures_to_the_edge_of_the_finish() {
     let mut core = zone_route(RuleSet::Racing, &[(0., 0.), (0., 1.)]);

@@ -335,9 +335,19 @@ fn the_covered_distance_is_that_of_a_complete_search() {
             if random.below(4) > 0 {
                 continue;
             }
-            let distance = assert_some!(&covered).distance;
-            let expected = assert_some!(flight.covered_distance(reached, next, last));
-            assert_abs_diff_eq!(distance.as_meters(), expected, epsilon = 1e-3);
+            let covered = assert_some!(&covered);
+            let expected = |fix| assert_some!(flight.covered_distance(reached, next, fix));
+            let distance = expected(last);
+            assert_abs_diff_eq!(covered.last().as_meters(), distance, epsilon = 1e-3);
+            // The last hour has 36 fixes before the last one.
+            let start = assert_some!(reached[0]).utc();
+            let first = fixes.partition_point(|it| it.fix.utc < start);
+            let first = first.max(count.saturating_sub(37));
+            let earlier = first + random.below((count - first) as u64) as usize;
+            let earlier = flight.fixes[earlier].fix;
+            let growth = distance - expected(earlier);
+            let since = covered.since(earlier.utc).as_meters();
+            assert_abs_diff_eq!(since, growth, epsilon = 1e-3);
             compared[reached[1..4].iter().flatten().count()] += 1;
             let skipped = reached[1..next].iter().filter(|time| time.is_none());
             compared_skipped[skipped.count()] += 1;

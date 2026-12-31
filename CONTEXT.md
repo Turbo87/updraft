@@ -320,7 +320,7 @@ the lines of an IGC file that its signature covers. Observers and other programs
 the fixed Flight View region that normally shows the focused target and is temporarily replaced by the highest-priority warning.
 
 **Speed of the last 60 minutes**:
-the part of the way to the finish of a racing task that the glider covered in the last 60 minutes, divided by 60 minutes. A skipped point counts with the place at which the glider was closest to it. An AAT has none.
+the part of the way to the finish of a racing task that the glider covered in the last 60 minutes, divided by 60 minutes. A skipped point counts with the place at which the glider was closest to it. In an AAT, it is the growth of the covered distance in this time, divided by 60 minutes.
 
 **SPP**:
 Bluetooth Serial Port Profile (classic Bluetooth serial).

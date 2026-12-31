@@ -35,14 +35,19 @@ elapsedSeconds: number,
  */
 speedMetersPerSecond: number | null, 
 /**
- * The speed of the last 60 minutes: the part of the way to the finish that the glider covered in this time,
- * divided by 60 minutes. It is negative when the glider is farther from the finish than before.
+ * The speed of the last 60 minutes.
  *
- * A reached point counts with its center. A skipped point counts with the place at which the glider was closest
- * to it, in the order of the points. The legs to and from its center thus do not count, unlike in
- * [`Self::speed_meters_per_second`].
+ * In a racing task, this is the part of the way to the finish that the glider covered in this time, divided by 60
+ * minutes. It is negative when the glider is farther from the finish than before. A reached point counts with its
+ * center. A skipped point counts with the place at which the glider was closest to it, in the order of the points.
+ * The legs to and from its center thus do not count, unlike in [`Self::speed_meters_per_second`].
  *
- * `None` in the first 60 minutes, after the finish, and for an AAT.
+ * In an AAT, this is the growth of the covered distance of [`Self::speed_meters_per_second`] in this time, divided
+ * by 60 minutes. It is negative when the covered distance became shorter. The earlier distance uses the last fix
+ * that is not later than 60 minutes ago, and the present selections of the pilot. A late selection thus gives the
+ * same speed as an early one.
+ *
+ * `None` in the first 60 minutes and after the finish.
  */
 lastHourSpeedMetersPerSecond: number | null, 
 /**

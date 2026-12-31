@@ -6,7 +6,7 @@ use crate::fix::UtcInstant;
 use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::navigation::NavigationArrival;
-use crate::task::TaskCommand;
+use crate::task::{RouteAhead, TaskCommand};
 use crate::time::Timestamp;
 use crate::topic::Topic;
 use updraft_geo::LatLon;
@@ -54,7 +54,10 @@ impl Core {
             LatLon::from_degrees(latitude_degrees, longitude_degrees)
         });
         let cache = &self.task_navigation_cache;
-        let remaining = position.and_then(|it| self.task.remaining_distance(it, cache));
+        let way = position.zip(self.task.route_ahead());
+        let way = way.as_ref();
+        let remaining =
+            way.and_then(|(from, route)| self.task.remaining_distance(*from, route, cache));
         let remaining_distance = remaining.zip(position_stale);
         let above_height = self.task.above_maximum_start_height();
         let above_speed = self.task.above_maximum_start_speed();
@@ -67,7 +70,7 @@ impl Core {
                     stale,
                 }
             }),
-            arrival: position.and_then(|it| self.task_arrival(it)),
+            arrival: way.and_then(|(from, route)| self.task_arrival(*from, route)),
             last_start: self.task.last_start(),
             above_maximum_start_height_meters: above_height.map(Length::as_meters),
             above_maximum_start_speed_meters_per_second: above_speed
@@ -79,10 +82,11 @@ impl Core {
         }
     }
 
-    /// Returns [`TaskValues::arrival`](crate::TaskValues::arrival) for this position of the glider.
-    fn task_arrival(&self, position: LatLon) -> Option<NavigationArrival> {
+    /// Returns [`TaskValues::arrival`](crate::TaskValues::arrival) for this position of the glider and this rest of the
+    /// route.
+    fn task_arrival(&self, position: LatLon, route: &RouteAhead) -> Option<NavigationArrival> {
         let cache = &self.task_navigation_cache;
-        let legs = self.task.remaining_legs(position, cache)?;
+        let legs = self.task.remaining_legs(position, route, cache)?;
         let glide = self.glide_snapshot();
         let route = self.task.route();
         if let Some(minimum) = route.rules.minimum_finish_height_meters {

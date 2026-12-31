@@ -164,6 +164,15 @@ impl PlacedZone {
         }
     }
 
+    /// Returns the center of the zone, or the middle of its inner edge when the center is outside of the zone.
+    pub fn default_target(&self) -> LatLon {
+        match self {
+            Self::Line(line) => line.center,
+            Self::Sector(sector) if sector.contains(sector.center) => sector.center,
+            Self::Sector(sector) => sector.center.destination(sector.axis, sector.inner_radius),
+        }
+    }
+
     /// Returns the place in the zone that is nearest to a position. This is the position itself inside of the zone. A
     /// line counts with its center.
     pub fn nearest_place(&self, position: LatLon) -> LatLon {

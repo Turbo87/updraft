@@ -88,6 +88,19 @@ impl Course {
         Some(to_point + self.distance_to_finish(index)?)
     }
 
+    /// Returns the length of a way of consecutive legs, whose first one ends at the point at `index`. The last leg ends
+    /// where [`Self::distance_to_finish()`] ends when its point is the finish.
+    pub fn length_of_legs(
+        &self,
+        index: usize,
+        legs: impl IntoIterator<Item = (Length, Angle)>,
+    ) -> Length {
+        let legs = (index..).zip(legs);
+        legs.fold(Length::ZERO, |way, (index, (leg, _))| {
+            way + self.shorten_way_to(index, leg)
+        })
+    }
+
     /// Returns the length of a way that ends where [`Self::distance_to_finish()`] ends when the point at `index`
     /// is the finish. Each other way ends at the center of its point and keeps the length `to_center`.
     pub fn shorten_way_to(&self, index: usize, to_center: Length) -> Length {
@@ -117,7 +130,13 @@ impl Course {
         place.or(*self.centers.first()?)
     }
 
-    fn is_area(&self, index: usize) -> bool {
+    /// Returns the center of the point at `index`, or for an area its [default target](PlacedZone::default_target()).
+    pub fn default_target(&self, index: usize) -> Option<LatLon> {
+        let zone = self.zones[index].as_ref().filter(|_| self.is_area(index));
+        zone.map_or(self.centers[index], |zone| Some(zone.default_target()))
+    }
+
+    pub fn is_area(&self, index: usize) -> bool {
         self.has_areas && index > 0 && !self.is_finish(index)
     }
 

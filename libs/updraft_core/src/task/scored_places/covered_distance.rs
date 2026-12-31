@@ -74,9 +74,11 @@ impl CoveredDistance {
         next: usize,
         fixes: &Fixes,
     ) -> Option<Self> {
-        let start = (*reached.first()?)?.utc();
+        // Without a start, the fixes count from the first reached area on.
+        let (_, points) = reached.split_last()?;
+        let start = points.iter().flatten().next()?.utc();
         let start_place = position_at(fixes, start)?;
-        let origin = course.origin(Some(start_place))?;
+        let origin = course.origin(reached[0].map(|_| start_place))?;
         let mut legs = Vec::new();
         let mut centers = Vec::new();
         let mut begin = 0;
@@ -110,7 +112,7 @@ impl CoveredDistance {
 
     /// Returns the distances until the last of these fixes. `reached` has the times of the
     /// [reached points](crate::TaskProgress::reached), and `next` is the index of the next point. `None` without a
-    /// start.
+    /// start and without a reached area. Without a start, the way begins at the center of the start.
     ///
     /// Only the fixes after those of `previous` are new. When the skipped areas or the reached points until its last fix
     /// changed, for example after a late selection, the calculation begins again at the start. `previous` must be of the
@@ -162,6 +164,18 @@ impl CoveredDistance {
         let later = self.recent.partition_point(|(it, _)| *it <= utc);
         let (_, earlier) = self.recent[later.saturating_sub(1)];
         self.last() - earlier
+    }
+
+    /// Returns the place that the glider reached in the area at `area` and that gives the longest task distance when the
+    /// way goes on to the `following` place. `None` when the way over `target` is longer, and without such a place.
+    pub fn best_place(&self, area: usize, target: LatLon, following: LatLon) -> Option<LatLon> {
+        let nodes = &self.search.nodes;
+        let stage = self.legs.iter().position(|leg| leg.begin == area)?;
+        let [before, stage] = [stage.checked_sub(1)?, stage].map(|it| &self.search.stages[it]);
+        let (way, best) = stage.longest_way_to(nodes, following)?;
+        let (way_to_target, _) = before.longest_way_to(nodes, target)?;
+        let way_over_target = way_to_target + target.distance(following).as_meters();
+        (way >= way_over_target).then(|| nodes[best].place.position)
     }
 
     /// Whether [`Self::update()`] only needs the fixes after the last used one.

@@ -15,18 +15,18 @@ pub struct TaskValues {
     /// The task distance in meters: the sum of the legs between the centers of the points. The last leg can
     /// end at the edge of the finish, see [`Zone::distance_to_edge`](super::Zone::distance_to_edge).
     ///
-    /// In an AAT, the legs go through the centers of the areas until the finish. After it, they go through the places
-    /// that count for a scorer: one place in each reached area, which together give the longest distance. An area that
-    /// the glider did not reach counts with the best place in it, or with the place at which the glider was closest
-    /// to it. The first leg then begins at the center of a start line, and also without a start. For another start
-    /// zone, it begins at the place of the start.
+    /// In an AAT, the legs go through the targets of the areas while the start is the next point. After the finish, they
+    /// go through the places that count for a scorer: one place in each reached area, which together give the longest
+    /// distance. An area that the glider did not reach counts with the best place in it, or with the place at which the
+    /// glider was closest to it. The first leg then begins at the center of a start line, and also without a start. For
+    /// another start zone, it begins at the place of the start.
     ///
-    /// `None` with fewer than two points.
+    /// `None` with fewer than two points, and in an AAT between the start and the finish.
     pub distance_meters: Option<f64>,
     /// `None` without a position or without a next point.
     pub remaining_distance: Option<RemainingDistance>,
     /// The arrival height after a glide from the present altitude over the center of the next point and of each
-    /// later one. It includes neither the terrain nor the height at a turnpoint.
+    /// later one, or over the target of an area. It includes neither the terrain nor the height at a turnpoint.
     ///
     /// With a [minimum finish height](super::TaskRules::minimum_finish_height_meters), it is the height above this
     /// value at the place where [`Self::distance_meters`] ends. Without one, it is the height at the center of the
@@ -71,7 +71,8 @@ pub struct TaskValues {
     pub timing: Option<TaskTiming>,
 }
 
-/// The distance from the glider to the center of the next point, and from there along the legs to the finish.
+/// The distance from the glider to the center of the next point, and from there along the legs to the finish. In an AAT,
+/// it goes through the target of each area.
 ///
 /// It ends at the same place as [`TaskValues::distance_meters`]. When this is the edge of the finish and the
 /// finish is the next point, the distance is 0 inside of it.

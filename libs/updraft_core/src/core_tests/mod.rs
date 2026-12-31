@@ -1,3 +1,4 @@
+mod aat_targets;
 mod aircraft;
 mod airspace;
 mod arrival_height;

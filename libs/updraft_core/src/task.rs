@@ -6,6 +6,7 @@ mod action;
 mod name;
 mod placed_zone;
 mod progress;
+mod route_ahead;
 mod rules;
 mod scored_places;
 mod values;
@@ -13,10 +14,11 @@ mod zone;
 pub use action::{TaskAction, TaskSelection};
 pub use name::TaskName;
 use progress::{Course, DetectedStart, PositionReport, Progress};
+pub use route_ahead::RouteAhead;
 pub use rules::{HeightLimit, MinimumMinutes, RuleSet, SpeedLimit, TaskRules};
 use scored_places::CoveredDistance;
 use serde::{Deserialize, Serialize};
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, Ref, RefCell};
 use std::collections::BTreeMap;
 use std::time::Duration;
 use updraft_units::{Angle, Length, Speed};
@@ -296,6 +298,8 @@ pub enum TaskCommand {
     IgnoreStart,
 }
 
+type RouteAheadKey = (usize, Vec<Option<TaskTime>>, usize);
+
 #[derive(Debug, Default)]
 pub struct TaskState {
     /// The open task.
@@ -334,8 +338,11 @@ pub struct TaskState {
     /// The last [scored distance](scored_places::scored_distance()) with the reached points that it is for. The core
     /// also needs it at each tick, and the search goes through all fixes of the flight.
     scored_distance: RefCell<Option<(TaskProgress, Option<Length>)>>,
-    /// The covered distance of an AAT at the last [`Self::timing()`]. The next one continues with it.
+    /// The last result of [`Self::covered_distance()`]. The next one continues with it.
     covered_distance: RefCell<Option<CoveredDistance>>,
+    /// The last result of [`Self::route_ahead_of_aat()`] with the next point, the times of the reached points, and the
+    /// number of fixes that it is for.
+    route_ahead: RefCell<Option<(RouteAheadKey, Option<RouteAhead>)>>,
 }
 
 impl TaskState {
@@ -407,12 +414,17 @@ impl TaskState {
 
     /// Returns [`TaskValues::distance_meters`].
     pub fn distance(&self) -> Option<Length> {
-        if self.route.rules.rule_set == RuleSet::Aat
-            && let Some(finish) = self.finish()
-        {
+        if self.route.rules.rule_set != RuleSet::Aat {
+            return self.course.distance_to_finish(0);
+        }
+        if let Some(finish) = self.finish() {
             return self.scored_distance(finish);
         }
-        self.course.distance_to_finish(0)
+        if self.progress.next()? > 0 {
+            return None;
+        }
+        let legs = self.route_ahead()?.later_legs;
+        Some(self.course.length_of_legs(1, legs))
     }
 
     /// Returns the time of the finish that ended the present attempt. `None` when the pilot flies to another point
@@ -446,30 +458,78 @@ impl TaskState {
         distance
     }
 
-    /// Returns the [remaining distance](RemainingDistance) from the position `from` of the glider, or `None`
-    /// without a next point.
-    pub fn remaining_distance(&self, from: LatLon, cache: &NavigationCache) -> Option<Length> {
+    /// Returns the rest of the route from the next point, or `None` without a next point.
+    ///
+    /// In an AAT, it goes through the target of each area. A target begins at the [default
+    /// place](PlacedZone::default_target()) of the area. In the next area, it is at the best place that the glider
+    /// reached, as soon as this place gives at least the same task distance.
+    pub fn route_ahead(&self) -> Option<RouteAhead> {
         let next = self.progress.next()?;
-        let center = placed_zone::position(&self.route.points[next])?;
-        let (to_next, _) = cache.distance_bearing(from, center);
-        self.course.distance_through(next, to_next)
+        if self.route.rules.rule_set == RuleSet::Aat {
+            return self.route_ahead_of_aat(next);
+        }
+        Some(RouteAhead {
+            target: self.course.centers[next]?,
+            later_legs: self.course.legs_to_finish(next)?.to_vec(),
+        })
     }
 
-    /// Returns the distance and the initial bearing of each leg of the glide that gives [`TaskValues::arrival`].
-    /// The first leg goes from the position `from` of the glider to the center of the next point. `None` as for
-    /// [`Self::remaining_distance()`].
+    fn route_ahead_of_aat(&self, next: usize) -> Option<RouteAhead> {
+        let key = (next, self.progress.reached().to_vec(), self.fixes.len());
+        if let Some((previous, route)) = &*self.route_ahead.borrow()
+            && *previous == key
+        {
+            return route.clone();
+        }
+        let places = (next..self.course.zones.len()).map(|index| self.course.default_target(index));
+        let route = places.collect::<Option<Vec<_>>>().and_then(|mut places| {
+            if self.course.is_area(next)
+                && let Some(covered) = self.covered_distance(next)
+                && let Some(best) = covered.best_place(next, places[0], places[1])
+            {
+                places[0] = best;
+            }
+            RouteAhead::through(&places)
+        });
+        self.route_ahead.replace(Some((key, route.clone())));
+        route
+    }
+
+    /// Returns the target of the next area when it is not at the center of the area.
+    pub fn moved_target(&self) -> Option<LatLon> {
+        let center = self.course.centers[self.progress.next()?]?;
+        let target = self.route_ahead()?.target;
+        (target != center).then_some(target)
+    }
+
+    /// Returns the [remaining distance](RemainingDistance) from the position `from` of the glider along the
+    /// [route](Self::route_ahead()), or `None` without a next point.
+    pub fn remaining_distance(
+        &self,
+        from: LatLon,
+        route: &RouteAhead,
+        cache: &NavigationCache,
+    ) -> Option<Length> {
+        let legs = std::iter::once(cache.distance_bearing(from, route.target));
+        let legs = legs.chain(route.later_legs.iter().copied());
+        Some(self.course.length_of_legs(self.progress.next()?, legs))
+    }
+
+    /// Returns the distance and the initial bearing of each leg of the glide that gives [`TaskValues::arrival`]. The
+    /// first leg goes from the position `from` of the glider to the first place of the [route](Self::route_ahead()).
+    /// `None` without a next point.
     ///
     /// The last leg ends at the center of the finish. With a minimum finish height, it ends where the
     /// distances end, because the height counts there.
     pub fn remaining_legs(
         &self,
         from: LatLon,
+        route: &RouteAhead,
         cache: &NavigationCache,
     ) -> Option<impl Iterator<Item = (Length, Angle)>> {
         let next = self.progress.next()?;
-        let center = placed_zone::position(&self.route.points[next])?;
-        let later_legs = self.course.legs_to_finish(next)?.iter().copied();
-        let legs = std::iter::once(cache.distance_bearing(from, center)).chain(later_legs);
+        let later_legs = route.later_legs.iter().copied();
+        let legs = std::iter::once(cache.distance_bearing(from, route.target)).chain(later_legs);
         let ends_with_distances = self.route.rules.minimum_finish_height_meters.is_some();
         Some((next..).zip(legs).map(move |(index, (distance, bearing))| {
             if ends_with_distances {
@@ -574,20 +634,25 @@ impl TaskState {
         Some((covered, hour_ago.and_then(since)))
     }
 
-    /// Returns the [`CoveredDistance`] of an AAT, and by how much it grew since `hour_ago`.
+    /// Returns the covered distance of an AAT, and by how much it grew since `hour_ago`.
     ///
-    /// The remaining distance goes through the centers of the areas, but the scoring measures the way through the places
-    /// that the glider reached in them.
+    /// The remaining distance goes through the targets, but the scoring measures the way through the places that the
+    /// glider reached in the areas.
     fn covered_distances_of_aat(
         &self,
         hour_ago: Option<UtcInstant>,
     ) -> Option<(Length, Option<Length>)> {
-        let (reached, next) = (self.progress.reached(), self.progress.next()?);
-        let mut covered = self.covered_distance.borrow_mut();
-        *covered =
-            CoveredDistance::update(covered.take(), &self.course, reached, next, &self.fixes);
-        let covered = covered.as_ref()?;
+        let covered = self.covered_distance(self.progress.next()?)?;
         Some((covered.last(), hour_ago.map(|utc| covered.since(utc))))
+    }
+
+    /// Returns the [`CoveredDistance`] of an AAT with this next point.
+    fn covered_distance(&self, next: usize) -> Option<Ref<'_, CoveredDistance>> {
+        let previous = self.covered_distance.take();
+        let reached = self.progress.reached();
+        let covered = CoveredDistance::update(previous, &self.course, reached, next, &self.fixes);
+        self.covered_distance.replace(covered);
+        Ref::filter_map(self.covered_distance.borrow(), Option::as_ref).ok()
     }
 
     /// Returns the elevation that a point of the route has at the same place.
@@ -924,6 +989,7 @@ impl TaskState {
         self.progress = Progress::derive(&self.course, &self.route, &self.fixes);
         self.scored_distance.take();
         self.covered_distance.take();
+        self.route_ahead.take();
     }
 
     /// Replaces the fixes with the samples of the restored recording and
@@ -972,6 +1038,7 @@ impl TaskState {
         self.start_speed.take();
         self.scored_distance.take();
         self.covered_distance.take();
+        self.route_ahead.take();
     }
 
     /// Passes a recorded fix to [`Self::held_back`] and returns the fixes that are accepted now.

@@ -1,6 +1,9 @@
 use super::super::*;
 use super::support::*;
-use crate::{InternalGps, NavigationTarget, RuleSet, TaskCommand, TaskPoint, TaskRules, Zone};
+use crate::{
+    InternalGps, NavigationTarget, RuleSet, TaskCommand, TaskPoint, TaskRules, TaskTargetElevation,
+    Zone,
+};
 use approx::assert_abs_diff_eq;
 use claims::{assert_none, assert_ok, assert_some};
 use serde_json::json;
@@ -163,4 +166,42 @@ fn a_target_moves_with_the_glider_without_a_start() {
     assert_way(&core, (30., 60.), &[AREA, NEXT_AREA, FINISH]);
     fly(&mut core, 2, &[(0., 75.), (0., 65.)]);
     assert_way(&core, (0., 65.), &[(0., 75.), NEXT_AREA, FINISH]);
+}
+
+#[test]
+fn the_arrival_height_at_a_moved_target_uses_the_terrain_there() {
+    let mut core = core_on_aat(&[START, AREA, NEXT_AREA, FINISH]);
+    core.glide_polar = Core::new(SettingsSnapshot::default()).glide_polar;
+    start(&mut core, &[(0., 85.)]);
+    // No terrain is known, but the center has the elevation of its waypoint.
+    let margin = |core: &Core| Some(core.task_navigation().arrival?.margin_meters);
+    assert_none!(margin(&core));
+
+    let elevation = |core: &Core, meters| TaskTargetElevation {
+        position: assert_some!(core.task_navigation().position),
+        meters,
+    };
+    let input = elevation(&core, Some(300.));
+    core.apply(input, at(3_000_000));
+    let at_300 = assert_some!(margin(&core));
+    let input = elevation(&core, Some(500.));
+    core.apply(input, at(3_000_000));
+    assert_abs_diff_eq!(assert_some!(margin(&core)), at_300 - 200., epsilon = 1e-9);
+
+    // An answer for an earlier position has no effect. The last elevation counts until the answer for the new one.
+    fly(&mut core, 4, &[(0., 79.)]);
+    core.apply(input, at(4_000_000));
+    assert_some!(margin(&core));
+    let input = elevation(&core, None);
+    core.apply(input, at(4_000_000));
+    assert_none!(margin(&core));
+
+    let input = elevation(&core, Some(300.));
+    core.apply(input, at(4_000_000));
+    change_task(&mut core, TaskCommand::Select { id: 3 }, at(4_000_000));
+    assert_some!(margin(&core));
+    change_task(&mut core, TaskCommand::Select { id: 2 }, at(4_000_000));
+    fly(&mut core, 5, &[(55., 30.)]);
+    // The elevation of another area does not count.
+    assert_none!(margin(&core));
 }

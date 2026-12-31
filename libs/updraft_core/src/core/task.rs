@@ -397,6 +397,28 @@ impl Input for TaskPointElevation {
     }
 }
 
+/// The terrain elevation at the target of the next area of an AAT.
+///
+/// This input has no effect when task navigation does not go to `position` any more, and when the target is at the center
+/// of the area, which has the elevation of the task point. The last elevation counts until the answer for a new position,
+/// because the target can move with each fix.
+#[derive(Clone, Copy, Debug)]
+pub struct TaskTargetElevation {
+    pub position: crate::LatLon,
+    /// The elevation above MSL, or `None` without terrain data.
+    pub meters: Option<f64>,
+}
+
+impl Sealed for TaskTargetElevation {}
+
+impl Input for TaskTargetElevation {
+    type Response = ();
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        core.task.set_target_elevation(self);
+        Update::empty()
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct SetTaskSaveFailed(pub bool);
 

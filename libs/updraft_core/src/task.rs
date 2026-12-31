@@ -1,6 +1,6 @@
 use crate::navigation_cache::NavigationCache;
 use crate::position_jump::{AcceptedFix, HeldBackFixes};
-use crate::{NavigationTarget, Sample, TaskPointElevation, UtcInstant};
+use crate::{NavigationTarget, Sample, TaskPointElevation, TaskTargetElevation, UtcInstant};
 use updraft_geo::LatLon;
 mod action;
 mod name;
@@ -330,6 +330,8 @@ pub struct TaskState {
     /// The values follow the terrain files, so they are not a part of the route, which the shell
     /// stores.
     waypoint_terrain: BTreeMap<u32, (crate::LatLon, f64)>,
+    /// The last terrain elevation at the [moved target](Self::moved_target()), with the ID of its point.
+    target_terrain: Option<(u32, f64)>,
     /// The last result of [`Self::start_speed()`] with the UTC of its start.
     ///
     /// The core calculates [`TaskValues`] at each tick, and the geodesics between the fixes are slow. This matters
@@ -495,11 +497,15 @@ impl TaskState {
         route
     }
 
-    /// Returns the target of the next area when it is not at the center of the area.
-    pub fn moved_target(&self) -> Option<LatLon> {
+    /// Returns the target of the next area as a map position. `None` when it is at the center of the area, and without a
+    /// next area.
+    pub fn moved_target(&self) -> Option<NavigationTarget> {
         let center = self.course.centers[self.progress.next()?]?;
         let target = self.route_ahead()?.target;
-        (target != center).then_some(target)
+        (target != center).then(|| NavigationTarget::MapPosition {
+            latitude_degrees: target.latitude().as_degrees(),
+            longitude_degrees: target.longitude().as_degrees(),
+        })
     }
 
     /// Returns the [remaining distance](RemainingDistance) from the position `from` of the glider along the
@@ -671,6 +677,21 @@ impl TaskState {
         }
         let (position, meters) = self.waypoint_terrain.get(&point.id)?;
         (point.target.position() == Some(*position)).then_some(*meters)
+    }
+
+    /// Returns the last terrain elevation at the [moved target](Self::moved_target()) in meters above MSL.
+    pub fn target_terrain_elevation(&self) -> Option<f64> {
+        let (id, meters) = self.target_terrain?;
+        (self.target()?.id == id).then_some(meters)
+    }
+
+    /// Sets the terrain elevation at the [moved target](Self::moved_target()).
+    pub fn set_target_elevation(&mut self, update: TaskTargetElevation) {
+        let position = self.moved_target().and_then(|target| target.position());
+        if position == Some(update.position) {
+            let meters = update.meters.filter(|meters| meters.is_finite());
+            self.target_terrain = self.target().map(|point| point.id).zip(meters);
+        }
     }
 
     /// Sets the terrain elevation at a point that [needs](TaskPoint::needs_elevation) it.

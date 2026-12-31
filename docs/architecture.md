@@ -134,7 +134,8 @@ all records, also for aircraft that are not in the traffic, and the shell saves 
 The core owns the selected goto target and ordered pinned targets. It emits
 guidance for both. The shell saves target choices and restores them at startup.
 It supplies offline
-terrain samples for map targets and for the free points of the task. Traffic targets retain their latest reports
+terrain samples for map targets, for the free points of the task, and for the target in the next area of an AAT.
+Traffic targets retain their latest reports
 in memory after traffic-list expiry. Only traffic IDs are saved. Pins and the
 primary target use separate storage files.
 The core also owns the ordered tasks. One of them is open, and only this one has progress. The `task`
@@ -392,7 +393,9 @@ The driver samples the terrain elevation at the position of each recorded sample
 samples it at the selected GPS position, the navigation target, the pinned targets, and
 the task points, after each input or terrain change that affects them. It samples a free point
 of the task only until this point has an elevation, and a waypoint only when its elevation
-[can be unknown](product/waypoints.md#unknown-elevations). It applies the results to the core
+[can be unknown](product/waypoints.md#unknown-elevations). While the pilot flies or pins the task, it also samples the
+place to which task navigation goes, because the [target](product/tasks.md#targets) of an area can move with each fix. It
+applies the results to the core
 before it takes the next input.
 
 For the waypoint catalog, a background task of the shell samples the terrain, and not the driver.

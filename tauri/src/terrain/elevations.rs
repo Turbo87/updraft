@@ -3,7 +3,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::watch;
-use updraft_core::{LatLon, Navigation, Sample, Timestamp, Topic, WaypointCatalog, WaypointSource};
+use updraft_core::{
+    LatLon, Navigation, NavigationTarget, Sample, Timestamp, Topic, WaypointCatalog, WaypointSource,
+};
 use updraft_terrain::TerrainReader;
 use updraft_units::{Length, MslAltitude};
 
@@ -44,6 +46,8 @@ pub enum ElevationTarget {
     Pin(u32),
     /// The point of the task with this ID.
     TaskPoint(u32),
+    /// The place to which task navigation goes.
+    TaskTarget,
 }
 
 /// Updates the terrain elevations of the installed waypoints.
@@ -177,14 +181,16 @@ impl ElevationLookups {
                     .replace(position.map(|position| (ElevationTarget::Ownship, position)));
             }
             Topic::Navigation(navigation) => {
-                let position = navigation.as_ref().and_then(terrain_position);
-                self.navigation
-                    .replace(position.map(|position| (ElevationTarget::Navigation, position)));
+                let navigation = navigation.as_ref();
+                self.navigation.replace(navigation.and_then(|navigation| {
+                    terrain_position(navigation, ElevationTarget::Navigation)
+                }));
             }
-            Topic::PinnedTargets(pins) => self.pins.replace(pins.iter().filter_map(|pin| {
-                let position = terrain_position(&pin.navigation)?;
-                Some((ElevationTarget::Pin(pin.id), position))
-            })),
+            Topic::PinnedTargets(pins) => {
+                self.pins.replace(pins.iter().filter_map(|pin| {
+                    terrain_position(&pin.navigation, ElevationTarget::Pin(pin.id))
+                }))
+            }
             Topic::Task(task) => {
                 let points = task.route.points.iter();
                 let points = points.filter(|point| point.needs_elevation());
@@ -305,8 +311,15 @@ impl Positions {
     }
 }
 
-/// Returns the position of a target that needs a terrain elevation.
-fn terrain_position(navigation: &Navigation) -> Option<LatLon> {
-    let uses_terrain = navigation.target.uses_terrain();
-    uses_terrain.then_some(navigation.position).flatten()
+/// Returns the position of a target that needs a terrain elevation, with the use of this elevation. This is `target`, or
+/// [`ElevationTarget::TaskTarget`] for task navigation.
+fn terrain_position(
+    navigation: &Navigation,
+    target: ElevationTarget,
+) -> Option<(ElevationTarget, LatLon)> {
+    let target = match &navigation.target {
+        NavigationTarget::Task => ElevationTarget::TaskTarget,
+        other => other.uses_terrain().then_some(target)?,
+    };
+    Some((target, navigation.position?))
 }

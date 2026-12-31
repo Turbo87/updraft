@@ -59,6 +59,8 @@ current arrival margin.
 
 A [free point](tasks.md#storage) of the task keeps the first elevation that the terrain
 gives for it. Without one, the arrival margin of the task is unavailable while this point is the next one.
+In an AAT, task navigation goes to the [target](tasks.md#targets) of the next area. When this is not the center of the
+area, the arrival margin uses the terrain elevation at the target.
 
 A traffic target follows its ID, also when its source changes. The bar shows
 relative altitude instead of arrival margin. Missing target or ownship

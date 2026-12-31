@@ -885,6 +885,8 @@ the remaining values go to the target of the next area.
 - **After the turn:** the target bar and the remaining values go back to the target until the
   [next point](#navigation-target) changes, because Updraft cannot know whether the pilot turned for good. A tap on the
   right [arrow](#arrows) shows the values for the way from the glider to the next area.
+- **Arrival height:** the target bar uses the terrain elevation at the target, and a dash shows without terrain data. A
+  target at the center has the elevation of the task point.
 
 In an area almost on the direct way between the points before and after it, the best place can be near the entry. The
 target is then behind the glider until the next point changes. After a selection of an earlier area, the later areas also

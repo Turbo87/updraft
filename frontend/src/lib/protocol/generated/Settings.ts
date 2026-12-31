@@ -4,6 +4,7 @@ import type { ClimbAverageMethod } from "./ClimbAverageMethod";
 import type { HillshadeDirection } from "./HillshadeDirection";
 import type { Locale } from "./Locale";
 import type { RelativeAltitudeDistance } from "./RelativeAltitudeDistance";
+import type { TimeReserve } from "./TimeReserve";
 import type { TrafficTrailMode } from "./TrafficTrailMode";
 import type { TrailColorMode } from "./TrailColorMode";
 import type { TrailLength } from "./TrailLength";
@@ -80,4 +81,4 @@ audioVario: boolean,
  * Whether the shell measures the engine noise with the microphone of the phone. The core
  * doesn't use this value.
  */
-microphoneEngineNoise: boolean, locale: Locale | null, arrivalReserve: ArrivalReserve, units: UnitSettings, };
+microphoneEngineNoise: boolean, locale: Locale | null, arrivalReserve: ArrivalReserve, timeReserve: TimeReserve, units: UnitSettings, };

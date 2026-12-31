@@ -37,6 +37,7 @@ mod sensor_fusion;
 mod settings;
 mod signal_state;
 mod time;
+mod time_reserve;
 mod topic;
 mod traffic;
 mod trail_length;
@@ -92,6 +93,7 @@ pub use settings::{
 };
 pub use signal_state::SignalState;
 pub use time::Timestamp;
+pub use time_reserve::{InvalidTimeReserve, TimeReserve};
 pub use topic::{
     Airborne, AltitudeInstrument, ClosingRoute, Contest, ContestPart, ContestResult, ContestRoute,
     ContestRouteKind, ContestRoutePoint, ContestScore, ContestScores, DerivedAltitudeInstruments,

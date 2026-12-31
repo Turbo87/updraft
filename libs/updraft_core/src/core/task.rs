@@ -51,6 +51,7 @@ impl Core {
                 polar: self.glide_polar,
                 mac_cready: Speed::from_meters_per_second(mac_cready),
                 arrival_reserve: Length::from_meters(self.settings.arrival_reserve.meters()),
+                time_reserve: self.settings.time_reserve,
                 is_in_flight: self.is_in_flight(),
             }
         })

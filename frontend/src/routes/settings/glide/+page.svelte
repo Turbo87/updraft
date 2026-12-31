@@ -9,4 +9,6 @@
   arrivalReserve={settings.current.arrivalReserve}
   altitudeUnit={settings.current.units.altitude}
   setArrivalReserve={(reserve) => client.changeSetting({ type: 'arrivalReserve', reserve })}
+  timeReserve={settings.current.timeReserve}
+  setTimeReserve={(reserve) => client.changeSetting({ type: 'timeReserve', reserve })}
 />

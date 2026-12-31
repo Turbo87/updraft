@@ -904,8 +904,9 @@ declaration in the IGC file, the [scored places](#scored-places), or the task sp
 
 ### Time plan
 
-The time plan of an AAT gives the [targets](#targets) from the next area on. The plan ends 8 minutes after the
+The time plan of an AAT gives the [targets](#targets) from the next area on. The plan ends some minutes after the
 [minimum time](#rules), because an early finish costs much more speed than a late one, and the prediction is not exact.
+The pilot sets this time with the [time reserve](settings.md#glide-settings).
 
 - **Range:** each target is between the place of the shortest and the place of the longest route through its area. All
   targets are at the same part of the way between these places, so they share each change of the time. This includes the

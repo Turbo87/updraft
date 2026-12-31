@@ -378,6 +378,9 @@ the minimum time of an AAT minus the time since the start. After the minimum tim
 **Time plan**:
 the prediction that gives the targets of an AAT, so that the flight ends shortly after the minimum time. It uses the MacCready setting of the pilot.
 
+**Time reserve**:
+the time after the minimum time at which the time plan of an AAT ends. The pilot sets it on the Glide page of the settings. In German, its name is "Zeitreserve".
+
 **Trail**:
 the map rendering of the current flight recording. Also called snail trail.
 

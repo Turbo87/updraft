@@ -29,6 +29,7 @@ expression: contents
   "microphoneEngineNoise": false,
   "locale": "de",
   "arrivalReserve": 304.8,
+  "timeReserve": 5,
   "units": {
     "altitude": "ft",
     "distance": "nm",

@@ -16,6 +16,7 @@ export function defaultSettings(): Settings {
   return {
     locale: null,
     arrivalReserve: 200,
+    timeReserve: 8,
     climbAverageMethod: 'smoothed20s',
     energyCompensation: true,
     flarmPositionCorrection: true,

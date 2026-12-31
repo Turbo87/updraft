@@ -282,6 +282,7 @@ mod tests {
                 energy_compensation: false,
                 locale: Some(Locale::De),
                 arrival_reserve: assert_ok!(updraft_core::ArrivalReserve::try_from(304.8)),
+                time_reserve: assert_ok!(updraft_core::TimeReserve::try_from(5)),
                 units: UnitSettings {
                     altitude: AltitudeUnit::Feet,
                     distance: DistanceUnit::NauticalMiles,

@@ -2,8 +2,8 @@ use super::super::*;
 use super::flight::Flight;
 use super::support::*;
 use crate::{
-    InternalGps, MacCready, NavigationTarget, RuleSet, SetMacCready, TaskCommand, TaskPoint,
-    TaskRules, TaskTargetElevation, Zone,
+    ChangeSetting, InternalGps, MacCready, NavigationTarget, RuleSet, SetMacCready, TaskCommand,
+    TaskPoint, TaskRules, TaskTargetElevation, TimeReserve, Zone,
 };
 use approx::{assert_abs_diff_eq, assert_relative_eq};
 use claims::{assert_gt, assert_lt, assert_none, assert_ok, assert_some};
@@ -253,10 +253,13 @@ fn the_task_distance_before_the_start_fits_the_minimum_time() {
     let distance = |core: &Core| assert_some!(core.task_values().distance_meters);
     let places = [START, AREA, NEXT_AREA, FINISH];
     let mut core = core_with_plan(&places, 1.5, 90);
-    // The plan ends 8 minutes after the minimum time.
+    // The plan ends 8 minutes after the minimum time, or at another time reserve.
     assert_relative_eq!(distance(&core), way_in(&core, 98.), max_relative = 0.01);
     set_mac_cready(&mut core, 2.);
     assert_relative_eq!(distance(&core), way_in(&core, 98.), max_relative = 0.01);
+    let reserve = assert_ok!(TimeReserve::try_from(0));
+    core.apply(ChangeSetting::TimeReserve { reserve }, at(0));
+    assert_relative_eq!(distance(&core), way_in(&core, 90.), max_relative = 0.01);
 
     // Without a climb rate, and with much too little time, the way is the shortest one.
     let shortest = distance(&core_with_plan(&places, 1.5, 15));

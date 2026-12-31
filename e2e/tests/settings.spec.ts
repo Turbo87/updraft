@@ -271,19 +271,26 @@ test('propagates airspace status and invokes data selection through the client',
   await expect(page.getByText('42 airspaces')).toBeVisible();
 });
 
-test('keeps the arrival reserve when revisiting settings', async ({ page, app }) => {
+test('keeps the reserves when revisiting settings', async ({ page, app }) => {
   await app.open('/settings/glide');
-  let reserve = page.getByRole('spinbutton', { name: 'Arrival reserve (m)' });
-  await expect(reserve).toHaveValue('200');
-  await reserve.fill('350');
+  let arrival = page.getByRole('spinbutton', { name: 'Arrival reserve (m)' });
+  let time = page.getByRole('spinbutton', { name: 'Time reserve (min)' });
+  await expect(arrival).toHaveValue('200');
+  await expect(time).toHaveValue('8');
+  await arrival.fill('350');
+  await page.getByRole('heading').click();
+  await time.fill('5');
   await page.getByRole('heading').click();
   expect(await app.settingsCommands()).toEqual([
     ['changeSetting', { type: 'arrivalReserve', reserve: 350 }],
+    ['changeSetting', { type: 'timeReserve', reserve: 5 }],
   ]);
-  await app.emit({ topic: 'settings', value: settingsFixture({ arrivalReserve: 350 }) });
+  let value = settingsFixture({ arrivalReserve: 350, timeReserve: 5 });
+  await app.emit({ topic: 'settings', value });
   await page.getByRole('link', { name: 'Back to settings' }).click();
   await page.getByRole('link', { name: 'Glide', exact: true }).click();
-  await expect(reserve).toHaveValue('350');
+  await expect(arrival).toHaveValue('350');
+  await expect(time).toHaveValue('5');
 });
 
 test('keeps the sun hillshade direction when revisiting map settings', async ({ page, app }) => {

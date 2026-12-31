@@ -1,7 +1,9 @@
 use crate::climb::Velocity;
 use crate::navigation_cache::NavigationCache;
 use crate::position_jump::{AcceptedFix, HeldBackFixes};
-use crate::{NavigationTarget, Sample, TaskPointElevation, TaskTargetElevation, UtcInstant};
+use crate::{
+    NavigationTarget, Sample, TaskPointElevation, TaskTargetElevation, TimeReserve, UtcInstant,
+};
 use updraft_geo::LatLon;
 mod action;
 mod name;
@@ -302,10 +304,6 @@ pub enum TaskCommand {
     IgnoreStart,
 }
 
-/// The time after the minimum time at which the plan of an AAT ends. An early finish costs much more speed than a late
-/// one, and the prediction is not exact.
-const TIME_RESERVE: Duration = Duration::from_secs(8 * 60);
-
 /// The time for which the time plan uses the last altitude when the fixes after it have none.
 const MAXIMUM_ALTITUDE_AGE: Duration = Duration::from_secs(5 * 60);
 
@@ -316,6 +314,7 @@ pub struct FlightConditions {
     pub polar: Option<GlidePolar>,
     pub mac_cready: Speed,
     pub arrival_reserve: Length,
+    pub time_reserve: TimeReserve,
     pub is_in_flight: bool,
 }
 
@@ -580,7 +579,7 @@ impl TaskState {
     ) -> Option<PlanInputs> {
         let conditions = &inputs.conditions;
         let polar = conditions.polar.as_ref()?;
-        let available = inputs.minimum_time + TIME_RESERVE;
+        let available = inputs.minimum_time + conditions.time_reserve.duration();
         // The present MacCready setting also counts for an earlier moment.
         let moment = |place, utc, elapsed, uses_height| {
             let (altitude, wind) = self.altitude_and_wind(utc);

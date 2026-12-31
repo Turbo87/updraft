@@ -39,6 +39,9 @@ pub enum ChangeSetting {
     ArrivalReserve {
         reserve: crate::ArrivalReserve,
     },
+    TimeReserve {
+        reserve: crate::TimeReserve,
+    },
     ClimbAverageMethod {
         method: crate::ClimbAverageMethod,
     },
@@ -124,6 +127,7 @@ impl Input for ChangeSetting {
             Self::Locale { locale } => core.settings.locale = Some(locale),
             Self::Units { units } => core.settings.units = units,
             Self::ArrivalReserve { reserve } => core.settings.arrival_reserve = reserve,
+            Self::TimeReserve { reserve } => core.settings.time_reserve = reserve,
             Self::ClimbAverageMethod { method } => core.settings.climb_average_method = method,
             Self::EnergyCompensation { enabled } => core.settings.energy_compensation = enabled,
             Self::HillshadeDirection { direction } => core.settings.hillshade_direction = direction,

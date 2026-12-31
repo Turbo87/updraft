@@ -1,6 +1,7 @@
 <script lang="ts">
   type Props = {
     label: string;
+    description?: string;
     value: number;
     min: number;
     max?: number;
@@ -13,6 +14,7 @@
 
   let {
     label,
+    description,
     value,
     min,
     max,
@@ -21,6 +23,8 @@
     invalidMessage,
     errorMessage,
   }: Props = $props();
+
+  const descriptionId = $props.id();
 
   let saving = $state(false);
   let error = $state<'invalid' | 'failed' | null>(null);
@@ -55,9 +59,13 @@
       {value}
       disabled={saving}
       aria-invalid={error ? 'true' : undefined}
+      aria-describedby={description ? descriptionId : undefined}
       onchange={change}
     />
   </label>
+  {#if description}
+    <p id={descriptionId} class="description">{description}</p>
+  {/if}
   {#if error}
     <p role="alert">{error === 'invalid' ? invalidMessage() : errorMessage()}</p>
   {/if}
@@ -82,6 +90,11 @@
     background: var(--color-screen-surface);
     color: var(--color-text);
     font: var(--text-input);
+  }
+  .description {
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-muted);
+    font: var(--text-caption);
   }
   input:focus-visible {
     outline: 2px solid var(--color-focus-ring);

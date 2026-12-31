@@ -36,6 +36,7 @@ export class NavigationStore {
   taskSaveFailed = $state(false);
   taskValues = $state.raw<TaskValues>({
     route: [],
+    manualTargets: [],
     distanceMeters: null,
     remainingDistance: null,
     arrival: null,

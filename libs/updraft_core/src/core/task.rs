@@ -74,6 +74,7 @@ impl Core {
         let places = self.task.route_in_flight(route).into_iter();
         crate::TaskValues {
             route: places.map(Into::into).collect(),
+            manual_targets: self.task.manual_targets_ahead(),
             distance_meters: self.task.distance(route).map(Length::as_meters),
             remaining_distance: remaining_distance.map(|(distance, stale)| {
                 crate::RemainingDistance {

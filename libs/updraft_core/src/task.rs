@@ -501,6 +501,14 @@ impl TaskState {
         places.unwrap_or_default()
     }
 
+    /// Returns [`TaskValues::manual_targets`]. Before the next point, the route goes through the scored places.
+    pub fn manual_targets_ahead(&self) -> Vec<u32> {
+        let points = self.route.points.iter().enumerate();
+        let ahead = points.skip(self.progress.next().unwrap_or(usize::MAX));
+        let manual = ahead.filter(|(index, _)| self.course.manual_target(*index).is_some());
+        manual.map(|(_, point)| point.id).collect()
+    }
+
     /// Returns the time of the finish that ended the present attempt. `None` when the pilot flies to another point
     /// again.
     fn finish(&self) -> Option<TaskTime> {

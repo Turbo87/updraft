@@ -176,6 +176,27 @@ fn a_manual_target_outside_of_its_area_is_automatic_until_an_undo() {
 }
 
 #[test]
+fn the_values_tell_which_targets_ahead_are_manual() {
+    let manual = |core: &Core| core.task_values().manual_targets;
+    let mut core = core_on_aat(&PLACES);
+    assert!(manual(&core).is_empty());
+    move_target(&mut core, 2, IN_NEXT_AREA);
+    move_target(&mut core, 1, IN_AREA);
+    assert_eq!(manual(&core), [1, 2]);
+    edit(&mut core, |points| points[1].zone = Some(cylinder(5.)));
+    assert_eq!(manual(&core), [2]);
+    edit(&mut core, |points| points[1].zone = None);
+
+    start(&mut core, &[(0., 70.)]);
+    assert_eq!(manual(&core), [1, 2]);
+    change_task(&mut core, TaskCommand::Select { id: 2 }, at(3_000_000));
+    assert_eq!(manual(&core), [2]);
+    fly(&mut core, 4, &[NEXT_AREA, FINISH]);
+    assert_none!(core.task.target());
+    assert!(manual(&core).is_empty());
+}
+
+#[test]
 fn a_moved_target_is_no_edit_and_does_not_change_the_progress() {
     let mut core = core_with_plan(&PLACES, 1.5, 200);
     start(&mut core, &[(0., 45.), (0., 70.)]);

@@ -1,0 +1,286 @@
+//! The covered distance of an AAT in flight.
+
+use super::super::TaskTime;
+use super::super::progress::{Course, Fixes, position_at};
+use super::{Candidate, INTERPOLATED, Search, distance_to_area, track_candidates};
+use crate::UtcInstant;
+use std::collections::HashMap;
+use updraft_geo::LatLon;
+use updraft_units::Length;
+
+/// How much of an AAT the glider covered since the start. [`Self::update()`] adds new fixes to an earlier value.
+///
+/// This is the distance of the contest rules for a flight without a finish, but for the present position and not for
+/// the best one. It is the sum of two parts:
+///
+/// - The way from the [origin](Course::origin()) through the areas to a place in a reached one. This part is 0 when the
+///   second part begins at the origin.
+/// - The covered part of the way from this place to the next area that is not skipped. This is the distance between the
+///   place and the nearest place of the next area, minus the distance between the glider and this nearest place, but
+///   not below 0. The nearest place is the one that is nearest to the glider. After the last area, the center of the
+///   finish takes its role.
+///
+/// The places that make the sum longest count, and the first part can end in each reached area. Directly after the entry
+/// into an area, a way that ends in the area before is often longer, because the glider has only places near the edge.
+///
+/// A skipped area counts as in [`scored_distance()`](super::scored_distance()): the places in the reached areas do not
+/// depend on it. In the second part, its place is the best or the closest one between the last of these places and now.
+#[derive(Debug)]
+pub struct CoveredDistance {
+    legs: Vec<Leg>,
+    /// The search in the areas that are not skipped. Each [stage](Search::stages) is the begin of the leg with the same
+    /// index.
+    search: Search,
+    /// The length in meters of the way to each node of [`Self::search`], through the places in the skipped areas.
+    ways: Vec<f64>,
+    /// The times of the start and of the areas that the glider reached until the last used fix.
+    reached: Vec<Option<TaskTime>>,
+    /// The number of used fixes, with those before the start.
+    fix_count: usize,
+    /// The covered distance at the last used fix.
+    pub distance: Length,
+}
+
+/// The way between two points that are not skipped, with only skipped areas between them.
+#[derive(Debug)]
+struct Leg {
+    /// The index of the task point at the begin.
+    begin: usize,
+    /// The index of the task point at the end.
+    end: usize,
+    /// The indexes and the centers of the skipped areas.
+    skipped: Vec<(usize, LatLon)>,
+    /// The candidates for the skipped areas since the start in the order of [`Search::add()`], with the stage of their
+    /// area in [`Detour::search`].
+    candidates: Vec<(usize, Candidate)>,
+    /// The searches in the skipped areas, by the index of the node at which the way over this leg begins.
+    detours: HashMap<usize, Detour>,
+}
+
+/// The search in the skipped areas of a [`Leg`] after one place at its begin.
+#[derive(Debug)]
+struct Detour {
+    search: Search,
+    /// The number of used [candidates](Leg::candidates), with those before the place at the begin.
+    candidate_count: usize,
+}
+
+impl CoveredDistance {
+    /// Returns the distance before the first fix after the start. The parameters are those of [`Self::update()`].
+    fn new(
+        course: &Course,
+        reached: &[Option<TaskTime>],
+        next: usize,
+        fixes: &Fixes,
+    ) -> Option<Self> {
+        let start = (*reached.first()?)?.utc();
+        let origin = course.origin(position_at(fixes, start))?;
+        let mut legs = Vec::new();
+        let mut centers = Vec::new();
+        let mut begin = 0;
+        for end in leg_ends(reached, next) {
+            let skipped = (begin + 1..end).map(|area| Some((area, course.centers[area]?)));
+            legs.push(Leg {
+                begin,
+                end,
+                skipped: skipped.collect::<Option<_>>()?,
+                candidates: Vec::new(),
+                detours: HashMap::new(),
+            });
+            centers.push(course.centers[end]?);
+            begin = end;
+        }
+        // The finish is not an area.
+        centers.pop();
+        let mut search = Search::new(origin, &centers);
+        search.nodes[0].place.utc = start;
+        Some(Self {
+            legs,
+            search,
+            ways: vec![0.],
+            reached: reached_until(reached, start),
+            fix_count: fixes.partition_point(|it| it.fix.utc < start),
+            distance: Length::ZERO,
+        })
+    }
+
+    /// Returns the distance at the last of these fixes. `reached` has the times of the
+    /// [reached points](crate::TaskProgress::reached), and `next` is the index of the next point. `None` without a
+    /// start.
+    ///
+    /// Only the fixes after those of `previous` are new. When the skipped areas or the reached points until its last fix
+    /// changed, for example after a late selection, the calculation begins again at the start. `previous` must be of the
+    /// same course and the same recording.
+    pub fn update(
+        previous: Option<Self>,
+        course: &Course,
+        reached: &[Option<TaskTime>],
+        next: usize,
+        fixes: &Fixes,
+    ) -> Option<Self> {
+        let continued = previous.filter(|it| it.continues_with(reached, next, fixes));
+        let mut covered = match continued {
+            Some(covered) if covered.fix_count == fixes.len() => return Some(covered),
+            Some(covered) => covered,
+            None => Self::new(course, reached, next, fixes)?,
+        };
+        for index in covered.fix_count..fixes.len() {
+            covered.add_fix(course, fixes, index);
+        }
+        covered.fix_count = fixes.len();
+        covered.reached = reached_until(reached, fixes.last()?.fix.utc);
+        covered.distance = covered.distance_at_last_fix(course, fixes)?;
+        Some(covered)
+    }
+
+    /// Whether [`Self::update()`] only needs the fixes after the last used one.
+    fn continues_with(&self, reached: &[Option<TaskTime>], next: usize, fixes: &Fixes) -> bool {
+        let ends = self.legs.iter().map(|leg| leg.end);
+        let last_fix = self.fix_count.checked_sub(1).and_then(|it| fixes.get(it));
+        ends.eq(leg_ends(reached, next))
+            && last_fix.is_some_and(|it| self.reached == reached_until(reached, it.fix.utc))
+    }
+
+    /// Uses the track to the fix at `index`.
+    fn add_fix(&mut self, course: &Course, fixes: &Fixes, index: usize) {
+        let start = self.search.nodes[0].place.utc;
+        let mut places = Vec::new();
+        for (stage, leg) in self.legs.iter_mut().enumerate() {
+            leg.add_fix(course, fixes, index, start);
+            // The first leg begins at the start, which has only one place.
+            if stage > 0 {
+                let zone = course.zones[leg.begin].as_ref();
+                let candidates = track_candidates(zone, fixes, index, |_| None);
+                places.extend(candidates.into_iter().map(|place| (stage, place)));
+            }
+        }
+        places.retain(|(_, place)| place.utc >= start);
+        places.sort_by_key(|(stage, place)| (place.utc, *stage));
+        for (stage, place) in places {
+            let Some(previous) = self.search.add(stage, place) else {
+                continue;
+            };
+            let to_place = |from: LatLon| from.distance(place.position);
+            let begin = (previous, &self.search.nodes[previous].place);
+            let leg = self.legs[stage - 1].length(course, fixes, begin, place.utc, to_place);
+            self.ways.push(self.ways[previous] + leg);
+        }
+    }
+
+    /// Returns the value of [`Self::distance`]. `None` when a point has no position.
+    fn distance_at_last_fix(&mut self, course: &Course, fixes: &Fixes) -> Option<Length> {
+        let last = fixes.last()?.fix;
+        let mut longest = 0.;
+        for (stage, leg) in self.search.stages.iter().zip(&mut self.legs) {
+            if self.reached[leg.begin].is_none() {
+                continue;
+            }
+            let area = course.zones[leg.end].as_ref();
+            let area = area.filter(|_| leg.end + 1 < course.zones.len());
+            let nearest = match area {
+                Some(zone) => zone.nearest_place(last.position),
+                None => course.centers[leg.end]?,
+            };
+            let rest = last.position.distance(nearest);
+            let covered_part = |from: LatLon| {
+                let part = from.distance(nearest) - rest;
+                Length::from_meters(part.as_meters().max(0.))
+            };
+
+            let nodes = &self.search.nodes;
+            let to_nearest = stage.longest_way_to(nodes, nearest);
+            let to_glider = to_nearest.map(|(way, node)| (way - rest.as_meters(), node));
+            // This is the longest way when the covered part is 0.
+            let to_place = stage.longest_way(nodes, |_| Length::ZERO);
+            let ways = to_glider.into_iter().chain(to_place);
+            // A reached area has no place when the glider was in it only before the places in the area before it.
+            let Some((_, node)) = ways.max_by(|a, b| a.0.total_cmp(&b.0)) else {
+                continue;
+            };
+            let begin = (node, &nodes[node].place);
+            let part = leg.length(course, fixes, begin, last.utc, covered_part);
+            longest = f64::max(longest, self.ways[node] + part);
+        }
+        Some(Length::from_meters(longest))
+    }
+}
+
+impl Leg {
+    /// Adds the [candidates](Self::candidates) on the track to the fix at `index`. Those before the `start` do not count.
+    fn add_fix(&mut self, course: &Course, fixes: &Fixes, index: usize, start: UtcInstant) {
+        let first = self.candidates.len();
+        for (stage, &(area, center)) in (1..).zip(&self.skipped) {
+            let zone = course.zones[area].as_ref();
+            let deviation = |position| Some(distance_to_area(zone, center, position));
+            let candidates = track_candidates(zone, fixes, index, deviation).into_iter();
+            let candidates = candidates.filter(|place| place.utc >= start);
+            let candidates = candidates.map(|place| (stage, place));
+            self.candidates.extend(candidates);
+        }
+        self.candidates[first..].sort_by_key(|(stage, place)| (place.utc, *stage));
+    }
+
+    /// Returns the length of the way over this leg in meters, through the best places in the skipped areas until `utc`.
+    /// `begin` is the place at the begin with the index of its node, and `to_end` returns the length of the way from the
+    /// last place to the end.
+    ///
+    /// The search only goes forward, so `utc` must not be before that of an earlier call with the same node.
+    fn length(
+        &mut self,
+        course: &Course,
+        fixes: &Fixes,
+        (node, begin): (usize, &Candidate),
+        utc: UtcInstant,
+        to_end: impl Fn(LatLon) -> Length,
+    ) -> f64 {
+        if self.skipped.is_empty() {
+            return to_end(begin.position).as_meters();
+        }
+        let detour = self.detours.entry(node).or_insert_with(|| {
+            let centers: Vec<_> = self.skipped.iter().map(|(_, center)| *center).collect();
+            let mut search = Search::new(begin.position, &centers);
+            // The way can begin at the center of the start, but the glider was at another place.
+            let position = position_at(fixes, begin.utc).unwrap_or(begin.position);
+            for (stage, &(area, center)) in (1..).zip(&self.skipped) {
+                let distance = distance_to_area(course.zones[area].as_ref(), center, position);
+                let place = Candidate {
+                    position,
+                    utc: begin.utc,
+                    deviation: distance.max(INTERPOLATED),
+                };
+                search.add(stage, place);
+            }
+            let is_before = |(_, place): &(usize, Candidate)| place.utc < begin.utc;
+            Detour {
+                search,
+                candidate_count: self.candidates.partition_point(is_before),
+            }
+        });
+        let candidates = &self.candidates[detour.candidate_count..];
+        for &(stage, place) in candidates.iter().take_while(|(_, it)| it.utc <= utc) {
+            detour.search.add(stage, place);
+            detour.candidate_count += 1;
+        }
+        let longest = detour.search.longest_way(to_end);
+        let (way, _) = longest.expect("each skipped area should have the place at the begin");
+        way
+    }
+}
+
+/// Returns the indexes of the points after the start that are not skipped.
+///
+/// A reached finish does not make the areas before it skipped ones. The pilot can select one of them after a finish that
+/// was too early, and the finish stays reached until the glider is in this area.
+fn leg_ends(reached: &[Option<TaskTime>], next: usize) -> impl Iterator<Item = usize> {
+    let finish = reached.len() - 1;
+    let last_area = reached[..finish].iter().rposition(Option::is_some);
+    let last = last_area.max(Some(next));
+    (1..reached.len()).filter(move |index| reached[*index].is_some() || Some(*index) >= last)
+}
+
+/// Returns the times of the start and of the areas without those after `utc`.
+fn reached_until(reached: &[Option<TaskTime>], utc: UtcInstant) -> Vec<Option<TaskTime>> {
+    let points = reached.split_last().map_or(&[][..], |(_, points)| points);
+    let is_past = |time: &TaskTime| time.utc() <= utc;
+    points.iter().map(|time| time.filter(is_past)).collect()
+}

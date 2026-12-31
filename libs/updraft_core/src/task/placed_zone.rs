@@ -164,13 +164,19 @@ impl PlacedZone {
         }
     }
 
-    /// Returns the distance from a position to the nearest place in the zone. This is 0 inside of it. A line counts
-    /// with its center.
-    pub fn distance(&self, position: LatLon) -> Length {
+    /// Returns the place in the zone that is nearest to a position. This is the position itself inside of the zone. A
+    /// line counts with its center.
+    pub fn nearest_place(&self, position: LatLon) -> LatLon {
         match self {
-            Self::Line(line) => position.distance(line.center),
-            Self::Sector(sector) => position.distance(sector.nearest_place(position)),
+            Self::Line(line) => line.center,
+            Self::Sector(sector) => sector.nearest_place(position),
         }
+    }
+
+    /// Returns the distance from a position to the [nearest place](Self::nearest_place()) in the zone. This is 0 inside
+    /// of it.
+    pub fn distance(&self, position: LatLon) -> Length {
+        position.distance(self.nearest_place(position))
     }
 
     /// Returns where the track between two positions crosses the line or enters another zone for the last

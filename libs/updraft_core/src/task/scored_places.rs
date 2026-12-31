@@ -4,6 +4,12 @@
 //! of the areas and of the time (FAI Sporting Code Section 3 Annex A, 6.3.2). [`Search`] finds them without a comparison
 //! of all fixes.
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the task speed of an AAT will use it")
+)]
+mod covered_distance;
+
 use super::TaskTime;
 use super::placed_zone::PlacedZone;
 use super::progress::{Course, Fixes, place_between, position_at, time_between};
@@ -245,6 +251,7 @@ fn place_at(zone: &PlacedZone, fixes: &Fixes, utc: UtcInstant) -> Option<Candida
 /// of `p`, and so are the sum and the maximum of such functions. Of all places that can follow the same places, only
 /// the corners of the convex hull can thus be the best one. A place begins a new [`Group`] when its longest way goes
 /// over a place that the last group does not know, for example after the glider went back to the area before.
+#[derive(Debug)]
 struct Search {
     /// The origin and all places that were a corner. A later place has a higher index.
     nodes: Vec<Node>,
@@ -253,6 +260,7 @@ struct Search {
 }
 
 /// A place with the longest way to it.
+#[derive(Debug)]
 struct Node {
     place: Candidate,
     /// The place on the map of [`gnomonic()`] around the center of the area.
@@ -264,6 +272,7 @@ struct Node {
 }
 
 /// The kept places of one area.
+#[derive(Debug)]
 struct Stage {
     center: LatLon,
     /// The sum of the deviations of this area and of those before it. It is the same for all kept places, and
@@ -275,6 +284,7 @@ struct Stage {
 }
 
 /// Places of an area whose longest ways all go over a node before [`Self::begin`].
+#[derive(Debug)]
 struct Group {
     /// The index of the first node of this group. All places of the group are later than the nodes before it, and can
     /// thus follow each of them.
@@ -355,14 +365,15 @@ impl Search {
         last.longest_way(&self.nodes, to_end)
     }
 
-    /// Adds a place that is not earlier than the places before it.
-    fn add(&mut self, stage: usize, place: Candidate) {
+    /// Adds a place that is not earlier than the places before it. If the search keeps the place as a new node, this
+    /// returns the index of the node before it.
+    fn add(&mut self, stage: usize, place: Candidate) -> Option<usize> {
         let Self { nodes, stages } = self;
         let (before, after) = stages.split_at_mut(stage);
         let (before, stage) = (&before[stage - 1], &mut after[0]);
         let deviation = before.deviation + place.deviation;
         if deviation == f64::INFINITY || deviation > stage.deviation {
-            return;
+            return None;
         }
         if deviation < stage.deviation {
             stage.groups.clear();
@@ -372,16 +383,14 @@ impl Search {
         // The check of all groups below would also find this group, but it needs the distances.
         let last_group = stage.groups.last();
         if last_group.is_some_and(|it| it.begin > before.last_node && it.contains(point, nodes)) {
-            return;
+            return None;
         }
 
-        let Some((way, previous)) = before.longest_way_to(nodes, place.position) else {
-            return;
-        };
+        let (way, previous) = before.longest_way_to(nodes, place.position)?;
         // All places of such a group can also follow the previous place, so a corner of it is at least as good.
         let mut groups = stage.groups.iter().filter(|it| it.begin > previous);
         if groups.any(|it| it.contains(point, nodes)) {
-            return;
+            return None;
         }
         let index = nodes.len();
         nodes.push(Node {
@@ -398,6 +407,7 @@ impl Search {
                 corners: vec![index],
             }),
         }
+        Some(previous)
     }
 }
 

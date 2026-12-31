@@ -132,10 +132,7 @@ fn skipped_places(
             continue;
         };
         let zone = course.zones[index].as_ref();
-        let deviation = |position: LatLon| match zone {
-            Some(zone) => zone.distance(position).as_meters(),
-            None => position.distance(center).as_meters(),
-        };
+        let deviation = |position| distance_to_area(zone, center, position);
         let mut places = candidates_in(zone, fixes, window.clone(), |it| Some(deviation(it)));
         places.extend(first.map(|position| Candidate {
             position,
@@ -148,10 +145,16 @@ fn skipped_places(
     Search::new(origin, &centers).run(&candidates, to_next)
 }
 
-/// Returns the fixes in a zone in this time, and the places at which the track enters and leaves the zone. For each fix
-/// outside of the zone, `outside` returns the deviation, or `None` when the fix does not count.
-///
-/// The track over a position jump has no such places, but the fix after the jump counts as each other fix.
+/// Returns the distance in meters from a position to an area, or to its center when the zone has no direction.
+fn distance_to_area(zone: Option<&PlacedZone>, center: LatLon, position: LatLon) -> f64 {
+    let distance = match zone {
+        Some(zone) => zone.distance(position),
+        None => position.distance(center),
+    };
+    distance.as_meters()
+}
+
+/// Returns the [candidates](track_candidates()) for an area in this time.
 fn candidates_in(
     zone: Option<&PlacedZone>,
     fixes: &Fixes,
@@ -160,39 +163,53 @@ fn candidates_in(
 ) -> Vec<Candidate> {
     let first = fixes.partition_point(|it| it.fix.utc < *window.start());
     let end = fixes.partition_point(|it| it.fix.utc <= *window.end());
-    let mut candidates = Vec::new();
     // The last track can end after the window.
-    for index in first..fixes.len().min(end + 1) {
-        let to = fixes[index];
-        let position = to.fix.position;
-        let is_inside = if let Some(zone) = zone
-            && let Some(from) = index.checked_sub(1)
-            && !to.follows_jump
-        {
-            let (from, to) = (fixes[from].fix, to.fix);
-            let visits = zone.visits(from.position, to.position);
-            let limits = visits.iter().flat_map(|visit| [visit.entry, visit.exit]);
-            candidates.extend(limits.flatten().map(|fraction| Candidate {
-                position: place_between(from, to, fraction),
-                utc: time_between(from, to, fraction).utc(),
-                deviation: INTERPOLATED,
-            }));
-            visits.last().is_some_and(|last| last.exit.is_none())
-        } else {
-            zone.is_some_and(|zone| zone.contains(position))
-        };
-        let deviation = if is_inside {
-            Some(0.)
-        } else {
-            outside(position)
-        };
-        candidates.extend(deviation.map(|deviation| Candidate {
-            position,
-            utc: to.fix.utc,
-            deviation,
+    let tracks = first..fixes.len().min(end + 1);
+    let candidates = tracks.flat_map(|index| track_candidates(zone, fixes, index, &outside));
+    candidates
+        .filter(|candidate| window.contains(&candidate.utc))
+        .collect()
+}
+
+/// Returns the fix at `index` if it is in the zone, and the places at which the track to this fix enters and leaves the
+/// zone. For a fix outside of the zone, `outside` returns the deviation, or `None` when the fix does not count.
+///
+/// The track over a position jump has no such places, but the fix after the jump counts as each other fix.
+fn track_candidates(
+    zone: Option<&PlacedZone>,
+    fixes: &Fixes,
+    index: usize,
+    outside: impl Fn(LatLon) -> Option<f64>,
+) -> Vec<Candidate> {
+    let to = fixes[index];
+    let position = to.fix.position;
+    let mut candidates = Vec::new();
+    let is_inside = if let Some(zone) = zone
+        && let Some(from) = index.checked_sub(1)
+        && !to.follows_jump
+    {
+        let (from, to) = (fixes[from].fix, to.fix);
+        let visits = zone.visits(from.position, to.position);
+        let limits = visits.iter().flat_map(|visit| [visit.entry, visit.exit]);
+        candidates.extend(limits.flatten().map(|fraction| Candidate {
+            position: place_between(from, to, fraction),
+            utc: time_between(from, to, fraction).utc(),
+            deviation: INTERPOLATED,
         }));
-    }
-    candidates.retain(|candidate| window.contains(&candidate.utc));
+        visits.last().is_some_and(|last| last.exit.is_none())
+    } else {
+        zone.is_some_and(|zone| zone.contains(position))
+    };
+    let deviation = if is_inside {
+        Some(0.)
+    } else {
+        outside(position)
+    };
+    candidates.extend(deviation.map(|deviation| Candidate {
+        position,
+        utc: to.fix.utc,
+        deviation,
+    }));
     candidates
 }
 
@@ -318,12 +335,7 @@ impl Search {
             self.add(stage, place);
         }
 
-        let last = self.stages.last().expect("the origin should be a stage");
-        let way = |index: &usize| {
-            let node = &self.nodes[*index];
-            node.way + to_end(node.place.position).as_meters()
-        };
-        let mut best = last.corners().max_by(|a, b| way(a).total_cmp(&way(b)));
+        let mut best = self.longest_way(to_end).map(|(_, index)| index);
         let mut places = Vec::new();
         while let Some(index) = best {
             let node = &self.nodes[index];
@@ -333,6 +345,14 @@ impl Search {
         places.pop();
         places.reverse();
         places
+    }
+
+    /// Returns the length in meters of the longest way through all areas to the end, and the index of the node of its
+    /// place in the last area. `to_end` returns the length of the way from such a place to the end. `None` when no way
+    /// goes through all areas.
+    fn longest_way(&self, to_end: impl Fn(LatLon) -> Length) -> Option<(f64, usize)> {
+        let last = self.stages.last().expect("the origin should be a stage");
+        last.longest_way(&self.nodes, to_end)
     }
 
     /// Adds a place that is not earlier than the places before it.
@@ -355,28 +375,7 @@ impl Search {
             return;
         }
 
-        // The distances on a sphere differ from the exact ones by less than 1 %. They are much faster and exclude most
-        // of the places before.
-        let rough_legs = before.corners().map(|index| {
-            let previous = &nodes[index].place.position;
-            let leg = previous.haversine_distance(place.position);
-            (index, leg.as_meters())
-        });
-        let rough_legs: Vec<_> = rough_legs.collect();
-        let shortest_ways = rough_legs
-            .iter()
-            .map(|(index, leg)| nodes[*index].way + leg * 0.99);
-        let longest = shortest_ways.fold(0., f64::max);
-        let is_possible = |(index, leg): &(usize, f64)| nodes[*index].way + leg * 1.01 >= longest;
-        let ways = rough_legs
-            .into_iter()
-            .filter(is_possible)
-            .map(|(index, _)| {
-                let previous = &nodes[index];
-                let leg = previous.place.position.distance(place.position);
-                (previous.way + leg.as_meters(), index)
-            });
-        let Some((way, previous)) = ways.max_by(|a, b| a.0.total_cmp(&b.0)) else {
+        let Some((way, previous)) = before.longest_way_to(nodes, place.position) else {
             return;
         };
         // All places of such a group can also follow the previous place, so a corner of it is at least as good.
@@ -407,6 +406,45 @@ impl Stage {
         self.groups
             .iter()
             .flat_map(|group| group.corners.iter().copied())
+    }
+
+    /// Returns the length in meters of the longest way over a kept place to an end, and the index of the node of this
+    /// place. `to_end` returns the length of the way from a place to the end. `None` without a kept place.
+    fn longest_way(
+        &self,
+        nodes: &[Node],
+        to_end: impl Fn(LatLon) -> Length,
+    ) -> Option<(f64, usize)> {
+        let ways = self.corners().map(|index| {
+            let node = &nodes[index];
+            (node.way + to_end(node.place.position).as_meters(), index)
+        });
+        ways.max_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
+    /// Returns the same as [`Self::longest_way()`] for the direct way to `position`, but faster.
+    fn longest_way_to(&self, nodes: &[Node], position: LatLon) -> Option<(f64, usize)> {
+        // The distances on a sphere differ from the exact ones by less than 1 %. They are much faster and exclude most
+        // of the places.
+        let rough_legs = self.corners().map(|index| {
+            let leg = nodes[index].place.position.haversine_distance(position);
+            (index, leg.as_meters())
+        });
+        let rough_legs: Vec<_> = rough_legs.collect();
+        let shortest_ways = rough_legs
+            .iter()
+            .map(|(index, leg)| nodes[*index].way + leg * 0.99);
+        let longest = shortest_ways.fold(0., f64::max);
+        let is_possible = |(index, leg): &(usize, f64)| nodes[*index].way + leg * 1.01 >= longest;
+        let ways = rough_legs
+            .into_iter()
+            .filter(is_possible)
+            .map(|(index, _)| {
+                let node = &nodes[index];
+                let leg = node.place.position.distance(position);
+                (node.way + leg.as_meters(), index)
+            });
+        ways.max_by(|a, b| a.0.total_cmp(&b.0))
     }
 }
 

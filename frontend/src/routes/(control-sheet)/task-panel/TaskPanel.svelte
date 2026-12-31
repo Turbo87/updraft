@@ -143,11 +143,12 @@ point.
       ];
     }
 
+    let lastHour = speedValue(m.task_last_hour(), timing?.lastHourSpeedMetersPerSecond ?? null);
     if (isAat) {
       let secondsLeft = timing ? minimumMinutes * 60 - timing.elapsedSeconds : 0;
       let required = requiredValue(remainingDistance?.meters ?? null, secondsLeft);
       let timeLeft = { ...timeLeftValue(), lines: startProblems };
-      return [timeLeft, remainingValue(), required, arrivalValue()];
+      return [timeLeft, remainingValue(), required, speed, lastHour, arrivalValue()];
     }
     let stale = timing?.stale;
     let missing = lastStart ? '–' : m.task_no_start();
@@ -156,7 +157,7 @@ point.
       remainingValue(),
       arrivalValue(),
       speed,
-      speedValue(m.task_last_hour(), timing?.lastHourSpeedMetersPerSecond ?? null),
+      lastHour,
       { name: m.task_since_start(), text: sinceStart, stale, lines: startProblems },
     ];
   }

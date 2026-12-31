@@ -26,6 +26,8 @@
   }: Props = $props();
   const guidance = $derived(navigation.guidance);
   const relative = $derived(guidance?.relativeBearingDegrees);
+  // Near the target, the direction changes with each position error. The target of an AAT area is often at the glider.
+  const hasDirection = $derived(guidance !== null && guidance.distanceMeters >= 50);
   const altitude = $derived(
     new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0, signDisplay: 'always' }),
   );
@@ -59,7 +61,7 @@
     {/if}
   </strong>
   <span aria-label={relative == null ? m.navigation_true() : m.navigation_relative()}>
-    {#if guidance}
+    {#if guidance && hasDirection}
       {#if relative == null}{Math.round(guidance.bearingDegrees) % 360}° T
       {:else}{relative <= 0 ? '◁' : ''}
         {Math.round(Math.abs(relative))}° {relative >= 0 ? '▷' : ''}{/if}

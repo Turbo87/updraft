@@ -319,3 +319,56 @@ test('tells when the task has no such area any more', async ({ page, app }) => {
   await sheet.getByRole('button', { name: 'Back to map' }).click();
   await expect(page).toHaveURL('/');
 });
+
+/** Opens the details of the next area from the target bar and the task panel. */
+async function openFromPanel(page: Page) {
+  await page.getByRole('link', { name: 'Target details' }).click();
+  await page.getByRole('button', { name: 'Move target' }).click();
+  await expect(area(page, 1)).toBeVisible();
+  await waitForCamera(page);
+  await page.waitForTimeout(600);
+}
+
+test('opens the next area from the task panel, and returns to the map', async ({ page, app }) => {
+  await app.open('/');
+  await app.emitNavigation({ type: 'task' });
+  await emitTask(app);
+  await openFromPanel(page);
+  await expectAreaInView(page, 1);
+  await expect(area(page, 1).getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
+  await area(page, 1).getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+
+  // A tap outside of the area replaces the details.
+  await openFromPanel(page);
+  await page.mouse.click(15, 110);
+  await expect(list(page)).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await page.goBack();
+  await expect(page).toHaveURL('about:blank');
+});
+
+test('opens the next area from a task panel above the map inspector', async ({ page, app }) => {
+  await app.open('/');
+  await app.emitNavigation({ type: 'task' });
+  await emitTask(app);
+  await waitForCamera(page);
+  await page.mouse.click(190, 300);
+  await expect(list(page)).toBeVisible();
+
+  // The results stay below the details.
+  await openFromPanel(page);
+  await area(page, 1).getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(list(page)).toBeVisible();
+
+  // The details of the next area replace the open ones.
+  await openFromPanel(page);
+  await area(page, 1).getByRole('button', { name: 'Next area' }).click();
+  await expect(area(page, 2)).toBeVisible();
+  await openFromPanel(page);
+  await area(page, 1).getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await page.goBack();
+  await expect(page).toHaveURL('about:blank');
+});

@@ -802,6 +802,11 @@ The task panel shows the pilot the next point and the values of the open task in
 With fewer than two points, the Main Menu and the pin open the [task editor](#task-editor) instead. **Edit task** in the
 panel also opens it.
 
+In an AAT, the panel has the button **Move target**. It opens the
+[details of the next area](map-inspector.md#area-details), or of the first area before the start. The details take the
+place of the panel. The button shows only while an area is ahead and the task is the primary navigation target. During a
+goto, the panel has the button [**Fly task**](#arrows) instead.
+
 The header shows the role and the name of the [next point](#navigation-target), or "Task finished" after the finish. The
 values depend on the phase of the task:
 
@@ -916,7 +921,8 @@ into the area or past the target. The guidance and the remaining values then go 
 no other area can balance the change, the flight ends earlier or later than planned.
 
 - **How to move a target:** a tap in the area moves it while the [details of the area](map-inspector.md#area-details) are
-  open. A switch there fixes the target at its present place, or makes it automatic again.
+  open. The button **Move target** in the [task panel](#task-panel) opens the details of the next area. A switch there
+  fixes the target at its present place, or makes it automatic again.
 - **In the area:** the target cannot be outside of its area. A place outside gives the nearest place at the edge.
 - **With the task:** a manual target is a part of the [stored task](#storage). It stays after a restart, in a
   [copy](#copy-of-a-task), on another day, and after **New flight**. A [replay](replay.md) begins with the present targets.

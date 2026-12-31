@@ -31,6 +31,10 @@ The traffic details also open from the Navigation page. They then have no back b
 in the header, and the system Back returns to that page. The map replaces their entry
 when they close, so a later Back also returns to that page.
 
+The area details also open from the [task panel](tasks.md#task-panel). They take the place of the panel, so Back and the
+close button return to the map. When the panel opened above the results or the details, the area details open as from
+there. The results then stay below them, and other details close.
+
 Details from a direct URL or a reload do not know their previous entry. They
 have no back button in the header, the system Back leaves them, and the map
 replaces their entry when they close. A map tap puts the map below the new

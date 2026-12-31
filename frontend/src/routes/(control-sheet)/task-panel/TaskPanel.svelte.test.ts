@@ -75,6 +75,7 @@ async function renderPanel(task: PublishedTask, values: TaskValues = VALUES) {
     onSelect: vi.fn().mockResolvedValue(true),
     onFly: vi.fn().mockResolvedValue(true),
     onEdit: vi.fn(),
+    onMoveTarget: vi.fn(),
   };
   let { rerender } = await render(TaskPanel, {
     task,
@@ -588,6 +589,26 @@ it('opens the editor', async () => {
   expect(onEdit).toHaveBeenCalledOnce();
 });
 
+it('offers to move the target of the next area only while Updraft guides to the task', async () => {
+  let aat = (target: number | null) => taskTo(target, { rules: AAT_RULES });
+  let { onMoveTarget, rerender } = await renderPanel(aat(10));
+  let button = page.getByRole('button', { name: 'Move target' });
+  // Before the start, the first area is the next one.
+  await button.click();
+  await rerender({ task: aat(12) });
+  await button.click();
+  expect(onMoveTarget.mock.calls).toEqual([[11], [12]]);
+
+  for (let task of [aat(13), aat(null), taskTo(12)]) {
+    await rerender({ task });
+    await expect.element(button).not.toBeInTheDocument();
+  }
+  await rerender({ task: aat(12), guiding: false });
+  await expect.element(button).not.toBeInTheDocument();
+  await rerender({ task: { ...aat(12), points: aat(12).points.slice(2) }, guiding: true });
+  await expect.element(button).not.toBeInTheDocument();
+});
+
 it('shows the result in two rows in the side panel of a small phone', async () => {
   await page.viewport(740, 360);
   vi.mocked(getLocale).mockReturnValue('de');
@@ -617,15 +638,23 @@ it('shows a very low arrival height in two rows on a narrow phone', async () => 
 
 it('fits on a narrow phone, also with large text', async () => {
   await page.viewport(360, 740);
+  vi.mocked(getLocale).mockReturnValue('de');
   let { rerender } = await renderPanel(taskTo(12));
-  await rerender({ guiding: false });
   await loadFonts();
-  for (let fontSize of ['100%', '200%']) {
-    document.documentElement.style.fontSize = fontSize;
-    for (let element of sheet.element().querySelectorAll('header, dl, .actions, button')) {
-      expect(element.scrollWidth, `${element.className} ${fontSize}`).toBeLessThanOrEqual(
-        element.clientWidth,
-      );
+  let sheet = page.getByRole('region');
+  // Only one of the buttons "Fly task" and "Move target" can show.
+  for (let props of [
+    { guiding: false },
+    { guiding: true, task: taskTo(12, { rules: AAT_RULES }) },
+  ]) {
+    await rerender(props);
+    for (let fontSize of ['100%', '200%']) {
+      document.documentElement.style.fontSize = fontSize;
+      for (let element of sheet.element().querySelectorAll('header, dl, .actions, button')) {
+        expect(element.scrollWidth, `${element.className} ${fontSize}`).toBeLessThanOrEqual(
+          element.clientWidth,
+        );
+      }
     }
   }
   document.documentElement.style.fontSize = '';

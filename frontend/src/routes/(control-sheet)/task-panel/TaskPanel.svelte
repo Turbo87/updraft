@@ -62,6 +62,8 @@ point.
     /** Makes the task the primary navigation target. Gives `false` or rejects if this failed. */
     onFly: () => Promise<boolean>;
     onEdit: () => void;
+    /** Opens the details of the area with this point ID, where the pilot can move its target. */
+    onMoveTarget: (id: number) => void;
     /** Receives the screen area that the sheet covers. See `MapSheet`. */
     onCoveredArea: ComponentProps<typeof MapSheet>['onCoveredArea'];
     onClose: () => void;
@@ -80,6 +82,7 @@ point.
     onSelect,
     onFly,
     onEdit,
+    onMoveTarget,
     onCoveredArea,
     onClose,
   }: Props = $props();
@@ -97,6 +100,13 @@ point.
   const finish = $derived(task.progress.reached.at(-1) ?? null);
   const previousPoint = $derived(finished ? points.at(-1) : points[next - 1]);
   const nextPoint = $derived(next < 0 ? undefined : points[next + 1]);
+  /**
+   * The area whose target the pilot probably wants to move: the next one, or the first one before the start.
+   * `undefined` in a racing task and without an area ahead. During a goto, the pilot first returns to the task.
+   */
+  const targetArea = $derived(
+    isAat && guiding && next >= 0 ? points.slice(1, -1)[Math.max(next - 1, 0)] : undefined,
+  );
   const showsResult = $derived(hasResult(task));
   const shownValues = $derived(flyable ? phaseValues() : []);
   /** The skipped points in the result. The value of the start tells when the start is one of them. */
@@ -314,6 +324,11 @@ point.
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div class="actions">
       <Button size="large" variant="secondary" onclick={onEdit}>{m.task_edit()}</Button>
+      {#if targetArea}
+        <Button size="large" variant="secondary" onclick={() => onMoveTarget(targetArea.id)}>
+          {m.task_move_target()}
+        </Button>
+      {/if}
       {#if !guiding && next >= 0}<Button size="large" onclick={fly}>{m.task_fly()}</Button>{/if}
     </div>
   </div>

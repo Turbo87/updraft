@@ -16,10 +16,15 @@ declare global {
       /**
        * Tells whether the history entry before this one is the Flight View or
        * the map inspector. Only the Main Menu, the control sheets, the task
-       * editor, the weather view, and the results of the map inspector set it. For the results, it is always
-       * the Flight View.
+       * editor, the weather view, the results of the map inspector, and the area details from the task panel
+       * set it. For the results and the area details, it is always the Flight View.
        */
       openedFromMap?: boolean;
+      /**
+       * Tells whether the entry of `openedFromMap` is the map inspector. Only the Main Menu, the control
+       * sheets, the task editor, and the weather view set it.
+       */
+      openedFromInspector?: boolean;
       /**
        * Tells whether the history entry before this one is the list of the map
        * inspector. Only the details in the map inspector set it.

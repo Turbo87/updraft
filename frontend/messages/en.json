@@ -1078,6 +1078,7 @@
   "task_next_area": "Next area",
   "task_area_back": "Back",
   "task_area_not_found": "This area is no longer in the task.",
+  "task_move_target": "Move target",
   "task_fly": "Fly task",
   "task_failed": "The task change failed or was not saved.",
   "task_search": "Find a waypoint",

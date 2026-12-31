@@ -1078,6 +1078,7 @@
   "task_next_area": "Nächstes Wendegebiet",
   "task_area_back": "Zurück",
   "task_area_not_found": "Dieses Wendegebiet ist nicht mehr in der Aufgabe.",
+  "task_move_target": "Zielpunkt verschieben",
   "task_fly": "Aufgabe fliegen",
   "task_failed": "Die Aufgabenänderung ist fehlgeschlagen oder wurde nicht gespeichert.",
   "task_search": "Wegpunkt suchen",

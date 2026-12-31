@@ -5,6 +5,7 @@
 
   import { getAppContext } from '#lib/app-context.js';
   import { closeControlSheet, recordMapOrigin } from '#lib/control-sheet-history.js';
+  import { openAreaFromPanel } from '#lib/map-inspector-history.js';
   import { getControlSheet } from '../control-sheet';
   import TaskPanel from './TaskPanel.svelte';
 
@@ -33,6 +34,7 @@
   onSelect={(id) => client.changeTask(task.id, { type: 'makeNext', id })}
   onFly={() => client.setNavigationTarget({ type: 'task' })}
   onEdit={edit}
+  onMoveTarget={openAreaFromPanel}
   onCoveredArea={setCoveredArea}
   onClose={closeControlSheet}
 />

@@ -1,9 +1,10 @@
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
+import type { Zone } from '#lib/protocol/generated/Zone.js';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
-import { zoneOf, zonesMatch, zoneText } from './zones';
+import { isInZone, zoneOf, zonesMatch, zoneText } from './zones';
 import { DAEC_KEYHOLE, RACING_ZONES, zoneFixture } from './zones.fixture';
 
 afterEach(() => applyLocaleSetting('en'));
@@ -29,6 +30,22 @@ describe('zonesMatch()', () => {
     expect(zonesMatch(zone, { ...zone, r1Meters: 500.0001 })).toBe(true);
     expect(zonesMatch(zone, { ...zone, r1Meters: 501 })).toBe(false);
     expect(zonesMatch(zone, { ...zone, distanceToEdge: true })).toBe(false);
+  });
+});
+
+describe('isInZone()', () => {
+  it('counts only the full circles of a zone without a direction', () => {
+    // The distances in km that belong to a zone, in the direction in which a zone with an axis of 0° opens
+    let distances = (zone: Partial<Zone>) =>
+      [0, 3, 10, 30].filter((kilometers) => {
+        let leg = { distanceMeters: kilometers * 1000, bearingDegrees: 0 };
+        return isInZone(zoneFixture({ r1Meters: 20_000, ...zone }), null, leg);
+      });
+    expect(distances({})).toEqual([0, 3, 10]);
+    expect(distances({ a1Degrees: 45, r2Meters: 5_000, a2Degrees: 180 })).toEqual([0, 3]);
+    expect(distances({ a1Degrees: 45, r2Meters: 5_000, a2Degrees: 90 })).toEqual([]);
+    expect(distances({ r2Meters: 5_000 })).toEqual([10]);
+    expect(distances({ r2Meters: 5_000, a2Degrees: 90 })).toEqual([0, 3, 10]);
   });
 });
 

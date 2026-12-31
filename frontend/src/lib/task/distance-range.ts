@@ -119,7 +119,7 @@ function findArea(
   let edge = outline.coordinates.flatMap((ring) =>
     ring.slice(1).flatMap((to, index) => placesBetween(ring[index], to, step)),
   );
-  return { edge, contains: (position) => isInZone(zone, axis ?? 0, legBetween(center, position)) };
+  return { edge, contains: (position) => isInZone(zone, axis, legBetween(center, position)) };
 }
 
 /** Returns the places on a straight line at most `stepMeters` apart, with its start but without its end. */

@@ -848,10 +848,7 @@ impl From<TrafficTarget> for PublishedTrafficTarget {
             received: ReceivedValues::default(),
             id: target.id.to_string(),
             source: TrafficSource::Direct,
-            position: LatLon {
-                latitude_degrees: target.position.latitude().as_degrees(),
-                longitude_degrees: target.position.longitude().as_degrees(),
-            },
+            position: target.position.into(),
             altitude_msl_meters: target
                 .altitude_msl
                 .map(|altitude| altitude.into_inner().as_meters()),

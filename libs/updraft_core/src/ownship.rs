@@ -2,7 +2,7 @@ use crate::connection::ExternalDeviceId;
 use crate::fix::{FixTime, UtcInstant, UtcTime};
 use crate::signal_state::SignalState;
 use crate::time::Timestamp;
-use crate::topic::{AltitudeInstrument, GpsInstruments, LatLon, SpeedInstrument};
+use crate::topic::{AltitudeInstrument, GpsInstruments, SpeedInstrument};
 use std::time::Duration;
 use updraft_geo::LatLon as GeoLatLon;
 use updraft_units::{Angle, MslAltitude, PressureAltitude, Speed};
@@ -192,10 +192,7 @@ impl GpsSnapshot {
     /// Projects typed GPS values to the scalar units in the instruments topic.
     pub fn published(self, stale: bool) -> GpsInstruments {
         GpsInstruments {
-            position: LatLon {
-                latitude_degrees: self.position.latitude().as_degrees(),
-                longitude_degrees: self.position.longitude().as_degrees(),
-            },
+            position: self.position.into(),
             track_degrees: self.track.map(|track| track.value.as_degrees()),
             turn_rate_degrees_per_second: self.turn_rate.map(|rate| rate.value),
             ground_speed_meters_per_second: self

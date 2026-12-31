@@ -14,6 +14,21 @@ pub struct LatLon {
     pub longitude_degrees: f64,
 }
 
+impl From<updraft_geo::LatLon> for LatLon {
+    fn from(position: updraft_geo::LatLon) -> Self {
+        Self {
+            latitude_degrees: position.latitude().as_degrees(),
+            longitude_degrees: position.longitude().as_degrees(),
+        }
+    }
+}
+
+impl From<LatLon> for updraft_geo::LatLon {
+    fn from(position: LatLon) -> Self {
+        Self::from_degrees(position.latitude_degrees, position.longitude_degrees)
+    }
+}
+
 /// A canonical GPS fix time at the frontend boundary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -287,10 +302,7 @@ impl TrailSample {
         let speed = |speed: Option<updraft_units::Speed>| speed.map(|s| s.as_meters_per_second());
         Self {
             unix_milliseconds: sample.utc.unix_milliseconds(),
-            position: LatLon {
-                latitude_degrees: sample.position.latitude().as_degrees(),
-                longitude_degrees: sample.position.longitude().as_degrees(),
-            },
+            position: sample.position.into(),
             altitude_msl_meters,
             altitude_agl_meters: altitude_msl_meters
                 .map(|altitude| altitude - terrain_elevation_meters.unwrap_or(0.0)),

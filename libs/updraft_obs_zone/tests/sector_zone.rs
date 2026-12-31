@@ -342,3 +342,27 @@ fn a_position_in_the_zone_is_its_own_nearest_place() {
         }
     }
 }
+
+#[test]
+fn the_edges_go_around_each_part_of_the_zone() {
+    let radius = |zone: &SectorZone| zone.outer_radius.unwrap_or_default().as_meters();
+    // The number of places on each edge
+    for (zone, expected) in [
+        (CYLINDER, vec![72]),
+        (KEYHOLE, vec![72, 18 + 12 + 18 + 12]),
+        (OPEN_KEYHOLE, vec![]),
+        (SECTOR, vec![18 + 12 + 12]),
+        (RING, vec![72, 72]),
+    ] {
+        let edges = zone.edges();
+        assert_eq!(edges.iter().map(Vec::len).collect::<Vec<_>>(), expected);
+        for edge in edges {
+            let following = edge.iter().cycle().skip(1);
+            for (place, following) in edge.iter().zip(following) {
+                let deviation = place.distance(zone.nearest_place(*place)).as_meters();
+                assert_abs_diff_eq!(deviation, 0., epsilon = 1e-3);
+                assert_le!(place.distance(*following).as_meters(), radius(&zone) * 0.09);
+            }
+        }
+    }
+}

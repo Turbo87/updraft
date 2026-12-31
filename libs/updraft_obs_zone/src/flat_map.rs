@@ -19,7 +19,12 @@ impl Point {
     /// the right of it.
     pub fn new(center: LatLon, direction: Angle, position: LatLon) -> Self {
         let (distance, bearing) = center.distance_bearing(position);
-        let (sin, cos) = (bearing - direction).sin_cos();
+        Self::at(distance, bearing - direction)
+    }
+
+    /// Places a point at this distance from the center and at this angle to the right of the y axis.
+    pub fn at(distance: Length, angle: Angle) -> Self {
+        let (sin, cos) = angle.sin_cos();
         let distance = distance.as_meters();
         Self {
             x: distance * sin,

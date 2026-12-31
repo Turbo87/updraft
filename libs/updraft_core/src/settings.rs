@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::external_device::ExternalDeviceConfig;
-use crate::{ArrivalReserve, RelativeAltitudeDistance, Topic, TrailLength};
+use crate::{ArrivalReserve, RelativeAltitudeDistance, TimeReserve, Topic, TrailLength};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -226,6 +226,7 @@ pub struct Settings {
     pub microphone_engine_noise: bool,
     pub locale: Option<Locale>,
     pub arrival_reserve: ArrivalReserve,
+    pub time_reserve: TimeReserve,
     pub units: UnitSettings,
 }
 
@@ -258,6 +259,7 @@ impl Default for Settings {
             microphone_engine_noise: true,
             locale: None,
             arrival_reserve: ArrivalReserve::default(),
+            time_reserve: TimeReserve::default(),
             units: UnitSettings::default(),
         }
     }

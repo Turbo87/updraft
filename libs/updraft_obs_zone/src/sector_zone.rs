@@ -9,6 +9,13 @@ use updraft_units::{Angle, Length};
 /// otherwise add a very short part there, and thus a false visit.
 const MIN_PART: f64 = 1e-12;
 
+/// The number of places on a full circle of [`SectorZone::edges()`], and the angle between them.
+const CIRCLE_PLACES: u32 = 72;
+const ARC_STEP: Angle = Angle::from_degrees(360. / CIRCLE_PLACES as f64);
+
+/// The number of steps on each straight side of [`SectorZone::edges()`].
+const SIDE_STEPS: u32 = 12;
+
 /// A zone that is a sector, a cylinder, or both together, such as a keyhole.
 ///
 /// It consists of two parts: the outer sector between the inner and the outer radius, and the inner
@@ -68,6 +75,13 @@ impl SectorZone {
     /// Whether `position` is inside the zone or on its limit.
     pub fn contains(&self, position: LatLon) -> bool {
         self.contains_point(self.point(position))
+    }
+
+    /// Whether the position at this distance and true bearing from the center is inside the zone.
+    ///
+    /// This is much faster than [`Self::contains()`], which calculates both values on the ellipsoid.
+    pub fn contains_at(&self, distance: Length, bearing: Angle) -> bool {
+        self.contains_point(Point::at(distance, bearing - self.axis))
     }
 
     /// Returns each visit to the zone on the straight track between two positions, in the order of the
@@ -151,6 +165,64 @@ impl SectorZone {
         let bearing = self.axis + direction * point.x.signum();
         let radius = Length::from_meters(radius);
         self.center.destination(bearing, radius)
+    }
+
+    /// Returns places along the edges of the zone. Each list goes once around a part of the zone. The places of an arc are
+    /// at most 5° apart. The list is empty without an outer limit.
+    ///
+    /// The two parts have edges of their own, so some places can be inside of the complete zone. A rounding error can put
+    /// a place a little outside of it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use updraft_geo::LatLon;
+    /// use updraft_obs_zone::SectorZone;
+    /// use updraft_units::{Angle, Length};
+    ///
+    /// let cylinder = SectorZone {
+    ///     center: LatLon::from_degrees(50., 7.),
+    ///     axis: Angle::ZERO,
+    ///     outer_radius: Some(Length::from_kilometers(20.)),
+    ///     outer_half_angle: Angle::from_degrees(180.),
+    ///     inner_radius: Length::ZERO,
+    ///     inner_half_angle: Angle::ZERO,
+    /// };
+    /// let edges = cylinder.edges();
+    /// assert_eq!(edges.len(), 1);
+    /// assert_eq!(edges[0].len(), 72);
+    /// ```
+    pub fn edges(&self) -> Vec<Vec<LatLon>> {
+        if self.outer_radius.is_none() {
+            return Vec::new();
+        }
+        let mut edges = Vec::new();
+        for (radii, half_angle) in self.parts() {
+            let (inner, outer) = (*radii.start(), *radii.end());
+            let place = |radius, angle| self.center.destination(self.axis + angle, radius);
+            if half_angle.as_degrees() >= 180. {
+                let angles = (0..CIRCLE_PLACES).map(|index| ARC_STEP * f64::from(index));
+                let circle = |radius| angles.clone().map(|angle| place(radius, angle)).collect();
+                edges.push(circle(outer));
+                if inner > Length::ZERO {
+                    edges.push(circle(inner));
+                }
+                continue;
+            }
+            let count = (half_angle * 2. / ARC_STEP).ceil().max(1.) as u32;
+            let part = |index: u32, count: u32| f64::from(index) / f64::from(count);
+            let angle = |index| half_angle * (2. * part(index, count) - 1.);
+            let radius = |index| inner + (outer - inner) * part(index, SIDE_STEPS);
+            let outer_arc = (0..count).map(|index| place(outer, angle(index)));
+            let right_side = (1..=SIDE_STEPS).rev();
+            let right_side = right_side.map(|index| place(radius(index), half_angle));
+            let inner_arc = (1..=count).rev().filter(|_| inner > Length::ZERO);
+            let inner_arc = inner_arc.map(|index| place(inner, angle(index)));
+            let left_side = (0..SIDE_STEPS).map(|index| place(radius(index), -half_angle));
+            let edge = outer_arc.chain(right_side).chain(inner_arc);
+            edges.push(edge.chain(left_side).collect());
+        }
+        edges
     }
 
     fn outer_radius(&self) -> Length {

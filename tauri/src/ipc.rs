@@ -948,6 +948,19 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn time_reserve_command_accepts_up_to_30_whole_minutes() {
+        let app = app();
+        let command = "change_setting";
+        let body = |reserve| json!({ "change": { "type": "timeReserve", "reserve": reserve } });
+        for reserve in [json!(0), json!(8), json!(30)] {
+            claims::assert_ok_eq!(invoke(&app, command, body(reserve)), Value::Null);
+        }
+        for reserve in [json!(31), json!(-1), json!(7.5), json!(null)] {
+            claims::assert_err!(invoke(&app, command, body(reserve)));
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn maccready_command_validates_meters_per_second() {
         let app = app();
         for mac_cready in [0.0, 1.5] {

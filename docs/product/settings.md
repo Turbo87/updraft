@@ -127,11 +127,11 @@ mode and are not saved.
 
 The core owns the active locale, display units, hillshade direction, trail
 colour mode, trail length, trail drift compensation, relative altitude distance,
-traffic trail mode, ownship dead reckoning, distance circles, arrival reserve, and
+traffic trail mode, ownship dead reckoning, distance circles, arrival reserve, time reserve, and
 external-device configuration. The `Settings` topic contains the active locale, units, hillshade
 direction, trail colour mode, trail length, trail drift compensation, relative
-altitude distance, traffic trail mode, ownship dead reckoning, distance circles, and
-arrival reserve.
+altitude distance, traffic trail mode, ownship dead reckoning, distance circles,
+arrival reserve, and time reserve.
 The `ExternalDevices` topic publishes the separate device projection.
 
 The frontend can show an optimistic control value while a command is pending.
@@ -149,7 +149,7 @@ The Tauri shell stores `settings.json` in the application configuration
 directory. The file contains the locale, unit selections, hillshade direction,
 trail colour mode, trail length, trail drift compensation, relative altitude
 distance, traffic trail mode, ownship dead reckoning, distance circles, arrival
-reserve, and external-device configuration.
+reserve, time reserve, and external-device configuration.
 
 A missing file loads defaults and remains absent until a setting changes. A file
 that Updraft cannot read, or that is not valid JSON, produces a warning and loads
@@ -277,7 +277,7 @@ across restarts, and a settings file without this field uses the default.
 
 ## Glide settings
 
-The Glide page sets the arrival reserve. The polar comes from the active
+The Glide page sets the arrival reserve and the time reserve. The polar comes from the active
 [aircraft](aircraft.md#polar).
 
 The arrival reserve defaults to 200 m and is saved across restarts. The control
@@ -285,7 +285,12 @@ uses the selected altitude unit. It displays whole units and accepts fractional
 values. Opening the page does not change the stored precision. The core stores
 metres and accepts only finite, nonnegative values. A settings file without a
 reserve uses the default.
-Aircraft and reserve changes request new waypoint arrival calculations.
+Aircraft and arrival reserve changes request new waypoint arrival calculations.
+
+The time reserve is the time after the minimum time at which the [time plan](tasks.md#time-plan) of an AAT ends. It
+defaults to 8 minutes and accepts 0 to 30 whole minutes. It is saved across restarts, and a settings file without this
+field uses the default. A change moves the targets of the areas at once, also in flight. With a
+MacCready value of 0, the time reserve has no effect.
 
 ## Climb averaging
 

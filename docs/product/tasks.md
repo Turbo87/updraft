@@ -78,7 +78,7 @@ The sizes are always in m or km, also with another distance unit in the
 [settings](settings.md#display-units), because the rules use these units.
 
 In flight, the [progress](#progress) and the [navigation target](#navigation-target) use the zones that the
-map shows. The guidance goes to the center of each point, also in an AAT.
+map shows. The guidance goes to the center of each point, but in an AAT to the [target](#targets) of the area.
 
 The legs give the direction of a zone, unless it has a [fixed direction](#zone-page). A drag of a point thus
 also turns the zones of its neighbors:
@@ -817,13 +817,14 @@ An AAT shows other values before the finish:
 | The next point is the start | Minimum time, task distance, required speed, last start, present height and ground speed next to their limits |
 | On the task | Time left, remaining distance, required speed, task speed, speed of the last 60 minutes, arrival height |
 
-- **Task distance** is the sum of the legs between the centers of the points. The last leg ends at the center of the
+- **Task distance** is the sum of the legs between the centers of the points, or the [targets](#targets) in the areas
+  of an AAT. The last leg ends at the center of the
   finish, or at the edge of its cylinder, as [**Distance to**](#distances) tells. The distance does not contain the way
   to the start. In an AAT, a line below it shows the [distance range](#distances) of the task editor, for example
   "331–411". The line does not show when both ends have the same text. After the finish of an AAT, the distance goes
   through the [scored places](#scored-places) instead.
 - **Remaining distance** is the way from the glider to the center of the next point, and from there along the legs to the
-  finish. It ends at the same place as the task distance. When this is the edge and the finish is the next
+  finish. In an AAT, it goes through the [targets](#targets) of the areas. It ends at the same place as the task distance. When this is the edge and the finish is the next
   point, the distance is 0 inside of the finish cylinder. It has the color of a stale value while the position of the
   glider is stale. Without a position, a dash shows.
 - **Arrival height** is the height at the finish [after a glide along all remaining legs](#arrival-height). It is the
@@ -866,9 +867,68 @@ The speeds, the time since the start, and the time left have the color of a stal
 is stale. Without a position, they are a dash. The values after the finish and the required speed before the start need
 no position.
 
-Before the finish of an AAT, the distances, the required speed, and the arrival height go through the centers of the areas.
-The way to the next area also ends at its center after the glider reached the area. The task speed and the speed of the
-last 60 minutes use the [places that the glider reached in the areas](#covered-distance-of-an-aat) instead.
+Before the finish of an AAT, the distances, the required speed, and the arrival height go through the
+[targets](#targets) of the areas. The task speed and the speed of the last 60 minutes use the
+[places that the glider reached in the areas](#covered-distance-of-an-aat) instead.
+
+### Targets
+
+Each area of an AAT has a target, which is the place where the pilot plans to turn. The target bar, the course line, and
+the remaining values go to the target of the next area.
+
+- **Before the area:** the target is where the pilot has to turn, so that the flight ends shortly after the minimum time.
+  The [time plan](#time-plan) gives this place.
+- **Beside the planned way:** the target of the next area is in front of the glider. It moves to the side of the glider
+  along the places with the same task distance, so the way becomes shorter and the task distance does not. It does not
+  move farther to the side than the glider is, and in total not more than two times this distance. Circles near the last
+  turn thus do not swing the target across the area.
+- **In the area:** as soon as the glider reaches a place that gives at least the task distance of the planned place, the
+  target is at the reached place with the longest task distance. The target thus moves with the glider when the pilot flies
+  deeper into the area. When the glider turns back there, the target stays at the best place, also when the plan has more
+  time later.
+- **A turn before the planned place:** while there is time for a farther place, the target goes on to this place. It goes
+  back to the best place when the time is over. At this limit, a small change of the height or the wind can move the target
+  from one place to the other, because Updraft does not remember earlier targets.
+- **After the turn:** the target bar and the remaining values go back to the target until the
+  [next point](#navigation-target) changes, because Updraft cannot know whether the pilot turned for good. A tap on the
+  right [arrow](#arrows) shows the values for the way from the glider to the next area.
+- **Arrival height:** the target bar uses the terrain elevation at the target, and a dash shows without terrain data. A
+  target at the center has the elevation of the task point.
+
+In an area almost on the direct way between the points before and after it, the best place can be near the entry. The
+target is then behind the glider until the next point changes. After a selection of an earlier area, the later areas also
+begin with a new target, although the glider already reached them.
+
+The target follows from the task, the flight, and the present conditions, so it is not stored. It does not change the
+declaration in the IGC file, the [scored places](#scored-places), or the task speed.
+
+### Time plan
+
+The time plan of an AAT gives the [targets](#targets) from the next area on. The plan ends some minutes after the
+[minimum time](#rules), because an early finish costs much more speed than a late one, and the prediction is not exact.
+The pilot sets this time with the [time reserve](settings.md#glide-settings).
+
+- **Range:** each target is between the place of the shortest and the place of the longest route through its area. All
+  targets are at the same part of the way between these places, so they share each change of the time. This includes the
+  area in which the glider is. The shortest route begins at the glider, and in a reached area at the place of the entry.
+  The longest route begins at the start, or at the best place in the area before. When the target is at a reached place,
+  both routes through the later areas begin there.
+- **Too little or too much time:** the targets are on the shortest or on the longest route.
+- **Speed:** the prediction uses the MacCready theory with the polar of the active aircraft, the last known wind, and the
+  MacCready setting of the pilot. A higher setting gives a higher speed, and the targets are farther away. The pilot thus
+  adjusts the plan with this setting. The real speed of the flight has no effect.
+- **MacCready 0:** the theory has no climbs and gives no time. The targets are then on the shortest route. The setting is a
+  [value of the day](settings.md#values-of-the-day) and begins with 0, so this is also the plan until the pilot sets a
+  value. The same applies when the wind is too strong for the way.
+- **Height:** the glider needs no climb for the present height above the [minimum finish height](#rules), or above the
+  elevation of the finish and the [arrival reserve](settings.md). Below it, the glider must climb first. The height does
+  not count on the ground or while the elevation of the finish is not known.
+- **Before the start:** the plan is for a start now with the complete minimum time.
+
+A target begins at the center of the area without a polar, and on the task without a start or without a position. This is
+also so in a sector, where the center is a corner. When the center is outside of the area, the target is at the inner edge,
+in the middle direction of the area. The rule for a reached place still applies. An area without an outer limit always has
+its target at the center until the glider reaches a better place.
 
 ### Scored places
 
@@ -893,8 +953,8 @@ The places can change when the glider goes back to an area after the finish and 
 
 ### Arrival height
 
-The glide begins at the present altitude. It goes to the center of the next point and from there along the legs to the
-finish. The [minimum finish height](#rules) of the task tells where the glide ends and what the value counts from:
+The glide begins at the present altitude. It goes to the center of the next point, or in an AAT to the
+[target](#targets) of the next area, and from there along the legs to the finish. The [minimum finish height](#rules) of the task tells where the glide ends and what the value counts from:
 
 - **Without a minimum finish height:** the glide ends at the center of the finish, also when the [distances](#distances)
   end at the edge. The value is the height above the elevation of the finish and the [arrival reserve](settings.md). A

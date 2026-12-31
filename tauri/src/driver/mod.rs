@@ -12,8 +12,9 @@ use updraft_core::{
     GetNavigationTarget, GetTasks, IgcLogWrite, Input, NavigationElevation, NavigationTarget,
     Pilots, PinnedTargetElevation, RecordedSample, ReplayStatus, RestartWithSetup,
     RestoreNavigationTarget, RestoreRecording, RestoreTaskActions, RestoreValuesOfTheDay, Sample,
-    SettingsSnapshot, StoredSample, TaskAction, TaskPointElevation, TerrainElevation, Timestamp,
-    Topic, TrafficRecords, Update, UtcInstant, UtcTick, ValuesOfTheDay,
+    SettingsSnapshot, StoredSample, TaskAction, TaskPointElevation, TaskTargetElevation,
+    TerrainElevation, Timestamp, Topic, TrafficRecords, Update, UtcInstant, UtcTick,
+    ValuesOfTheDay,
 };
 
 /// Receives every emitted topic. Returns `false` once its consumer is
@@ -420,6 +421,9 @@ impl DriverState {
                     setup.apply(input, at);
                 }
                 self.apply_to_core(input, at)
+            }
+            ElevationTarget::TaskTarget => {
+                self.apply_to_core(TaskTargetElevation { position, meters }, at)
             }
         }
     }

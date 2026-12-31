@@ -15,6 +15,10 @@
 <Story name="Waypoint" />
 <Story name="No position" args={{ navigation: { ...navigation, guidance: null, arrival: null } }} />
 <Story
+  name="At the target"
+  args={{ navigation: { ...navigation, guidance: { ...navigation.guidance, distanceMeters: 0 } } }}
+/>
+<Story
   name="Stale"
   args={{ navigation: { ...navigation, guidance: { ...navigation.guidance, stale: true } } }}
 />

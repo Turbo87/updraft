@@ -8,6 +8,8 @@ const reserveProps = {
   arrivalReserve: 200,
   altitudeUnit: 'm' as const,
   setArrivalReserve: vi.fn(),
+  timeReserve: 8,
+  setTimeReserve: vi.fn(),
 };
 
 describe('GlideSettings.svelte', () => {
@@ -48,5 +50,23 @@ describe('GlideSettings.svelte', () => {
       .toHaveTextContent('Could not change the arrival reserve.');
     await expect.element(input).toHaveValue(200);
     await expect.element(input).toBeEnabled();
+  });
+
+  it('saves a time reserve of up to 30 whole minutes', async () => {
+    let setTimeReserve = vi.fn();
+    render(GlideSettings, { ...reserveProps, setTimeReserve });
+    let input = page.getByRole('spinbutton', { name: 'Time reserve (min)' });
+    await expect.element(input).toHaveValue(8);
+    for (let value of ['31', '7.5', '']) {
+      await input.fill(value);
+      await page.getByRole('heading').click();
+      await expect
+        .element(page.getByRole('alert'))
+        .toHaveTextContent('Enter a whole number of minutes from 0 to 30.');
+    }
+    expect(setTimeReserve).not.toHaveBeenCalled();
+    await input.fill('30');
+    await page.getByRole('heading').click();
+    expect(setTimeReserve).toHaveBeenCalledExactlyOnceWith(30);
   });
 });

@@ -28,6 +28,17 @@ it('shows relative bearing and distance, then true bearing when track is unavail
   await expect.element(page.getByRole('link', { name: 'Target details' })).toHaveClass('stale');
 });
 
+it('shows no direction to a target at the glider', async () => {
+  let navigation = waypointNavigation('Home');
+  let guidance = { ...navigation.guidance, distanceMeters: 49 };
+  await render(TargetBar, {
+    navigation: { ...navigation, guidance },
+    units: defaultSettings().units,
+  });
+  await expect.element(page.getByLabelText('Relative bearing')).toHaveTextContent(/^–$/);
+  await expect.element(page.getByText('0 km')).toBeVisible();
+});
+
 it.each([false, true])(
   'shows unavailable traffic inline (compact: %s), then report age',
   async (compact) => {

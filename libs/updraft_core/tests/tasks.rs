@@ -2822,30 +2822,35 @@ fn the_german_contest_rules_measure_to_the_edge_of_the_finish() {
 }
 
 #[test]
-fn the_distances_of_an_aat_go_through_the_centers_of_the_areas() {
-    let places = RIGHT_ANGLE.map(|(latitude, longitude)| LatLon::from_degrees(latitude, longitude));
-    let [start, area, finish] = places;
-    let last_leg = area.distance(finish).as_meters() - 5000.;
+fn the_distances_of_an_aat_go_through_the_targets_of_the_areas() {
+    // With a MacCready setting of 0, the target is at the nearest place: 20 km from the center in the direction between
+    // the two legs.
+    let [start, area, finish] = RIGHT_ANGLE;
+    let center = LatLon::from_degrees(area.0, area.1);
+    let nearest = center.destination(Angle::from_degrees(-45.), Length::from_kilometers(20.));
+    let nearest = (
+        nearest.latitude().as_degrees(),
+        nearest.longitude().as_degrees(),
+    );
     let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
-    let assert_values = |core: &Core, remaining_meters: f64| {
+    let distance = assert_some!(task_values(&core).distance_meters);
+    let expected = way_through(&[start, nearest, finish]) - 5000.;
+    assert_abs_diff_eq!(distance, expected, epsilon = 10.);
+
+    let assert_remaining = |core: &Core, places: &[(f64, f64)], epsilon: f64| {
         let values = task_values(core);
-        let distance = assert_some!(values.distance_meters);
-        let expected = start.distance(area).as_meters() + last_leg;
-        assert_abs_diff_eq!(distance, expected, epsilon = 1e-6);
+        assert_none!(values.distance_meters);
         let remaining = assert_some!(values.remaining_distance);
-        assert_abs_diff_eq!(remaining.meters, remaining_meters, epsilon = 1e-6);
-    };
-    let to_area = |latitude, longitude| {
-        let glider = LatLon::from_degrees(latitude, longitude);
-        glider.distance(area).as_meters()
+        let expected = way_through(places) - 5000.;
+        assert_abs_diff_eq!(remaining.meters, expected, epsilon = epsilon);
     };
     fly(&mut core, 1, &[(0., -0.001), (0., 0.001)]);
     accept(&mut core);
-    assert_values(&core, to_area(0., 0.001) + last_leg);
-    // The way also goes to the center after the glider reached the area.
-    fly(&mut core, 3, &[(0., 0.9), (0.1, 1.05)]);
+    assert_remaining(&core, &[(0., 0.001), nearest, finish], 10.);
+    // The target is at the glider when this gives a longer task distance.
+    fly(&mut core, 3, &[(0., 0.9), (-0.1, 1.05)]);
     assert_eq!(reached_count(&mut core), 2);
-    assert_values(&core, to_area(0.1, 1.05) + last_leg);
+    assert_remaining(&core, &[(-0.1, 1.05), finish], 1e-6);
 }
 
 /// Expects that the task distance goes through these latitudes and longitudes to the edge of a finish cylinder of 5 km.
@@ -2859,6 +2864,7 @@ fn assert_scored(core: &Core, places: &[(f64, f64)]) {
 #[test]
 fn the_task_distance_of_a_finished_aat_goes_through_the_best_fix_in_each_area() {
     let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (1., 1.), (2., 1.)]);
+    let planned = assert_some!(task_values(&core).distance_meters);
     // The glider crosses the start line beside its center.
     fly(&mut core, 1, &[(0.05, -0.001), (0.05, 0.001)]);
     accept(&mut core);
@@ -2866,8 +2872,7 @@ fn the_task_distance_of_a_finished_aat_goes_through_the_best_fix_in_each_area() 
     // A better place still counts after the selection of the next point.
     change(&mut core, TaskCommand::Select { id: 2 });
     fly(&mut core, 6, &[(-0.12, 1.12), (1.02, 1.1), (1., 0.85)]);
-    let centers = [(0., 0.), (0., 1.), (1., 1.), (2., 1.)];
-    assert_scored(&core, &centers);
+    assert_none!(task_values(&core).distance_meters);
     fly(&mut core, 9, &[(1.97, 1.)]);
     assert_none!(task(&mut core).target);
     let scored = [(0., 0.), (-0.12, 1.12), (1., 0.85), (2., 1.)];
@@ -2882,9 +2887,9 @@ fn the_task_distance_of_a_finished_aat_goes_through_the_best_fix_in_each_area() 
     change(&mut core, TaskCommand::Select { id: 3 });
     assert_scored(&core, &scored);
     change(&mut core, TaskCommand::Select { id: 1 });
-    assert_scored(&core, &centers);
+    assert_none!(task_values(&core).distance_meters);
     change(&mut core, TaskCommand::Select { id: 0 });
-    assert_scored(&core, &centers);
+    assert_some_eq!(task_values(&core).distance_meters, planned);
 }
 
 #[test]

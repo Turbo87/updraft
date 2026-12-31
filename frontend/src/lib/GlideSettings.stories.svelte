@@ -9,6 +9,8 @@
       arrivalReserve: 200,
       altitudeUnit: 'm',
       setArrivalReserve: async () => {},
+      timeReserve: 8,
+      setTimeReserve: async () => {},
     },
   });
 </script>

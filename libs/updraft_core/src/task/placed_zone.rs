@@ -164,6 +164,42 @@ impl PlacedZone {
         }
     }
 
+    /// Whether the position at this distance and true bearing from the center is in the zone, see
+    /// [`SectorZone::contains_at()`]. A line contains no position.
+    pub fn contains_at(&self, distance: Length, bearing: Angle) -> bool {
+        match self {
+            Self::Line(_) => false,
+            Self::Sector(sector) => sector.contains_at(distance, bearing),
+        }
+    }
+
+    /// Returns the center of the zone, or the middle of its inner edge when the center is outside of the zone.
+    pub fn default_target(&self) -> LatLon {
+        match self {
+            Self::Line(line) => line.center,
+            Self::Sector(sector) if sector.contains(sector.center) => sector.center,
+            Self::Sector(sector) => sector.center.destination(sector.axis, sector.inner_radius),
+        }
+    }
+
+    /// Returns the radius of the area around the center that does not belong to the zone, or `None` without such a hole. The
+    /// hole can have the inner sector on one side.
+    pub fn hole_radius(&self) -> Option<Length> {
+        let Self::Sector(sector) = self else {
+            return None;
+        };
+        let has_hole = sector.inner_half_angle < sector.outer_half_angle;
+        Some(sector.inner_radius).filter(|radius| has_hole && *radius > Length::ZERO)
+    }
+
+    /// Returns places along the edges of the zone, see [`SectorZone::edges()`]. The list is empty for a line.
+    pub fn edges(&self) -> Vec<Vec<LatLon>> {
+        match self {
+            Self::Line(_) => Vec::new(),
+            Self::Sector(sector) => sector.edges(),
+        }
+    }
+
     /// Returns the place in the zone that is nearest to a position. This is the position itself inside of the zone. A
     /// line counts with its center.
     pub fn nearest_place(&self, position: LatLon) -> LatLon {

@@ -280,7 +280,7 @@ area reachable in glide from current position, terrain-aware.
 the end of the launch, when the glider starts to fly free. On an aerotow or a winch launch, the rope leaves the glider.
 
 **Remaining distance**:
-the way from the glider to the center of the next point, and from there along the legs to the finish. It ends at the same place as the task distance.
+the way from the glider to the center of the next point, and from there along the legs to the finish. In an AAT, it goes through the targets of the areas. It ends at the same place as the task distance.
 
 **Removable equipment**:
 items that the pilot can take out of the aircraft, such as a fin battery, an oxygen bottle, or the batteries of an electric engine. Each one is on board or not.
@@ -333,6 +333,9 @@ _Avoid_: launch, which is the way into the air up to the release
 the mass of the active aircraft with everything on board. It includes the current water, so it also changes in flight.
 _Avoid_: total mass, gross mass
 
+**Target of an area**:
+the place in an area of an AAT where the pilot plans to turn. The guidance, the remaining distance, the required speed, and the arrival height go through it. The time plan gives this place. When the glider flies deeper into the next area, the target moves with it and stays at the best place. In German, its name is "Zielpunkt".
+
 **Task**:
 an ordered list of task points with its rules. Updraft stores several tasks, and one of them is the active task.
 
@@ -352,7 +355,7 @@ a task point without a time that comes before the next point or before a reached
 a copy of the active task from the moment of the takeoff. Updraft keeps it until the landing.
 
 **Task distance**:
-the sum of the legs between the centers of the points. After the finish of an AAT, the legs go through the scored places. The last leg can end at the edge of the finish cylinder. It does not contain the way to the start.
+the sum of the legs between the centers of the points. In an AAT, the legs go through the targets of the areas before the start, and through the scored places after the finish. The last leg can end at the edge of the finish cylinder. It does not contain the way to the start.
 
 **Task panel**:
 the control sheet that shows the next point and the values of the active task in flight. Its arrows go to the previous and to the next point.
@@ -371,6 +374,12 @@ the covered distance divided by the time since the start. After the finish, it i
 
 **Time left**:
 the minimum time of an AAT minus the time since the start. After the minimum time, the task panel shows the time since its end instead, for example "Minimum time +0:12".
+
+**Time plan**:
+the prediction that gives the targets of an AAT, so that the flight ends shortly after the minimum time. It uses the MacCready setting of the pilot.
+
+**Time reserve**:
+the time after the minimum time at which the time plan of an AAT ends. The pilot sets it on the Glide page of the settings. In German, its name is "Zeitreserve".
 
 **Trail**:
 the map rendering of the current flight recording. Also called snail trail.

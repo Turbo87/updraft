@@ -8,18 +8,29 @@ use crate::traffic::TrafficTargetId;
 
 impl Core {
     pub(super) fn task_navigation(&self) -> crate::Navigation {
-        let point = self.task.target();
-        let target = point.map_or(crate::NavigationTarget::Task, |it| it.target.clone());
+        let (target, terrain_elevation) = match self.task.target() {
+            Some(point) => self.task_target(point),
+            None => (crate::NavigationTarget::Task, None),
+        };
         let mut navigation = crate::Navigation::new(
             target,
             &self.glide_snapshot(),
-            point.and_then(|it| self.task.terrain_elevation(it)),
+            terrain_elevation,
             None,
             self.navigation_at,
             &self.task_navigation_cache,
         );
         navigation.target = crate::NavigationTarget::Task;
         navigation
+    }
+
+    /// Returns where the task navigation goes when `point` is the next one, with the terrain elevation there.
+    fn task_target(&self, point: &crate::TaskPoint) -> (crate::NavigationTarget, Option<f64>) {
+        let route = self.route_ahead();
+        match route.and_then(|route| self.task.moved_target(&route)) {
+            Some(target) => (target, self.task.target_terrain_elevation()),
+            None => (point.target.clone(), self.task.terrain_elevation(point)),
+        }
     }
 
     pub(super) fn navigation(&self) -> Option<crate::Navigation> {

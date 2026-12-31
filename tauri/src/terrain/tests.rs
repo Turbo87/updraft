@@ -13,8 +13,9 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::time::timeout;
 use updraft_core::{
     ChangeTask, Core, Fix, GetTasks, Instruments, InternalGps, NavigationTarget, OpenTask,
-    PinTarget, RestoreTasks, SetNavigationTarget, SettingsSnapshot, Task, TaskCommand, TaskId,
-    TaskPoint, TaskRules, Tasks, Timestamp, Topic, WaypointCatalog, WaypointSource,
+    PinTarget, RestoreTasks, RuleSet, SetNavigationTarget, SettingsSnapshot, Task, TaskCommand,
+    TaskId, TaskPoint, TaskRules, Tasks, Timestamp, Topic, UtcInstant, WaypointCatalog,
+    WaypointSource,
 };
 use updraft_geo::LatLon;
 use updraft_units::{EllipsoidAltitude, Length};
@@ -1475,6 +1476,49 @@ async fn waypoint_targets_at_0_meters_use_the_terrain_while_it_is_active() {
         });
         assert_ok!(changed.await);
     }
+}
+
+#[tokio::test]
+async fn the_moved_target_of_an_area_uses_the_terrain_while_it_is_active() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let mut terrain = terrain_at_100_meters(directory.path());
+    let driver = spawn_driver(&terrain, Duration::from_millis(100));
+    let map_position = |latitude_degrees| NavigationTarget::MapPosition {
+        latitude_degrees,
+        longitude_degrees: 6.,
+    };
+    let points = (0..).zip([40., 41., 40.]);
+    let points = points.map(|(id, latitude)| TaskPoint::new(id, map_position(latitude)));
+    let edit = TaskCommand::Edit {
+        points: points.collect(),
+        rules: TaskRules {
+            rule_set: RuleSet::Aat,
+            ..Default::default()
+        },
+    };
+    let set_points = ChangeTask::new(TaskId::default(), edit);
+    assert_ok!(assert_ok!(driver.send(set_points).await));
+
+    // The glider is behind the center of the area, so the target is at the glider.
+    let mut fix = fix_at(41.1);
+    fix.fix.fix_time = Some(UtcInstant::from_unix_milliseconds(1_767_268_800_000));
+    assert_ok!(driver.send(fix).await);
+    let select = ChangeTask::new(TaskId::default(), TaskCommand::Select { id: 1 });
+    assert_ok!(assert_ok!(driver.send(select).await));
+    for pin in [map_position(41.1), NavigationTarget::Task] {
+        assert_ok!(assert_ok!(driver.send(PinTarget(pin)).await));
+    }
+    let margins = arrival_margins(&driver).await;
+    assert_eq!(margins, [margins[0]; 3]);
+
+    replace_tile(directory.path(), &elevation_webp(200));
+    terrain.recheck(|_, _| true);
+    let changed = timeout(PATIENCE, async {
+        while arrival_margins(&driver).await != [margins[0] - 100.; 3] {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    });
+    assert_ok!(changed.await);
 }
 
 #[tokio::test]

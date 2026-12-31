@@ -891,6 +891,7 @@ mod tests {
             "microphoneEngineNoise": true,
             "locale": "de",
             "arrivalReserve": 200.0,
+            "timeReserve": 8,
             "units": {
               "altitude": "m",
               "distance": "km",

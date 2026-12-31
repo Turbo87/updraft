@@ -32,6 +32,8 @@ Task selections and task unpinning do not enter this history.
 
 The bar shows direct distance and bearing relative to ownship ground track.
 If ground track is unavailable, it shows true bearing with a `T` suffix.
+At less than 50 m from the target, a dash takes the place of the bearing. The direction is
+of no use there, for example while the [target](tasks.md#targets) of an AAT area moves with the glider.
 Missing ownship position makes bearing and distance unavailable. Stale
 ownship position makes guidance stale. The map shows a target marker and a
 course line when the required positions are available.
@@ -59,6 +61,8 @@ current arrival margin.
 
 A [free point](tasks.md#storage) of the task keeps the first elevation that the terrain
 gives for it. Without one, the arrival margin of the task is unavailable while this point is the next one.
+In an AAT, task navigation goes to the [target](tasks.md#targets) of the next area. When this is not the center of the
+area, the arrival margin uses the terrain elevation at the target.
 
 A traffic target follows its ID, also when its source changes. The bar shows
 relative altitude instead of arrival margin. Missing target or ownship

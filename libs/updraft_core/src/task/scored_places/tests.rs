@@ -86,6 +86,7 @@ impl Flight {
                 fix: PositionReport {
                     position,
                     altitude: None,
+                    wind: Default::default(),
                     utc: utc(index),
                 },
                 follows_jump: index > 2 && random.below(20) == 0,

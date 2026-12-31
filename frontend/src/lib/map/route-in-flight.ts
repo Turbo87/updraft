@@ -1,4 +1,4 @@
-import type { MultiLineString, MultiPoint, Position } from 'geojson';
+import type { FeatureCollection, MultiLineString, Point, Position } from 'geojson';
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 import type { TaskValues } from '#lib/protocol/generated/TaskValues.js';
 
@@ -14,6 +14,15 @@ export type RouteInFlight = {
   places: Position[];
   /** The index of the next point, or the number of points after the finish. */
   nextIndex: number;
+  /** The IDs of the points whose place is a manual target. */
+  manualTargets: number[];
+};
+
+/** Tells how the map draws the mark of a target. */
+type TargetMark = {
+  /** Whether Updraft guides to the target. */
+  next: boolean;
+  manual: boolean;
 };
 
 /**
@@ -24,7 +33,7 @@ export type RouteInFlight = {
  */
 export function routeInFlight(
   task: PublishedTask,
-  { route }: Pick<TaskValues, 'route'>,
+  { route, manualTargets }: Pick<TaskValues, 'route' | 'manualTargets'>,
 ): RouteInFlight | null {
   let { points, target } = task;
   if (route.length === 0 || route.length !== points.length) return null;
@@ -33,19 +42,27 @@ export function routeInFlight(
     task,
     places: placeCoordinates(route),
     nextIndex: next < 0 ? points.length : next,
+    manualTargets,
   };
 }
 
 /**
- * Returns the targets of the areas that get a mark, from the next area on. The next target has no mark while Updraft
+ * Returns the targets of the areas that get a mark, from the next area on. An automatic target has no mark while Updraft
  * guides to it, because the marker of the navigation target is there.
  */
 export function targetMarks(
-  { places, nextIndex }: RouteInFlight,
+  { task, places, nextIndex, manualTargets }: RouteInFlight,
   guidesToTask: boolean,
-): MultiPoint {
-  let first = Math.max(1, guidesToTask ? nextIndex + 1 : nextIndex);
-  return { type: 'MultiPoint', coordinates: places.slice(first, -1) };
+): FeatureCollection<Point, TargetMark> {
+  let features = places.slice(0, -1).flatMap((coordinates, index) => {
+    if (index < Math.max(1, nextIndex)) return [];
+    let next = guidesToTask && index === nextIndex;
+    let manual = manualTargets.includes(task.points[index].id);
+    if (next && !manual) return [];
+    let geometry = { type: 'Point' as const, coordinates };
+    return [{ type: 'Feature' as const, geometry, properties: { next, manual } }];
+  });
+  return { type: 'FeatureCollection', features };
 }
 
 /**

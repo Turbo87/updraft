@@ -14,17 +14,18 @@
     showLandables?: boolean;
     /** See `WaypointLayers`. */
     unlabeledPlaces?: Position[];
+    beforeId: string;
   };
 
-  let { data, showHitAreas, showLandables = true, unlabeledPlaces }: Props = $props();
+  let { data, showHitAreas, showLandables = true, unlabeledPlaces, beforeId }: Props = $props();
 </script>
 
 <GeoJSONSource id="waypoints" {data}>
   <CircleLayer
     id="waypoint-hit"
-    beforeId="traffic-fixed"
+    {beforeId}
     minzoom={MIN_WAYPOINT_ZOOM}
     paint={{ 'circle-radius': HIT_RADIUS_PIXELS, 'circle-opacity': showHitAreas ? 0.2 : 0 }}
   />
-  <WaypointLayers {showLandables} {unlabeledPlaces} />
+  <WaypointLayers {showLandables} {unlabeledPlaces} {beforeId} />
 </GeoJSONSource>

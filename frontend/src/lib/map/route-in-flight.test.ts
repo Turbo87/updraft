@@ -1,9 +1,10 @@
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
+import type { RouteInFlight } from './route-in-flight';
 
 import { expect, it } from 'vitest';
 
-import { localTime, publishedTaskFixture } from '#lib/task/task.fixture.js';
+import { localTime, publishedTaskFixture, taskValuesFixture } from '#lib/task/task.fixture.js';
 import { AAT_RULES, AAT_ZONES } from '#lib/task/zones.fixture.js';
 import { equalDistanceLine } from './equal-distance';
 import { equalDistanceLines, routeInFlight, targetMarks } from './route-in-flight';
@@ -29,18 +30,32 @@ function aat(target: number | null, reachedCount = 0): PublishedTask {
   });
 }
 
+function values(route = PLACES) {
+  return taskValuesFixture({ route });
+}
+
+/** Returns the mark of the target in the area with this index. */
+function mark(
+  { places }: RouteInFlight,
+  index: number,
+  properties: { next?: boolean; manual?: boolean } = {},
+) {
+  let geometry = { type: 'Point', coordinates: places[index] };
+  return { type: 'Feature', geometry, properties: { next: false, manual: false, ...properties } };
+}
+
 it('has one place for each point and the index of the next point', () => {
-  let route = routeInFlight(aat(12), { route: PLACES });
+  let route = routeInFlight(aat(12), values());
   // The legs across the antimeridian stay short.
   expect(route?.places.map(([longitude]) => longitude)).toEqual([179, 180.5, 181, 179.5, 179]);
   expect(route?.nextIndex).toBe(2);
-  expect(routeInFlight(aat(null, 5), { route: PLACES })?.nextIndex).toBe(5);
+  expect(routeInFlight(aat(null, 5), values())?.nextIndex).toBe(5);
 });
 
 it('is missing in a racing task and while the values belong to another task', () => {
-  expect(routeInFlight(aat(12), { route: [] })).toBeNull();
-  expect(routeInFlight(aat(12), { route: PLACES.slice(1) })).toBeNull();
-  expect(routeInFlight(publishedTaskFixture(), { route: [] })).toBeNull();
+  expect(routeInFlight(aat(12), values([]))).toBeNull();
+  expect(routeInFlight(aat(12), values(PLACES.slice(1)))).toBeNull();
+  expect(routeInFlight(publishedTaskFixture(), values([]))).toBeNull();
 });
 
 it.each([
@@ -49,14 +64,23 @@ it.each([
   { state: 'on the way to the finish', target: 14, marked: [] },
   { state: 'after the finish', target: null, marked: [] },
 ])('marks the targets after the next one $state', ({ target, marked }) => {
-  let route = routeInFlight(aat(target, 5), { route: PLACES })!;
-  let places = marked.map((index) => route.places[index]);
-  expect(targetMarks(route, true).coordinates).toEqual(places);
+  let route = routeInFlight(aat(target, 5), values())!;
+  let marks = marked.map((index) => mark(route, index));
+  expect(targetMarks(route, true).features).toEqual(marks);
 });
 
 it('also marks the next target while the pilot flies to another place', () => {
-  let route = routeInFlight(aat(12, 2), { route: PLACES })!;
-  expect(targetMarks(route, false).coordinates).toEqual(route.places.slice(2, 4));
+  let route = routeInFlight(aat(12, 2), values())!;
+  expect(targetMarks(route, false).features).toEqual([mark(route, 2), mark(route, 3)]);
+});
+
+it('marks each manual target, also the next one', () => {
+  let route = routeInFlight(aat(11), { ...values(), manualTargets: [11, 13] })!;
+  let next = mark(route, 1, { next: true, manual: true });
+  let last = mark(route, 3, { manual: true });
+  expect(targetMarks(route, true).features).toEqual([next, mark(route, 2), last]);
+  let later = mark(route, 1, { manual: true });
+  expect(targetMarks(route, false).features).toEqual([later, mark(route, 2), last]);
 });
 
 it.each([
@@ -64,7 +88,7 @@ it.each([
   { state: 'after a skipped area', target: 13, reachedCount: 2, areas: [1, 3] },
   { state: 'after the finish', target: null, reachedCount: 3, areas: [1, 2] },
 ])('has the lines of equal distance $state', ({ target, reachedCount, areas }) => {
-  let route = routeInFlight(aat(target, reachedCount), { route: PLACES })!;
+  let route = routeInFlight(aat(target, reachedCount), values())!;
   let lines = areas.flatMap((index) => {
     let [before, place, after] = route.places.slice(index - 1);
     let area = PLACES[index];

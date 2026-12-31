@@ -257,7 +257,7 @@
     taskPoints: aat.points,
     taskZones: aat.zones,
     nextTaskPointId: 1,
-    routeInFlight: routeInFlight(aat, { route: aatPlaces }),
+    routeInFlight: routeInFlight(aat, { route: aatPlaces, manualTargets: [1] }),
     navigation: {
       ...waypointNavigation('Area 1'),
       target: { type: 'task' },

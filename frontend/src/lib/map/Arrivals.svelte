@@ -23,10 +23,12 @@
     altitudeUnit: AltitudeUnit;
     /** See `WaypointLayers`. */
     unlabeledPlaces?: Position[];
+    beforeId: string;
     onReady: (ready: boolean) => void;
   };
 
-  let { client, map, generation, altitudeUnit, unlabeledPlaces, onReady }: Props = $props();
+  let { client, map, generation, altitudeUnit, unlabeledPlaces, beforeId, onReady }: Props =
+    $props();
   let data = $state<string | null>(null);
   const subscriptionClient = $derived(client);
   const subscriptionMap = $derived(map);
@@ -97,6 +99,7 @@
       id="arrival"
       arrivalUnit={altitudeUnit}
       {unlabeledPlaces}
+      {beforeId}
       filter={['==', ['get', 'catalogGeneration'], generation]}
     />
   </GeoJSONSource>

@@ -989,9 +989,13 @@ same places from the next point on:
   effect.
 - **After the finish:** the route goes through all scored places.
 
-The route begins where the task distance begins, and ends at the center of the finish. A dot in the color of the task marks
-the target of each area from the next one on. The marker of the navigation target takes the place of the dot in the next
-area. While the pilot flies to another target, the next area has the dot too.
+The route begins where the task distance begins, and ends at the center of the finish. The map marks the target of each
+area from the next one on:
+
+- **Automatic target:** a dot in the color of the task. The marker of the navigation target takes the place of the dot in
+  the next area. While the pilot flies to another target, the next area has the dot too.
+- **[Manual target](#manual-targets):** a larger mark with a padlock. It has the color of the navigation target while
+  Updraft guides to it, and the color of the task otherwise.
 
 The [task editor](#task-editor) shows the route through the centers, because the pilot edits these places there. A racing
 task has no route in flight.

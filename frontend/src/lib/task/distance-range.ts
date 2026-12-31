@@ -3,13 +3,12 @@ import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
 import type { RuleSet } from '#lib/protocol/generated/RuleSet.js';
 import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
-import type { Zone } from '#lib/protocol/generated/Zone.js';
 
 import { routeCoordinates } from '#lib/map/task-route.js';
 import { zoneAxis, zoneOutline } from '#lib/map/task-zones.js';
 import { formatDistance } from '#lib/units.js';
 import { legBetween, shorten, taskLegs, totalDistance } from './legs.js';
-import { finishReduction, zoneOf } from './zones.js';
+import { finishReduction, isInZone, zoneOf } from './zones.js';
 
 const EARTH_RADIUS = 6_371_000;
 
@@ -120,7 +119,7 @@ function findArea(
   let edge = outline.coordinates.flatMap((ring) =>
     ring.slice(1).flatMap((to, index) => placesBetween(ring[index], to, step)),
   );
-  return { edge, contains: (position) => isInZone(zone, axis ?? 0, center, position) };
+  return { edge, contains: (position) => isInZone(zone, axis ?? 0, legBetween(center, position)) };
 }
 
 /** Returns the places on a straight line at most `stepMeters` apart, with its start but without its end. */
@@ -129,17 +128,6 @@ function placesBetween(from: Position, to: Position, stepMeters: number): Positi
   return Array.from({ length: count }, (_, index) =>
     from.map((value, axis) => value + ((to[axis] - value) * index) / count),
   );
-}
-
-/** Tells whether a zone that is not a line contains a position. */
-function isInZone(zone: Zone, axis: number, center: Position, position: Position): boolean {
-  let { distanceMeters, bearingDegrees } = legBetween(center, position);
-  let angle = Math.abs(((bearingDegrees - axis + 900) % 360) - 180);
-  // With an angle of 0°, no place inside of R2 belongs to the zone, not even its center.
-  let hasInnerSector = zone.a2Degrees > 0;
-  if (hasInnerSector && distanceMeters <= zone.r2Meters && angle <= zone.a2Degrees) return true;
-  let isInRing = distanceMeters >= zone.r2Meters && distanceMeters <= (zone.r1Meters ?? Infinity);
-  return isInRing && angle <= zone.a1Degrees;
 }
 
 /** Returns the vector of a longitude and a latitude on the WGS84 ellipsoid. */

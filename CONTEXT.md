@@ -297,6 +297,9 @@ a key that Google no longer trusts, for example because it leaked. Google publis
 **Rule set**:
 the rules that give the type of a task and the default observation zone of each task point: DAeC SWO, DMSt, FAI, or Grand Prix for a racing task, or those of an AAT.
 
+**Scored place**:
+the place in an area of an AAT that counts for the task distance after the finish. The scored places of all areas together give the longest distance, in the order of the areas and of the flight.
+
 **Screen**:
 a full-screen destination opened from Main Menu, such as Devices or Flight Review.
 
@@ -349,7 +352,7 @@ a task point without a time that comes before the next point or before a reached
 a copy of the active task from the moment of the takeoff. Updraft keeps it until the landing.
 
 **Task distance**:
-the sum of the legs between the centers of the points, also in an AAT. The last leg can end at the edge of the finish cylinder. It does not contain the way to the start.
+the sum of the legs between the centers of the points. After the finish of an AAT, the legs go through the scored places. The last leg can end at the edge of the finish cylinder. It does not contain the way to the start.
 
 **Task panel**:
 the control sheet that shows the next point and the values of the active task in flight. Its arrows go to the previous and to the next point.

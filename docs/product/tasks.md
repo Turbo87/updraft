@@ -868,8 +868,7 @@ no position.
 
 In an AAT, the distances and the arrival height go through the centers of the areas. The way to the next area also ends at
 its center after the glider reached the area. The panel shows no task speed and no speed of the last 60 minutes, and after
-the finish no task distance. They depend on the places that the glider reached in the areas, and Updraft does not
-calculate these places yet.
+the finish no task distance. They depend on the places that the glider reached in the areas.
 
 ### Arrival height
 

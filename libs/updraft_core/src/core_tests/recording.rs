@@ -521,7 +521,8 @@ fn assert_same_task_after_restart_and_edit(
     let samples = samples.collect::<Vec<_>>();
     let state = |core: &Core| {
         let task = core.task.snapshot();
-        (task.target, task.progress, core.task.detected_start())
+        let (start, distance) = (core.task.detected_start(), core.task.distance());
+        (task.target, task.progress, start, distance)
     };
     // Flies through the fixes from `first` on, and returns the state after each fix.
     let fly = |core: &mut Core, first: usize, commands: &[(usize, TaskCommand)]| {

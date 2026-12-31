@@ -2848,6 +2848,173 @@ fn the_distances_of_an_aat_go_through_the_centers_of_the_areas() {
     assert_values(&core, to_area(0.1, 1.05) + last_leg);
 }
 
+/// Expects that the task distance goes through these latitudes and longitudes to the edge of a finish cylinder of 5 km.
+#[track_caller]
+fn assert_scored(core: &Core, places: &[(f64, f64)]) {
+    let distance = assert_some!(task_values(core).distance_meters);
+    // The start at a place has a rounding error of up to 1 ms.
+    assert_abs_diff_eq!(distance, way_through(places) - 5000., epsilon = 0.1);
+}
+
+#[test]
+fn the_task_distance_of_a_finished_aat_goes_through_the_best_fix_in_each_area() {
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (1., 1.), (2., 1.)]);
+    // The glider crosses the start line beside its center.
+    fly(&mut core, 1, &[(0.05, -0.001), (0.05, 0.001)]);
+    accept(&mut core);
+    fly(&mut core, 3, &[(0., 0.9), (-0.1, 1.1), (0.05, 1.05)]);
+    // A better place still counts after the selection of the next point.
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 6, &[(-0.12, 1.12), (1.02, 1.1), (1., 0.85)]);
+    let centers = [(0., 0.), (0., 1.), (1., 1.), (2., 1.)];
+    assert_scored(&core, &centers);
+    fly(&mut core, 9, &[(1.97, 1.)]);
+    assert_none!(task(&mut core).target);
+    let scored = [(0., 0.), (-0.12, 1.12), (1., 0.85), (2., 1.)];
+    assert_scored(&core, &scored);
+
+    // A place after the finish does not count.
+    fly(&mut core, 10, &[(1., 0.83)]);
+    core.apply(Tick, Timestamp::from_millis(10_001_000));
+    assert_scored(&core, &scored);
+
+    // The finish is the next point again, and then an area and the start of the next attempt.
+    change(&mut core, TaskCommand::Select { id: 3 });
+    assert_scored(&core, &scored);
+    change(&mut core, TaskCommand::Select { id: 1 });
+    assert_scored(&core, &centers);
+    change(&mut core, TaskCommand::Select { id: 0 });
+    assert_scored(&core, &centers);
+}
+
+#[test]
+fn the_scored_distance_follows_an_edit_and_a_second_finish() {
+    let (mut core, _) = finished_aat(None);
+    assert_scored(&core, &[(0., 0.), (0., 1.), (1., 1.), (2., 1.)]);
+    // The glider goes back to the second area and finishes again.
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 6, &[(1.1, 1.1), (1., 1.15)]);
+    assert_none!(finish_time(&mut core));
+    change(&mut core, TaskCommand::Select { id: 3 });
+    fly(&mut core, 8, &[(1.99, 1.)]);
+    assert_scored(&core, &[(0., 0.), (0., 1.), (1., 1.15), (2., 1.)]);
+
+    let mut points = points(&mut core, &[0, 1, 2, 3]);
+    points[3].target = waypoint_at(2.01, 1.);
+    let rules = task(&mut core).route.rules;
+    change(&mut core, TaskCommand::Edit { points, rules });
+    assert_scored(&core, &[(0., 0.), (0., 1.), (1., 1.15), (2.01, 1.)]);
+
+    // An edit can change the distance without a new time.
+    let finished = times(&mut core);
+    let to_the_edge = assert_some!(task_values(&core).distance_meters);
+    let Task {
+        mut points, rules, ..
+    } = task(&mut core).route;
+    let mut to_the_center = json!(RuleSet::Aat.zones().finish);
+    to_the_center["distanceToEdge"] = json!(false);
+    points[3].zone = Some(assert_ok!(serde_json::from_value(to_the_center)));
+    change(&mut core, TaskCommand::Edit { points, rules });
+    assert_eq!(times(&mut core), finished);
+    let distance = assert_some!(task_values(&core).distance_meters);
+    assert_abs_diff_eq!(distance, to_the_edge + 5000., epsilon = 1e-6);
+}
+
+#[test]
+fn the_places_in_the_areas_are_in_the_order_of_the_flight() {
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0., 1.), (1., 1.), (0., 0.)]);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 0.9)]);
+    accept(&mut core);
+    fly(&mut core, 4, &[(0.9, 1.)]);
+    // The best place in the first area is after the only place in the second one.
+    change(&mut core, TaskCommand::Select { id: 1 });
+    fly(&mut core, 5, &[(-0.1, 1.1)]);
+    change(&mut core, TaskCommand::Select { id: 3 });
+    fly(&mut core, 6, &[(0., 0.03)]);
+    assert_scored(&core, &[(0., 0.), (0., 0.9), (0.9, 1.), (0., 0.)]);
+
+    // With another place in the second area, it counts.
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 7, &[(0.9, 1.)]);
+    change(&mut core, TaskCommand::Select { id: 3 });
+    fly(&mut core, 8, &[(0., 0.03)]);
+    assert_scored(&core, &[(0., 0.), (-0.1, 1.1), (0.9, 1.), (0., 0.)]);
+}
+
+/// Returns where the glider leaves a cylinder on the equator in the east.
+fn exit_to_the_east(longitude: f64, radius_kilometers: f64) -> (f64, f64) {
+    let center = LatLon::from_degrees(0., longitude);
+    let radius = Length::from_kilometers(radius_kilometers);
+    let exit = center.destination(Angle::from_degrees(90.), radius);
+    (0., exit.longitude().as_degrees())
+}
+
+#[test]
+fn an_area_without_a_fix_counts_with_the_track() {
+    let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
+    fly(&mut core, 1, &[(0., -0.001), (0., 0.001), (0., 1.3)]);
+    accept(&mut core);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 4, &[(0.97, 1.)]);
+    assert_scored(&core, &[(0., 0.), exit_to_the_east(1., 20.), (1., 1.)]);
+}
+
+#[test]
+fn the_scored_distance_begins_at_the_place_of_the_start() {
+    let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
+    let mut points = points(&mut core, &[0, 1, 2]);
+    points[0].zone = Some(RuleSet::Dmst.zones().start);
+    let rules = task(&mut core).route.rules;
+    change(&mut core, TaskCommand::Edit { points, rules });
+    fly(&mut core, 1, &[(0., 0.), (0., 1.1)]);
+    accept(&mut core);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 3, &[(0.97, 1.)]);
+    assert_scored(&core, &[exit_to_the_east(0., 1.), (0., 1.1), (1., 1.)]);
+}
+
+#[test]
+fn an_aat_without_a_start_has_a_scored_distance() {
+    let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
+    // The place before the selection of the area does not count.
+    fly(&mut core, 1, &[(-0.15, 1.), (0., 0.9), (0., 1.1)]);
+    change(&mut core, TaskCommand::Select { id: 1 });
+    fly(&mut core, 4, &[(0.05, 1.05)]);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 5, &[(0.97, 1.)]);
+    assert_none!(task_values(&core).timing);
+    assert_scored(&core, &[(0., 0.), (0., 1.1), (1., 1.)]);
+}
+
+#[test]
+fn an_area_selected_during_a_position_jump_counts_with_the_last_place_before_it() {
+    let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
+    // The pilot selects the area while the third fix is held back. The next fixes confirm a jump out of the area.
+    fly_each_second(&mut core, 1, &[(0., 1.1), (0., 1.1001), (3., 3.)]);
+    change(&mut core, TaskCommand::Select { id: 1 });
+    fly_each_second(&mut core, 4, &[(0.5, 1.); 4]);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fly(&mut core, 1, &[(0.97, 1.)]);
+    assert_scored(&core, &[(0., 0.), (0., 1.1001), (1., 1.)]);
+}
+
+#[test]
+fn a_fix_after_a_position_jump_counts_in_an_area() {
+    let mut core = zone_route(RuleSet::Aat, &[(0., 0.), (0.5, 0.5), (0., 1.), (1., 1.)]);
+    fly_each_second(&mut core, 1, &[(0., -0.001), (0., 0.001)]);
+    accept(&mut core);
+    // The glider reaches the first area. The jump then goes into the second one.
+    fly(&mut core, 1, &[(0.5, 0.5)]);
+    let track = [(0., 1.15), (0., 1.14), (0., 1.13), (0., 1.12)];
+    fly_each_second(&mut core, 1001, &track);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    assert_some_eq!(times(&mut core)[2], 1_004_000);
+    change(&mut core, TaskCommand::Select { id: 3 });
+    fly(&mut core, 2, &[(0.97, 1.)]);
+    // The first fix after the jump is before the selection that reached the area.
+    assert_scored(&core, &[(0., 0.), (0.5, 0.5), (0., 1.15), (1., 1.)]);
+}
+
 #[test]
 fn the_task_values_have_the_start_that_the_next_selection_accepts() {
     let mut core = route();

@@ -2,11 +2,12 @@
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use igcfile::{Policy, Reader, Record};
+use serde_json::json;
 use std::hint::black_box;
 use updraft_core::{
     ChangeTask, Core, Fix, InternalGps, NavigationTarget, RestoreTasks, RuleSet, SettingsSnapshot,
-    Task, TaskAction, TaskCommand, TaskId, TaskPoint, TaskRules, Tasks, Timestamp, Topic,
-    UtcInstant,
+    Task, TaskAction, TaskCommand, TaskId, TaskPoint, TaskRules, Tasks, Tick, Timestamp, Topic,
+    UtcInstant, Zone,
 };
 use updraft_geo::LatLon;
 
@@ -102,6 +103,40 @@ fn bench_task(c: &mut Criterion) {
     group.finish();
 }
 
+/// The time for a complete flight with a clock tick after each fix, as in the app. The same route is a racing task and
+/// an AAT with a radius of 20 km. The flight continues for 11 minutes after the finish.
+fn bench_ticks(c: &mut Criterion) {
+    let fixes = fixes();
+    let mut group = c.benchmark_group("ticks");
+    group.sample_size(10);
+    for (name, rule_set) in [("racing", RuleSet::Racing), ("aat", RuleSet::Aat)] {
+        let fly = || {
+            let mut core = Core::new(SettingsSnapshot::default());
+            let points = points(&FLOWN_TASK);
+            let rules = TaskRules {
+                rule_set,
+                ..Default::default()
+            };
+            let edit = TaskCommand::Edit { points, rules };
+            let edit = ChangeTask::new(TaskId::default(), edit);
+            core.apply(edit, Timestamp::default()).response.unwrap();
+            let mut is_accepted = false;
+            for &(at, fix) in &fixes {
+                black_box(core.apply(InternalGps::new(fix), at));
+                black_box(core.apply(Tick, at));
+                if !is_accepted {
+                    let accept = ChangeTask::new(TaskId::default(), TaskCommand::AcceptStart);
+                    is_accepted = core.apply(accept, at).response.is_ok();
+                }
+            }
+            core
+        };
+        assert!(is_finished(&fly()));
+        group.bench_function(name, |b| b.iter(fly));
+    }
+    group.finish();
+}
+
 /// The time for a task that the pilot opens or edits at the end of a long flight. The turnpoints have
 /// sectors without an outer limit. The pilot accepted the start, or did not accept any start yet.
 fn bench_open_sectors(c: &mut Criterion) {
@@ -138,5 +173,53 @@ fn bench_open_sectors(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, bench_task, bench_open_sectors);
+/// The time for a finished AAT with three areas that the pilot opens or edits, with the search for the scored places. The
+/// areas overlap with a radius of 50 km and more, which makes the search slower.
+fn bench_scored_places(c: &mut Criterion) {
+    let fixes = fixes();
+    let mut core = replay(&fixes, false);
+    let utc = FLIGHT_DATE.saturating_add(fixes[0].0.since_start());
+    let mut group = c.benchmark_group("scored_places");
+    group.sample_size(10);
+    for radius_kilometers in [20, 50, 100] {
+        let zone = json!({
+            "style": "symmetrical", "r1Meters": radius_kilometers * 1000, "a1Degrees": 180, "r2Meters": 0,
+            "a2Degrees": 0, "a12Degrees": 0, "line": false, "distanceToEdge": false,
+        });
+        let zone: Zone = serde_json::from_value(zone).unwrap();
+        let [start, west, east, finish] = FLOWN_TASK;
+        let mut points = points(&[start, west, (50.2, 7.4), east, finish]);
+        for area in &mut points[1..4] {
+            area.zone = Some(zone);
+        }
+        let open = Task {
+            points,
+            rules: TaskRules {
+                rule_set: RuleSet::Aat,
+                ..Default::default()
+            },
+            actions: vec![TaskAction::AcceptStart { utc }],
+            ..Default::default()
+        };
+        let tasks = Tasks {
+            open,
+            others: Vec::new(),
+            at_takeoff: None,
+        };
+        let mut derive = || core.apply(RestoreTasks(tasks.clone()), Timestamp::default());
+        derive();
+        let name = format!("{radius_kilometers}_km");
+        group.bench_function(name, |b| b.iter(&mut derive));
+        assert!(is_finished(&core), "{radius_kilometers} km");
+    }
+    group.finish();
+}
+
+criterion_group!(
+    benches,
+    bench_task,
+    bench_ticks,
+    bench_open_sectors,
+    bench_scored_places
+);
 criterion_main!(benches);

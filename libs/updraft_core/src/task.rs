@@ -7,6 +7,7 @@ mod name;
 mod placed_zone;
 mod progress;
 mod rules;
+mod scored_places;
 mod values;
 mod zone;
 pub use action::{TaskAction, TaskSelection};
@@ -14,7 +15,7 @@ pub use name::TaskName;
 use progress::{Course, DetectedStart, PositionReport, Progress};
 pub use rules::{HeightLimit, MinimumMinutes, RuleSet, SpeedLimit, TaskRules};
 use serde::{Deserialize, Serialize};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::time::Duration;
 use updraft_units::{Angle, Length, Speed};
@@ -329,6 +330,9 @@ pub struct TaskState {
     /// The core calculates [`TaskValues`] at each tick, and the geodesics between the fixes are slow. This matters
     /// most for a seek in a replay, which does all ticks of the flight at once.
     start_speed: Cell<Option<(UtcInstant, Speed)>>,
+    /// The last [scored distance](scored_places::scored_distance()) with the reached points that it is for. The core
+    /// also needs it at each tick, and the search goes through all fixes of the flight.
+    scored_distance: RefCell<Option<(TaskProgress, Option<Length>)>>,
 }
 
 impl TaskState {
@@ -400,7 +404,43 @@ impl TaskState {
 
     /// Returns [`TaskValues::distance_meters`].
     pub fn distance(&self) -> Option<Length> {
+        if self.route.rules.rule_set == RuleSet::Aat
+            && let Some(finish) = self.finish()
+        {
+            return self.scored_distance(finish);
+        }
         self.course.distance_to_finish(0)
+    }
+
+    /// Returns the time of the finish that ended the present attempt. `None` when the pilot flies to another point
+    /// again.
+    fn finish(&self) -> Option<TaskTime> {
+        let reached = self.progress.reached();
+        let finish = (*reached.last()?)?;
+        // A finish that the pilot selects stays the next point when it is already reached.
+        let next = self.progress.next();
+        next.is_none_or(|next| next + 1 == reached.len())
+            .then_some(finish)
+    }
+
+    /// Returns the distance of an AAT that ended at `finish`, see [`scored_places::scored_distance()`].
+    fn scored_distance(&self, finish: TaskTime) -> Option<Length> {
+        let reached = self.progress.reached();
+        if let Some((progress, distance)) = &*self.scored_distance.borrow()
+            && progress.reached == reached
+        {
+            return *distance;
+        }
+        let distance = scored_places::scored_distance(&self.course, reached, &self.fixes);
+        // The pilot can select the finish while a possible position jump holds back the last fixes. The next fix can
+        // then still change the distance.
+        let last_fix = self.fixes.last().map(|last| last.fix.utc);
+        if last_fix >= Some(finish.utc()) {
+            let reached = reached.to_vec();
+            let progress = TaskProgress { reached };
+            self.scored_distance.replace(Some((progress, distance)));
+        }
+        distance
     }
 
     /// Returns the [remaining distance](RemainingDistance) from the position `from` of the glider, or `None`
@@ -488,23 +528,22 @@ impl TaskState {
         let next = self.progress.next();
         let reached = self.progress.reached();
         let start = (*reached.first()?).filter(|_| next != Some(0))?;
-        let finish = reached.last().copied().flatten();
-        // The scoring of an AAT measures the way through the places that the glider reached in the areas. The
-        // distances go through the centers, so they would give a wrong speed.
-        let has_speeds = self.route.rules.rule_set != RuleSet::Aat;
-        // A finish that the pilot selects stays the next point when it is already reached.
-        let is_finished = next.is_none_or(|next| next + 1 == reached.len());
-        if let Some(finish) = finish.filter(|_| is_finished) {
-            let distance = self.distance().filter(|_| has_speeds);
-            return Some(TaskTiming::new(start, finish, distance, false));
+        let rules = &self.route.rules;
+        if let Some(finish) = self.finish() {
+            let (distance, minimum) = (self.distance(), rules.minimum_time());
+            return Some(TaskTiming::new(start, finish, distance, minimum, false));
         }
 
         let stale = position_stale?;
         let now = self.last_fix?;
-        let unix_milliseconds = now.unix_milliseconds();
-        let remaining = remaining.filter(|_| has_speeds);
+        let end = TaskTime {
+            unix_milliseconds: now.unix_milliseconds(),
+        };
+        // The scoring of an AAT measures the way through the places that the glider reached in the areas. The
+        // remaining distance goes through the centers, so it would give a wrong speed.
+        let remaining = remaining.filter(|_| rules.rule_set != RuleSet::Aat);
         let covered = remaining.and_then(|it| self.progress.covered_distance(it));
-        let mut timing = TaskTiming::new(start, TaskTime { unix_milliseconds }, covered, stale);
+        let mut timing = TaskTiming::new(start, end, covered, Duration::ZERO, stale);
         if timing.elapsed_seconds < SPEED_LIMIT_SECONDS
             && let Some(speed) = timing.speed_meters_per_second
             && vne().is_some_and(|vne| speed > vne.as_meters_per_second())
@@ -864,6 +903,7 @@ impl TaskState {
     fn derive_progress(&mut self) {
         self.course = Course::of_task(&self.route);
         self.progress = Progress::derive(&self.course, &self.route, &self.fixes);
+        self.scored_distance.take();
     }
 
     /// Replaces the fixes with the samples of the restored recording and
@@ -910,6 +950,7 @@ impl TaskState {
         self.last_fix = None;
         self.ignored_until = None;
         self.start_speed.take();
+        self.scored_distance.take();
     }
 
     /// Passes a recorded fix to [`Self::held_back`] and returns the fixes that are accepted now.

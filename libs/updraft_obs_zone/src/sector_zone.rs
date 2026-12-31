@@ -1,4 +1,5 @@
 use crate::flat_map::{Point, Track, is_clear_of_circle};
+use std::ops::RangeInclusive;
 use updraft_geo::LatLon;
 use updraft_units::{Angle, Length};
 
@@ -125,6 +126,33 @@ impl SectorZone {
         visits.collect()
     }
 
+    /// Returns the place in the zone that is nearest to `position`. This is `position` itself when it is inside.
+    ///
+    /// Each other place is on the edge, and a rounding error can put it a little outside of the zone. The search
+    /// uses the same flat map as [`Self::visits()`]. For a position up to 3 outer radii away from a zone of
+    /// 100 km, another place in the zone can be nearer by up to 1 cm.
+    pub fn nearest_place(&self, position: LatLon) -> LatLon {
+        let point = self.point(position);
+        if self.contains_point(point) {
+            return position;
+        }
+        let (distance, angle) = (point.distance_from_center(), point.angle_from_axis());
+        let nearest_in_parts = self.parts().map(|(radii, half_angle)| {
+            // The nearest place is in the same direction from the center, or on the side of the part.
+            let is_beside = angle > half_angle;
+            let direction = if is_beside { half_angle } else { angle };
+            let (sin, cos) = (angle - direction).sin_cos();
+            let [across, along] = [sin, cos].map(|part| distance.as_meters() * part);
+            let radius = along.clamp(radii.start().as_meters(), radii.end().as_meters());
+            (across.hypot(along - radius), direction, radius)
+        });
+        let nearest = nearest_in_parts.min_by(|a, b| a.0.total_cmp(&b.0));
+        let (_, direction, radius) = nearest.expect("a zone should have an outer sector");
+        let bearing = self.axis + direction * point.x.signum();
+        let radius = Length::from_meters(radius);
+        self.center.destination(bearing, radius)
+    }
+
     fn outer_radius(&self) -> Length {
         self.outer_radius
             .unwrap_or(Length::from_meters(f64::INFINITY))
@@ -134,13 +162,19 @@ impl SectorZone {
         Point::new(self.center, self.axis, position)
     }
 
+    /// Returns the radii and the half angle of the inner sector, if the zone has one, and of the outer sector.
+    fn parts(&self) -> impl Iterator<Item = (RangeInclusive<Length>, Angle)> {
+        let inner = (Length::ZERO..=self.inner_radius, self.inner_half_angle);
+        let inner = (self.inner_half_angle > Angle::ZERO).then_some(inner);
+        let outer = self.inner_radius..=self.outer_radius();
+        inner.into_iter().chain([(outer, self.outer_half_angle)])
+    }
+
     fn contains_point(&self, point: Point) -> bool {
         let (distance, angle) = (point.distance_from_center(), point.angle_from_axis());
-        let is_in_inner_part = self.inner_half_angle > Angle::ZERO
-            && distance <= self.inner_radius
-            && angle <= self.inner_half_angle;
-        let is_in_outer_part = (self.inner_radius..=self.outer_radius()).contains(&distance)
-            && angle <= self.outer_half_angle;
-        is_in_inner_part || is_in_outer_part
+        let contains = |(radii, half_angle): (RangeInclusive<_>, _)| {
+            radii.contains(&distance) && angle <= half_angle
+        };
+        self.parts().any(contains)
     }
 }

@@ -444,18 +444,20 @@ it('shows the time left and the values for the rest of an AAT', async () => {
   ]);
 });
 
-it('shows only the times after the finish of an AAT, with a warning about an early one', async () => {
+it('shows the result after the finish of an AAT, with a warning about an early one', async () => {
   let result = { progress: { reached: [START, START, START, FINISH] } };
   let task = taskTo(null, { ...result, rules: AAT_RULES });
   let valuesAfter = (elapsedSeconds: number): TaskValues => ({
     ...FINISHED,
-    timing: taskTimingFixture({ elapsedSeconds }),
+    timing: taskTimingFixture({ elapsedSeconds, speedMetersPerSecond: 27.2 }),
   });
   let { rerender } = await renderPanel(task, valuesAfter(10_441));
   expect(shownValues()).toEqual([
+    ['Task speed', '98 km/h'],
     ['Duration', '2:54:01'],
     ['Start', '1:04:27 PM'],
     ['Finish', '4:58:03 PM'],
+    ['Task distance', '381 km'],
   ]);
   await expect.element(lineBelow('Duration')).toHaveTextContent(/^0:06 too early$/);
   expect(cautions()).toEqual(['0:06 too early']);
@@ -463,7 +465,10 @@ it('shows only the times after the finish of an AAT, with a warning about an ear
   await rerender({ values: valuesAfter(10_800) });
   expect(cautions()).toEqual([]);
   await rerender({ values: { ...FINISHED, lastStart: null, timing: null } });
-  expect(shownValues()[0]).toEqual(['Duration', '–']);
+  expect(shownValues().slice(0, 2)).toEqual([
+    ['Task speed', '–'],
+    ['Duration', '–'],
+  ]);
   expect(cautions()).toEqual([]);
   // A racing task has no minimum time.
   await rerender({ task: taskTo(null, result), values: valuesAfter(10_441) });

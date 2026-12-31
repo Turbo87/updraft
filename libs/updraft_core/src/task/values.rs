@@ -1,6 +1,7 @@
 use super::TaskTime;
 use crate::navigation::NavigationArrival;
 use serde::Serialize;
+use std::time::Duration;
 use updraft_units::Length;
 
 /// The values of the open task that the task panel shows.
@@ -14,8 +15,11 @@ pub struct TaskValues {
     /// The task distance in meters: the sum of the legs between the centers of the points. The last leg can
     /// end at the edge of the finish, see [`Zone::distance_to_edge`](super::Zone::distance_to_edge).
     ///
-    /// In an AAT, the legs go through the centers of the areas, also after the finish. This is not the scored
-    /// distance, which goes through the places that the glider reached in the areas.
+    /// In an AAT, the legs go through the centers of the areas until the finish. After it, they go through the places
+    /// that count for a scorer: one place in each reached area, which together give the longest distance. An area that
+    /// the glider did not reach counts with the best place in it, or with the place at which the glider was closest
+    /// to it. The first leg then begins at the center of a start line, and also without a start. For another start
+    /// zone, it begins at the place of the start.
     ///
     /// `None` with fewer than two points.
     pub distance_meters: Option<f64>,
@@ -98,9 +102,12 @@ pub struct TaskTiming {
     /// but not below 0. It counts from the center of a start line and of the start of a DMSt task, as the
     /// scoring does. For another start zone, it counts from the place at which the glider left the zone.
     ///
-    /// `None` for an AAT. In the first 5 minutes, it is also `None` while it is above V<sub>NE</sub> of the
-    /// active aircraft. A DMSt task gives such speeds, because the way from the center of the start to the edge
-    /// of its zone counts as covered at the moment of the start.
+    /// In an AAT, the duration counts at least the [minimum time](super::TaskRules::minimum_minutes), as in the
+    /// scoring. Before the finish, the speed of an AAT is `None`.
+    ///
+    /// In the first 5 minutes, it is also `None` while it is above V<sub>NE</sub> of the active aircraft. A DMSt
+    /// task gives such speeds, because the way from the center of the start to the edge of its zone counts as covered
+    /// at the moment of the start.
     pub speed_meters_per_second: Option<f64>,
     /// The speed of the last 60 minutes: the part of the way to the finish that the glider covered in this time,
     /// divided by 60 minutes. It is negative when the glider is farther from the finish than before.
@@ -116,16 +123,18 @@ pub struct TaskTiming {
 }
 
 impl TaskTiming {
-    /// Returns the values from `start` to `end` for a `covered` distance, which is `None` for an AAT.
+    /// Returns the values from `start` to `end` for a `covered` distance, which is `None` when no speed is known. The
+    /// speed is this distance divided by the time, or by `minimum_time` when the time is shorter.
     pub(super) fn new(
         start: TaskTime,
         end: TaskTime,
         covered: Option<Length>,
+        minimum_time: Duration,
         stale: bool,
     ) -> Self {
         let [from, to] = [start, end].map(|time| time.unix_milliseconds);
         let full_seconds = to.div_euclid(1000) - from.div_euclid(1000);
-        let seconds = (to - from) as f64 / 1000.;
+        let seconds = ((to - from) as f64 / 1000.).max(minimum_time.as_secs_f64());
         let covered = covered.filter(|_| seconds > 0.);
         Self {
             elapsed_seconds: u32::try_from(full_seconds).unwrap_or_default(),

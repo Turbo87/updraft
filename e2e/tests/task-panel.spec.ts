@@ -76,7 +76,7 @@ test('opens from the target bar and shows the values', async ({ page, app }) => 
   await expect(page).toHaveURL('about:blank');
 });
 
-test('shows the plan, the time left, and the times of an AAT', async ({ page, app }) => {
+test('shows the plan, the time left, and the result of an AAT', async ({ page, app }) => {
   await openTask(app);
   let aat = { rules: AAT_RULES, zones: AAT_ZONES };
   let emitValues = (values: Partial<TaskValues>) =>
@@ -105,11 +105,13 @@ test('shows the plan, the time left, and the times of an AAT', async ({ page, ap
   let reached = [localTime(13), localTime(14), localTime(15, 54)];
   await app.emit({ topic: 'task', value: taskTo(null, { ...aat, progress: { reached } }) });
   await emitValues({
+    distanceMeters: 33_400,
     lastStart: localTime(13),
-    timing: taskTimingFixture({ elapsedSeconds: 10_440 }),
+    timing: taskTimingFixture({ elapsedSeconds: 10_440, speedMetersPerSecond: 3.1 }),
   });
+  await expect(panel(page)).toContainText(/Task speed\s*11\s*km\/h/);
   await expect(panel(page)).toContainText(/Duration\s*2:54:00\s*0:06 too early/);
-  await expect(panel(page)).not.toContainText('Task distance');
+  await expect(panel(page)).toContainText(/Task distance\s*33\s*km/);
 });
 
 test('returns from the editor to the map with one Back', async ({ page, app }) => {

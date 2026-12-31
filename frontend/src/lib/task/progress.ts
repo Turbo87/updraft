@@ -138,8 +138,8 @@ export type ReachedPoint = {
   ruleSet: RuleSet;
   time: TaskTime;
   /**
-   * The task speed in meters per second. At the finish, this is the speed of the complete task. `null` for an AAT
-   * and without a start.
+   * The task speed in meters per second. At the finish, this is the speed of the complete task. `null` without a
+   * start, and before the finish of an AAT.
    */
   taskSpeed: number | null;
   /** By how much the glider was below the minimum finish height in meters. `null` when it was not, and before the finish. */

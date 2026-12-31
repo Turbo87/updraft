@@ -12,7 +12,7 @@ use updraft_units::{Angle, Length, MslAltitude, Speed};
 /// section 7.3.4).
 const START_SPEED_MARGIN: Duration = Duration::from_secs(8);
 
-type Fixes = [AcceptedFix<PositionReport>];
+pub type Fixes = [AcceptedFix<PositionReport>];
 
 /// The position, the altitude, and the UTC of a recorded fix.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -27,9 +27,9 @@ pub struct PositionReport {
 #[derive(Debug, Default)]
 pub struct Course {
     /// The zone of each point, from [`PlacedZone::of_task()`].
-    zones: Vec<Option<PlacedZone>>,
+    pub zones: Vec<Option<PlacedZone>>,
     /// The center of each point.
-    centers: Vec<Option<LatLon>>,
+    pub centers: Vec<Option<LatLon>>,
     /// The distance and the initial bearing of the leg after each point except the finish. The last leg goes to
     /// the center of the finish.
     legs: Vec<(Length, Angle)>,
@@ -108,6 +108,13 @@ impl Course {
             Some(center) => self.distance_through(1, place.distance(center)),
             None => self.distance_to_finish(0),
         }
+    }
+
+    /// Returns where the way of [`Self::distance_from_start()`] begins for a start at `place`. This is the center of
+    /// the start when the place does not count, and without a start. `None` when the center has no position.
+    pub fn origin(&self, place: Option<LatLon>) -> Option<LatLon> {
+        let place = place.filter(|_| self.point_after_start.is_some());
+        place.or(*self.centers.first()?)
     }
 
     fn is_area(&self, index: usize) -> bool {
@@ -741,7 +748,7 @@ fn first_visit(
 
 /// Returns the place of the glider at `utc`, between two of these fixes or at the last one. `None` before the first
 /// fix.
-fn position_at(fixes: &Fixes, utc: UtcInstant) -> Option<LatLon> {
+pub fn position_at(fixes: &Fixes, utc: UtcInstant) -> Option<LatLon> {
     let (from, to, fraction) = track_at(fixes, utc)?;
     Some(place_between(from, to, fraction))
 }
@@ -786,13 +793,13 @@ fn track_at(fixes: &Fixes, utc: UtcInstant) -> Option<(PositionReport, PositionR
 }
 
 /// Returns the place at a fraction of the way between two fixes.
-fn place_between(from: PositionReport, to: PositionReport, fraction: f64) -> LatLon {
+pub fn place_between(from: PositionReport, to: PositionReport, fraction: f64) -> LatLon {
     let (distance, bearing) = from.position.distance_bearing(to.position);
     from.position.destination(bearing, distance * fraction)
 }
 
 /// Returns the time at a fraction of the way between two fixes.
-fn time_between(from: PositionReport, to: PositionReport, fraction: f64) -> TaskTime {
+pub fn time_between(from: PositionReport, to: PositionReport, fraction: f64) -> TaskTime {
     let [from, to] = [from, to].map(|fix| fix.utc.unix_milliseconds());
     let since_from = (fraction * (to - from) as f64).round() as i64;
     TaskTime {

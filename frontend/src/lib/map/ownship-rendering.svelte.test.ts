@@ -9,7 +9,7 @@ import { instrumentsFixture } from '#lib/instruments.fixture.js';
 import { MapState } from '#lib/map-state.svelte.js';
 import { settingsFixture } from '#lib/settings.fixture.js';
 import { deadReckon, groundMotion } from './dead-reckoning';
-import { useFakeFrames } from './frames.fixture';
+import { realDelay, useFakeFrames } from './frames.fixture';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
 import { positionCoordinates } from './ownship';
@@ -204,7 +204,7 @@ it('moves raster layers smoothly while the map follows the ownship', async () =>
   let paint = { 'raster-fade-duration': 0 };
   map.addLayer({ id: 'image', type: 'raster', source: 'image', paint });
   // `vi.waitFor()` would advance the fake time.
-  while (!map.getSource('image')!.loaded()) await new Promise((resolve) => setTimeout(resolve));
+  while (!map.getSource('image')!.loaded()) await realDelay();
   await vi.advanceTimersByTimeAsync(5 * 16);
 
   let offsets: number[] = [];
@@ -231,7 +231,7 @@ it('lets the map become idle once when the ownship moves from the start', async 
   // map also becomes idle when the ownship stops.
   for (let frame = 0; frame < 85 && !idle; frame++) {
     await vi.advanceTimersByTimeAsync(16);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await realDelay(50);
   }
   expect(idle).toBe(true);
 

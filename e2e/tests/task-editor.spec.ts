@@ -143,7 +143,7 @@ async function openEditorWithWaypoints(
  */
 async function openAddMode(page: Page, app: TestApp, waypoints = waypointsAt(REGIONAL_TASK)) {
   await openEditorWithWaypoints(page, app, [], waypoints);
-  await expect(page.getByRole('status')).toHaveText('Tap where you start');
+  await expect(message(page, 'Tap where you start')).toBeVisible();
   await waitForCamera(page);
   await page.evaluate(() => {
     window.__updraftApp!.mapState.map!.jumpTo({ center: [9, 51.2], zoom: 6.1 });
@@ -250,6 +250,11 @@ async function waitForCamera(page: Page) {
   // The sheet reports its size after the first frame, and the camera moves after that.
   await page.waitForTimeout(200);
   await page.waitForFunction(() => !window.__updraftApp!.mapState.map!.isMoving());
+}
+
+/** A message or a hint of the editor. Another part of the page can also show a status message. */
+function message(page: Page, text: string | RegExp) {
+  return page.getByRole('status').getByText(text, { exact: true });
 }
 
 /** Expects the center and the zoom of an earlier `camera()`. A second fit can have a rounding error. */
@@ -474,7 +479,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       await tapMap(page, coordinates([BESIDE])[0]);
       await expect(sheet.getByRole('heading')).toHaveText('Point 3');
       await expect(sheet).toContainText('Between S and 2');
-      await expect(page.getByRole('status')).toHaveText('Preview, drag to change');
+      await expect(message(page, 'Preview, drag to change')).toBeVisible();
       await expect
         .poll(() => mapRoute(page))
         .toEqual(coordinates([start, inserted, first, finish]));
@@ -496,7 +501,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       expect(await app.navigationCommands()).toEqual([]);
 
       await sheet.getByRole('button', { name: 'Insert' }).click();
-      await expect(page.getByRole('status')).toHaveText('Point inserted');
+      await expect(message(page, 'Point inserted')).toBeVisible();
       await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
       expect(await app.navigationCommands()).toEqual([edit(points)]);
       await expect.poll(() => previewLines(page)).toEqual([]);
@@ -558,27 +563,26 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await emitTask(app, LARGE_TASK.slice(0, 2));
         await page.waitForFunction(() => window.__updraftApp!.mapState.map!.isMoving());
         await page.touchscreen.tap(page.viewportSize()!.width - 60, 60);
-        await expect(page.getByRole('status')).toContainText('No waypoints');
+        await expect(message(page, /^No waypoints/)).toBeVisible();
         await expectInFreeMapArea(page, LARGE_TASK.slice(0, 2));
       });
 
       test('adds points with fast taps and closes the task at its start', async ({ page, app }) => {
         await openAddMode(page, app);
-        let hint = page.getByRole('status');
         let before = await camera(page);
         let height = (await taskSheet(page).boundingBox())!.height;
         let taps = await screenPoints(page, coordinates(REGIONAL_TASK));
 
         for (let { x, y } of taps) await page.touchscreen.tap(x, y);
         await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
-        await expect(hint).toHaveText('Tap the next point, or tap S to close');
+        await expect(message(page, 'Tap the next point, or tap S to close')).toBeVisible();
         await waitForCamera(page);
         expect(await camera(page)).toEqual(before);
         expect((await taskSheet(page).boundingBox())!.height).toBe(height);
 
         // The second tap must not hit the sheet, which is now higher.
         await doubleTap(page, taps[0]);
-        await expect(hint).toHaveText('Task closed');
+        await expect(message(page, 'Task closed')).toBeVisible();
         await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
         let points = coordinates(REGIONAL_TASK);
         await expect.poll(() => mapRoute(page)).toEqual([...points, points[0]]);
@@ -593,7 +597,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await doubleTap(page, { x, y });
         await page.waitForTimeout(500);
         await expect(taskSheet(page).getByRole('listitem')).toHaveCount(1);
-        await expect(page.getByRole('status')).toHaveText('Tap the next point');
+        await expect(message(page, 'Tap the next point')).toBeVisible();
         expect((await camera(page)).zoom).toBe(zoom);
 
         await page.touchscreen.tap(x, y);
@@ -675,7 +679,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         expect(await app.navigationCommands()).toEqual([]);
 
         await touch('touchEnd');
-        await expect(page.getByRole('status')).toHaveText('Point moved');
+        await expect(message(page, 'Point moved')).toBeVisible();
         await expect(dragBar(page)).toBeHidden();
         expect(await app.navigationCommands()).toEqual([edit(moved)]);
         await expectInFreeMapArea(page, moved);
@@ -702,7 +706,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         expect(await app.navigationCommands()).toEqual([]);
 
         await touch('touchEnd');
-        await expect(page.getByRole('status')).toHaveText('Point moved');
+        await expect(message(page, 'Point moved')).toBeVisible();
         let moved = [REGIONAL_TASK[0], freePoint(1, 51.1, 9.4), REGIONAL_TASK[2]];
         expect(await sentPoints(app)).toEqual([approximately(moved)]);
         await expectInFreeMapArea(page, moved);
@@ -851,7 +855,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await touch('touchMove', { x: dot.x + 40, y: dot.y });
         await touch('touchMove', to.finger);
         await touch('touchEnd');
-        await expect(page.getByRole('status')).toHaveText('Point inserted');
+        await expect(message(page, 'Point inserted')).toBeVisible();
         await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
         expect(await app.navigationCommands()).toEqual([edit(inserted)]);
       });
@@ -862,9 +866,8 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await openEditorForDrag(page, app, points, [point(3, 51.5, 9.1)]);
         let [start, first] = await dragPlaces(page, points);
         let dot = middle(start.circle, first.circle);
-        let status = page.getByRole('status');
         await doubleTap(page, dot);
-        await expect(status).toHaveText('Point inserted');
+        await expect(message(page, 'Point inserted')).toBeVisible();
         await page.waitForTimeout(300);
         await expect(taskSheet(page)).toBeVisible();
         let names = taskSheet(page).getByRole('listitem').locator('.name');
@@ -876,14 +879,14 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         let [start, first] = await dragPlaces(page, REGIONAL_TASK);
         let { x, y } = middle(start.circle, first.circle);
         await page.touchscreen.tap(x, y);
-        await expect(page.getByRole('status')).toHaveText('No waypoint here, drag the dot');
+        await expect(message(page, 'No waypoint here, drag the dot')).toBeVisible();
         // In the add mode, there are no dots.
         await page.getByRole('button', { name: 'Add points' }).click();
         await waitForCamera(page);
         [start, first] = await dragPlaces(page, REGIONAL_TASK);
         let dot = middle(start.circle, first.circle);
         await page.touchscreen.tap(dot.x, dot.y);
-        await expect(page.getByRole('status')).toHaveText('No waypoint here');
+        await expect(message(page, 'No waypoint here')).toBeVisible();
         expect(await app.navigationCommands()).toEqual([]);
       });
 
@@ -996,7 +999,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await page.getByRole('button', { name: 'Undo' }).click();
         await waitForCamera(page);
         await drag(middle(start.circle, first.circle));
-        await expect(page.getByRole('status')).toHaveText('Point inserted');
+        await expect(message(page, 'Point inserted')).toBeVisible();
         expect((await sentPoints(app)).at(-1)).toEqual(approximately(inserted));
       });
 
@@ -1022,7 +1025,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         expect(Math.abs((await sheetTop()) - lowest)).toBeLessThan(10);
 
         await touch('touchEnd');
-        await expect(page.getByRole('status')).toHaveText('Point moved');
+        await expect(message(page, 'Point moved')).toBeVisible();
         await expect.poll(sheetTop).toBe(name === 'portrait' ? 380 : lowest);
         await expectInFreeMapArea(page, moved);
         expect(await app.navigationCommands()).toEqual([edit(moved)]);
@@ -1038,7 +1041,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await page.waitForTimeout(200);
         await expect(taskSheet(page)).toBeVisible();
         expect(await app.navigationCommands()).toEqual([]);
-        await expect(page.getByRole('status')).toHaveText('');
+        await expect(message(page, /Point moved|No waypoint/)).toHaveCount(0);
       });
 
       test('makes no free point after a tap that slips', async ({ page, app }) => {
@@ -1053,7 +1056,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         };
 
         await slip(middle(start.circle, free.circle), 39);
-        await expect(page.getByRole('status')).toHaveText('No waypoint here');
+        await expect(message(page, 'No waypoint here')).toBeVisible();
         await slip(free.circle, 14);
         await expect.poll(() => mapRoute(page)).toEqual(coordinates(points));
         expect(await app.navigationCommands()).toEqual([]);
@@ -1063,7 +1066,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await touch('touchMove', { x: free.circle.x + 41, y: free.circle.y });
         await touch('touchMove', { x: free.finger.x + 10, y: free.finger.y });
         await touch('touchEnd');
-        await expect(page.getByRole('status')).toHaveText('Point moved');
+        await expect(message(page, 'Point moved')).toBeVisible();
         expect(await sentPoints(app)).toHaveLength(1);
       });
     });
@@ -1092,7 +1095,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       expect(await app.navigationCommands()).toEqual([edit([...LARGE_TASK, { id: 9, target }])]);
       await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
       await expect.poll(() => taskSheet(page).boundingBox()).toEqual(bounds);
-      await expect(page.getByRole('status')).toHaveText('Point added');
+      await expect(message(page, 'Point added')).toBeVisible();
     });
 
     test('opens another task from the list and shows it on the map', async ({ page, app }) => {
@@ -1194,14 +1197,14 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       await emitTask(app, [], { id: 'new' });
       await emitOtherTasks(app, { [TASK_ID]: REGIONAL_TASK });
 
-      await expect(page.getByRole('status')).toHaveText('Tap where you start');
+      await expect(message(page, 'Tap where you start')).toBeVisible();
       await expect(taskSheet(page).getByRole('button', { name: 'Tasks' })).toBeVisible();
       await page.evaluate(() => {
         window.__updraftApp!.mapState.map!.jumpTo({ center: [9, 51.2], zoom: 6.1 });
       });
       await waitForWaypoints(page);
       await tapMap(page, coordinates(REGIONAL_TASK)[0]);
-      await expect(page.getByRole('status')).toHaveText('Tap the next point');
+      await expect(message(page, 'Tap the next point')).toBeVisible();
       let commands = await app.navigationCommands();
       expect(commands.map(([name]) => name)).toEqual(['openNewTask', 'changeTask']);
       expect(commands[1][1]).toBe('new');
@@ -1232,7 +1235,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       await sheet.getByText('AAT', { exact: true }).click();
       await expect.poll(() => app.navigationCommands()).toEqual([edit(LARGE_TASK, AAT_RULES)]);
       await emitTask(app, LARGE_TASK, { rules: AAT_RULES, zones: AAT_ZONES });
-      await expect(page.getByRole('status')).toHaveText('Rules changed');
+      await expect(message(page, 'Rules changed')).toBeVisible();
       await sheet.getByRole('button', { name: 'Back', exact: true }).click();
       await expect(rulesRow(page)).toHaveText('Rules AAT · 3:00 h');
       let turnpoint = taskSheet(page).getByRole('listitem').nth(1);
@@ -1240,7 +1243,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
 
       await page.getByRole('button', { name: 'Undo' }).click();
       await expect(rulesRow(page)).toHaveText('Rules Racing · DAeC SWO');
-      await expect(page.getByRole('status')).toHaveText('Undone: Rules changed');
+      await expect(message(page, 'Undone: Rules changed')).toBeVisible();
     });
 
     test('keeps the typed minimum time above the on-screen keyboard', async ({ page, app }) => {
@@ -1306,7 +1309,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       // The map keeps its zoom up to twice the radius, so that the pilot sees the change.
       await sheet.getByRole('button', { name: 'Increase Radius' }).click();
       await sheet.getByRole('button', { name: 'Increase Radius' }).click();
-      await expect(page.getByRole('status')).toHaveText('Zone changed');
+      await expect(message(page, 'Zone changed')).toBeVisible();
       await waitForCamera(page);
       expect(await zoom()).toBeCloseTo(zoneZoom, 6);
       await sheet.getByText('Cylinder', { exact: true }).click();
@@ -1322,7 +1325,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         .toEqual([larger, largest, zoneFixture()].map(withZone));
 
       await page.getByRole('button', { name: 'Undo' }).click();
-      await expect(page.getByRole('status')).toHaveText('Undone: Zone changed');
+      await expect(message(page, 'Undone: Zone changed')).toBeVisible();
       await expect(sheet.getByText('Custom Keyhole')).toBeVisible();
       await sheet.getByRole('button', { name: 'Back', exact: true }).click();
       await expect(pointSheet(page)).toContainText('Custom Keyhole');
@@ -1524,7 +1527,7 @@ test('lowers the sheet for a new task also when the add mode was active before',
   await taskSheet(page).getByRole('button', { name: 'New task' }).click();
   await emitTask(app, [], { id: 'new' });
 
-  await expect(page.getByRole('status')).toHaveText('Tap where you start');
+  await expect(message(page, 'Tap where you start')).toBeVisible();
   await expect.poll(async () => (await taskSheet(page).boundingBox())?.height).toBe(lowest);
 });
 
@@ -1928,7 +1931,7 @@ test('adds the second point with a tap outside of the add mode', async ({ page, 
     window.__updraftApp!.mapState.map!.jumpTo({ center: [9, 51.2], zoom: 6.1 });
   });
   await tapMap(page, coordinates([BESIDE])[0]);
-  await expect(page.getByRole('status')).toHaveText('Point added');
+  await expect(message(page, 'Point added')).toBeVisible();
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Add points' })).toBeVisible();
   await expectInFreeMapArea(page, [REGIONAL_TASK[0], BESIDE]);
@@ -1991,7 +1994,7 @@ test('drags a point across the antimeridian', async ({ page, app }) => {
   await page.mouse.move(start.x, start.y - 50);
   await page.mouse.move(start.x, start.y - 40 + LIFT);
   await page.mouse.up();
-  await expect(page.getByRole('status')).toHaveText('Point moved');
+  await expect(message(page, 'Point moved')).toBeVisible();
   let [[{ target }]] = await sentPoints(app);
   expect(target).toMatchObject({
     type: 'mapPosition',
@@ -2010,7 +2013,7 @@ test('makes a free point at a zoom without waypoints', async ({ page, app }) => 
   await page.mouse.move(from.circle.x - 40, from.circle.y);
   await page.mouse.move(to.finger.x, to.finger.y);
   await page.mouse.up();
-  await expect(page.getByRole('status')).toHaveText('Point moved');
+  await expect(message(page, 'Point moved')).toBeVisible();
   expect(await sentPoints(app)).toEqual([approximately([LARGE_TASK[0], free, LARGE_TASK[2]])]);
 });
 
@@ -2045,7 +2048,7 @@ test('makes a free point with a short way of the finger at an edge', async ({ pa
   await page.mouse.move(width - 2, circle.y);
   await page.waitForTimeout(1500);
   await page.mouse.up();
-  await expect(page.getByRole('status')).toHaveText('Point moved');
+  await expect(message(page, 'Point moved')).toBeVisible();
 });
 
 test('cancels an insertion when the core rejects an earlier change', async ({ page, app }) => {
@@ -2267,13 +2270,13 @@ test('closes the task with its start and opens it again', async ({ page, app }) 
   // The second tap must not open the task again.
   await page.getByRole('button', { name: 'Close task' }).dblclick();
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
-  await expect(page.getByRole('status')).toHaveText('Task closed');
+  await expect(message(page, 'Task closed')).toBeVisible();
   await expect.poll(() => mapRoute(page)).toEqual(coordinates(closed));
 
   await page.waitForTimeout(600);
   await page.getByRole('button', { name: 'Closed', exact: true }).click();
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
-  await expect(page.getByRole('status')).toHaveText('Task opened');
+  await expect(message(page, 'Task opened')).toBeVisible();
   await emitTask(app, closed);
   await expect.poll(() => app.navigationCommands()).toEqual([edit(closed), edit(LARGE_TASK)]);
 });
@@ -2323,7 +2326,7 @@ test('starts and ends the add mode with a button', async ({ page, app }) => {
 
   // The map shows the complete task, and thus no waypoints.
   await tapMap(page, [7, 51]);
-  await expect(page.getByRole('status')).toHaveText('Zoom in to see waypoints');
+  await expect(message(page, 'Zoom in to see waypoints')).toBeVisible();
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
   await page.evaluate(() => {
     window.__updraftApp!.mapState.map!.jumpTo({ center: [7.2, 51], zoom: 8 });
@@ -2331,12 +2334,12 @@ test('starts and ends the add mode with a button', async ({ page, app }) => {
   await tapMap(page, [7, 51]);
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
   await tapMap(page, [7.4, 51]);
-  await expect(page.getByRole('status')).toHaveText('No waypoint here');
+  await expect(message(page, 'No waypoint here')).toBeVisible();
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
 
   await page.getByRole('button', { name: 'Done' }).click();
   await expect.poll(sheetHeight).toBe(464);
-  await expect(page.getByRole('status')).toHaveText('');
+  await expect(message(page, /^Tap/)).toHaveCount(0);
 });
 
 test('returns to the height from before the add mode unless the pilot changes it', async ({
@@ -2368,7 +2371,7 @@ test('returns to the height from before the add mode unless the pilot changes it
 test('tells that a tap on the start of a closed task ends the mode', async ({ page, app }) => {
   await openEditor(page, app, [...LARGE_TASK, { ...LARGE_TASK[0], id: 3 }]);
   await page.getByRole('button', { name: 'Add points' }).click();
-  await expect(page.getByRole('status')).toHaveText('Tap the next point, or tap S/F to end');
+  await expect(message(page, 'Tap the next point, or tap S/F to end')).toBeVisible();
   await waitForCamera(page);
   await tapMap(page, coordinates(LARGE_TASK)[0]);
   await expect(page.getByRole('button', { name: 'Add points' })).toBeVisible();
@@ -2436,11 +2439,11 @@ test('starts the add mode again with the undo of the close that ended it', async
   await waitForCamera(page);
 
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('status')).toHaveText('Undone: Task closed');
+  await expect(message(page, 'Undone: Task closed')).toBeVisible();
   await waitForCamera(page);
   await tapMap(page, places[2]);
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
-  await expect(page.getByRole('status')).toHaveText('Tap the next point, or tap S to close');
+  await expect(message(page, 'Tap the next point, or tap S to close')).toBeVisible();
 });
 
 test('does not lose two fast taps near each other at the start of the mode', async ({
@@ -2472,7 +2475,7 @@ test('shows a new point from the search in the add mode', async ({ page, app }) 
     await searchSheet(page).getByRole('button', { name }).click();
     await page.waitForTimeout(600);
   }
-  await expect(page.getByRole('status')).toHaveText('Tap the next point, or tap S to close');
+  await expect(message(page, 'Tap the next point, or tap S to close')).toBeVisible();
   await expectInFreeMapArea(page, LARGE_TASK.slice(0, 2));
 });
 
@@ -2493,7 +2496,7 @@ test('offers a retry when the pilot taps a map without its waypoints', async ({ 
   await openAddMode(page, app);
   await page.evaluate(() => (window.__updraftApp!.mapState.waypointSourceStatus = 'failed'));
   await tapMap(page, coordinates(REGIONAL_TASK)[0]);
-  await expect(page.getByRole('status')).toHaveText('Could not load waypoints.');
+  await expect(message(page, 'Could not load waypoints.')).toBeVisible();
   await expect(taskSheet(page).getByRole('button', { name: 'Retry' })).toBeInViewport();
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(0);
 });
@@ -2502,7 +2505,7 @@ test('tells that there is no waypoint file after a tap in the add mode', async (
   await openEditor(page, app, []);
   await waitForCamera(page);
   await tapMap(page, [6.2, 50.84]);
-  await expect(page.getByRole('status')).toContainText('No waypoints. Import or enable');
+  await expect(message(page, /^No waypoints. Import or enable/)).toBeVisible();
 });
 
 test('Back ends the add mode first', async ({ page, app }) => {

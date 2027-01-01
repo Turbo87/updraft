@@ -2,12 +2,12 @@ use approx::assert_abs_diff_eq;
 use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use serde_json::{Value, json};
 use updraft_core::{
-    ChangeTask, CopyTask, Core, Effect, GetNavigationTarget, GetRecentTargets, NavigationTarget,
-    OpenNewTask, OpenTask, OtherTask, PublishedTask, RemoveTask, RenameTask, RestoreRecording,
-    RestoreTasks, RuleSet, Sample, SetNavigationTarget, SettingsSnapshot, StartNewFlight,
-    StoredSample, Task, TaskCommand, TaskId, TaskName, TaskPoint, TaskProgress, TaskRules,
-    TaskTiming, TaskValues, Tasks, Tick, Timestamp, Topic, TrafficTargetId, TrafficTargetIdType,
-    UndoTaskRemoval, Update, UtcInstant, UtcTick, Zone,
+    ChangeTask, CopyTask, Core, Effect, GetNavigationTarget, GetRecentTargets, MacCready,
+    NavigationTarget, OpenNewTask, OpenTask, OtherTask, PublishedTask, RemoveTask, RenameTask,
+    RestoreRecording, RestoreTasks, RuleSet, Sample, SetMacCready, SetNavigationTarget,
+    SettingsSnapshot, StartNewFlight, StoredSample, Task, TaskCommand, TaskId, TaskName, TaskPoint,
+    TaskProgress, TaskRules, TaskTiming, TaskValues, Tasks, Tick, Timestamp, Topic,
+    TrafficTargetId, TrafficTargetIdType, UndoTaskRemoval, Update, UtcInstant, UtcTick, Zone,
 };
 use updraft_geo::LatLon;
 use updraft_units::{Angle, EllipsoidAltitude, Length};
@@ -2833,6 +2833,8 @@ fn the_distances_of_an_aat_go_through_the_targets_of_the_areas() {
         nearest.longitude().as_degrees(),
     );
     let mut core = zone_route(RuleSet::Aat, &RIGHT_ANGLE);
+    let mac_cready = assert_ok!(MacCready::try_from(0.));
+    core.apply(SetMacCready { mac_cready }, Timestamp::default());
     let distance = assert_some!(task_values(&core).distance_meters);
     let expected = way_through(&[start, nearest, finish]) - 5000.;
     assert_abs_diff_eq!(distance, expected, epsilon = 10.);

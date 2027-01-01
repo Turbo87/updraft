@@ -948,9 +948,8 @@ The pilot sets this time with the [time reserve](settings.md#glide-settings).
 - **Speed:** the prediction uses the MacCready theory with the polar of the active aircraft, the last known wind, and the
   MacCready setting of the pilot. A higher setting gives a higher speed, and the targets are farther away. The pilot thus
   adjusts the plan with this setting. The real speed of the flight has no effect.
-- **MacCready 0:** the theory has no climbs and gives no time. The targets are then on the shortest route. The setting is a
-  [value of the day](settings.md#values-of-the-day) and begins with 0, so this is also the plan until the pilot sets a
-  value. The same applies when the wind is too strong for the way.
+- **MacCready 0:** the theory has no climbs and gives no time. The targets are then on the shortest route. The
+  same applies when the wind is too strong for the way.
 - **Height:** the glider needs no climb for the present height above the [minimum finish height](#rules), or above the
   elevation of the finish and the [arrival reserve](settings.md). Below it, the glider must climb first. The height does
   not count on the ground or while the elevation of the finish is not known.

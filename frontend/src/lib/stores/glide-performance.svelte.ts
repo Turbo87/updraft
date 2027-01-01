@@ -3,7 +3,7 @@ import type { Topic } from '#lib/protocol/generated/Topic.js';
 
 export class GlidePerformanceStore {
   current = $state.raw<PublishedGlidePerformance>({
-    macCready: 0,
+    macCready: 1,
     bugs: 0,
     water: [],
     dump: null,

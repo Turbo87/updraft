@@ -4,9 +4,17 @@ use updraft_polar::GlidePolar;
 use updraft_units::{Mass, Speed};
 
 /// A finite, nonnegative MacCready value in metres per second.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+///
+/// The default is 1.0 m/s, because 0 gives the most optimistic arrival heights.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MacCready(f64);
+
+impl Default for MacCready {
+    fn default() -> Self {
+        Self(1.)
+    }
+}
 
 impl MacCready {
     pub fn meters_per_second(self) -> f64 {
@@ -217,8 +225,12 @@ mod tests {
     #[test]
     fn published_figures_follow_mac_cready_bugs_and_water() {
         let aircraft = example_aircraft();
-        let dry = GlidePerformance::default().published(&aircraft, None, false);
-        let polar = assert_some!(GlidePerformance::default().glide_polar(&aircraft, None));
+        let performance = GlidePerformance {
+            mac_cready: assert_ok!(MacCready::try_from(0.0)),
+            ..GlidePerformance::default()
+        };
+        let dry = performance.published(&aircraft, None, false);
+        let polar = assert_some!(performance.glide_polar(&aircraft, None));
         assert_some_eq!(
             dry.speed_to_fly_meters_per_second,
             polar.best_glide_speed().as_meters_per_second()
@@ -325,7 +337,7 @@ mod tests {
 
     #[test]
     fn maccready_accepts_only_finite_nonnegative_values() {
-        assert_eq!(MacCready::default().0, 0.0);
+        assert_eq!(MacCready::default().0, 1.0);
         for value in [0.0, 1.5, f64::MAX] {
             assert_eq!(assert_ok!(MacCready::try_from(value)).0, value);
         }

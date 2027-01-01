@@ -2,5 +2,7 @@
 
 /**
  * A finite, nonnegative MacCready value in metres per second.
+ *
+ * The default is 1.0 m/s, because 0 gives the most optimistic arrival heights.
  */
 export type MacCready = number;

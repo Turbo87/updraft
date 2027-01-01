@@ -154,7 +154,7 @@ mod tests {
         assert_ok!(results.changed().await);
         assert_eq!(Instant::now() - first, Duration::from_millis(100));
         let second = Instant::now();
-        let mac_cready = assert_ok!(MacCready::try_from(1.));
+        let mac_cready = assert_ok!(MacCready::try_from(2.0));
         assert_ok!(driver.handle.send(SetMacCready { mac_cready }).await);
         assert_some!(results.borrow().as_ref());
         assert_ok!(results.changed().await);

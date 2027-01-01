@@ -69,8 +69,8 @@ water. The core publishes the three values through the separate `glidePerformanc
 topic. Settings writes exclude the [values
 of the day](#values-of-the-day).
 
-MC defaults to 0.0 m/s and accepts finite, nonnegative values. It remains active
-during navigation.
+MC defaults to 1.0 m/s, because 0 gives the most optimistic arrival heights. It accepts finite,
+nonnegative values and remains active during navigation.
 
 Bugs specifies the percentage of clean performance lost. Zero means clean,
 and 10% means a 10% loss. Fractional percentages are accepted. Values must be

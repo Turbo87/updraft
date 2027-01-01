@@ -641,6 +641,11 @@ export class TauriClient implements UpdraftClient {
     return fetchJson('Trail', `${url}?since=${since}&mode=${this.#mode}`);
   }
 
+  waypointImageUrl(waypointId: string, index: number, size: number): string {
+    let url = convertFileSrc('waypoint-images', 'updraft');
+    return `${url}/${waypointId}/${index}?size=${size}`;
+  }
+
   async getReplayProfile(): Promise<ReplayProfile> {
     let url = convertFileSrc('replay-profile.json', 'updraft');
     return fetchJson('Replay profile', `${url}?mode=${this.#mode}`);

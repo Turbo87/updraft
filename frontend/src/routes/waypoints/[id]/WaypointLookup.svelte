@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { FeatureCollection, Point } from 'geojson';
   import type { GeoJSONSource, Map, MapEventType } from 'maplibre-gl';
-  import type { Snippet } from 'svelte';
+  import type { ComponentProps, Snippet } from 'svelte';
   import type { MapState } from '#lib/map-state.svelte.js';
   import type { AltitudeUnit } from '#lib/units.js';
   import type { WaypointFeature, WaypointProperties } from '#lib/waypoints.js';
@@ -16,6 +16,7 @@
     id: string;
     generation: number;
     altitudeUnit: AltitudeUnit;
+    imageUrl: ComponentProps<typeof WaypointDetails>['imageUrl'];
     sourceStatus: MapState['waypointSourceStatus'];
     onBack: () => void;
     pinAction?: Snippet<[WaypointFeature]>;
@@ -28,6 +29,7 @@
     id,
     generation,
     altitudeUnit,
+    imageUrl,
     sourceStatus,
     onBack,
     onNavigate,
@@ -101,6 +103,7 @@
     {error}
     waypoint={queryState.waypoint}
     {altitudeUnit}
+    {imageUrl}
     {onBack}
     onNavigate={onNavigate
       ? () => {

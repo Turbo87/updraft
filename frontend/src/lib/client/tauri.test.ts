@@ -516,6 +516,12 @@ it.each(['macos', 'windows'] as const)(
   },
 );
 
+it('returns the URL of a waypoint image with its largest size', () => {
+  mockConvertFileSrc('windows');
+  let url = new TauriClient().waypointImageUrl('1:0:3', 2, 2340);
+  expect(url).toBe('http://updraft.localhost/waypoint-images/1:0:3/2?size=2340');
+});
+
 it('reads the profile of the shown replay', async () => {
   let profile = { start: 0, end: 1_000, firstFix: 0, points: [], engineRuns: [] };
   let fetch = vi.fn().mockResolvedValue(Response.json(profile));

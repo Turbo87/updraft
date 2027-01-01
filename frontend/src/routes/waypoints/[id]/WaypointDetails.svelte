@@ -8,19 +8,33 @@
   import { m } from '#lib/paraglide/messages.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import { convertAltitude } from '#lib/units.js';
+  import WaypointImage from './WaypointImage.svelte';
 
   type Props = {
     waypoint: WaypointFeature;
     altitudeUnit: AltitudeUnit;
+    /** Returns the URL of an image, scaled down to at most `size` pixels in width and height. */
+    imageUrl: (waypointId: string, index: number, size: number) => string;
     onBack: () => void;
     pinAction?: Snippet<[WaypointFeature]>;
     onNavigate?: () => void;
     error?: boolean;
   };
 
-  let { waypoint, altitudeUnit, onBack, onNavigate, pinAction, error = false }: Props = $props();
+  let {
+    waypoint,
+    altitudeUnit,
+    imageUrl,
+    onBack,
+    onNavigate,
+    pinAction,
+    error = false,
+  }: Props = $props();
   const properties = $derived(waypoint.properties);
   const elevationMeters = $derived(properties.terrainElevationMeters ?? properties.elevationMeters);
+
+  /** The longer side of the screen in device pixels, so images stay sharp when the device rotates. */
+  const imageSize = Math.ceil(Math.max(screen.width, screen.height) * devicePixelRatio);
 
   function elevationText(meters: number): string {
     return convertAltitude(meters, altitudeUnit).toFixed(0);
@@ -101,6 +115,14 @@
       <dt>{m.waypoint_notes()}</dt>
       <dd class="notes">{properties.notes}</dd>
     {/if}
+    {#if properties.imageCount}
+      <dt>{m.waypoint_images()}</dt>
+      <dd class="images">
+        {#each { length: properties.imageCount }, index (index)}
+          <WaypointImage src={imageUrl(properties.id, index, imageSize)} number={index + 1} />
+        {/each}
+      </dd>
+    {/if}
     <dt>{m.waypoint_coordinates()}</dt>
     <dd>
       {waypoint.geometry.coordinates[1].toFixed(5)}°, {waypoint.geometry.coordinates[0].toFixed(5)}°
@@ -163,5 +185,9 @@
   }
   .notes {
     white-space: pre-wrap;
+  }
+  .images {
+    display: grid;
+    gap: var(--space-3);
   }
 </style>

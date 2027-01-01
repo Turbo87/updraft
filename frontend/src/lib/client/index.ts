@@ -496,6 +496,12 @@ export interface UpdraftClient {
   subscribe(onTopics: TopicListener): () => void;
   /** Reads the flight recording samples with a UTC at or after `since` in Unix milliseconds. */
   getTrail(since: number): Promise<TrailSample[]>;
+  /**
+   * Returns the URL of an image of a waypoint. `waypointId` and `index` select the image, and
+   * `index` counts from 0. A larger image is scaled down to at most
+   * `size` pixels in width and height. The request fails for an image that cannot be shown.
+   */
+  waypointImageUrl(waypointId: string, index: number, size: number): string;
   changeSetting(change: ChangeSetting): Promise<void>;
   /** Reports the locale that the page uses while the settings have none. */
   setAutomaticLocale(locale: Locale): Promise<void>;

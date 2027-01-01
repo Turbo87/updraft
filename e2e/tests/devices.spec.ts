@@ -26,6 +26,9 @@ test('adds an external device through the client', async ({ page, app }) => {
   ]);
   await app.emit({ topic: 'externalDevices', value: [device] });
   await expect(page.getByText('127.0.0.1:4353')).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings\/devices\/new$/);
 });
 
 test('enables, edits, and deletes an external device through the client', async ({ page, app }) => {
@@ -55,6 +58,9 @@ test('enables, edits, and deletes an external device through the client', async 
     ['editExternalDevice', 1, { type: 'tcp', host: '127.0.0.1', port: 10110 }],
     ['deleteExternalDevice', 1],
   ]);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings\/devices\/1$/);
 });
 
 test('shows the values of the other device after a navigation between two devices', async ({

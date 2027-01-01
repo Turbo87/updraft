@@ -38,7 +38,9 @@ export type MapInspector = {
   readonly engineRun: TrailEngineRun | undefined;
   /** The index in the task of the area whose details are open. `null` when the open task has no such area. */
   readonly areaIndex: number | null;
-  /** Sets the screen area that the sheet covers, in CSS pixels from the bottom and the left edge. */
+  /** The screen area that the sheet covers, in CSS pixels from the bottom and the left edge. */
+  readonly inset: { bottom: number; left: number };
+  /** Sets `inset`. */
   readonly setInset: (inset: { bottom: number; left: number }) => void;
   /**
    * Stops the fit of the camera to the open details until the next ones open. The map then stays in place when the

@@ -436,6 +436,9 @@ get the state from `getMapInspector()`.
     get areaIndex() {
       return openAreaIndex;
     },
+    get inset() {
+      return sheetInset;
+    },
     setInset,
     keepCamera: () => (cameraKept = true),
     continueFit: () => {

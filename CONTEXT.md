@@ -212,7 +212,7 @@ the UI opened by tapping the map to inspect a selected position and any nearby o
 the full-screen root for screens outside the Flight View, opened by the Flight View's Menu control.
 
 **Manual target**:
-the target of an area that the pilot moved or fixed. It stays at its place until the pilot moves it again or makes it automatic. It is stored with the task.
+the target of an area that the pilot moved with a drag or a tap, or fixed. It stays at its place until the pilot moves it again or makes it automatic. It is stored with the task.
 
 **Maximum start height**:
 the highest altitude above MSL that a contest permits at the start. A higher start still counts, but Updraft shows a warning.

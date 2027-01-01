@@ -82,7 +82,7 @@ type Options = {
   /** Returns the mark below a finger at this place, or `null` when the touch belongs to the map. */
   findMark: (map: Map, finger: Place) => DraggableMark | null;
   /** Runs when the map moves because the finger is near an edge. */
-  onPan: () => void;
+  onPan?: () => void;
 };
 
 /**
@@ -267,7 +267,7 @@ export class MarkDrag {
     if (offset[0] === 0 && offset[1] === 0) return;
     map.panBy(offset, { animate: false });
     press.way += Math.hypot(...offset);
-    this.#options.onPan();
+    this.#options.onPan?.();
   }
 
   /** Shows the mark above the finger. */

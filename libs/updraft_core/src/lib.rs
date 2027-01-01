@@ -69,8 +69,8 @@ pub use glide::{
     WaypointArrivalEntry, WaypointArrivals,
 };
 pub use glide_performance::{
-    Bugs, GlidePerformance, InvalidBugs, InvalidMacCready, MacCready, PublishedGlidePerformance,
-    PublishedTankWater, PublishedWaterDump,
+    Bugs, GlidePerformance, InvalidBugs, InvalidMacCready, MacCready, MacCreadySource,
+    PublishedGlidePerformance, PublishedTankWater, PublishedWaterDump,
 };
 pub use igc_log::{
     IgcFlightTimes, IgcKeyId, IgcLogFile, IgcLogStart, IgcLogWrite, IgcRecorder, IgcSerialId,

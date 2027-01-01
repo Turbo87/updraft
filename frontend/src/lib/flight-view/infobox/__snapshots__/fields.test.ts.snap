@@ -44,7 +44,7 @@ exports[`flightInfoboxes > keeps all slots when instruments are unavailable 1`] 
   },
   {
     "id": "mac-cready",
-    "label": "MC",
+    "label": "MC manual",
     "stale": false,
     "value": {
       "kind": "vertical-speed",
@@ -149,7 +149,7 @@ exports[`flightInfoboxes > maps the requested quantities, freshness and units in
   },
   {
     "id": "mac-cready",
-    "label": "MC",
+    "label": "MC manual",
     "stale": false,
     "value": {
       "kind": "vertical-speed",

@@ -156,6 +156,8 @@ Altitude and speed values use whole numbers in the selected units. Vario and
 Netto show one decimal, or whole numbers for ft/min, with a plus sign for
 positive values. Wind direction uses whole degrees from 0 through 359. Average
 vario uses the vario format. MC has the same number of decimals, but no plus sign.
+Its label shows what sets it: "MC manual" or "MC climbs". See [Automatic
+MacCready](automatic-maccready.md).
 Formatting follows the selected locale.
 
 Stale values retain their units and use the stale-value color. Missing values
@@ -319,7 +321,10 @@ open the same sheet.
 
 MC has a small and a large step in the [display unit](settings.md#display-units):
 0.1 and 0.5 m/s, 0.2 and 1 kt, or 20 and 100 ft/min. Bugs has steps of 5 % and
-stops at 50 %.
+stops at 50 %. A step of MC begins at the shown value and turns the [automatic
+mode](automatic-maccready.md) off. A tap on the value turns it on or off. The tile of the
+value is blue with the word "Auto" while the mode is on. Otherwise, it is gray with the
+word "Manual".
 
 The header shows three figures instead of a title. They follow each change:
 

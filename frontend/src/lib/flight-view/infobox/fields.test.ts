@@ -99,6 +99,18 @@ describe('flightInfoboxes', () => {
     expect(m.infobox_netto_estimated({}, { locale: 'de' })).toBe('Netto (gesch.)');
   });
 
+  it.each([
+    ['manual', 'MC manual'],
+    ['climbs', 'MC climbs'],
+  ] as const)('shows the source %s of MC as %s', (macCreadySource, label) => {
+    let fields = flightInfoboxes(
+      EMPTY_INSTRUMENTS,
+      glidePerformanceFixture({ macCreadySource }),
+      units,
+    );
+    expect(fields.find((field) => field.id === 'mac-cready')?.label).toBe(label);
+  });
+
   it('maps the requested quantities, freshness and units in dock order', () => {
     let fields = flightInfoboxes(
       {

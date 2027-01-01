@@ -946,8 +946,8 @@ The pilot sets this time with the [time reserve](settings.md#glide-settings).
   both routes through the later areas begin there.
 - **Too little or too much time:** the targets are on the shortest or on the longest route.
 - **Speed:** the prediction uses the MacCready theory with the polar of the active aircraft, the last known wind, and the
-  MacCready setting of the pilot. A higher setting gives a higher speed, and the targets are farther away. The pilot thus
-  adjusts the plan with this setting. The real speed of the flight has no effect.
+  MacCready setting. A higher setting gives a higher speed, and the targets are farther away. The pilot, or the
+  [automatic mode](automatic-maccready.md), thus adjusts the plan with this setting. The real speed of the flight has no effect.
 - **MacCready 0:** the theory has no climbs and gives no time. The targets are then on the shortest route. The
   same applies when the wind is too strong for the way.
 - **Height:** the glider needs no climb for the present height above the [minimum finish height](#rules), or above the

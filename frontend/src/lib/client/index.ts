@@ -556,10 +556,12 @@ export interface UpdraftClient {
     aircraftId: AircraftId,
     configurationId: AircraftConfigurationId,
   ): Promise<void>;
+  /** Sets MC in m/s, which also turns its automatic mode off. */
   setMacCready(macCready: number): Promise<void>;
+  useAutomaticMacCready(): Promise<void>;
   /**
-   * Removes the engine run with this start in Unix milliseconds from the trail and the contest scores, or
-   * brings it back. Rejects when the mode has ended.
+   * Removes the engine run with this start in Unix milliseconds from the trail, the contest scores, and the
+   * automatic MC, or brings it back. Rejects when the mode has ended.
    */
   setEngineRunRemoved(start: number, removed: boolean): Promise<void>;
   /** Answers the flight boundary question with New flight. */

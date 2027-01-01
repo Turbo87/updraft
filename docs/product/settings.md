@@ -70,7 +70,8 @@ topic. Settings writes exclude the [values
 of the day](#values-of-the-day).
 
 MC defaults to 1.0 m/s, because 0 gives the most optimistic arrival heights. It accepts finite,
-nonnegative values and remains active during navigation.
+nonnegative values and remains active during navigation. In its [automatic
+mode](automatic-maccready.md), Updraft changes it during the flight.
 
 Bugs specifies the percentage of clean performance lost. Zero means clean,
 and 10% means a 10% loss. Fractional percentages are accepted. Values must be
@@ -100,7 +101,8 @@ Two events reset them to their defaults:
 - Updraft starts 3 or more hours after it last ran.
 - The pilot starts a [new flight](flight-recording.md#recording).
 
-Nothing else resets them. They stay when a new recording starts automatically.
+Nothing else resets them. MC in its [automatic mode](automatic-maccready.md) is an exception, because it
+follows the climbs of the flight. They stay when a new recording starts automatically.
 They also stay when the operating system suspends Updraft and resumes it later
 without a restart.
 
@@ -131,14 +133,15 @@ traffic trail mode, ownship dead reckoning, distance circles, arrival reserve, t
 external-device configuration. The `Settings` topic contains the active locale, units, hillshade
 direction, trail colour mode, trail length, trail drift compensation, relative
 altitude distance, traffic trail mode, ownship dead reckoning, distance circles,
-arrival reserve, and time reserve.
+arrival reserve, time reserve, and the [automatic MacCready mode](automatic-maccready.md).
 The `ExternalDevices` topic publishes the separate device projection.
 
 The frontend can show an optimistic control value while a command is pending.
 The next topic remains authoritative. A rejected command clears the optimistic
 value and keeps the last published setting.
 
-During a [replay](replay.md), a setting change applies to the replay and to normal mode.
+During a [replay](replay.md), a setting change applies to the replay and to normal mode. The
+automatic MacCready mode is an exception, because it belongs to the flight.
 
 An equal setting change is a no-op. A successful change publishes the updated
 topic and requests persistence of the complete snapshot.
@@ -149,7 +152,7 @@ The Tauri shell stores `settings.json` in the application configuration
 directory. The file contains the locale, unit selections, hillshade direction,
 trail colour mode, trail length, trail drift compensation, relative altitude
 distance, traffic trail mode, ownship dead reckoning, distance circles, arrival
-reserve, time reserve, and external-device configuration.
+reserve, time reserve, automatic MacCready mode, and external-device configuration.
 
 A missing file loads defaults and remains absent until a setting changes. A file
 that Updraft cannot read, or that is not valid JSON, produces a warning and loads

@@ -210,6 +210,18 @@ pub fn last_known_selection<T: std::fmt::Debug>(state: DomainState<T>) -> Select
     selected
 }
 
+/// Returns the settings after the pilot turned the automatic MacCready mode off.
+pub fn manual_mac_cready() -> SettingsSnapshot {
+    let settings = Settings {
+        automatic_mac_cready: false,
+        ..Settings::default()
+    };
+    SettingsSnapshot {
+        settings,
+        ..SettingsSnapshot::default()
+    }
+}
+
 /// Sets MC, bugs, water, and the QNH to values that are not the defaults.
 pub fn set_values_of_the_day(core: &mut Core) {
     let mac_cready = assert_ok!(MacCready::try_from(1.5));

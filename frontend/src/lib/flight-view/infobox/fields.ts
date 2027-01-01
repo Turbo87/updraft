@@ -13,9 +13,14 @@ export type InfoboxField = {
   stale: boolean;
 };
 
+const MAC_CREADY_LABELS = {
+  manual: m.infobox_mc_manual,
+  climbs: m.infobox_mc_climbs,
+};
+
 export function flightInfoboxes(
   instruments: Instruments,
-  { macCready }: PublishedGlidePerformance,
+  { macCready, macCreadySource }: PublishedGlidePerformance,
   units: UnitSettings,
 ): InfoboxField[] {
   let { gps, altitudeAgl, derived } = instruments;
@@ -65,7 +70,7 @@ export function flightInfoboxes(
     },
     {
       id: 'mac-cready',
-      label: 'MC',
+      label: MAC_CREADY_LABELS[macCreadySource](),
       stale: false,
       value: {
         kind: 'vertical-speed',

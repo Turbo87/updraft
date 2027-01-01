@@ -104,7 +104,8 @@ The details also open in a replay. When the flight recording does not have the r
 after a [seek](replay.md#seek) or a change to an aircraft without an engine, the sheet shows that the run
 is no longer available.
 
-**Remove** is for a false engine run, for example from open vents. It has no confirmation. The
+**Remove** is for a false engine run, for example from open vents. It has no confirmation. The climb during
+the run then counts for the [climb average](automatic-maccready.md#climb-average). The
 [trail](settings.md#map-settings), the results, the [contest scores](contest-scores.md#engine-runs), and the
 [altitude graph](replay.md#altitude-graph) of a replay then ignore the run:
 

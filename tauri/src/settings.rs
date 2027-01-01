@@ -280,6 +280,7 @@ mod tests {
                 flarm_position_correction: false,
                 climb_average_method: updraft_core::ClimbAverageMethod::Average30s,
                 energy_compensation: false,
+                automatic_mac_cready: false,
                 locale: Some(Locale::De),
                 arrival_reserve: assert_ok!(updraft_core::ArrivalReserve::try_from(304.8)),
                 time_reserve: assert_ok!(updraft_core::TimeReserve::try_from(5)),

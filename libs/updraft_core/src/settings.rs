@@ -176,6 +176,8 @@ pub enum TrafficTrailMode {
 pub struct Settings {
     pub flarm_position_correction: bool,
     pub energy_compensation: bool,
+    /// Whether the core sets the MacCready value from the climbs of the flight.
+    pub automatic_mac_cready: bool,
     pub climb_average_method: ClimbAverageMethod,
     pub hillshade_direction: HillshadeDirection,
     pub trail_color_mode: TrailColorMode,
@@ -234,6 +236,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             energy_compensation: true,
+            automatic_mac_cready: true,
             flarm_position_correction: true,
             climb_average_method: ClimbAverageMethod::default(),
             hillshade_direction: HillshadeDirection::default(),

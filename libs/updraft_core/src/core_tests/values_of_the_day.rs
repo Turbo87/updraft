@@ -23,13 +23,13 @@ fn persisted(effects: Vec<Effect>) -> Option<ValuesOfTheDay> {
 
 /// Returns the values that a core persists when it last runs at `UTC`.
 fn stored() -> ValuesOfTheDay {
-    let mut core = Core::new(SettingsSnapshot::default());
+    let mut core = Core::new(manual_mac_cready());
     set_values_of_the_day(&mut core);
     assert_some!(tick(&mut core, UTC))
 }
 
 fn restart_at(utc: i64) -> Core {
-    let mut core = Core::new(SettingsSnapshot::default());
+    let mut core = Core::new(manual_mac_cready());
     let restore = RestoreValuesOfTheDay {
         values: stored(),
         utc: UtcInstant::from_unix_milliseconds(utc),
@@ -40,7 +40,7 @@ fn restart_at(utc: i64) -> Core {
 
 #[test]
 fn restart_within_3_hours_keeps_the_values() {
-    let mut expected = Core::new(SettingsSnapshot::default());
+    let mut expected = Core::new(manual_mac_cready());
     set_values_of_the_day(&mut expected);
     fly(&mut expected);
 
@@ -54,14 +54,14 @@ fn restart_within_3_hours_keeps_the_values() {
 #[test]
 fn restart_3_hours_after_the_last_run_resets_the_values() {
     let core = restart_at(UTC + 3 * HOURS);
-    let defaults = values_of_the_day(&Core::new(SettingsSnapshot::default()));
+    let defaults = values_of_the_day(&Core::new(manual_mac_cready()));
     assert_eq!(values_of_the_day(&core), defaults);
 }
 
 #[test]
 fn restart_with_a_clock_that_moved_back_keeps_the_values() {
     let core = restart_at(UTC - 24 * HOURS);
-    let mut expected = Core::new(SettingsSnapshot::default());
+    let mut expected = Core::new(manual_mac_cready());
     set_values_of_the_day(&mut expected);
     assert_eq!(values_of_the_day(&core), values_of_the_day(&expected));
 }

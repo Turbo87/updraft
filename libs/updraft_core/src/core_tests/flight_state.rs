@@ -44,7 +44,7 @@ const PARTS: &[(i64, f64, f64, f64)] = &[
 const ENGINE_STOP: usize = 50;
 
 /// Returns a core whose scores use the detected engine runs. The example aircraft has no engine.
-fn core_with_engine() -> Core {
+pub fn core_with_engine() -> Core {
     let mut core = Core::new(SettingsSnapshot::default());
     let drive = Drive::Petrol;
     let engine = Some(Engine::SelfLaunch { drive });

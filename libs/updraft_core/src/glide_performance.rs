@@ -17,6 +17,12 @@ impl Default for MacCready {
 }
 
 impl MacCready {
+    /// Returns the value with one decimal, and 0 for a negative one. More decimals of a calculated value would only
+    /// cause more changes of all arrival heights.
+    pub(crate) fn rounded(meters_per_second: f64) -> Self {
+        Self((meters_per_second.max(0.) * 10.).round() / 10.)
+    }
+
     pub fn meters_per_second(self) -> f64 {
         self.0
     }
@@ -40,6 +46,17 @@ impl TryFrom<f64> for MacCready {
             Err(InvalidMacCready)
         }
     }
+}
+
+/// What sets the MacCready value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum MacCreadySource {
+    /// The pilot.
+    Manual,
+    /// The climb average of the flight.
+    Climbs,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -125,6 +142,7 @@ impl GlidePerformance {
         aircraft: &AircraftProfiles,
         takeoff_mass: Option<Mass>,
         dump_running: bool,
+        mac_cready_source: MacCreadySource,
     ) -> PublishedGlidePerformance {
         let polar = self.glide_polar(aircraft, takeoff_mass);
         let mac_cready = Speed::from_meters_per_second(self.mac_cready.0);
@@ -145,6 +163,7 @@ impl GlidePerformance {
         let dump = self.water.remaining_dump_seconds(&tanks);
         PublishedGlidePerformance {
             mac_cready: self.mac_cready,
+            mac_cready_source,
             bugs: self.bugs,
             water: water.collect(),
             dump: dump.map(|remaining_seconds| PublishedWaterDump {
@@ -168,6 +187,7 @@ impl GlidePerformance {
 #[serde(rename_all = "camelCase")]
 pub struct PublishedGlidePerformance {
     pub mac_cready: MacCready,
+    pub mac_cready_source: MacCreadySource,
     pub bugs: Bugs,
     /// The water in each tank of the active configuration. It is empty if the
     /// configuration has no tanks, or if its tanks are not known.
@@ -229,7 +249,7 @@ mod tests {
             mac_cready: assert_ok!(MacCready::try_from(0.0)),
             ..GlidePerformance::default()
         };
-        let dry = performance.published(&aircraft, None, false);
+        let dry = performance.published(&aircraft, None, false, MacCreadySource::Manual);
         let polar = assert_some!(performance.glide_polar(&aircraft, None));
         assert_some_eq!(
             dry.speed_to_fly_meters_per_second,
@@ -243,7 +263,7 @@ mod tests {
             bugs: assert_ok!(Bugs::try_from(10.0)),
             water: water(100.5),
         };
-        let published = performance.published(&aircraft, None, false);
+        let published = performance.published(&aircraft, None, false, MacCreadySource::Manual);
         let polar = assert_some!(performance.glide_polar(&aircraft, None));
         let speed =
             polar.speed_to_fly(Speed::from_meters_per_second(1.5), Speed::ZERO, Speed::ZERO);
@@ -276,12 +296,14 @@ mod tests {
             }],
         });
         let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(aircraft.clone()));
-        let published = GlidePerformance::default().published(&profiles, None, false);
+        let published =
+            GlidePerformance::default().published(&profiles, None, false, MacCreadySource::Manual);
         assert_none!(published.speed_to_fly_meters_per_second);
         assert_none!(published.glide_ratio);
         assert_none!(published.wing_loading_kilograms_per_square_meter);
         let mass = Some(Mass::from_kilograms(420.));
-        let published = GlidePerformance::default().published(&profiles, mass, false);
+        let published =
+            GlidePerformance::default().published(&profiles, mass, false, MacCreadySource::Manual);
         assert_none!(published.glide_ratio);
         assert_some_eq!(published.wing_loading_kilograms_per_square_meter, 40.);
 
@@ -292,7 +314,8 @@ mod tests {
         )))["values"]
             .clone();
         let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(aircraft));
-        let published = GlidePerformance::default().published(&profiles, None, false);
+        let published =
+            GlidePerformance::default().published(&profiles, None, false, MacCreadySource::Manual);
         assert_some!(published.speed_to_fly_meters_per_second);
         assert_some!(published.glide_ratio);
         assert_none!(published.wing_loading_kilograms_per_square_meter);

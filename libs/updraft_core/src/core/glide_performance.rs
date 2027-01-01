@@ -9,7 +9,7 @@ use crate::topic::Topic;
 use crate::{MacCreadySource, TakeoffMass, UtcInstant, ValuesOfTheDay};
 
 impl Core {
-    /// Runs a change of the glide performance, the load, the pilot, or the aircraft, and
+    /// Runs a change of the glide performance, the pilot, or the aircraft, and
     /// returns the changed load and glide performance topics.
     pub(super) fn change_glide_performance(
         &mut self,
@@ -31,16 +31,15 @@ impl Core {
         effects
     }
 
-    /// Reduces the water to the tanks of the active configuration and the load to the
-    /// active aircraft, ends a dump without water to dump, and updates the polar.
+    /// Reduces the water to the tanks of the active configuration, ends a dump without water
+    /// to dump, and updates the polar.
     ///
-    /// Each change of the aircraft, the pilot, the load, the water, or the bugs needs this
+    /// Each change of the aircraft, the pilot, the water, or the bugs needs this
     /// call. The stored polar is otherwise out of date.
     pub(super) fn apply_glide_performance(&mut self) {
         let tanks = self.aircraft.active_water_tanks();
         let water = &mut self.glide_performance.water;
         *water = water.reduced_to_fit(&tanks);
-        self.load = self.load.reduced_to_fit(&self.aircraft);
         if water.remaining_dump_seconds(&tanks).unwrap_or_default() == 0. {
             self.water_dumped_until = None;
         }
@@ -79,7 +78,6 @@ impl Core {
             last_ran: self.device_utc?.value,
             glide_performance: self.glide_performance.clone(),
             qnh: self.qnh,
-            load: self.load,
         };
         if let Some(persisted) = &self.persisted_values_of_the_day
             && !values.must_replace(persisted)
@@ -102,14 +100,13 @@ impl Core {
     }
 
     pub(super) fn load_topic(&self) -> Topic {
-        Topic::Load(self.load.published(self.takeoff_mass()))
+        Topic::Load(self.aircraft.active_load().published(self.takeoff_mass()))
     }
 
     pub(super) fn takeoff_mass(&self) -> Option<TakeoffMass> {
         TakeoffMass::new(
             &self.aircraft,
             self.pilots.active(),
-            &self.load,
             &self.glide_performance.water,
         )
     }
@@ -146,24 +143,6 @@ impl Input for SetBugs {
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         Update::effects(core.change_glide_performance(|core| {
             core.glide_performance.bugs = self.bugs;
-        }))
-    }
-}
-
-/// Changes the second person or the baggage.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ChangeLoad {
-    pub change: crate::LoadChange,
-}
-
-impl Sealed for ChangeLoad {}
-
-impl Input for ChangeLoad {
-    type Response = ();
-
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        Update::effects(core.change_glide_performance(|core| {
-            core.load = core.load.with(self.change, core.pilots.active());
         }))
     }
 }
@@ -280,7 +259,6 @@ impl Input for RestoreValuesOfTheDay {
         if self.values.survive_a_start_at(self.utc) {
             core.glide_performance = self.values.glide_performance;
             core.qnh = self.values.qnh;
-            core.load = self.values.load;
             core.apply_glide_performance();
         }
         Update::empty()

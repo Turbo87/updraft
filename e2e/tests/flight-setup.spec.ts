@@ -110,8 +110,8 @@ test('changes the crew and the water', async ({ page, app }) => {
   await page.getByRole('link', { name: 'Water' }).click();
   await page.getByRole('button', { name: 'Increase Tail by 0.5 L' }).click();
   expect(await app.settingsCommands()).toEqual([
-    ['changeLoad', { type: 'pilotSeat', rear: true }],
-    ['changeLoad', { type: 'secondPersonMass', mass: 86 }],
+    ['changeLoad', ask21.id, { type: 'pilotSeat', rear: true }],
+    ['changeLoad', ask21.id, { type: 'secondPersonMass', mass: 86 }],
     ['changePilot', pilot, { type: 'mass', mass: 92 }],
     ['setTankWater', 'Tail', 0.5],
   ]);

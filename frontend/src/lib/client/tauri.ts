@@ -594,8 +594,8 @@ export class TauriClient implements UpdraftClient {
     return this.#invoke('set_water_dump', { running });
   }
 
-  changeLoad(change: LoadChange): Promise<void> {
-    return this.#invoke('change_load', { change });
+  changeLoad(aircraftId: AircraftId, change: LoadChange): Promise<void> {
+    return this.#invoke('change_load', { aircraftId, change });
   }
 
   setQnh(qnh: number): Promise<void> {

@@ -12,7 +12,7 @@ use crate::ownship::{DomainState, GpsSnapshot};
 use crate::recording::RecordedFix;
 use crate::time::Timestamp;
 use crate::topic::Topic;
-use crate::{Engine, GlidePerformance, Load, Qnh, Sample};
+use crate::{Engine, GlidePerformance, Qnh, Sample};
 use std::collections::BTreeSet;
 
 impl Core {
@@ -282,7 +282,6 @@ impl Input for StartNewFlight {
         effects.extend(core.change_glide_performance(|core| {
             core.sensor_fusion.reset();
             core.glide_performance = GlidePerformance::default();
-            core.load = Load::default();
         }));
         Update::effects(effects)
     }

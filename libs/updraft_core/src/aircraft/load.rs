@@ -5,7 +5,7 @@ use crate::{
 use serde::{Deserialize, Deserializer, Serialize};
 use updraft_units::Mass;
 
-/// The second person and the baggage, which the pilot sets for one flight.
+/// The second person and the baggage in one [`Aircraft`](crate::Aircraft).
 ///
 /// The pilot is always on board. [`Pilot::mass`] has the mass of the pilot.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -88,11 +88,11 @@ impl Load {
         self
     }
 
-    /// Returns the load that fits the active aircraft.
+    /// Returns the load that fits these seats.
     ///
     /// With one seat, nobody else is on board.
-    pub fn reduced_to_fit(mut self, aircraft: &AircraftProfiles) -> Self {
-        match aircraft.active_seats() {
+    pub fn reduced_to_fit(mut self, seats: SeatLayout) -> Self {
+        match seats {
             SeatLayout::One => self.second_person = None,
             SeatLayout::Tandem => {}
             SeatLayout::SideBySide => {
@@ -188,12 +188,8 @@ impl TakeoffMass {
     /// [`Engine::fuel_density()`].
     ///
     /// Returns `None` if the configuration has no empty mass.
-    pub fn new(
-        aircraft: &AircraftProfiles,
-        pilot: &Pilot,
-        load: &Load,
-        water: &Water,
-    ) -> Option<Self> {
+    pub fn new(aircraft: &AircraftProfiles, pilot: &Pilot, water: &Water) -> Option<Self> {
+        let load = aircraft.active_load();
         let item = |part, kilograms, arm_meters| MassItem {
             part,
             kilograms,

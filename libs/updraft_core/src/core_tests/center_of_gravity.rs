@@ -219,7 +219,11 @@ fn center_of_gravity(core: &Core) -> Value {
 #[track_caller]
 fn load(core: &mut Core, change: Value) {
     let change = assert_ok!(serde_json::from_value(change));
-    core.apply(ChangeLoad { change }, at(0));
+    let change = ChangeLoad {
+        aircraft_id: core.aircraft.active_aircraft_id(),
+        change,
+    };
+    assert_ok!(core.apply(change, at(0)).response);
 }
 
 /// Returns the mass and the arm of a point, rounded to 0.1 kg and 0.1 mm.

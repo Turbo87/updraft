@@ -95,7 +95,7 @@ to altitudes above mean sea level.
 
 ## Values of the day
 
-MC, bugs, the water, the QNH, the second person, and the baggage are the values of the day.
+MC, bugs, the water, and the QNH are the values of the day.
 Two events reset them to their defaults:
 
 - Updraft starts 3 or more hours after it last ran.

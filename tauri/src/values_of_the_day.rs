@@ -82,7 +82,6 @@ mod tests {
             "lastRan": 1_767_268_800_000_i64,
             "glidePerformance": { "macCready": 1.5, "bugs": 10.0, "water": { "wing": 100.5 } },
             "qnh": 1008.0,
-            "load": { "secondPerson": null, "baggage": 5.0 },
         });
         *assert_some!(stored.pointer_mut(field)) = value;
         let path = directory.path().join(FILE_NAME);
@@ -97,7 +96,6 @@ mod tests {
             ("/glidePerformance/macCready", json!(1.0)),
             ("/glidePerformance/bugs", json!(0.0)),
             ("/qnh", json!(1013.0)),
-            ("/load/baggage", json!(0.0)),
         ] {
             let values = assert_some!(load_changed(field, json!("invalid")));
             assert_some_eq!(load_changed(field, default), values);

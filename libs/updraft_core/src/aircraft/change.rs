@@ -60,7 +60,7 @@ pub enum AircraftChange {
         type_name: Option<String>,
     },
     /// Replaces the seats from the preset. `null` or the same seats restore the seats
-    /// from the preset.
+    /// from the preset. The second person stays on board if the new seats have a place.
     Seats {
         seats: Option<SeatLayout>,
     },

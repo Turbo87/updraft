@@ -42,7 +42,11 @@ fn core_in_flight() -> Core {
 
     set_values_of_the_day(&mut core);
     let change = LoadChange::SecondPersonOnBoard { on_board: true };
-    core.apply(ChangeLoad { change }, at(0));
+    let change = ChangeLoad {
+        aircraft_id: core.aircraft.active_aircraft_id(),
+        change,
+    };
+    assert_ok!(core.apply(change, at(0)).response);
     for (name, latitude_degrees) in [("Start", 50.), ("Finish", 51.)] {
         add_task_point(&mut core, waypoint(name, latitude_degrees), at(0));
     }

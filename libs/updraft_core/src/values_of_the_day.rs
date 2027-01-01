@@ -1,4 +1,4 @@
-use crate::{GlidePerformance, Load, Qnh, UtcInstant};
+use crate::{GlidePerformance, Qnh, UtcInstant};
 use serde::{Deserialize, Serialize};
 
 /// The time without a running Updraft after which the values reset.
@@ -17,8 +17,6 @@ pub struct ValuesOfTheDay {
     pub glide_performance: GlidePerformance,
     #[serde(default)]
     pub qnh: Qnh,
-    #[serde(default)]
-    pub load: Load,
 }
 
 impl ValuesOfTheDay {
@@ -45,6 +43,5 @@ impl ValuesOfTheDay {
         age >= PERSIST_INTERVAL_MILLISECONDS
             || self.glide_performance != persisted.glide_performance
             || self.qnh != persisted.qnh
-            || self.load != persisted.load
     }
 }

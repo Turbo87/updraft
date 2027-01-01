@@ -147,9 +147,10 @@ folder](#public-folder-on-android). On a desktop computer, other apps can read a
 
 ### Settings and entries
 
-Updraft stores your settings, pilots with their names and weights, aircraft, tasks, targets,
-connected devices, airspace and waypoint files, and what you enter about other gliders. Most of this
-data stays until you change or remove it. You can also [delete all data](#delete-your-data).
+Updraft stores your settings, pilots with their names and weights, aircraft with the weight of the
+second person, tasks, targets, connected devices, airspace and waypoint files, and what you enter
+about other gliders. Most of this data stays until you change or remove it. You can also [delete all
+data](#delete-your-data).
 
 ### Flight recording
 

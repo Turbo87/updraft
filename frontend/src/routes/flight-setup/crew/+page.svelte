@@ -17,7 +17,7 @@
     load={load.current}
     wingLoading={glidePerformance.current.wingLoadingKilogramsPerSquareMeter}
     units={settings.current.units}
-    onChangeLoad={(change) => client.changeLoad(change)}
+    onChangeLoad={(change) => client.changeLoad(active.id, change)}
     onChangePilot={(change) => client.changePilot(pilot.id, change)}
     onEnterValue={(value) => void openAircraftValue(profiles, value)}
   />

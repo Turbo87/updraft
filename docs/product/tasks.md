@@ -812,16 +812,16 @@ values depend on the phase of the task:
 
 | Phase | Values |
 | --- | --- |
-| The next point is the start | Last start, present height and ground speed next to their limits, task distance |
-| On the task | Remaining distance, arrival height, task speed, speed of the last 60 minutes, time since the start |
+| The next point is the start | Last start, present height and ground speed next to their limits, task distance, predicted finish |
+| On the task | Remaining distance, arrival height, task speed, speed of the last 60 minutes, time since the start, predicted finish |
 | After the finish, or while the glider already reached the finish and it is still the next point | Task speed, duration, start, finish, task distance |
 
 An AAT shows other values before the finish:
 
 | Phase of an AAT | Values |
 | --- | --- |
-| The next point is the start | Minimum time, task distance, required speed, last start, present height and ground speed next to their limits |
-| On the task | Time left, remaining distance, required speed, task speed, speed of the last 60 minutes, arrival height |
+| The next point is the start | Minimum time, task distance, required speed, last start, present height and ground speed next to their limits, predicted finish |
+| On the task | Time left, remaining distance, required speed, task speed, speed of the last 60 minutes, arrival height, predicted finish |
 
 - **Task distance** is the sum of the legs between the centers of the points, or the [targets](#targets) in the areas
   of an AAT. The last leg ends at the center of the
@@ -859,6 +859,11 @@ An AAT shows other values before the finish:
   when the minimum time is over, when the value has more than three digits, and on the task without a start. Before the
   start, a line below it shows the speeds for both ends of the distance range. This line does not show when both ends have
   the same text, or when an end has more than three digits.
+- **Predicted finish** is the local time at which the glider [probably finishes](#predicted-finish) the task, in hours and
+  minutes. The value has the name "Finish", as the real time after the finish, which also has seconds. In an AAT, a line
+  below it shows the difference from the [minimum time](#rules), for example "+0:08". It has a plus sign after the minimum
+  time and a minus sign before it. It drops the seconds, so a difference of less than a minute is "+0:00". The line has no
+  caution color, because the prediction is not exact. On the task without a start, the line does not show.
 - **Duration** is the time from the start to the finish, in hours, minutes, and seconds. In an AAT, a warning below it
   tells by how much the flight was shorter than the minimum time, for example "0:06 too early". It rounds up to full
   minutes. The finish still counts.
@@ -869,12 +874,12 @@ After the finish, the [skipped](#points) turnpoints and areas show above the val
 [too low](#height-at-the-finish). In each phase, a warning also tells when the start was above
 [its limits](#limits-of-the-start).
 
-The speeds, the time since the start, and the time left have the color of a stale value while the position of the glider
-is stale. Without a position, they are a dash. The values after the finish and the required speed before the start need
+The speeds, the time since the start, the time left, and the predicted finish have the color of a stale value while the
+position of the glider is stale. Without a position, they are a dash. The values after the finish and the required speed before the start need
 no position.
 
-Before the finish of an AAT, the distances, the required speed, and the arrival height go through the
-[targets](#targets) of the areas. The task speed and the speed of the last 60 minutes use the
+Before the finish of an AAT, the distances, the required speed, the arrival height, and the predicted finish go through
+the [targets](#targets) of the areas. The task speed and the speed of the last 60 minutes use the
 [places that the glider reached in the areas](#covered-distance-of-an-aat) instead.
 
 ### Targets
@@ -937,7 +942,8 @@ no other area can balance the change, the flight ends earlier or later than plan
 
 The time plan of an AAT gives the [targets](#targets) from the next area on. The plan ends some minutes after the
 [minimum time](#rules), because an early finish costs much more speed than a late one, and the prediction is not exact.
-The pilot sets this time with the [time reserve](settings.md#glide-settings).
+The pilot sets this time with the [time reserve](settings.md#glide-settings). The [predicted finish](#predicted-finish) of
+each task uses the same prediction.
 
 - **Range:** each automatic target is between the place of the shortest and the place of the longest route through its
   area. A [manual target](#manual-targets) is the only place of its area in the plan. All automatic
@@ -1059,6 +1065,30 @@ position, an altitude, or a polar. Without a minimum finish height, it also show
 known. A [free point](#storage) without terrain data has no elevation. The same applies to a waypoint when
 [its file has no elevation](waypoints.md#unknown-elevations). A dash also shows when the wind prevents the glide on a leg,
 but this needs a wind of about 400 km/h.
+
+### Predicted finish
+
+Each task uses the prediction of the [time plan](#time-plan): the MacCready theory with the polar, the MacCready setting,
+the last known wind, and the present height. The way is the remaining distance, so the flight ends at the center of the
+finish or at the edge of its cylinder.
+
+- **Before the start:** the prediction is for a start now. The way is the task distance, without the way to the start. On
+  the ground, the present height does not count.
+- **Difference in an AAT:** the automatic targets aim at the minimum time plus the
+  [time reserve](settings.md#glide-settings). The difference is thus near the time reserve while the plan can balance the
+  time.
+- **Last area of an AAT:** the prediction contains the way to the target until the pilot selects the finish, as the other
+  values for the rest of the task do.
+- **First part of the flight:** until the first good climbs, the value is often much too late, because the
+  [automatic mode](automatic-maccready.md) begins with a MacCready setting of 1.0 m/s. In recorded racing flights, the
+  median error was about an hour 5 minutes after the start, 7 minutes with an hour left, and 1 minute with 10 minutes left.
+
+While the position of the glider is stale, the value stays as it was at the last fix. A dash shows in these cases:
+
+- There is no position, no altitude, or no polar, or the MacCready setting is 0.
+- The elevation of the finish is not known, and the task has no [minimum finish height](#rules).
+- The wind is too strong for a leg, or the finish is 24 hours or more away.
+- The glider is on the ground and the start is not the next point, for example after an outlanding.
 
 ### Limits of the start
 

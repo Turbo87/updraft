@@ -20,6 +20,17 @@ export function timeLeftText(minimumMinutes: number, elapsedSeconds: number): st
 }
 
 /**
+ * Returns by how much a predicted duration is longer or shorter than the minimum time in hours and minutes, such
+ * as `+0:08` or `−0:10`.
+ *
+ * It drops the seconds, so a difference of less than a minute is `+0:00` in both directions.
+ */
+export function minimumTimeDifferenceText(minimumMinutes: number, durationSeconds: number): string {
+  let minutes = Math.trunc((durationSeconds - minimumMinutes * 60) / 60);
+  return `${minutes < 0 ? '−' : '+'}${formatMinimumTime(Math.abs(minutes))}`;
+}
+
+/**
  * Returns the minutes of a typed time, or `null` when the text is no time or is outside of the limits.
  *
  * One or two digits are hours. More digits also have the minutes, so `230` is the same as `2:30`,

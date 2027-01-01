@@ -4,8 +4,8 @@ Status: Current behavior
 
 The automatic mode sets MC from the flight. MC is the higher value of the climb average and the final
 glide MC, also while the glider circles. The value applies everywhere, as if the
-pilot had selected it: to the speed to fly, to all arrival heights, and to the
-[time plan](tasks.md#time-plan) of an AAT. Updraft has no separate MC for landables.
+pilot had selected it: to the speed to fly, to all arrival heights, to the
+[predicted finish](tasks.md#predicted-finish) of a task, and to the [time plan](tasks.md#time-plan) of an AAT. Updraft has no separate MC for landables.
 
 ## Mode
 

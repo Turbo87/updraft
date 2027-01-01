@@ -40,6 +40,7 @@ async function openTask(app: TestApp, target: NavigationTarget | null = { type: 
     distanceMeters: 22_200,
     remainingDistance,
     arrival: { marginMeters: 320, stale: false },
+    predictedFinish: { time: localTime(14, 21), durationSeconds: 4_860, stale: false },
     lastStart: localTime(13),
     timing: taskTimingFixture({
       elapsedSeconds: 3_780,
@@ -70,6 +71,7 @@ test('opens from the target bar and shows the values', async ({ page, app }) => 
   await expect(panel(page)).toContainText(/Task speed\s*98\s*km\/h/);
   await expect(panel(page)).toContainText(/Last 60 min\s*104\s*km\/h/);
   await expect(panel(page)).toContainText(/Since start\s*1:03/);
+  await expect(panel(page)).toContainText(/Finish\s*2:21\s*PM/);
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === '/');
   await expect(panel(page)).toBeHidden();
@@ -95,6 +97,7 @@ test('shows the plan, the time left, and the result of an AAT', async ({ page, a
   await app.emit({ topic: 'task', value: taskTo(1, aat) });
   await emitValues({
     remainingDistance: { meters: 18_400, stale: false },
+    predictedFinish: { time: localTime(16, 8), durationSeconds: 11_280, stale: false },
     lastStart: localTime(13),
     timing: taskTimingFixture({
       elapsedSeconds: 9_000,
@@ -108,6 +111,7 @@ test('shows the plan, the time left, and the result of an AAT', async ({ page, a
   await expect(panel(page)).toContainText(/Required\s*37\s*km\/h/);
   await expect(panel(page)).toContainText(/Task speed\s*98\s*km\/h/);
   await expect(panel(page)).toContainText(/Last 60 min\s*104\s*km\/h/);
+  await expect(panel(page)).toContainText(/Finish\s*4:08\s*PM\s*\+0:08/);
 
   let reached = [localTime(13), localTime(14), localTime(15, 54)];
   await app.emit({ topic: 'task', value: taskTo(null, { ...aat, progress: { reached } }) });

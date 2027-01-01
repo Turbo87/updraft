@@ -61,6 +61,15 @@ describe('WaypointRow.svelte', () => {
     await expect.element(page.getByText('1649 m · 123.500 MHz · Grass airfield')).toBeVisible();
   });
 
+  it('shows no elevation when it is not known', async () => {
+    let properties = { ...waypoint.properties, elevationMeters: undefined };
+    await renderRow({ waypoint: { ...waypoint, properties } });
+
+    await expect
+      .element(page.getByText('123.500 MHz · Grass airfield', { exact: true }))
+      .toBeVisible();
+  });
+
   it('shows the elevation and the frequency', async () => {
     await renderRow();
 

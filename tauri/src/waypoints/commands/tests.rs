@@ -10,7 +10,7 @@ use crate::{
     data_import::{self, DataImportState},
     file_picker::{FileBytesPicker, FileBytesPickerFuture, FileBytesPickerState, PickedFileBytes},
 };
-use claims::{assert_err, assert_ok};
+use claims::{assert_err, assert_ok, assert_some};
 use serde_json::{Value, json};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -423,8 +423,11 @@ fn elevations(catalog: &WaypointCatalog) -> Vec<f64> {
     for source in catalog.sources.values() {
         if let WaypointSource::Active(dataset) = source {
             let waypoints = dataset.waypoints().iter();
-            elevations
-                .extend(waypoints.map(|it| it.effective_elevation().into_inner().as_meters()));
+            elevations.extend(waypoints.map(|it| {
+                assert_some!(it.effective_elevation())
+                    .into_inner()
+                    .as_meters()
+            }));
         }
     }
     elevations

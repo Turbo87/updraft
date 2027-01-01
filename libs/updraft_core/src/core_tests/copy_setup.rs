@@ -13,7 +13,7 @@ fn waypoint(name: &str, latitude_degrees: f64) -> NavigationTarget {
         name: name.to_owned(),
         latitude_degrees,
         longitude_degrees: 7.,
-        elevation_meters: 100.,
+        elevation_meters: Some(100.),
     }
 }
 

@@ -28,9 +28,12 @@ export type WaypointProperties = {
   sourceName: string;
   name: string;
   kind: number;
-  /** The elevation from the file. */
-  elevationMeters: number;
-  /** The terrain elevation, only when it replaces an unknown elevation from the file. */
+  /** The elevation from the file in meters above MSL. Absent when the file has no valid elevation. */
+  elevationMeters?: number;
+  /**
+   * The terrain elevation in meters above MSL, only when it replaces a missing or unknown elevation
+   * from the file.
+   */
   terrainElevationMeters?: number;
   runwayDirection?: number;
   runwayLengthMeters?: number;

@@ -330,7 +330,7 @@ impl Logger {
             name: name.to_owned(),
             latitude_degrees,
             longitude_degrees,
-            elevation_meters: 0.,
+            elevation_meters: Some(0.),
         };
         add_task_point(&mut self.core, target, at(self.at));
     }

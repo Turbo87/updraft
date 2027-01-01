@@ -53,7 +53,7 @@ fn core() -> Core {
         name: "Home".into(),
         latitude_degrees: 50.1,
         longitude_degrees: 6.,
-        elevation_meters: 0.,
+        elevation_meters: Some(0.),
     };
     assert_ok!(core.apply(PinTarget(target.clone()), at(0)).response);
     let navigate = SetNavigationTarget(Some(target));
@@ -337,6 +337,29 @@ fn waypoint_targets_with_an_unknown_elevation_follow_the_terrain() {
 }
 
 #[test]
+fn waypoint_target_without_an_elevation_has_an_arrival_only_with_terrain() {
+    let mut core = core_with_task();
+    let margin = arrival_margin(&core);
+    let target = NavigationTarget::Waypoint {
+        name: "Home".into(),
+        latitude_degrees: 50.1,
+        longitude_degrees: 6.,
+        elevation_meters: None,
+    };
+    let navigate = SetNavigationTarget(Some(target));
+    assert_ok!(core.apply(navigate, at(0)).response);
+    assert_none!(assert_some!(core.navigation()).arrival);
+
+    // Terrain of at most 20 m does not replace an elevation of 0 m, but it replaces a missing one.
+    set_waypoint_terrain(&mut core, Some(10.));
+    let arrival = assert_some!(assert_some!(core.navigation()).arrival);
+    assert_abs_diff_eq!(arrival.margin_meters, margin - 10., epsilon = 1e-9);
+
+    set_waypoint_terrain(&mut core, None);
+    assert_none!(assert_some!(core.navigation()).arrival);
+}
+
+#[test]
 fn target_at_the_same_position_keeps_the_terrain_elevation() {
     let mut core = core_with_task();
     set_waypoint_terrain(&mut core, Some(100.));
@@ -347,7 +370,7 @@ fn target_at_the_same_position_keeps_the_terrain_elevation() {
         name: "Home Airfield".into(),
         latitude_degrees: 50.1,
         longitude_degrees: 6.,
-        elevation_meters: 0.,
+        elevation_meters: Some(0.),
     };
     assert_ok!(
         core.apply(SetNavigationTarget(Some(target)), at(0))
@@ -362,7 +385,7 @@ fn task_waypoint(id: u32, latitude_degrees: f64, elevation_meters: f64) -> TaskP
         name: format!("Point {id}"),
         latitude_degrees,
         longitude_degrees: 6. + f64::from(id) / 10.,
-        elevation_meters,
+        elevation_meters: Some(elevation_meters),
     };
     TaskPoint::new(id, target)
 }

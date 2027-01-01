@@ -762,7 +762,7 @@ mod tests {
                 name: id.to_string(),
                 latitude_degrees: 0.,
                 longitude_degrees: f64::from(id),
-                elevation_meters: 0.,
+                elevation_meters: Some(0.),
             };
             TaskPoint::new(id, target)
         };

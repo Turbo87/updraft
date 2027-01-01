@@ -37,7 +37,7 @@ by coordinates. Target types remain distinct. Traffic matches by its full ID.
 Pinning a matching target keeps the original snapshot and position in the list.
 Waypoint pins retain their name, coordinates, and elevation independently of
 source-file changes. Unpin and pin again to use updated source data. A waypoint pin
-with an elevation of 0 m follows the terrain, like a
+without an elevation or with an elevation of 0 m follows the terrain, like a
 [navigation target](navigation.md#target-lifetime). Map pins
 retain coordinates and use the available offline terrain for arrival margins.
 

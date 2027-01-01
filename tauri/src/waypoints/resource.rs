@@ -50,8 +50,8 @@ pub fn waypoint_geojson(generation: u64, catalog: &WaypointCatalog) -> Value {
 /// disabled and unavailable sources. `index` is the position of the waypoint in its dataset,
 /// counted from 0.
 ///
-/// `elevationMeters` is the elevation from the file. `terrainElevationMeters` is only present when
-/// it replaces this elevation.
+/// `elevationMeters` is the elevation from the file. It is absent when the file has no valid
+/// elevation. `terrainElevationMeters` is only present when it replaces this elevation.
 pub fn waypoint_feature(
     generation: u64,
     source_index: usize,
@@ -62,9 +62,12 @@ pub fn waypoint_feature(
     let id = format!("{generation}:{source_index}:{index}");
     let mut properties = json!({
         "id": id, "sourceName": source_name, "name": point.name,
-        "kind": point.kind as u8, "elevationMeters": point.elevation.into_inner().as_meters(),
+        "kind": point.kind as u8,
         "frequency": point.frequency, "notes": point.notes,
     });
+    if let Some(elevation) = point.elevation {
+        properties["elevationMeters"] = json!(elevation.into_inner().as_meters());
+    }
     if let Some(elevation) = point.terrain_elevation {
         properties["terrainElevationMeters"] = json!(elevation.into_inner().as_meters());
     }
@@ -123,6 +126,14 @@ mod tests {
 
         assert_eq!(properties(&dataset)["elevationMeters"], 0.);
         assert_eq!(properties(&dataset)["terrainElevationMeters"], 1649.);
+    }
+
+    #[test]
+    fn feature_has_no_elevation_when_the_file_has_none() {
+        let bytes = b"name,code,country,lat,lon,elev,style\nField,,,5000.000N,00600.000E,,2\n";
+        let dataset = assert_ok!(WaypointDataset::from_cup(bytes));
+        let feature = waypoint_feature(1, 0, "a.cup", 0, &dataset.waypoints()[0]);
+        assert_eq!(feature["properties"].get("elevationMeters"), None);
     }
 
     #[tokio::test(flavor = "multi_thread")]

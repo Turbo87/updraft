@@ -62,6 +62,38 @@ it('shows the terrain elevation and its source when it replaces the one from the
   await expect.element(page.getByText('From the terrain. The file says 0 m.')).toBeVisible();
 });
 
+it('shows the terrain elevation and its source when the file has no elevation', async () => {
+  let elevations = { elevationMeters: undefined, terrainElevationMeters: 1649.2 };
+  await render(WaypointDetails, {
+    waypoint: {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [28.39, -26.08] },
+      properties: { ...properties, ...elevations },
+    },
+    altitudeUnit: 'm',
+    onBack: () => {},
+  });
+  await expect.element(page.getByText('1649 m MSL')).toBeVisible();
+  await expect
+    .element(page.getByText('From the terrain. The file has no elevation.'))
+    .toBeVisible();
+});
+
+it('shows a dash when the elevation is not known', async () => {
+  await render(WaypointDetails, {
+    waypoint: {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [28.39, -26.08] },
+      properties: { ...properties, elevationMeters: undefined },
+    },
+    altitudeUnit: 'm',
+    onBack: () => {},
+  });
+  await expect.element(page.getByText('–', { exact: true })).toBeVisible();
+  await expect.element(page.getByText('MSL')).not.toBeInTheDocument();
+  await expect.element(page.getByText('From the terrain')).not.toBeInTheDocument();
+});
+
 it('omits runway, radio, and notes when the source does not supply them', async () => {
   await render(WaypointDetails, {
     waypoint: {

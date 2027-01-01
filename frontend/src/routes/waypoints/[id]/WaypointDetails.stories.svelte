@@ -42,6 +42,28 @@
   }}
 />
 <Story
+  name="Missing elevation from the terrain"
+  args={{
+    waypoint: {
+      ...waypoint,
+      properties: {
+        ...waypoint.properties,
+        elevationMeters: undefined,
+        terrainElevationMeters: 1649,
+      },
+    },
+  }}
+/>
+<Story
+  name="Unknown elevation"
+  args={{
+    waypoint: {
+      ...waypoint,
+      properties: { ...waypoint.properties, elevationMeters: undefined },
+    },
+  }}
+/>
+<Story
   name="Sparse"
   args={{
     waypoint: {

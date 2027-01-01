@@ -4425,9 +4425,9 @@ dependencies = [
 
 [[package]]
 name = "seeyou-cup"
-version = "0.3.2"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "82119f21888f4638c80797647520606f0cc34693ad8c8609008991a728e9b1df"
+checksum = "1a7f7e595066aec162a944bbdd2e32ed22d9388adf63eea5e54973ffade8ebe7"
 dependencies = [
  "csv",
  "encoding_rs",

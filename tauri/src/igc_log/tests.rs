@@ -84,7 +84,7 @@ pub(super) fn flight() -> Vec<IgcLogWrite> {
             name: name.to_owned(),
             latitude_degrees: 50.,
             longitude_degrees: 6.,
-            elevation_meters: 0.,
+            elevation_meters: Some(0.),
         };
         TaskPoint::new(id, target)
     });

@@ -969,7 +969,7 @@ mod tests {
                                 name: "Start".into(),
                                 latitude_degrees: 50.,
                                 longitude_degrees: 6.,
-                                elevation_meters: 100.
+                                elevation_meters: Some(100.)
                             }
                         )],
                         rules: Default::default(),

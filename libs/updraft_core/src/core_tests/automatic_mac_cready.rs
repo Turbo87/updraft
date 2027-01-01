@@ -67,7 +67,7 @@ fn core_with_task<const N: usize>(rules: TaskRules, latitudes: [f64; N]) -> Core
             name: format!("Point {id}"),
             latitude_degrees,
             longitude_degrees: 6.,
-            elevation_meters: 0.,
+            elevation_meters: Some(0.),
         };
         TaskPoint::new(id, target)
     });

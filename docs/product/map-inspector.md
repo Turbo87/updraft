@@ -134,8 +134,9 @@ portrait, it covers the infoboxes, as each sheet does.
   Before the start, these are the minimum time, the task distance, and the required speed.
 - **Automatic** and **Fixed:** this switch tells whether the target is automatic or
   [manual](tasks.md#manual-targets). "Fixed" keeps the target at its present place. "Automatic" gives it back to the
-  [time plan](tasks.md#time-plan). During a [seek](replay.md#seek) in a replay, the switch and a tap in the area have no
-  effect.
+  [time plan](tasks.md#time-plan). During a [seek](replay.md#seek) in a replay, the switch, a drag of the target, and a tap
+  in the area have no effect.
+- **Drag of the target:** the pilot [drags](#drag-of-the-target) the target to another place in the area.
 - **Tap on the map:** a tap in the area moves the target to this place and makes it manual. It counts at once, without a
   confirmation, and the map does not move. The target does not snap to a waypoint. A tap up to 24 pixels outside of the
   area moves the target to the nearest place at its edge. Each other tap outside of the area selects a new position. A tap
@@ -147,6 +148,26 @@ portrait, it covers the infoboxes, as each sheet does.
   goes past the area.
 - **Missing area:** when the open task does not have the area any more, the sheet tells this.
 
+### Drag of the target
+
+A drag of the mark moves the target and makes it manual. The finger can also be beside the mark, within 24 pixels of its
+middle. A drag that begins at another place moves the map. The gestures are those of the
+[task editor](tasks.md#drag-on-the-map): a drag starts after a way of 8 pixels, the target rises to 56 pixels above the
+finger in the next 32 pixels, and the map moves while the finger is near an edge.
+
+- **Place:** the target stays in the area. While the finger is outside, the target is at the nearest place at the edge. It
+  does not snap to a waypoint.
+- **Values:** the route, the course line, the target bar, and the values in the sheet are always those after a drop at this
+  place, also while the glider flies on. The automatic targets of the other areas move too, because they
+  [share](tasks.md#time-plan) the changed time. The remaining distance and the required speed thus hardly change while the
+  other areas can balance the change.
+- **Drop:** it counts at once, without a confirmation, and the map does not move. Unlike a free point of the task editor,
+  the target also moves after a short drag.
+- **Cancel:** a second finger, a rotation of the screen, a system gesture, the system Back, or a change to another app puts
+  the target back. The same applies when the next point goes past the area, and at the start of a seek.
+
+### Accidental taps
+
 Some taps have no effect, because they are probably accidents:
 
 - The switch, the arrows, and the map ignore taps for 600 ms after the details open, after an arrow or the switch, and after the area
@@ -155,8 +176,10 @@ Some taps have no effect, because they are probably accidents:
   moved the map.
 - A double tap does not zoom the map.
 
-After a change of the target, the map also stays in place when the height of the sheet changes. A change that fails shows
-an error in the sheet.
+### After a change
+
+After a change of the target and after the start of a drag, the map also stays in place when the sheet changes its size. This
+also applies after a canceled drag. A change that fails shows an error in the sheet.
 
 ## Follow mode and camera
 

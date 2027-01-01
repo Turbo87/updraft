@@ -15,7 +15,8 @@ import {
   taskValuesFixture,
 } from '../../frontend/src/lib/task/task.fixture';
 import { AAT_RULES, AAT_ZONES } from '../../frontend/src/lib/task/zones.fixture';
-import { test } from './app';
+import { targetNavigation, test } from './app';
+import { LIFT, touchscreen } from './touch';
 
 const CENTERS = [50.8, 51.2, 51.6, 50.8].map((latitude) => at(latitude, 6.2));
 const POINTS = ['Alpha', 'Bravo', 'Charlie', 'Alpha'].map((name, id) => ({
@@ -58,6 +59,12 @@ async function emitValues(app: TestApp, values: Partial<TaskValues> = {}) {
     ...values,
   });
   await app.emit({ topic: 'taskValues', value });
+}
+
+/** Publishes the place to which the task navigation goes. */
+async function emitNextTarget(app: TestApp, position: LatLon) {
+  let navigation = { ...targetNavigation({ type: 'task' }), position };
+  await app.emit({ topic: 'navigation', value: navigation });
 }
 
 /** Opens the results at a place in the first area, and then its details. */
@@ -318,6 +325,244 @@ test('tells when the task has no such area any more', async ({ page, app }) => {
   await expect(sheet).toContainText('This area is no longer in the task.');
   await sheet.getByRole('button', { name: 'Back to map' }).click();
   await expect(page).toHaveURL('/');
+});
+
+/** A place in the first area, without a mark on it. */
+const PLACE = at(51.1, 6.15);
+
+/** Returns where Updraft guides to, and the place of the first area on the route in flight. */
+function shownTarget(page: Page) {
+  return page.evaluate(async () => {
+    let { mapState, navigation } = window.__updraftApp!;
+    let source = mapState.map!.getSource<GeoJSONSource>('route-in-flight');
+    let route = (await source?.getData()) as GeoJSON.LineString;
+    let [longitudeDegrees, latitudeDegrees] = route.coordinates[1];
+    return [navigation.current!.position, { latitudeDegrees, longitudeDegrees }];
+  });
+}
+
+test.describe('drag of the target', () => {
+  test.use({ hasTouch: true });
+
+  /**
+   * Opens the details of the first area. `drag()` drags its target to `PLACE`, with the finger at the place `finger` at
+   * the end. `mark` is the place of the target.
+   */
+  async function setUpDrag(page: Page, app: TestApp) {
+    await openFirstArea(page, app);
+    await emitNextTarget(app, ROUTE[1]);
+    let touch = await touchscreen(page);
+    let [mark, place] = await screenPlaces(page, [ROUTE[1], PLACE]);
+    let finger = { ...place, y: place.y + LIFT };
+    async function drag() {
+      // The finger is beside the mark.
+      await touch('touchStart', { x: mark.x + 15, y: mark.y });
+      await touch('touchMove', { x: mark.x - 15, y: mark.y + 30 });
+      await touch('touchMove', finger);
+      await expectTargetAt(page, PLACE);
+    }
+    return { touch, mark, finger, drag };
+  }
+
+  async function expectTargetAt(page: Page, position: LatLon) {
+    let expected = {
+      latitudeDegrees: expect.closeTo(position.latitudeDegrees, 3),
+      longitudeDegrees: expect.closeTo(position.longitudeDegrees, 3),
+    };
+    await expect.poll(() => shownTarget(page)).toEqual([expected, expected]);
+  }
+
+  test('shows the values for the place above the finger, and moves the target with the drop', async ({
+    page,
+    app,
+  }) => {
+    let { touch, drag } = await setUpDrag(page, app);
+    let before = await screenPlaces(page, CENTERS);
+    await page.evaluate(() => {
+      let fake = window.__updraftFake!;
+      let preview = fake.previewTarget.bind(fake);
+      fake.previewTarget = async (...place) => {
+        let { taskValues, navigation } = await preview(...place);
+        let remainingDistance = { meters: 120_000, stale: false };
+        return { taskValues: { ...taskValues, remainingDistance }, navigation };
+      };
+    });
+
+    await drag();
+    await expect(area(page, 1)).toContainText(/Remaining\s*120\s*km/);
+    await expect(area(page, 1).getByRole('button', { name: 'Fixed' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(await targetMarks(page)).toEqual([
+      [expect.closeTo(6.15, 3), 'next', 'manual', 'selected'],
+      [6.1],
+    ]);
+    expect(await app.navigationCommands()).toEqual([]);
+
+    await touch('touchEnd');
+    await expect.poll(async () => (await app.navigationCommands()).length).toBe(1);
+    let position = {
+      latitudeDegrees: expect.closeTo(PLACE.latitudeDegrees, 3),
+      longitudeDegrees: expect.closeTo(PLACE.longitudeDegrees, 3),
+    };
+    let command = { type: 'setTarget', id: 1, position };
+    expect(await app.navigationCommands()).toEqual([['changeTask', TASK_ID, command]]);
+    // The old place does not come back before the core publishes the new one.
+    await page.waitForTimeout(200);
+    await expectTargetAt(page, PLACE);
+    expect(await screenPlaces(page, CENTERS)).toEqual(before);
+
+    let [, dropped] = await shownTarget(page);
+    await emitNextTarget(app, dropped!);
+    let remainingDistance = { meters: 119_000, stale: false };
+    await emitValues(app, {
+      route: ROUTE.with(1, dropped!),
+      manualTargets: [1],
+      remainingDistance,
+    });
+    await expect(area(page, 1)).toContainText(/Remaining\s*119\s*km/);
+  });
+
+  test('moves the map with a drag that begins beside the target', async ({ page, app }) => {
+    let { touch, mark } = await setUpDrag(page, app);
+    let [before] = await screenPlaces(page, CENTERS);
+    await touch('touchStart', { x: mark.x - 40, y: mark.y });
+    for (let way of [20, 40, 60]) {
+      await touch('touchMove', { x: mark.x - 40 - way, y: mark.y });
+    }
+    await touch('touchEnd');
+    await waitForCamera(page);
+    let [after] = await screenPlaces(page, CENTERS);
+    expect(after.x).toBeLessThan(before.x - 30);
+    expect((await shownTarget(page))[1]).toEqual(ROUTE[1]);
+    expect(await app.navigationCommands()).toEqual([]);
+  });
+
+  test('moves the map while the finger is near an edge, and then keeps it in place', async ({
+    page,
+    app,
+  }) => {
+    let { touch, mark } = await setUpDrag(page, app);
+    let [before] = await screenPlaces(page, CENTERS);
+    await touch('touchStart', mark);
+    await touch('touchMove', { x: 380, y: mark.y + 40 });
+    await expect(async () => {
+      let [after] = await screenPlaces(page, CENTERS);
+      expect(after.x).toBeLessThan(before.x - 50);
+    }).toPass();
+    await touch('touchMove', { x: 200, y: mark.y + 40 });
+    await touch('touchEnd');
+    await expect.poll(async () => (await app.navigationCommands()).length).toBe(1);
+    let [after] = await screenPlaces(page, CENTERS);
+    await page.waitForTimeout(500);
+    expect(await screenPlaces(page, [CENTERS[0]])).toEqual([after]);
+  });
+
+  test('keeps the map in place when the sheet gets higher during a short drag', async ({
+    page,
+    app,
+  }) => {
+    let { touch, mark } = await setUpDrag(page, app);
+    let before = await screenPlaces(page, CENTERS);
+    let { height } = (await area(page, 1).boundingBox())!;
+    await page.evaluate(() => {
+      let fake = window.__updraftFake!;
+      let preview = fake.previewTarget.bind(fake);
+      fake.previewTarget = async (...place) => {
+        let { taskValues, navigation } = await preview(...place);
+        // The long number needs a row of its own.
+        let remainingDistance = { meters: 1e18, stale: false };
+        return { taskValues: { ...taskValues, remainingDistance }, navigation };
+      };
+    });
+    await touch('touchStart', mark);
+    await touch('touchMove', { x: mark.x - 20, y: mark.y });
+    await expect
+      .poll(async () => (await area(page, 1).boundingBox())!.height)
+      .toBeGreaterThan(height);
+    await waitForCamera(page);
+    expect(await screenPlaces(page, CENTERS)).toEqual(
+      before.map(({ x, y }) => ({ x: expect.closeTo(x), y: expect.closeTo(y) })),
+    );
+
+    await touch('touchEnd');
+    await expect.poll(async () => (await app.navigationCommands()).length).toBe(1);
+  });
+
+  test('cancels the drag with a second finger, Back, or a rotation', async ({ page, app }) => {
+    let { touch, finger, drag } = await setUpDrag(page, app);
+
+    await drag();
+    await page.evaluate(() => history.back());
+    await expectTargetAt(page, ROUTE[1]);
+    await expect(area(page, 1)).toBeVisible();
+    // The finger is still on the screen, but it does not start another drag.
+    await touch('touchMove', { ...finger, x: finger.x + 10 });
+    await touch('touchEnd');
+    await expectTargetAt(page, ROUTE[1]);
+
+    await drag();
+    await page.setViewportSize({ width: 780, height: 390 });
+    await expectTargetAt(page, ROUTE[1]);
+    await touch('touchEnd');
+    await page.setViewportSize({ width: 390, height: 780 });
+    await waitForCamera(page);
+
+    await drag();
+    let { zoom } = await readCamera(page);
+    let second = { x: finger.x + 60, y: finger.y };
+    await touch('touchStart', finger, second);
+    await expectTargetAt(page, ROUTE[1]);
+    // Both fingers zoom the map at once.
+    for (let offset of [20, 40, 60]) {
+      await touch('touchMove', finger, { ...second, x: second.x + offset });
+    }
+    await touch('touchEnd');
+    expect((await readCamera(page)).zoom).toBeGreaterThan(zoom + 0.3);
+    expect(await app.navigationCommands()).toEqual([]);
+  });
+
+  test('cancels the drag when the glider enters the next area or a seek starts', async ({
+    page,
+    app,
+  }) => {
+    let { touch, finger, drag } = await setUpDrag(page, app);
+    await drag();
+    let replay = {
+      fileName: 'Flight.igc',
+      unixMilliseconds: Date.UTC(2026, 6, 4, 12),
+      playback: 'playing',
+      speed: 1,
+      seek: { target: 0, percent: 50 },
+    } as const;
+    await app.emit({ topic: 'replay', value: replay });
+    await expectTargetAt(page, ROUTE[1]);
+    await touch('touchEnd');
+    await app.emit({ topic: 'replay', value: { ...replay, seek: null } });
+
+    await drag();
+    let passed = at(51.3, 6.25);
+    await emitTask(app, 2, { route: ROUTE.with(1, passed) });
+    await expect.poll(async () => (await shownTarget(page))[1]).toEqual(passed);
+    await expect(area(page, 1)).toBeVisible();
+    await expect.poll(() => targetMarks(page)).toEqual([]);
+    await touch('touchMove', { ...finger, x: finger.x + 10 });
+    await touch('touchEnd');
+    expect((await shownTarget(page))[1]).toEqual(passed);
+    expect(await app.navigationCommands()).toEqual([]);
+  });
+
+  test('puts the target back when the core rejects the drop', async ({ page, app }) => {
+    let { touch, drag } = await setUpDrag(page, app);
+    await page.evaluate(() => {
+      window.__updraftFake!.changeTask = () => Promise.reject(new Error('Rejected'));
+    });
+    await drag();
+    await touch('touchEnd');
+    await expect(area(page, 1).getByRole('alert')).toContainText('The task change failed');
+    await expectTargetAt(page, ROUTE[1]);
+  });
 });
 
 /** Opens the details of the next area from the target bar and the task panel. */

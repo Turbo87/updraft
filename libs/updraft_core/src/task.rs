@@ -30,7 +30,7 @@ use std::time::Duration;
 use time_plan::{PlanInputs, PlanMoment, Prediction, TimePlan};
 use updraft_polar::GlidePolar;
 use updraft_units::{Angle, Length, MslAltitude, Speed};
-pub use values::{RemainingDistance, TaskTiming, TaskValues};
+pub use values::{RemainingDistance, TargetPreview, TaskTiming, TaskValues};
 pub use zone::{RuleSetZones, Zone, ZoneStyle};
 
 /// The time after the start in which a speed above V<sub>NE</sub> is not shown.
@@ -355,6 +355,17 @@ struct RouteAheadInputs {
     minimum_time: Duration,
     arrival_altitude: Option<Length>,
     conditions: FlightConditions,
+}
+
+/// The values of a [`TaskState`] that [`TaskState::begin_target_preview()`] replaces.
+#[derive(Debug)]
+pub struct ReplacedTarget {
+    /// The index of the area.
+    index: usize,
+    place: Option<LatLon>,
+    terrain: Option<(u32, f64)>,
+    route_ahead: RefCell<Option<(RouteAheadInputs, Option<RouteAhead>)>>,
+    time_plan: OnceCell<Option<TimePlan>>,
 }
 
 #[derive(Debug, Default)]
@@ -1224,7 +1235,7 @@ impl TaskState {
             }
             TaskCommand::SetTarget { id, position } => {
                 let target = position.map(|position| self.target_in_area(id, position));
-                let target = target.transpose()?;
+                let target = target.transpose()?.map(|(_, target)| target);
                 self.route.manual_targets.retain(|other| other.id != id);
                 self.route.manual_targets.extend(target);
                 self.course.set_manual_targets(&self.route);
@@ -1235,18 +1246,50 @@ impl TaskState {
         Ok(())
     }
 
-    /// Returns a manual target at the place in the area of the point with this ID that is nearest to `position`.
+    /// Returns the index of the area with this ID and a manual target at the place in it that is nearest to `position`.
     fn target_in_area(
         &self,
         id: u32,
         position: crate::LatLon,
-    ) -> Result<ManualTarget, &'static str> {
+    ) -> Result<(usize, ManualTarget), &'static str> {
         ManualTarget { id, position }.validate()?;
         let index = self.route.points.iter().position(|point| point.id == id);
-        let area = index.and_then(|index| self.course.area(index));
-        let area = area.ok_or("The point is not an area")?;
+        let area = index.and_then(|index| Some((index, self.course.area(index)?)));
+        let (index, area) = area.ok_or("The point is not an area")?;
         let position = area.nearest_place(position.into()).into();
-        Ok(ManualTarget { id, position })
+        Ok((index, ManualTarget { id, position }))
+    }
+
+    /// Calculates with the target of an area at another place until [`Self::end_target_preview()`] gets the returned
+    /// values. The [route](Self::route()) does not change.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the point with this ID is not an area, and when the position is not valid. Nothing changes
+    /// then.
+    pub fn begin_target_preview(
+        &mut self,
+        id: u32,
+        position: crate::LatLon,
+    ) -> Result<ReplacedTarget, &'static str> {
+        let (index, target) = self.target_in_area(id, position)?;
+        let place = Some(target.position.into());
+        Ok(ReplacedTarget {
+            index,
+            place: self.course.replace_manual_target(index, place),
+            terrain: self.target_terrain,
+            route_ahead: self.route_ahead.take().into(),
+            time_plan: std::mem::take(&mut self.time_plan),
+        })
+    }
+
+    /// Brings back the values from before [`Self::begin_target_preview()`].
+    pub fn end_target_preview(&mut self, replaced: ReplacedTarget) {
+        self.course
+            .replace_manual_target(replaced.index, replaced.place);
+        self.target_terrain = replaced.terrain;
+        self.route_ahead = replaced.route_ahead;
+        self.time_plan = replaced.time_plan;
     }
 
     /// Whether the point with this ID is the first one after a start that the pilot can accept.

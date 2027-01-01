@@ -371,6 +371,26 @@ fn lock_reader(reader: &Mutex<TerrainReader>) -> MutexGuard<'_, TerrainReader> {
     reader.lock().expect("terrain reads should not panic")
 }
 
+/// Returns the terrain elevation at a position in meters above MSL. `None` without active terrain there.
+///
+/// # Errors
+///
+/// Returns an error when the terrain file cannot be read.
+pub async fn sample_elevation(
+    terrain: &Arc<Mutex<Terrain>>,
+    position: updraft_geo::LatLon,
+) -> Result<Option<f64>> {
+    let terrain = terrain.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        terrain
+            .lock()
+            .expect("terrain access should not panic")
+            .elevation(position)
+    })
+    .await
+    .unwrap_or_else(|error| Err(error.into()))
+}
+
 /// Reads terrain tiles and metadata on a blocking worker.
 pub async fn terrain_resource_response<R: tauri::Runtime>(
     app: AppHandle<R>,

@@ -29,6 +29,7 @@ pub fn generate(output_dir: &Path) -> std::io::Result<()> {
     crate::PilotChange::export_all(&config).map_err(std::io::Error::other)?;
     crate::PolarPreview::export_all(&config).map_err(std::io::Error::other)?;
     crate::PositionGlide::export_all(&config).map_err(std::io::Error::other)?;
+    crate::TargetPreview::export_all(&config).map_err(std::io::Error::other)?;
     crate::Task::export_all(&config).map_err(std::io::Error::other)?;
     crate::TaskCommand::export_all(&config).map_err(std::io::Error::other)?;
     Topic::export_all(&config).map_err(std::io::Error::other)?;

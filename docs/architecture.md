@@ -165,6 +165,13 @@ See [ADR 0013](adr/0013-the-task-file-stores-the-actions-of-the-pilot.md). A she
 primary target when the task changes, because the core clears the primary target at the
 finish without a command.
 
+The `preview_target` command returns the values of the `taskValues` and `navigation` topics for the
+[target](product/tasks.md#targets) of an area at another place, without a change of the task. The core calculates this,
+because the other targets need the complete time plan. The shell adds the terrain elevation at the target, which the
+arrival height needs. `MovedTarget` in the frontend asks for these values during a drag of the target, and again after
+each change of the published values. `NavigationStore` shows them in place of the published values. After the drop, they
+stay until the core publishes the new target.
+
 The core derives from the flight state when the glider takes off, and then keeps a copy of the open task. The
 `task` topic also has this copy, so the shell saves it without a command. The shell sends the stored tasks after
 the flight recording, because the core uses the stored copy only when the restored recording ends in

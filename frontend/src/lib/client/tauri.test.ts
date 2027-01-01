@@ -1,6 +1,7 @@
 import { mockConvertFileSrc } from '@tauri-apps/api/mocks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { taskValuesFixture } from '#lib/task/task.fixture.js';
 import { TauriClient } from './tauri';
 
 const mocks = vi.hoisted(() => ({
@@ -42,6 +43,19 @@ it('inspects a position and returns the inspection', async () => {
   expect(await new TauriClient().inspectPosition(position)).toEqual(inspection);
   expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('inspect_position', {
     ...position,
+    mode: null,
+  });
+});
+
+it('asks for the values of a moved target', async () => {
+  let preview = { taskValues: taskValuesFixture(), navigation: null };
+  mocks.invoke.mockResolvedValue(preview);
+  let position = { latitudeDegrees: 50.5, longitudeDegrees: 6.25 };
+  expect(await new TauriClient().previewTarget('task', 1, position)).toEqual(preview);
+  expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('preview_target', {
+    taskId: 'task',
+    id: 1,
+    position,
     mode: null,
   });
 });

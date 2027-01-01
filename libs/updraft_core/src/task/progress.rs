@@ -91,6 +91,12 @@ impl Course {
         self.manual_targets = targets.collect();
     }
 
+    /// Sets the [manual target](Self::manual_target()) of the area at `index`, and returns the one before. The place must
+    /// be in the area.
+    pub fn replace_manual_target(&mut self, index: usize, place: Option<LatLon>) -> Option<LatLon> {
+        std::mem::replace(&mut self.manual_targets[index], place)
+    }
+
     /// Returns the length of the legs from the center of the point at `index` to the finish. `None` for a task
     /// with fewer than two points.
     ///

@@ -6,6 +6,7 @@ import { expect } from '@playwright/test';
 
 import { glidePerformanceFixture } from '../../frontend/src/lib/glide-performance.fixture';
 import { test } from './app';
+import { touchscreen } from './touch';
 
 const OWNSHIP: GpsInstruments = {
   position: { latitudeDegrees: 50.83, longitudeDegrees: 6.2 },
@@ -247,27 +248,17 @@ test.describe('map input', () => {
     let center = await mapCenter(page);
     let zoom = await page.evaluate(() => window.__updraftApp!.mapState.map!.getZoom());
 
-    let cdp = await page.context().newCDPSession(page);
-    let touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) =>
-      cdp.send('Input.dispatchTouchEvent', {
-        type,
-        touchPoints: points.map(([x, y], id) => ({ x, y, id })),
-      });
-    await touch('touchStart', [[100, 200]]);
-    for (let step = 1; step <= 5; step++) await touch('touchMove', [[100 + 20 * step, 200]]);
-    await touch('touchEnd', []);
+    let touch = await touchscreen(page);
+    let finger = (x: number) => ({ x, y: 200 });
+    await touch('touchStart', finger(100));
+    for (let step = 1; step <= 5; step++) await touch('touchMove', finger(100 + 20 * step));
+    await touch('touchEnd');
 
-    await touch('touchStart', [
-      [150, 200],
-      [200, 200],
-    ]);
+    await touch('touchStart', finger(150), finger(200));
     for (let step = 1; step <= 5; step++) {
-      await touch('touchMove', [
-        [150 - 20 * step, 200],
-        [200 + 20 * step, 200],
-      ]);
+      await touch('touchMove', finger(150 - 20 * step), finger(200 + 20 * step));
     }
-    await touch('touchEnd', []);
+    await touch('touchEnd');
     await page.mouse.move(100, 200);
     await page.mouse.wheel(0, -300);
 

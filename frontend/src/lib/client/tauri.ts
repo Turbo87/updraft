@@ -19,6 +19,7 @@ import type { PilotId } from '#lib/protocol/generated/PilotId.js';
 import type { PolarPreview } from '#lib/protocol/generated/PolarPreview.js';
 import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { RadioId } from '#lib/protocol/generated/RadioId.js';
+import type { TargetPreview } from '#lib/protocol/generated/TargetPreview.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { TaskId } from '#lib/protocol/generated/TaskId.js';
 import type { TaskName } from '#lib/protocol/generated/TaskName.js';
@@ -90,6 +91,9 @@ export class TauriClient implements UpdraftClient {
   }
   async changeTask(taskId: TaskId, command: TaskCommand): Promise<boolean> {
     return this.#invoke('change_task', { taskId, command });
+  }
+  previewTarget(taskId: TaskId, id: number, position: LatLon): Promise<TargetPreview> {
+    return this.#invoke('preview_target', { taskId, id, position });
   }
   openTask(taskId: TaskId): Promise<boolean> {
     return this.#invoke('open_task', { taskId });

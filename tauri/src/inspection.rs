@@ -1,4 +1,5 @@
-use crate::{modes::CommandMode, terrain::Terrain};
+use crate::modes::CommandMode;
+use crate::terrain::{Terrain, sample_elevation};
 use serde::Serialize;
 use std::sync::{Arc, Mutex};
 use updraft_core::{GetGlideSnapshot, PositionGlide};
@@ -31,15 +32,7 @@ pub async fn inspect_position(
         return Err("Invalid position");
     }
     let position = LatLon::from_degrees(latitude_degrees, longitude_degrees);
-    let terrain = terrain.inner().clone();
-    let elevation = tauri::async_runtime::spawn_blocking(move || {
-        terrain
-            .lock()
-            .expect("terrain access should not panic")
-            .elevation(position)
-    })
-    .await
-    .unwrap_or_else(|error| Err(error.into()));
+    let elevation = sample_elevation(&terrain, position).await;
     let terrain_elevation_meters = elevation.unwrap_or_else(|error| {
         tracing::warn!(%error, "Could not sample the terrain at the inspected position");
         None

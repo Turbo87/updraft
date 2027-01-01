@@ -511,7 +511,7 @@ test.describe('drag of the target', () => {
   });
 
   test('cancels the drag with a second finger, Back, or a rotation', async ({ page, app }) => {
-    let { touch, finger, drag } = await setUpDrag(page, app);
+    let { touch, mark, finger, drag } = await setUpDrag(page, app);
 
     await drag();
     await page.evaluate(() => history.back());
@@ -526,7 +526,15 @@ test.describe('drag of the target', () => {
     await page.setViewportSize({ width: 780, height: 390 });
     await expectTargetAt(page, ROUTE[1]);
     await touch('touchEnd');
+    // The page gets the rotation later, and it would cancel the next drag.
+    let rotated = page.evaluate(
+      () => new Promise<void>((resolve) => (window.onresize = () => resolve())),
+    );
     await page.setViewportSize({ width: 390, height: 780 });
+    await rotated;
+    await expect
+      .poll(() => screenPlaces(page, [ROUTE[1]]))
+      .toEqual([{ x: expect.closeTo(mark.x, 0), y: expect.closeTo(mark.y, 0) }]);
     await waitForCamera(page);
 
     await drag();

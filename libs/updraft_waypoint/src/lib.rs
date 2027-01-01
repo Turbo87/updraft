@@ -1,6 +1,8 @@
-//! Canonical waypoint data imported from CUP sources.
+//! Canonical waypoint data imported from CUP and CUPX sources.
 
 use seeyou_cup::CupFile;
+use seeyou_cupx::{CupxFile, Warning as CupxWarning};
+use std::io::{Read, Seek};
 use std::sync::Arc;
 use updraft_geo::LatLon;
 use updraft_units::{Length, MslAltitude};
@@ -29,6 +31,7 @@ pub struct Waypoint {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WaypointWarning {
+    /// The line in the CUP file, or in the CUP data of a CUPX file. The first line is 1.
     pub line: Option<u64>,
     pub message: String,
 }
@@ -54,6 +57,8 @@ pub struct WaypointDataset {
 pub enum WaypointImportError {
     #[error(transparent)]
     Cup(#[from] seeyou_cup::Error),
+    #[error(transparent)]
+    Cupx(#[from] seeyou_cupx::Error),
     #[error("The file contains no valid waypoints")]
     Empty,
 }
@@ -62,19 +67,54 @@ impl WaypointDataset {
     /// Imports the waypoints and warnings from a CUP file.
     pub fn from_cup(bytes: &[u8]) -> Result<Self, WaypointImportError> {
         let (cup, warnings) = CupFile::from_reader(bytes)?;
-        if cup.waypoints.is_empty() {
+        let warnings = warnings.into_iter().map(|warning| WaypointWarning {
+            line: warning.line(),
+            message: warning.message().to_owned(),
+        });
+        Self::new(cup.waypoints, warnings.collect())
+    }
+
+    /// Imports the waypoints and warnings from a CUPX file.
+    ///
+    /// This does not read the images in the file, so it is fast for a large [`File`] too. A file
+    /// without images gives no warning. An image archive that cannot be opened gives a warning,
+    /// because the waypoints are still valid.
+    ///
+    /// Damage to the end record of the image archive is different, because `seeyou-cupx` uses this
+    /// record to find the waypoints. The result is then an error, or no warning.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WaypointImportError::Cupx`] if the reader fails, or if the file is not a valid CUPX
+    /// file. Returns [`WaypointImportError::Empty`] if the file has no valid waypoints.
+    ///
+    /// [`File`]: std::fs::File
+    pub fn from_cupx(reader: impl Read + Seek) -> Result<Self, WaypointImportError> {
+        let (cupx, warnings) = CupxFile::from_reader(reader)?;
+        let warnings = warnings.into_iter().filter_map(|warning| {
+            let (line, message) = match warning {
+                CupxWarning::NoPicturesArchive => return None,
+                CupxWarning::CupParseIssue { message, line } => (line, message),
+                CupxWarning::InvalidPicturesArchive { message } => {
+                    (None, format!("The image archive is damaged: {message}"))
+                }
+                // The enum is `#[non_exhaustive]`.
+                warning => (None, format!("{warning:?}")),
+            };
+            Some(WaypointWarning { line, message })
+        });
+        Self::new(cupx.waypoints().to_vec(), warnings.collect())
+    }
+
+    fn new(
+        waypoints: Vec<seeyou_cup::Waypoint>,
+        warnings: Vec<WaypointWarning>,
+    ) -> Result<Self, WaypointImportError> {
+        if waypoints.is_empty() {
             return Err(WaypointImportError::Empty);
         }
-        let waypoints = cup.waypoints.into_iter().map(Waypoint::from).collect();
-        let warnings = warnings
-            .into_iter()
-            .map(|warning| WaypointWarning {
-                line: warning.line(),
-                message: warning.message().to_owned(),
-            })
-            .collect();
         Ok(Self {
-            waypoints,
+            waypoints: waypoints.into_iter().map(Waypoint::from).collect(),
             warnings,
         })
     }

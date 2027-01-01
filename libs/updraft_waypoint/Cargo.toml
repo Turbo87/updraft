@@ -9,6 +9,7 @@ workspace = true
 
 [dependencies]
 seeyou-cup = "=0.4.0"
+seeyou-cupx = "=0.2.0"
 thiserror = "=2.0.27"
 updraft_geo = { path = "../updraft_geo" }
 updraft_units = { path = "../updraft_units" }

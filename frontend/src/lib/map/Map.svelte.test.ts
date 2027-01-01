@@ -1925,7 +1925,8 @@ it('moves only to received positions while a replay is faster than the flight', 
 
   await view.rerender({ replay: { ...replay, speed: 1 } });
   await vi.advanceTimersByTimeAsync(496);
-  expectCenter(map, reckonedCenter(0.496));
+  // The map renders each second fake frame.
+  expectCenter(map, reckonedCenter(0.48));
 });
 
 it('keeps the map moving between the positions of a fast replay', async () => {
@@ -1951,7 +1952,7 @@ it('keeps the map moving between the positions of a fast replay', async () => {
     await vi.advanceTimersByTimeAsync(496);
   }
   // The first frame renders the new properties, before the camera follows the first position.
-  expect(moving.length).toBeGreaterThan(100);
+  expect(moving.length).toBeGreaterThan(50);
   expect(moving.slice(1)).not.toContain(false);
 
   await view.rerender({ replay: { ...replay, playback: 'paused' } });

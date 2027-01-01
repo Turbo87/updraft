@@ -63,7 +63,7 @@ function opacity(map: MapLibreMap, pixels: Uint8Array, { x, y }: { x: number; y:
   return pixels[(row * width + Math.floor(x * ratio)) * 4 + 3];
 }
 
-/** Moves the ownship by about 5 pixels in each frame, and returns the pixels of each frame. */
+/** Moves the ownship by about 5 pixels in each display frame, and returns the pixels of each map frame. */
 async function moveOwnship(
   { map, view }: Awaited<ReturnType<typeof renderCircles>>,
   gps: Partial<{ groundSpeedMetersPerSecond: number }> = {},
@@ -78,7 +78,7 @@ async function moveOwnship(
     frames.push(pixels);
   });
   let position = { ...RESTING_GPS.position };
-  for (let step = 0; step < 10; step++) {
+  for (let step = 0; step < 20; step++) {
     position.longitudeDegrees += 0.0017;
     let instruments = instrumentsFixture({
       gps: { ...RESTING_GPS, ...gps, position: { ...position } },

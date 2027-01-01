@@ -479,6 +479,7 @@ pub fn run() {
             airspace_distance::airspace_distance,
             nearby_features::nearby_features,
             task::change_task,
+            task::preview_target,
             task::open_task,
             task::open_new_task,
             task::copy_task,

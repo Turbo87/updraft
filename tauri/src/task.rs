@@ -1,13 +1,15 @@
 use crate::driver::{DriverHandle, DriverStopped};
 use crate::json_file;
 use crate::modes::{CommandMode, NormalMode};
+use crate::terrain::{Terrain, sample_elevation};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use tauri::Manager as _;
 use updraft_core::{
-    ChangeTask, CopyTask, CopyTaskAtTakeoff, GetTasks, OpenNewTask, OpenTask, RemoveTask,
-    RenameTask, RestoreTasks, Task, TaskCommand, TaskId, TaskName, Tasks, UndoTaskRemoval,
+    ChangeTask, CopyTask, CopyTaskAtTakeoff, GetTasks, LatLon, NavigationTarget, OpenNewTask,
+    OpenTask, PreviewTarget, RemoveTask, RenameTask, RestoreTasks, TargetPreview, Task,
+    TaskCommand, TaskId, TaskName, TaskTargetElevation, Tasks, UndoTaskRemoval,
 };
 use uuid::Uuid;
 
@@ -143,6 +145,42 @@ pub async fn change_task(
         .map_err(|error| error.to_string())?
         .map_err(str::to_owned)?;
     persist_mode(&file, &navigation, &mode).await
+}
+
+/// Returns the values for the target of an AAT area at another place, such as the place below the finger of the pilot. This
+/// does not change the task. After a terrain read failure, the target has no arrival height.
+///
+/// # Errors
+///
+/// Returns an error when the task with this ID is not open, when the point is not an area, when the position is not valid,
+/// or when the driver stopped.
+#[tauri::command]
+pub async fn preview_target(
+    task_id: TaskId,
+    id: u32,
+    position: LatLon,
+    mode: CommandMode,
+    terrain: tauri::State<'_, Arc<Mutex<Terrain>>>,
+) -> Result<TargetPreview, String> {
+    let input = PreviewTarget::new(task_id, id, position);
+    let preview = mode.driver.send(input).await;
+    let preview = preview.map_err(|error| error.to_string())??;
+    let navigation = preview.navigation.as_ref();
+    let to_task = navigation.filter(|it| it.target == NavigationTarget::Task);
+    let Some(position) = to_task.and_then(|navigation| navigation.position) else {
+        return Ok(preview);
+    };
+    // Only the first preview tells where the target is. It can be at the edge of the area, and a target of a later area
+    // also moves the automatic target of the next one.
+    let meters = sample_elevation(&terrain, position.into()).await;
+    let meters = meters.unwrap_or_else(|error| {
+        // A drag asks for many previews each second. The driver warns when the target stays at such a place.
+        tracing::debug!(%error, "Could not sample the terrain at a previewed target");
+        None
+    });
+    let input = input.with_elevation(TaskTargetElevation { position, meters });
+    let preview = mode.driver.send(input).await;
+    Ok(preview.map_err(|error| error.to_string())??)
 }
 
 /// Opens another task. Returns `false` when the app could not save this.
@@ -319,22 +357,33 @@ mod tests {
     use super::*;
     use crate::driver::{Callbacks, Driver, StoredState, tests::flown_samples};
     use crate::flight_recording::StoredRecording;
+    use crate::terrain::{self, tests::terrain_at_100_meters};
     use crate::test_support::{invoke, spawn_driver};
     use claims::{assert_ok, assert_ok_eq, assert_some};
     use serde_json::json;
     use std::time::Duration;
     use tauri::Manager;
-    use updraft_core::UtcInstant;
+    use updraft_core::{Topic, UtcInstant};
 
     /// Returns an app with the commands for tasks. It saves the tasks and the targets in `directory`.
     fn task_app(directory: &Path, driver: &DriverHandle) -> tauri::App<tauri::test::MockRuntime> {
+        task_app_with_terrain(directory, driver, Terrain::default())
+    }
+
+    fn task_app_with_terrain(
+        directory: &Path,
+        driver: &DriverHandle,
+        terrain: Terrain,
+    ) -> tauri::App<tauri::test::MockRuntime> {
         let navigation = crate::navigation::NavigationFile::new(directory.to_owned());
         tauri::test::mock_builder()
             .manage(Arc::new(TaskFile::new(directory.to_owned())))
             .manage(navigation)
             .manage(crate::test_support::modes(driver.clone()))
+            .manage(Arc::new(Mutex::new(terrain)))
             .invoke_handler(tauri::generate_handler![
                 change_task,
+                preview_target,
                 open_task,
                 open_new_task,
                 copy_task,
@@ -780,6 +829,54 @@ mod tests {
         assert_eq!(json!(file.load().open.manual_targets), saved);
         assert_ok_eq!(set_target(1, json!(null)), json!(true));
         assert_eq!(file.load().open.manual_targets, []);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_preview_has_the_arrival_height_above_the_terrain_and_does_not_move_the_target() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let terrain = terrain_at_100_meters(directory.path());
+        let driver = terrain::tests::spawn_driver(&terrain, Duration::from_secs(60));
+        let (sender, navigations) = std::sync::mpsc::channel();
+        driver.subscribe(Box::new(move |topic| match topic {
+            Topic::Navigation(navigation) => sender.send(json!(navigation)).is_ok(),
+            _ => true,
+        }));
+        let last_navigation = || assert_some!(navigations.try_iter().last());
+        let app = task_app_with_terrain(directory.path(), &driver, terrain);
+        assert_ok!(driver.send(terrain::tests::fix_at(50.5)).await);
+        let point = |id| json!({"id":id,"target":{"type":"mapPosition","latitudeDegrees":50. + f64::from(id),"longitudeDegrees":6.}});
+        let edit = json!({"type":"edit","points":[point(0), point(1), point(2)],"rules":{"ruleSet":"aat"}});
+        for command in [edit, json!({"type":"select","id":1})] {
+            let change = json!({"taskId":TaskId::default(),"command":command});
+            assert_ok!(invoke(&app, "change_task", change));
+        }
+        last_navigation();
+
+        let position = json!({"latitudeDegrees":51.0625,"longitudeDegrees":6.125});
+        let preview = |id, position| {
+            let body = json!({"taskId":TaskId::default(),"id":id,"position":position});
+            invoke(&app, "preview_target", body)
+        };
+        let preview_of_area = assert_ok!(preview(1, position.clone()));
+        assert_eq!(navigations.try_iter().count(), 0);
+        assert_eq!(
+            assert_ok!(driver.send(GetTasks).await).open.manual_targets,
+            []
+        );
+
+        let command = json!({"type":"setTarget","id":1,"position":position});
+        let change = json!({"taskId":TaskId::default(),"command":command});
+        assert_ok!(invoke(&app, "change_task", change));
+        let navigation = last_navigation();
+        assert!(navigation["arrival"]["marginMeters"].is_number());
+        for field in ["position", "arrival"] {
+            assert_eq!(preview_of_area["navigation"][field], navigation[field]);
+        }
+        assert_eq!(preview_of_area["taskValues"]["manualTargets"], json!([1]));
+
+        claims::assert_err!(preview(2, position));
+        let invalid = json!({"latitudeDegrees":91.,"longitudeDegrees":6.});
+        claims::assert_err!(preview(1, invalid));
     }
 
     #[test]

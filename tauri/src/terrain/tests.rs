@@ -1011,7 +1011,7 @@ fn replace_tile(directory: &Path, tile: &[u8]) {
     assert_ok!(connection.execute("UPDATE tiles SET tile_data = ?1", [tile]));
 }
 
-fn spawn_driver(terrain: &Terrain, tick_interval: Duration) -> DriverHandle {
+pub fn spawn_driver(terrain: &Terrain, tick_interval: Duration) -> DriverHandle {
     let callbacks = Callbacks {
         elevations: terrain.elevation_lookups(),
         ..Callbacks::default()
@@ -1019,7 +1019,7 @@ fn spawn_driver(terrain: &Terrain, tick_interval: Duration) -> DriverHandle {
     Driver::spawn(StoredState::default(), callbacks, tick_interval)
 }
 
-fn fix_at(latitude: f64) -> InternalGps {
+pub fn fix_at(latitude: f64) -> InternalGps {
     InternalGps::new(Fix {
         position: LatLon::from_degrees(latitude, 6.0),
         altitude_ellipsoid: Some(EllipsoidAltitude::new(Length::from_meters(1000.0))),

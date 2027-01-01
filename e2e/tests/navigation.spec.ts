@@ -156,7 +156,7 @@ test('returns from Navigation to the screen that opened it', async ({ page, app 
   await page.getByRole('link', { name: 'Target details' }).click();
   await expect(page).toHaveURL('/navigation');
   await page.getByRole('link', { name: 'Flight view', exact: true }).click();
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL((url) => url.pathname === '/');
 });
 
 test('recent details wait for restored history and keep the selected snapshot', async ({

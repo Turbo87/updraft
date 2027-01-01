@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
-
   import { getAppContext } from '#lib/app-context.js';
+  import { goUp } from '#lib/go-up.js';
   import { m } from '#lib/paraglide/messages.js';
   import ConfigurationFrame from '../ConfigurationFrame.svelte';
   import PolarScreen from './PolarScreen.svelte';
@@ -16,7 +15,7 @@
       {subtitle}
       units={settings.current.units}
       {backLabel}
-      onLeave={() => void goto(backHref)}
+      onLeave={() => goUp(backHref)}
       previewPolar={(polar) => client.previewPolar(polar)}
       onChange={(change) => client.changeAircraft(aircraft.id, change)}
     />

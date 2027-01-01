@@ -71,11 +71,19 @@ test('shows the values of the other device after a navigation between two device
   let otherDevice = { ...device, deviceId: 2, port: 4354 };
   await app.emit({ topic: 'externalDevices', value: [device, otherDevice] });
   await page.getByRole('link', { name: 'Edit 127.0.0.1:4353' }).click();
-  await page.getByRole('link', { name: 'Back to external devices' }).click();
-  await page.getByRole('link', { name: 'Edit 127.0.0.1:4354' }).click();
+  await expect(page.getByLabel('Port')).toHaveValue('4353');
+  // No link in the app goes directly from one device to another.
+  await page.evaluate(() => {
+    let link = document.createElement('a');
+    link.href = '/settings/devices/2';
+    document.body.append(link);
+    link.click();
+    link.remove();
+  });
+  await expect(page.getByLabel('Port')).toHaveValue('4354');
   await page.getByLabel('Port').fill('10110');
 
-  await page.evaluate(() => history.go(-2));
+  await page.goBack();
 
   await expect(page).toHaveURL(/\/settings\/devices\/1$/);
   await expect(page.getByLabel('Port')).toHaveValue('4353');

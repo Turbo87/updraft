@@ -322,7 +322,7 @@ The sheet replaces the Main Menu in the history. The close button, a tap outside
 the sheet, and the system Back return to the screen that opened the Main Menu:
 the flight view or the map inspection. They return to the flight view when the
 [water dump](#water-dump) on the map opened the performance sheet, and when the
-user opened the Main Menu from another screen, such as the settings. When the target bar or a
+back arrow of another screen opened a Main Menu that was not open before. When the target bar or a
 pin opened the task panel, they return to the screen with this bar: the flight view or the map
 inspection. For a direct URL or a reload, the flight view replaces the entry on close.
 

@@ -61,6 +61,12 @@ setup instead if the flight setup opened it. Navigation links back to the
 screen that opened it, the Main Menu or the Flight View. Its detail pages keep
 this origin. Device creation and editing use routes below `/settings/devices`.
 
+The back arrow of a page returns to the earlier history entry of the page that it links to. If
+there is no such entry, the linked page replaces the current one. The system Back therefore does
+not open a page again that the pilot left with the arrow. In a webview without the Navigation API,
+such as Android WebView before version 102, the linked page always replaces the current one. One
+system Back can then show the same page again.
+
 The root layout keeps the Flight View and map mounted while the Main Menu or a
 Settings route is open. A return to the Flight View therefore keeps temporary map state.
 

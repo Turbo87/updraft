@@ -56,7 +56,7 @@ test.describe('with an unsupported browser language', () => {
     await page.getByRole('link', { name: 'Zurück zu den Einstellungen' }).click();
     await page.getByRole('link', { name: 'Zurück zum Hauptmenü' }).click();
     await page.getByRole('link', { name: 'Zurück zur Flugansicht' }).click();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL((url) => url.pathname === '/');
   });
 });
 

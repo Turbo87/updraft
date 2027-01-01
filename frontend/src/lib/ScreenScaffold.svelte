@@ -4,12 +4,12 @@
 </script>
 
 <script lang="ts">
-  import type { AfterNavigate } from '$app/navigation';
   import type { ResolvedPathname } from '$app/types';
   import type { Snippet } from 'svelte';
 
   import { afterNavigate, beforeNavigate } from '$app/navigation';
 
+  import { goUp } from './go-up.js';
   import { getReplayContext } from './replay/replay-context';
   import ReplayBadge from './replay/ReplayBadge.svelte';
 
@@ -43,12 +43,10 @@
 
   let main = $state<HTMLElement>();
 
-  /** The back control is a link, so its navigation is not a step back in the browser history. */
-  function goesBack(navigation: AfterNavigate): boolean {
-    if (navigation.type === 'popstate') return true;
-    if (navigation.type !== 'link') return false;
-    let { target } = navigation.event;
-    return target instanceof Element && target.closest('.back-control') !== null;
+  function handleBackLink(event: MouseEvent): void {
+    if (!backHref) return;
+    event.preventDefault();
+    goUp(backHref);
   }
 
   // Some fields save when they lose the focus. After the system Back, SvelteKit takes the focus away
@@ -62,16 +60,16 @@
   beforeNavigate(({ from }) => {
     if (from && main) scrollPositions[from.url.pathname] = main.scrollTop;
   });
-  afterNavigate((navigation) => {
-    if (!navigation.to || !main || !goesBack(navigation)) return;
-    main.scrollTop = scrollPositions[navigation.to.url.pathname] ?? 0;
+  afterNavigate(({ to, type }) => {
+    if (!to || !main || type !== 'popstate') return;
+    main.scrollTop = scrollPositions[to.url.pathname] ?? 0;
   });
 </script>
 
 <div class={['screen-scaffold', { 'responsive-actions': responsiveActions, replaying }]}>
   <header>
     {#if backHref}
-      <a class="back-control" aria-label={backLabel} href={backHref}>
+      <a class="back-control" aria-label={backLabel} href={backHref} onclick={handleBackLink}>
         <span aria-hidden="true" class="i-mdi-arrow-left"></span>
       </a>
     {:else}

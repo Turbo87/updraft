@@ -16,17 +16,17 @@ async function openUnits(page: Page) {
   await expectPath(page, '/settings/units');
 }
 
-test('opens the left screen again with Back after the arrow', async ({ page, app }) => {
+test('opens the Main Menu with Back after the arrow to the settings', async ({ page, app }) => {
   await app.open('/');
   await openUnits(page);
   await page.getByRole('link', { name: 'Back to settings' }).click();
   await expectPath(page, '/settings');
 
   await page.goBack();
-  await expectPath(page, '/settings/units');
+  await expectPath(page, '/menu');
 });
 
-test('opens the Main Menu with Back after the arrows to the Flight View', async ({ page, app }) => {
+test('leaves the app with Back after the arrows to the Flight View', async ({ page, app }) => {
   await app.open('/');
   await openUnits(page);
   await page.getByRole('link', { name: 'Back to settings' }).click();
@@ -35,19 +35,19 @@ test('opens the Main Menu with Back after the arrows to the Flight View', async 
   await expectPath(page, '/');
 
   await page.goBack();
-  await expectPath(page, '/menu');
+  await expect(page).toHaveURL('about:blank');
 });
 
-test('opens the left screen again after the arrow from a direct URL', async ({ page, app }) => {
+test('replaces a direct URL with the parent', async ({ page, app }) => {
   await app.open('/settings/units');
   await page.getByRole('link', { name: 'Back to settings' }).click();
   await expectPath(page, '/settings');
 
   await page.goBack();
-  await expectPath(page, '/settings/units');
+  await expect(page).toHaveURL('about:blank');
 });
 
-test('opens the polar again with Back after its arrow', async ({ page, app }) => {
+test('opens the aircraft with Back after the arrow of the polar', async ({ page, app }) => {
   await app.open('/aircraft');
   await app.emit({ topic: 'aircraft', value: fleetFixture() });
   await page.getByRole('link', { name: 'Edit D-0008' }).click();
@@ -60,5 +60,30 @@ test('opens the polar again with Back after its arrow', async ({ page, app }) =>
   await expect(page.getByRole('link', { name: 'Polar and wing area' })).toBeVisible();
 
   await page.goBack();
-  await expect(page).toHaveURL(/\/polar$/);
+  await expect(page).toHaveURL(/\/aircraft\/[^/]+$/);
+});
+
+test('goes up one level with two fast taps', async ({ page, app }) => {
+  await app.open('/');
+  await openUnits(page);
+  await page.getByRole('link', { name: 'Back to settings' }).evaluate((arrow: HTMLElement) => {
+    arrow.click();
+    arrow.click();
+  });
+  await expectPath(page, '/settings');
+
+  await page.goBack();
+  await expectPath(page, '/menu');
+});
+
+test('opens the parent in a webview without the Navigation API', async ({ page, app }) => {
+  await page.addInitScript(() => Reflect.deleteProperty(window, 'navigation'));
+  await app.open('/');
+  expect(await page.evaluate(() => 'navigation' in window)).toBe(false);
+  await openUnits(page);
+  await page.getByRole('link', { name: 'Back to settings' }).click();
+  await expectPath(page, '/settings');
+
+  await page.goBack();
+  await expectPath(page, '/settings');
 });

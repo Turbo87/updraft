@@ -28,7 +28,7 @@ point.
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { TapLock } from '#lib/tap-lock.js';
   import { distanceRange } from '#lib/task/distance-range.js';
-  import { timeLeftText } from '#lib/task/minimum-time.js';
+  import { minimumTimeDifferenceText, timeLeftText } from '#lib/task/minimum-time.js';
   import { distanceValue, planValues, remainingValue } from '#lib/task/named-values.js';
   import NamedValues from '#lib/task/NamedValues.svelte';
   import { pointRole, pointSymbol } from '#lib/task/points.js';
@@ -126,7 +126,8 @@ point.
     if (next === 0) {
       let start = { ...timeValue(m.task_last_start(), lastStart), lines: startProblems };
       let startValues = [start, ...limitedValues()];
-      return isAat ? [...valuesWithRange(), ...startValues] : [...startValues, total];
+      let shown = isAat ? [...valuesWithRange(), ...startValues] : [...startValues, total];
+      return [...shown, predictedFinishValue()];
     }
 
     let speed = speedValue(m.task_speed(), timing?.speedMetersPerSecond ?? null);
@@ -146,7 +147,7 @@ point.
     if (isAat) {
       let [timeLeft, remaining, required] = planValues(task, values, distanceUnit, speedUnit);
       let left = { ...timeLeft, lines: startProblems };
-      return [left, remaining, required, speed, lastHour, arrivalValue()];
+      return [left, remaining, required, speed, lastHour, arrivalValue(), predictedFinishValue()];
     }
     let stale = timing?.stale;
     let missing = lastStart ? '–' : m.task_no_start();
@@ -157,6 +158,7 @@ point.
       speed,
       lastHour,
       { name: m.task_since_start(), text: sinceStart, stale, lines: startProblems },
+      predictedFinishValue(),
     ];
   }
 
@@ -246,16 +248,32 @@ point.
     };
   }
 
+  /** Returns the predicted finish. In an AAT, the line below it shows the difference from the minimum time. */
+  function predictedFinishValue(): NamedValue {
+    let name = m.task_finish();
+    if (!values.predictedFinish) return { name, text: '–' };
+    let { time, durationSeconds, stale } = values.predictedFinish;
+    let lines: ValueLine[] = [];
+    if (isAat && durationSeconds !== null) {
+      let text = minimumTimeDifferenceText(task.rules.minimumMinutes, durationSeconds);
+      lines.push({ text, caution: false });
+    }
+    return { ...localTimeValue(name, taskTimeText(time, 'short')), stale, lines };
+  }
+
   function speedValue(name: string, metersPerSecond: number | null): NamedValue {
     let stale = values.timing?.stale;
     if (metersPerSecond === null) return { name, text: '–', stale };
     return { name, text: taskSpeedText(metersPerSecond, speedUnit), unit: speedUnit, stale };
   }
 
-  /** Shows `AM` and `PM` as a unit, so that a time needs less space. */
   function timeValue(name: string, time: TaskTime | null, missing = '–'): NamedValue {
-    if (!time) return { name, text: missing };
-    let [text, unit] = taskTimeText(time).split(/\s/);
+    return time ? localTimeValue(name, taskTimeText(time)) : { name, text: missing };
+  }
+
+  /** Shows `AM` and `PM` as a unit, so that a time needs less space. */
+  function localTimeValue(name: string, time: string): NamedValue {
+    let [text, unit] = time.split(/\s/);
     return { name, text, unit };
   }
 

@@ -55,6 +55,7 @@ const VALUES = taskValuesFixture({
   distanceMeters: 381_400,
   remainingDistance: { meters: 236_200, stale: false },
   arrival: { marginMeters: -5_640, stale: false },
+  predictedFinish: { time: localTime(16, 12, 59), durationSeconds: 11_312, stale: false },
   lastStart: START,
   timing: taskTimingFixture({
     elapsedSeconds: 5_279,
@@ -66,6 +67,7 @@ const FINISHED: TaskValues = {
   ...VALUES,
   remainingDistance: null,
   arrival: null,
+  predictedFinish: null,
   timing: taskTimingFixture({ elapsedSeconds: 14_016, speedMetersPerSecond: 27.2 }),
 };
 
@@ -136,6 +138,7 @@ it('shows the last start and the task distance before the start', async () => {
   expect(shownValues()).toEqual([
     ['Last start', '1:04:27 PM'],
     ['Task distance', '381 km'],
+    ['Finish', '4:12 PM'],
   ]);
 
   await rerender({ values: { ...VALUES, lastStart: null } });
@@ -154,6 +157,7 @@ it('shows the height and the ground speed next to their limits before the start'
     ['Altitude', '1412 m'],
     ['Ground speed', '118 km/h'],
     ['Task distance', '381 km'],
+    ['Finish', '4:12 PM'],
   ]);
   await expect.element(lineBelow('Altitude')).toHaveTextContent(/^max\. 1500 m$/);
   await expect.element(lineBelow('Ground speed')).toHaveTextContent(/^max\. 170 km\/h$/);
@@ -188,10 +192,11 @@ it('hides a value without a limit before the start', async () => {
     'Last start',
     'Ground speed',
     'Task distance',
+    'Finish',
   ]);
 });
 
-it('shows the values from the remaining distance to the time since the start on the task', async () => {
+it('shows the values from the remaining distance to the predicted finish on the task', async () => {
   let { rerender } = await renderPanel(taskTo(12));
   await expect.element(sheet).toHaveTextContent('Next: Turnpoint 2 Trier');
   let values = [
@@ -200,6 +205,7 @@ it('shows the values from the remaining distance to the time since the start on 
     ['Task speed', '99 km/h'],
     ['Last 60 min', '104 km/h'],
     ['Since start', '1:27'],
+    ['Finish', '4:12 PM'],
   ];
   expect(shownValues()).toEqual(values);
   expect(staleValues()).toEqual([]);
@@ -209,11 +215,12 @@ it('shows the values from the remaining distance to the time since the start on 
       ...VALUES,
       remainingDistance: { meters: 236_200, stale: true },
       arrival: { marginMeters: -5_640, stale: true },
+      predictedFinish: { ...VALUES.predictedFinish!, stale: true },
       timing: { ...VALUES.timing!, stale: true },
     },
   });
   expect(shownValues()).toEqual(values);
-  expect(staleValues()).toEqual(['236 km', '−5640 m', '99 km/h', '104 km/h', '1:27']);
+  expect(staleValues()).toEqual(['236 km', '−5640 m', '99 km/h', '104 km/h', '1:27', '4:12 PM']);
 
   await rerender({ speedUnit: 'kt', altitudeUnit: 'ft' });
   expect(shownValues()[1]).toEqual(['Arrival', '−18504 ft']);
@@ -229,18 +236,24 @@ it('shows the values from the remaining distance to the time since the start on 
 
 it('shows a dash for each missing value on the task', async () => {
   let timing = taskTimingFixture({ elapsedSeconds: 200 });
-  let { rerender } = await renderPanel(taskTo(12), { ...VALUES, arrival: null, timing });
+  let { rerender } = await renderPanel(taskTo(12), {
+    ...VALUES,
+    arrival: null,
+    predictedFinish: null,
+    timing,
+  });
   expect(shownValues()).toEqual([
     ['Remaining', '236 km'],
     ['Arrival', '–'],
     ['Task speed', '–'],
     ['Last 60 min', '–'],
     ['Since start', '0:03'],
+    ['Finish', '–'],
   ]);
 
   // There is no position, for example after a restart.
   await rerender({
-    values: { ...VALUES, remainingDistance: null, arrival: null, timing: null },
+    values: taskValuesFixture({ distanceMeters: 381_400, lastStart: START }),
   });
   expect(shownValues()).toEqual([
     ['Remaining', '–'],
@@ -248,6 +261,7 @@ it('shows a dash for each missing value on the task', async () => {
     ['Task speed', '–'],
     ['Last 60 min', '–'],
     ['Since start', '–'],
+    ['Finish', '–'],
   ]);
 
   await rerender({ values: { ...VALUES, lastStart: null, timing: null } });
@@ -257,6 +271,7 @@ it('shows a dash for each missing value on the task', async () => {
     ['Task speed', '–'],
     ['Last 60 min', '–'],
     ['Since start', 'No start'],
+    ['Finish', '4:12 PM'],
   ]);
 });
 
@@ -354,7 +369,7 @@ it('shows the result also when the finish is still the next point', async () => 
   expect(shownValues().map(([name]) => name)).toEqual(names);
 
   await rerender({ task: taskTo(12, { progress }), values: VALUES });
-  names = ['Remaining', 'Arrival', 'Task speed', 'Last 60 min', 'Since start'];
+  names = ['Remaining', 'Arrival', 'Task speed', 'Last 60 min', 'Since start', 'Finish'];
   expect(shownValues().map(([name]) => name)).toEqual(names);
 });
 
@@ -367,6 +382,7 @@ it('shows the plan of an AAT before the start', async () => {
     ['Required', '127 km/h'],
     ['Last start', '1:04:27 PM'],
     ['Altitude', '1412 m'],
+    ['Finish', '4:12 PM'],
   ]);
 });
 
@@ -418,6 +434,7 @@ it('shows the time left, the values for the rest, and the speeds of an AAT', asy
     ['Task speed', speeds[0]],
     ['Last 60 min', speeds[1]],
     ['Arrival', '−5640 m'],
+    ['Finish', '4:12 PM'],
   ];
   expect(shownValues()).toEqual([['Time left', '1:33'], ...valuesWith('154 km/h')]);
   let timing = { ...VALUES.timing!, elapsedSeconds: 10_800 };
@@ -428,11 +445,12 @@ it('shows the time left, the values for the rest, and the speeds of an AAT', asy
       ...VALUES,
       remainingDistance: { meters: 236_200, stale: true },
       arrival: { marginMeters: -5_640, stale: true },
+      predictedFinish: { ...VALUES.predictedFinish!, stale: true },
       timing: { ...timing, elapsedSeconds: 11_520, stale: true },
     },
   });
   expect(shownValues()).toEqual([['Minimum time', '+0:12'], ...valuesWith('–')]);
-  let stale = ['+0:12', '236 km', '–', '99 km/h', '104 km/h', '−5640 m'];
+  let stale = ['+0:12', '236 km', '–', '99 km/h', '104 km/h', '−5640 m', '4:12 PM'];
   expect(staleValues()).toEqual(stale);
   expect(cautions()).toEqual([]);
 
@@ -447,7 +465,33 @@ it('shows the time left, the values for the rest, and the speeds of an AAT', asy
     ['Task speed', '–'],
     ['Last 60 min', '–'],
     ['Arrival', '–'],
+    ['Finish', '–'],
   ]);
+});
+
+it('shows the difference from the minimum time below the predicted finish of an AAT', async () => {
+  let differences = () => {
+    let value = page.getByText('Finish', { exact: true }).element().parentElement!;
+    return [...value.querySelectorAll('dd.line')].map((it) => it.textContent);
+  };
+  let valuesWith = (durationSeconds: number | null): TaskValues => ({
+    ...VALUES,
+    predictedFinish: { ...VALUES.predictedFinish!, durationSeconds },
+  });
+  let { rerender } = await renderPanel(taskTo(12, { rules: AAT_RULES }));
+  expect(differences()).toEqual(['+0:08']);
+  await rerender({ values: valuesWith(10_170) });
+  expect(differences()).toEqual(['−0:10']);
+  expect(cautions()).toEqual([]);
+  await rerender({ task: taskTo(10, { rules: AAT_RULES }) });
+  expect(differences()).toEqual(['−0:10']);
+
+  // The task has no start.
+  await rerender({ task: taskTo(12, { rules: AAT_RULES }), values: valuesWith(null) });
+  expect(differences()).toEqual([]);
+  // A racing task has no minimum time.
+  await rerender({ task: taskTo(12), values: VALUES });
+  expect(differences()).toEqual([]);
 });
 
 it('shows the result after the finish of an AAT, with a warning about an early one', async () => {

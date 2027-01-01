@@ -394,6 +394,10 @@ the minimum time of an AAT minus the time since the start. After the minimum tim
 **Time plan**:
 the prediction that gives the targets of an AAT, so that the flight ends shortly after the minimum time. It uses the MacCready setting.
 
+**Predicted finish**:
+the local time at which the glider probably finishes the task. It uses the prediction of the time plan, also in a racing task. In the task panel, its name is "Finish", and "Ziel" in German.
+_Avoid_: arrival time, ETA
+
 **Time reserve**:
 the time after the minimum time at which the time plan of an AAT ends. The pilot sets it on the Glide page of the settings. In German, its name is "Zeitreserve".
 

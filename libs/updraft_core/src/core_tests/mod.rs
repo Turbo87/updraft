@@ -22,6 +22,7 @@ mod own_aircraft;
 mod ownship;
 mod pilot;
 mod position_jump;
+mod predicted_finish;
 mod pressure_altitude;
 mod recording;
 mod settings;

@@ -1,6 +1,11 @@
 import { expect, it } from 'vitest';
 
-import { formatMinimumTime, parseMinimumTime, timeLeftText } from './minimum-time';
+import {
+  formatMinimumTime,
+  minimumTimeDifferenceText,
+  parseMinimumTime,
+  timeLeftText,
+} from './minimum-time';
 
 it('formats the time as hours and minutes', () => {
   expect([15, 65, 180, 720].map(formatMinimumTime)).toEqual(['0:15', '1:05', '3:00', '12:00']);
@@ -42,6 +47,21 @@ it('rounds the time left up and the time after the minimum time down', () => {
     '+0:00',
     '+0:01',
     '+0:12',
+    '+1:00',
+  ]);
+});
+
+it('drops the seconds of the difference from the minimum time', () => {
+  let durations = [6_900, 10_140, 10_740, 10_741, 10_800, 10_859, 10_860, 11_280, 14_400];
+  expect(durations.map((seconds) => minimumTimeDifferenceText(180, seconds))).toEqual([
+    '−1:05',
+    '−0:11',
+    '−0:01',
+    '+0:00',
+    '+0:00',
+    '+0:00',
+    '+0:01',
+    '+0:08',
     '+1:00',
   ]);
 });

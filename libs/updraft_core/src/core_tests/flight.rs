@@ -40,6 +40,11 @@ impl Flight {
         effects
     }
 
+    /// Returns the UTC of the last fix in Unix milliseconds.
+    pub fn last_utc(&self) -> i64 {
+        UTC + (self.samples.len() as i64 - 1) * 1_000
+    }
+
     pub fn park(&mut self, seconds: usize) {
         self.fly(seconds, 0., 0.);
     }

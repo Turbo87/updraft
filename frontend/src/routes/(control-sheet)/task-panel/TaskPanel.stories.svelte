@@ -32,6 +32,7 @@
     distanceMeters: 381_400,
     remainingDistance: { meters: 236_200, stale: false },
     arrival: { marginMeters: -5_640, stale: false },
+    predictedFinish: { time: localTime(16, 12, 27), durationSeconds: 11_280, stale: false },
     lastStart: start,
     timing,
   });
@@ -77,6 +78,7 @@
       ...values,
       remainingDistance: { meters: 41_300, stale: false },
       arrival: { marginMeters: 320, stale: false },
+      predictedFinish: { time: localTime(14, 49, 10), durationSeconds: 6_283, stale: false },
     },
   }}
 />
@@ -113,7 +115,17 @@
     },
   }}
 />
-<Story name="Without a start" args={{ values: { ...values, lastStart: null, timing: null } }} />
+<Story
+  name="Without a start"
+  args={{
+    values: {
+      ...values,
+      predictedFinish: { time: localTime(16, 12, 27), durationSeconds: null, stale: false },
+      lastStart: null,
+      timing: null,
+    },
+  }}
+/>
 <Story
   name="Goto another target with a stale position"
   args={{
@@ -122,6 +134,7 @@
       ...values,
       remainingDistance: { meters: 236_200, stale: true },
       arrival: { marginMeters: -5_640, stale: true },
+      predictedFinish: { time: localTime(16, 12, 27), durationSeconds: 11_280, stale: true },
       timing: { ...timing, stale: true },
     },
   }}
@@ -138,6 +151,7 @@
       ...values,
       remainingDistance: null,
       arrival: null,
+      predictedFinish: null,
       belowMinimumFinishHeightMeters: 30,
       timing: taskTimingFixture({ elapsedSeconds: 14_016, speedMetersPerSecond: 27.2 }),
     },

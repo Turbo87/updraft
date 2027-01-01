@@ -2,7 +2,7 @@
 
 Status: Current behavior
 
-Updraft imports local SeeYou CUP waypoint files through Settings. Each file
+Updraft imports local SeeYou CUP and CUPX waypoint files through Settings. Each file
 remains an independent source. The core owns immutable parsed datasets. The
 Tauri shell owns the file picker, persistent storage, and GeoJSON delivery.
 
@@ -12,7 +12,7 @@ An import replaces the source with the exact same display filename and enables
 it. Other sources remain unchanged. Identical waypoints in different files remain
 separate. Restarting the application reloads enabled source files.
 
-The importer uses `seeyou-cup` to parse the full file, including its task
+The importer uses `seeyou-cup` to parse the full CUP file, including its task
 section. Updraft retains only the waypoint data and shows the parser warnings
 in Settings. Import stores the original bytes before parsing them. A parser
 error or a file with no valid waypoints leaves the stored source unavailable.
@@ -20,6 +20,16 @@ An invalid replacement replaces the previous file and removes its waypoints
 from rendering and arrival calculations. A failed source-file write preserves
 the previous bytes. Removing a file requires confirmation and removes only
 that source.
+
+A CUPX file contains a CUP file and the images of its waypoints. The importer
+uses `seeyou-cupx` for a file name with the extension `.cupx`, in upper or lower
+case. All rules for CUP files on this page also apply to the CUP data in a CUPX
+file. `a.cup` and `a.cupx` are two different sources. Updraft stores the complete
+CUPX file, but it does not show the images. At startup and when the pilot
+enables the source, it does not read the images. A file without images gives no
+warning. If Updraft finds the image archive but cannot open it, it imports the
+waypoints and shows a warning. Damage at the end of the image archive can also
+make the complete file invalid, or give no warning.
 
 Storage uses atomic file replacement. If catalog publication fails after a
 disk change, the command reports an error and retains the disk change.
@@ -68,7 +78,7 @@ arrival heights use the current terrain.
 
 ## Source activation
 
-An empty `.disabled` marker beside a stored CUP file records its disabled state.
+An empty `.disabled` marker beside a stored waypoint file records its disabled state.
 Files without a marker are enabled. Disabled sources remain listed in Settings.
 The shell does not read or parse them, including at startup. The core retains
 no waypoints, warnings, or load errors for them. They do not participate in map

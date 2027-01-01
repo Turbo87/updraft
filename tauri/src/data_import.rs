@@ -111,7 +111,7 @@ pub async fn select_data_file(
         .and_then(|ext| ext.to_str());
     let data_type = match extension.map(str::to_ascii_lowercase).as_deref() {
         Some("txt") => DataType::Airspace,
-        Some("cup") => DataType::Waypoints,
+        Some("cup" | "cupx") => DataType::Waypoints,
         _ => {
             tracing::warn!(name, "Rejected a data file with an unsupported type");
             return Err(DataImportError::UnsupportedType);

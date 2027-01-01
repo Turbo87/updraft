@@ -86,6 +86,9 @@ the part of a task that the glider has behind it. In a racing task, this is the 
 **CUP**:
 SeeYou waypoint/task file format.
 
+**CUPX**:
+SeeYou file format with the data of a CUP file and the images of its waypoints.
+
 **Dead reckoning**:
 the short, display-only advance of an aircraft symbol from its latest received position along its ground speed, track, and turn rate.
 _Avoid_: projection, interpolation, animation

@@ -410,7 +410,7 @@ allows another attempt. Removal is unavailable while an activation change is pen
 
 Add data opens the country download catalog. Country pages separate Basemap and
 Terrain selections. Both use one shared download queue. Import custom file opens a
-single-file picker for OpenAir (`.txt`) and CUP (`.cup`) files from that catalog.
+single-file picker for OpenAir (`.txt`), CUP (`.cup`), and CUPX (`.cupx`) files from that catalog.
 The action appears in the footer through 544px and in the header above it.
 The library confirms replacement of an existing filename in the same dataset
 type. Cancel keeps the installed file. Import enables the selected file even

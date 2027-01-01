@@ -18,6 +18,8 @@ import {
   zoneFixture,
 } from '../../frontend/src/lib/task/zones.fixture';
 import { test as base, pinnedTarget } from './app';
+import { waitForCamera, waitForFrames } from './camera';
+import { passTapLock, withPausedClock } from './clock';
 import { doubleTap, LIFT, tap, touchscreen, waitForClicks } from './touch';
 
 const PORTRAIT = { width: 390, height: 844 };
@@ -262,58 +264,9 @@ function camera(page: Page) {
   });
 }
 
-/** Ends the time in which the editor ignores taps at the place of the last one. */
-async function passTapLock(page: Page) {
-  await page.clock.fastForward(600);
-}
-
-/**
- * Runs `action` while the clock of the page stands still. Its taps thus follow each other at once, also on
- * a slow machine, and no animation of the map goes on. The clock jumps forward first, which also ends the
- * time in which the editor ignores taps.
- */
-async function withPausedClock(page: Page, action: () => Promise<unknown>) {
-  // The clock cannot go back, and it runs on until the page gets the command.
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10_000));
-  await action();
-  await page.clock.resume();
-}
-
 /** Taps twice, without time between the taps on the clock of the page. */
 async function fastDoubleTap(page: Page, place: { x: number; y: number }) {
   await withPausedClock(page, () => doubleTap(page, place));
-}
-
-/**
- * Waits until the browser rendered some frames. A new sheet measures itself in the first one, and the
- * next ones have the layout that follows from that.
- */
-async function waitForFrames(page: Page) {
-  await page.evaluate(async () => {
-    for (let frame = 0; frame < 3; frame++) {
-      // The fake clock also replaces `requestAnimationFrame()`. An observer always reports in a real frame.
-      await new Promise<void>((resolve) => {
-        let observer = new ResizeObserver(() => {
-          observer.disconnect();
-          resolve();
-        });
-        observer.observe(document.documentElement);
-      });
-    }
-  });
-}
-
-/** Waits until the map has the size of its container and the camera is at its place. */
-async function waitForCamera(page: Page) {
-  // The sheet reports its size after the first frame, and the camera moves after that.
-  await waitForFrames(page);
-  await page.waitForFunction(() => {
-    let map = window.__updraftApp!.mapState.map!;
-    let { clientWidth, clientHeight } = map.getContainer();
-    let canvas = map.getCanvas();
-    let isResized = canvas.clientWidth === clientWidth && canvas.clientHeight === clientHeight;
-    return isResized && !map.isMoving();
-  });
 }
 
 /** Returns the box of a sheet or of an element in it after the sheet has its final height. */

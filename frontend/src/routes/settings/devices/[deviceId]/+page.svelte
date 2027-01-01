@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
 
-  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
 
   import { getAppContext } from '#lib/app-context.js';
+  import { goUp } from '#lib/go-up.js';
   import { m } from '#lib/paraglide/messages.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import ExternalDeviceForm from '../ExternalDeviceForm.svelte';
@@ -40,7 +40,7 @@
       commandDeviceNotFound = true;
       return;
     }
-    await goto(resolve('/settings/devices'));
+    goUp(resolve('/settings/devices'));
   }
 
   async function deleteExternalDevice(): Promise<void> {
@@ -53,7 +53,7 @@
       commandDeviceNotFound = true;
       return;
     }
-    await goto(resolve('/settings/devices'));
+    goUp(resolve('/settings/devices'));
   }
 </script>
 

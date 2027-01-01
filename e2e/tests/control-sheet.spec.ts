@@ -216,6 +216,18 @@ test.describe('history', () => {
     await expect(page).toHaveURL(inspection);
   });
 
+  test('returns to the map inspection after the arrow from the settings', async ({ page, app }) => {
+    await app.open('/');
+    let inspection = await openInspection(page);
+    await page.getByRole('link', { name: 'Main menu' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Back to main menu' }).click();
+    await page.getByRole('link', { name: /^QNH/ }).click();
+
+    await qnhSheet(page).getByRole('button', { name: 'Back to map' }).click();
+    await expect(page).toHaveURL(inspection);
+  });
+
   test('replaces a direct URL with the map on close', async ({ page, app }) => {
     await app.open('/qnh');
     await qnhSheet(page).getByRole('button', { name: 'Back to map' }).click();

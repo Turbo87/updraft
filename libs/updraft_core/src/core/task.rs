@@ -45,19 +45,21 @@ impl Core {
 
     /// Returns the [route ahead](crate::task::TaskState::route_ahead) for the present conditions.
     pub(super) fn route_ahead(&self) -> Option<RouteAhead> {
-        self.task.route_ahead(|| {
-            let mac_cready = self.glide_performance.mac_cready.meters_per_second();
-            // With the rounded value, MC and the targets of an AAT would move each other back and forth.
-            let final_glide = self.final_glide_mac_cready;
-            let mac_cready = final_glide.map_or(mac_cready, |it| it.meters_per_second);
-            FlightConditions {
-                polar: self.glide_polar,
-                mac_cready: Speed::from_meters_per_second(mac_cready),
-                arrival_reserve: Length::from_meters(self.settings.arrival_reserve.meters()),
-                time_reserve: self.settings.time_reserve,
-                is_in_flight: self.is_in_flight(),
-            }
-        })
+        self.task.route_ahead(|| self.flight_conditions())
+    }
+
+    fn flight_conditions(&self) -> FlightConditions {
+        let mac_cready = self.glide_performance.mac_cready.meters_per_second();
+        // With the rounded value, MC and the targets of an AAT would move each other back and forth.
+        let final_glide = self.final_glide_mac_cready;
+        let mac_cready = final_glide.map_or(mac_cready, |it| it.meters_per_second);
+        FlightConditions {
+            polar: self.glide_polar,
+            mac_cready: Speed::from_meters_per_second(mac_cready),
+            arrival_reserve: Length::from_meters(self.settings.arrival_reserve.meters()),
+            time_reserve: self.settings.time_reserve,
+            is_in_flight: self.is_in_flight(),
+        }
     }
 
     /// Sets the terrain elevation at the target of the next area, see [`TaskTargetElevation`].

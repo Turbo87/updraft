@@ -675,17 +675,11 @@ impl TaskState {
         let conditions = &inputs.conditions;
         let polar = conditions.polar.as_ref()?;
         let available = inputs.minimum_time + conditions.time_reserve.duration();
-        // The present MacCready setting also counts for an earlier moment.
         let moment = |place, utc, elapsed, uses_height| {
-            let (altitude, wind) = self.altitude_and_wind(utc);
-            let height = altitude.zip(inputs.arrival_altitude);
-            let height = height.filter(|_| uses_height);
-            let height = height.map_or(Length::ZERO, |(altitude, arrival)| altitude - arrival);
-            let altitude = altitude.unwrap_or_default();
-            let mac_cready = conditions.mac_cready;
+            let arrival_altitude = inputs.arrival_altitude.filter(|_| uses_height);
             PlanMoment {
                 place,
-                prediction: Prediction::new(polar, mac_cready, altitude, height, wind),
+                prediction: self.prediction(polar, conditions.mac_cready, arrival_altitude, utc),
                 available_seconds: available.saturating_sub(elapsed).as_secs_f64(),
             }
         };
@@ -717,6 +711,29 @@ impl TaskState {
             now: moment_at(last.position, last.utc),
             best: best.map(|(place, utc)| moment_at(place, utc)),
         })
+    }
+
+    /// Returns the prediction with the altitude and the wind at this time. The present MacCready setting also counts for an
+    /// earlier time.
+    ///
+    /// The height above `arrival_altitude` is 0 when one of the two altitudes is not known.
+    fn prediction(
+        &self,
+        polar: &GlidePolar,
+        mac_cready: Speed,
+        arrival_altitude: Option<Length>,
+        utc: Option<UtcInstant>,
+    ) -> Prediction {
+        let (altitude, wind) = self.altitude_and_wind(utc);
+        let height = altitude.zip(arrival_altitude);
+        let height = height.map_or(Length::ZERO, |(altitude, arrival)| altitude - arrival);
+        Prediction::new(
+            polar,
+            mac_cready,
+            altitude.unwrap_or_default(),
+            height,
+            wind,
+        )
     }
 
     /// Returns the altitude above MSL and the wind of the last fix until this time.

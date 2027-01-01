@@ -2,6 +2,7 @@
 
 use seeyou_cup::CupFile;
 use seeyou_cupx::{CupxFile, Warning as CupxWarning};
+use std::collections::HashSet;
 use std::io::{Read, Seek};
 use std::sync::Arc;
 use updraft_geo::LatLon;
@@ -27,6 +28,11 @@ pub struct Waypoint {
     pub runway_direction: Option<u16>,
     pub runway_length: Option<Length>,
     pub runway_width: Option<Length>,
+    /// The names of the images of the waypoint, in the order of the file.
+    ///
+    /// Each image is in the CUPX file, and [`read_cupx_image()`] reads it. This is empty for a
+    /// waypoint from a CUP file, because a CUP file contains no images.
+    pub images: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -76,9 +82,10 @@ impl WaypointDataset {
 
     /// Imports the waypoints and warnings from a CUPX file.
     ///
-    /// This does not read the images in the file, so it is fast for a large [`File`] too. A file
-    /// without images gives no warning. An image archive that cannot be opened gives a warning,
-    /// because the waypoints are still valid.
+    /// This reads the names of the images, but not the images themselves, so it is fast for a large
+    /// [`File`] too. It ignores references to images that are not in the file. A file without images
+    /// gives no warning. An image archive that cannot be opened gives a warning, because the waypoints
+    /// are still valid.
     ///
     /// Damage to the end record of the image archive is different, because `seeyou-cupx` uses this
     /// record to find the waypoints. The result is then an error, or no warning.
@@ -103,7 +110,15 @@ impl WaypointDataset {
             };
             Some(WaypointWarning { line, message })
         });
-        Self::new(cupx.waypoints().to_vec(), warnings.collect())
+        let mut dataset = Self::new(cupx.waypoints().to_vec(), warnings.collect())?;
+
+        let names: HashSet<_> = cupx.picture_names().map(|it| it.to_lowercase()).collect();
+        for (waypoint, source) in dataset.waypoints.iter_mut().zip(cupx.waypoints()) {
+            let images = source.pictures.iter();
+            let images = images.filter(|name| names.contains(&name.to_lowercase()));
+            waypoint.images = images.cloned().collect();
+        }
+        Ok(dataset)
     }
 
     fn new(
@@ -186,8 +201,28 @@ impl From<seeyou_cup::Waypoint> for Waypoint {
             runway_width: point
                 .runway_width
                 .map(|value| Length::from_meters(value.to_meters())),
+            images: Vec::new(),
         }
     }
+}
+
+/// Reads one image from a CUPX file.
+///
+/// `name` is a name from [`Waypoint::images`]. This returns the original bytes, which are not always
+/// a valid image.
+///
+/// # Errors
+///
+/// Returns an error if the reader fails, if the file is not a valid CUPX file, if it does not contain
+/// the image, or if the compressed data of the image is damaged.
+pub fn read_cupx_image(
+    reader: impl Read + Seek,
+    name: &str,
+) -> Result<Vec<u8>, seeyou_cupx::Error> {
+    let (mut cupx, _) = CupxFile::from_reader(reader)?;
+    let mut bytes = Vec::new();
+    cupx.read_picture(name)?.read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
 /// Returns whether an elevation from a waypoint file can mean that the elevation is unknown.

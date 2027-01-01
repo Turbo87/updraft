@@ -7,6 +7,8 @@ import { expect } from '@playwright/test';
 
 import { engineRunFixture } from '../../frontend/src/lib/engine-run.fixture';
 import { RECORDING_START, test, trailSample } from './app';
+import { waitForCamera } from './camera';
+import { passTapLock } from './clock';
 
 /** The last sample, which is the reference of the wind drift, in seconds after the start. */
 const NEWEST = 100;
@@ -76,6 +78,7 @@ test('opens an engine run from the place of its marker in the wind drift', async
 });
 
 test('removes an engine run and undoes this while the details are open', async ({ page, app }) => {
+  await page.clock.install();
   await app.open('/');
   await app.setFlightRecording(
     Array.from({ length: NEWEST + 1 }, (_, index) => trailSample(index)),
@@ -91,7 +94,7 @@ test('removes an engine run and undoes this while the details are open', async (
   let camera = await readCamera(page);
 
   // The bar ignores a tap directly after it opens.
-  await page.waitForTimeout(600);
+  await passTapLock(page);
   await remove.click();
   await app.emit({ topic: 'removedEngineRuns', value: [RUN.start] });
   await expect(details.getByRole('status')).toHaveText('Engine run removed');
@@ -99,7 +102,7 @@ test('removes an engine run and undoes this while the details are open', async (
   expect(await engineSegments(page)).toBe(0);
   expect(await readCamera(page)).toEqual(camera);
 
-  await page.waitForTimeout(600);
+  await passTapLock(page);
   await details.getByRole('button', { name: 'Undo' }).click();
   await app.emit({ topic: 'removedEngineRuns', value: [] });
   await expect(remove).toBeVisible();
@@ -172,10 +175,6 @@ function engineSegments(page: Page): Promise<number> {
     let { features } = window.__updraftApp!.trail.segments.featureCollection();
     return features.filter(({ properties }) => properties.engineRunning).length;
   });
-}
-
-async function waitForCamera(page: Page) {
-  await page.waitForFunction(() => !window.__updraftApp!.mapState.map!.isMoving());
 }
 
 async function readCamera(page: Page) {

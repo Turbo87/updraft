@@ -46,7 +46,7 @@ when the entry remains enabled.
 
 The shell owns connection attempts, cancellation, and retry delays. Connection
 state reports the current situation to the core. It does not ask the core to
-perform a retry.
+perform a retry. An attempt to connect to a TCP device ends after 5 seconds.
 
 A TCP device can disappear without closing the connection, for example after a power loss.
 TCP keepalive finds this. The shell then connects again. A device that is on but sends no

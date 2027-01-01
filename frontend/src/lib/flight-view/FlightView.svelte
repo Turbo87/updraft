@@ -179,7 +179,7 @@
   );
   /** The page that the target bar and the pin of the task open. */
   const taskHref = $derived(resolve(taskRoute(taskPoints?.length ?? 0)));
-  const infoboxes = $derived(flightInfoboxes(instruments, units));
+  const infoboxes = $derived(flightInfoboxes(instruments, glidePerformance, units));
 </script>
 
 <svelte:window onkeydown={toggleDebugPanel} />

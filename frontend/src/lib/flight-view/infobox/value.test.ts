@@ -14,6 +14,12 @@ describe('formatInfoboxValue', () => {
     expect(
       formatInfoboxValue({ kind: 'vertical-speed', metersPerSecond: -1, unit: 'ft/min' }, 'en'),
     ).toEqual({ text: '-197', unit: 'ft/min' });
+    expect(
+      formatInfoboxValue(
+        { kind: 'vertical-speed', metersPerSecond: 1.25, unit: 'm/s', unsigned: true },
+        'en',
+      ),
+    ).toEqual({ text: '1.3', unit: 'm/s' });
     expect(formatInfoboxValue({ kind: 'direction', degrees: 359.8 }, 'en')).toEqual({
       text: '0',
       unit: '°',

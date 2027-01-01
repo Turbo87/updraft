@@ -1,4 +1,5 @@
 import type { Instruments } from '#lib/protocol/generated/Instruments.js';
+import type { PublishedGlidePerformance } from '#lib/protocol/generated/PublishedGlidePerformance.js';
 import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 import type { InfoboxValue } from './value';
 
@@ -12,9 +13,13 @@ export type InfoboxField = {
   stale: boolean;
 };
 
-export function flightInfoboxes(instruments: Instruments, units: UnitSettings): InfoboxField[] {
+export function flightInfoboxes(
+  instruments: Instruments,
+  { macCready }: PublishedGlidePerformance,
+  units: UnitSettings,
+): InfoboxField[] {
   let { gps, altitudeAgl, derived } = instruments;
-  let { altitude, bank, averageVario, wind } = derived ?? {};
+  let { altitude, averageVario, wind } = derived ?? {};
   let vario = preferredValue(derived?.vario ?? null, derived?.verticalSpeed ?? null);
   let netto = preferredValue(derived?.netto ?? null, derived?.estimatedNetto ?? null);
   let direct = instruments.trueAirspeed;
@@ -59,10 +64,15 @@ export function flightInfoboxes(instruments: Instruments, units: UnitSettings): 
       value: { kind: 'speed', metersPerSecond: tas?.metersPerSecond ?? null, unit: units.speed },
     },
     {
-      id: 'bank',
-      label: m.infobox_bank(),
-      stale: bank?.stale ?? false,
-      value: { kind: 'relative-angle', degrees: bank?.angleDegrees ?? null },
+      id: 'mac-cready',
+      label: 'MC',
+      stale: false,
+      value: {
+        kind: 'vertical-speed',
+        metersPerSecond: macCready,
+        unit: units.verticalSpeed,
+        unsigned: true,
+      },
     },
     {
       id: 'vario',

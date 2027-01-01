@@ -3,12 +3,14 @@ import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 
 import { describe, expect, it } from 'vitest';
 
+import { glidePerformanceFixture } from '#lib/glide-performance.fixture.js';
 import { m } from '#lib/paraglide/messages.js';
 import { metricUnits } from '#lib/settings.fixture.js';
 import { EMPTY_DERIVED_INSTRUMENTS, EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
 import { flightInfoboxes } from './fields';
 
 const units: UnitSettings = metricUnits;
+const performance = glidePerformanceFixture({ macCready: 1.5 });
 const direct = { metersPerSecond: 30, stale: false };
 const derived = { metersPerSecond: 40, stale: false };
 const staleDirect = { ...direct, stale: true };
@@ -32,6 +34,7 @@ describe('flightInfoboxes', () => {
         trueAirspeed,
         derived: { ...EMPTY_DERIVED_INSTRUMENTS, airspeed },
       },
+      performance,
       units,
     );
     expect(fields.find((field) => field.id === 'tas')).toEqual({
@@ -50,6 +53,7 @@ describe('flightInfoboxes', () => {
   ])('shows vario %j or vertical speed %j as %s', (vario, verticalSpeed, label, expected) => {
     let fields = flightInfoboxes(
       { ...EMPTY_INSTRUMENTS, derived: { ...EMPTY_DERIVED_INSTRUMENTS, vario, verticalSpeed } },
+      performance,
       units,
     );
     expect(fields.find((field) => field.id === 'vario')).toEqual({
@@ -76,6 +80,7 @@ describe('flightInfoboxes', () => {
   ])('shows netto %j or estimated netto %j as %s', (netto, estimatedNetto, label, expected) => {
     let fields = flightInfoboxes(
       { ...EMPTY_INSTRUMENTS, derived: { ...EMPTY_DERIVED_INSTRUMENTS, netto, estimatedNetto } },
+      performance,
       units,
     );
     expect(fields.find((field) => field.id === 'netto')).toEqual({
@@ -112,13 +117,13 @@ describe('flightInfoboxes', () => {
         derived: {
           ...EMPTY_DERIVED_INSTRUMENTS,
           altitude: { altitudeMslMeters: 1245, stale: false },
-          bank: { angleDegrees: -12, stale: false },
           vario: { metersPerSecond: 1.8, stale: true },
           averageVario: { metersPerSecond: 1.4, stale: true },
           netto: { metersPerSecond: 2.5, stale: false },
           wind: { directionDegrees: 248, speedMetersPerSecond: 5, stale: true },
         },
       },
+      performance,
       { ...metricUnits, altitude: 'ft', distance: 'nm', speed: 'kt', verticalSpeed: 'ft/min' },
     );
     expect(fields.map((field) => field.id)).toEqual([
@@ -126,7 +131,7 @@ describe('flightInfoboxes', () => {
       'agl',
       'ground-speed',
       'tas',
-      'bank',
+      'mac-cready',
       'vario',
       'netto',
       'wind-speed',
@@ -137,7 +142,7 @@ describe('flightInfoboxes', () => {
   });
 
   it('keeps all slots when instruments are unavailable', () => {
-    let fields = flightInfoboxes(EMPTY_INSTRUMENTS, units);
+    let fields = flightInfoboxes(EMPTY_INSTRUMENTS, performance, units);
     expect(fields).toHaveLength(10);
     expect(fields).toMatchSnapshot();
   });

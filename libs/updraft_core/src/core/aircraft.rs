@@ -66,11 +66,9 @@ impl Input for AddAircraftConfiguration {
 }
 
 /// Makes a configuration of an aircraft the active one. The bugs stay the same.
-/// [`Water::reduced_to_fit()`] limits the water to the new tanks, and
-/// [`Load::reduced_to_fit()`] limits the persons to the new seats.
+/// [`Water::reduced_to_fit()`] limits the water to the new tanks.
 ///
 /// [`Water::reduced_to_fit()`]: crate::Water::reduced_to_fit
-/// [`Load::reduced_to_fit()`]: crate::Load::reduced_to_fit
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SelectAircraft {
     pub aircraft_id: crate::AircraftId,
@@ -107,6 +105,28 @@ impl Input for ChangeAircraft {
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         let mut aircraft = core.aircraft.clone();
         match aircraft.change(self.aircraft_id, self.change) {
+            Ok(()) if aircraft == core.aircraft => Update::empty().with_response(Ok(())),
+            Ok(()) => replace_aircraft(core, aircraft).with_response(Ok(())),
+            Err(error) => Update::empty().with_response(Err(error)),
+        }
+    }
+}
+
+/// Changes the second person or the baggage in an aircraft.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ChangeLoad {
+    pub aircraft_id: crate::AircraftId,
+    pub change: crate::LoadChange,
+}
+
+impl Sealed for ChangeLoad {}
+
+impl Input for ChangeLoad {
+    type Response = Result<(), UnknownAircraft>;
+
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        let mut aircraft = core.aircraft.clone();
+        match aircraft.change_load(self.aircraft_id, self.change, core.pilots.active()) {
             Ok(()) if aircraft == core.aircraft => Update::empty().with_response(Ok(())),
             Ok(()) => replace_aircraft(core, aircraft).with_response(Ok(())),
             Err(error) => Update::empty().with_response(Err(error)),

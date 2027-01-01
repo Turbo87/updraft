@@ -915,8 +915,8 @@ export class FakeClient implements UpdraftClient {
     this.settingsCommands.push(['setWaterDump', running]);
   }
 
-  async changeLoad(change: LoadChange): Promise<void> {
-    this.settingsCommands.push(['changeLoad', change]);
+  async changeLoad(aircraftId: AircraftId, change: LoadChange): Promise<void> {
+    this.settingsCommands.push(['changeLoad', aircraftId, change]);
   }
 
   async setQnh(qnh: number): Promise<void> {

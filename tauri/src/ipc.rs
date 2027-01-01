@@ -226,17 +226,6 @@ pub async fn set_qnh(qnh: updraft_core::Qnh, mode: CommandMode) -> Result<(), Dr
 }
 
 #[tauri::command]
-pub async fn change_load(
-    change: updraft_core::LoadChange,
-    mode: CommandMode,
-) -> Result<(), DriverCommandError> {
-    mode.driver
-        .send(updraft_core::ChangeLoad { change })
-        .await
-        .map_err(|_| DriverCommandError::DriverStopped)
-}
-
-#[tauri::command]
 pub async fn set_mac_cready(
     mac_cready: updraft_core::MacCready,
     mode: CommandMode,
@@ -416,7 +405,6 @@ mod tests {
                 set_tank_water,
                 set_water_dump,
                 set_qnh,
-                change_load,
                 add_external_device,
                 delete_external_device,
                 reorder_external_devices,
@@ -1022,26 +1010,6 @@ mod tests {
         for running in [json!(null), json!(1), json!("true")] {
             let result = invoke(&app, "set_water_dump", json!({ "running": running }));
             claims::assert_err!(result);
-        }
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn load_command_validates_masses() {
-        let app = app();
-        let change = |change| invoke(&app, "change_load", json!({ "change": change }));
-        for valid in [
-            json!({ "type": "pilotSeat", "rear": true }),
-            json!({ "type": "secondPersonOnBoard", "onBoard": true }),
-            json!({ "type": "secondPersonMass", "mass": 70.5 }),
-            json!({ "type": "baggage", "baggage": 0.0 }),
-        ] {
-            claims::assert_ok!(change(valid));
-        }
-        for invalid in [
-            json!({ "type": "secondPersonMass", "mass": 0.0 }),
-            json!({ "type": "baggage", "baggage": -1.0 }),
-        ] {
-            claims::assert_err!(change(invalid));
         }
     }
 

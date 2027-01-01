@@ -47,7 +47,7 @@ The page at `/flight-setup/crew` depends on the [seats](aircraft.md#seats):
 - **Second person on board:** only with two seats, and only if the pilot does not have the
   rear seat.
 - **Your mass:** the same value as on the [page of the pilot](pilot.md). A change here also
-  changes it for later flights.
+  changes it for all other aircraft.
 - **Second person:** only if this person is on board.
 - **Baggage**
 
@@ -93,20 +93,22 @@ aircraft](aircraft.md#items-on-board). They are not values of the day.
 
 ## Load
 
-The load is the [second person](../../CONTEXT.md) and the baggage. It is a part of the
-[values of the day](settings.md#values-of-the-day). The mass of the pilot belongs to
-the [pilot](pilot.md), because it is the same in each aircraft.
+The load is the [second person](../../CONTEXT.md) and the baggage. It is not a value of the
+day, because it usually stays the same between flights. Updraft stores the load with each
+aircraft, like the [equipment on board](aircraft.md#items-on-board). A restart, a new flight,
+and a change of the aircraft do not change it. The mass of the pilot belongs to the
+[pilot](pilot.md), because it is the same in each aircraft.
 
 - **Second person:** only with two seats. A new second person has the usual mass from the
-  [page of the pilot](pilot.md). The pilot can change the mass for one flight.
+  [page of the pilot](pilot.md). The pilot can change the mass in this aircraft.
 - **Seat of the pilot:** only with tandem seats. With the pilot in the rear seat, a second
   person is always on board. Without a second person, the pilot has the front seat. The
   seat does not change the takeoff mass.
 - **Baggage:** zero at first.
 
-A change of the aircraft or its [seats](aircraft.md#seats) keeps the load that fits, without
-a question. Without a second seat, the second person is lost and does not come back after a
-change back. Seats that are not known count as one seat.
+A change of the [seats](aircraft.md#seats) keeps the load that fits, without a question.
+Without a second seat, the second person is lost and does not come back after a change back.
+Seats that are not known count as one seat.
 
 ## Takeoff mass
 

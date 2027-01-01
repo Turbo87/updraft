@@ -192,6 +192,7 @@ impl TestApp {
                 crate::traffic_records::set_entered_values,
                 crate::aircraft::add_aircraft,
                 crate::aircraft::change_aircraft,
+                crate::aircraft::change_load,
                 crate::aircraft::select_aircraft,
                 crate::aircraft::remove_aircraft,
                 crate::aircraft::remove_aircraft_configuration,
@@ -791,6 +792,11 @@ async fn lasting_setup_changes_in_both_modes_and_is_saved_once() {
             "change_aircraft",
             json!({ "aircraftId": LS_8, "change": { "type": "registration", "registration": "D-1234" } }),
             "aircraft",
+        ),
+        (
+            "change_load",
+            json!({ "aircraftId": LS_8, "change": { "type": "baggage", "baggage": 5. } }),
+            "load",
         ),
     ] {
         let before = app.in_both_modes(topic).await;

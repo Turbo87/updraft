@@ -130,6 +130,7 @@ fn each_input_of_the_glide_performance_changes_the_arrival_height() {
     };
     let baggage = json!({ "type": "baggage", "baggage": 20. });
     let load = ChangeLoad {
+        aircraft_id: AircraftId(LS_8),
         change: assert_ok!(serde_json::from_value(baggage)),
     };
     let tank = SetTankWater {

@@ -585,8 +585,8 @@ export interface UpdraftClient {
   setTankWater(tank: string, liters: number): Promise<void>;
   /** Starts or stops the estimated dump of the water in flight. */
   setWaterDump(running: boolean): Promise<void>;
-  /** Changes the second person or the baggage on board. */
-  changeLoad(change: LoadChange): Promise<void>;
+  /** Changes the second person or the baggage in an aircraft. */
+  changeLoad(aircraftId: AircraftId, change: LoadChange): Promise<void>;
   /** Sets the QNH in hPa. Rejects a value outside 850 hPa to 1100 hPa. */
   setQnh(qnh: number): Promise<void>;
   /**

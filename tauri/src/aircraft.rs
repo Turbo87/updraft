@@ -6,9 +6,10 @@ use std::sync::Arc;
 use updraft_core::{
     AddAircraft, AddAircraftConfiguration, AddAircraftError, Aircraft, AircraftChange,
     AircraftConfiguration, AircraftConfigurationId, AircraftConfigurationSource, AircraftId,
-    AircraftPresetFamily, AircraftProfiles, AircraftSuggestions, ChangeAircraft, Fuel, FuelAmount,
-    GetAircraft, GetFlarmnetDatabase, NewAircraft, PolarPreview, PolarValues, RemoveAircraft,
-    RemoveAircraftConfiguration, SeatArms, SelectAircraft, Vne, VneLimit,
+    AircraftPresetFamily, AircraftProfiles, AircraftSuggestions, ChangeAircraft, ChangeLoad, Fuel,
+    FuelAmount, GetAircraft, GetFlarmnetDatabase, Load, LoadChange, NewAircraft, PolarPreview,
+    PolarValues, RemoveAircraft, RemoveAircraftConfiguration, SeatArms, SelectAircraft, Vne,
+    VneLimit,
 };
 use uuid::Uuid;
 
@@ -142,6 +143,7 @@ pub async fn add_aircraft(aircraft: NewAircraft, setup: SharedSetup) -> Result<A
         engine: None,
         fuel: Fuel::default(),
         fuel_on_board_liters: FuelAmount::default(),
+        load: Load::default(),
         equipment: None,
         equipment_on_board: None,
         trim_ballast: None,
@@ -237,6 +239,28 @@ pub async fn change_aircraft(
     setup: SharedSetup,
 ) -> Result<(), String> {
     let change = ChangeAircraft {
+        aircraft_id,
+        change,
+    };
+    let modes = setup.lock().await;
+    let result = modes.send(change).await;
+    result
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
+/// Changes the second person or the baggage in an aircraft.
+///
+/// # Errors
+///
+/// Returns an error if the aircraft is unknown, or if the driver stopped.
+#[tauri::command]
+pub async fn change_load(
+    aircraft_id: AircraftId,
+    change: LoadChange,
+    setup: SharedSetup,
+) -> Result<(), String> {
+    let change = ChangeLoad {
         aircraft_id,
         change,
     };
@@ -409,11 +433,15 @@ mod tests {
             configuration["maxTakeoffMass"] = json!(-1.0);
             configuration["emptyMass"] = json!(250.0);
             configuration["speeds"] = json!({ "vra": -1.0, "va": 50.0 });
+            let person = json!({ "mass": 70.0, "inFront": false });
+            stored["aircraft"][0]["load"] = json!({ "secondPerson": person, "baggage": -1.0 });
         });
 
         let aircraft = &profiles["aircraft"][0];
         assert_eq!(aircraft["registration"], "D-0001");
         assert_eq!(aircraft["radioIds"], json!(["DD1234"]));
+        assert_eq!(aircraft["load"]["secondPerson"]["mass"], 70.0);
+        assert_eq!(aircraft["load"]["baggage"], 0.0);
         let configuration = &aircraft["configurations"][0];
         assert_eq!(configuration["maxTakeoffMass"], Value::Null);
         assert_eq!(configuration["emptyMass"], 250.0);
@@ -857,6 +885,84 @@ mod tests {
         );
         assert_err!(change(json!({ "type": "addRadioId", "radioId": "DD00" })));
         assert_err!(change(json!({ "type": "fuelOnBoard", "liters": -1.0 })));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn load_command_persists_the_load_and_validates_masses() {
+        let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
+        let handle = Driver::spawn(
+            StoredState {
+                aircraft: example_aircraft(),
+                ..StoredState::default()
+            },
+            Callbacks {
+                persist_aircraft: Box::new(move |aircraft| {
+                    assert_ok!(persisted_tx.send(aircraft));
+                }),
+                ..Callbacks::default()
+            },
+            Duration::from_secs(60),
+        );
+        let id = only_aircraft_id(&assert_ok!(handle.send(GetAircraft).await));
+        let seats = ChangeAircraft {
+            aircraft_id: AircraftId(id),
+            change: assert_ok!(serde_json::from_value(
+                json!({ "type": "seats", "seats": "tandem" })
+            )),
+        };
+        assert_ok!(assert_ok!(handle.send(seats).await));
+        assert_some!(persisted_rx.recv().await);
+        let app = tauri::test::mock_builder()
+            .manage(crate::test_support::modes(handle))
+            .invoke_handler(tauri::generate_handler![change_load])
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("the mock app should build");
+        let change = |id, change| {
+            let arguments = json!({ "aircraftId": id, "change": change });
+            invoke(&app, "change_load", arguments)
+        };
+
+        let person = |mass: f64, in_front: bool| json!({ "mass": mass, "inFront": in_front });
+        for (value, second_person, baggage) in [
+            (
+                json!({ "type": "secondPersonOnBoard", "onBoard": true }),
+                person(85.0, false),
+                0.0,
+            ),
+            (
+                json!({ "type": "secondPersonMass", "mass": 70.5 }),
+                person(70.5, false),
+                0.0,
+            ),
+            (
+                json!({ "type": "pilotSeat", "rear": true }),
+                person(70.5, true),
+                0.0,
+            ),
+            (
+                json!({ "type": "baggage", "baggage": 5.5 }),
+                person(70.5, true),
+                5.5,
+            ),
+        ] {
+            assert_ok!(change(id, value));
+            let persisted = assert_some!(persisted_rx.recv().await);
+            let persisted = assert_ok!(serde_json::to_value(persisted));
+            let expected = json!({ "secondPerson": second_person, "baggage": baggage });
+            assert_eq!(persisted["aircraft"][0]["load"], expected);
+        }
+
+        for invalid in [
+            json!({ "type": "secondPersonMass", "mass": 0.0 }),
+            json!({ "type": "baggage", "baggage": -1.0 }),
+        ] {
+            assert_err!(change(id, invalid));
+        }
+        let unknown = Uuid::from_u128(1);
+        assert_err!(change(
+            unknown,
+            json!({ "type": "baggage", "baggage": 5.5 })
+        ));
     }
 
     #[tokio::test(flavor = "multi_thread")]

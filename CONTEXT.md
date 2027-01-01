@@ -410,7 +410,7 @@ the map rendering of the recent positions of one traffic target. "Trail" alone a
 full pieces of ballast in one holder of the aircraft that correct the center of gravity. An aircraft can have several holders, for example in the nose and in the fin. This is not the water ballast.
 
 **Values of the day**:
-the values that the pilot sets for one flight, such as MC, bugs, the water in each tank, the QNH, and the baggage. They do not belong to the aircraft.
+the values that the pilot sets for one flight, such as MC, bugs, the water in each tank, and the QNH. They do not belong to the aircraft.
 
 **Vario**:
 the total-energy vertical speed. It excludes altitude changes that come from airspeed changes. Also called compensated vario.

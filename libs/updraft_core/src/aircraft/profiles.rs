@@ -6,10 +6,11 @@ use super::presets::{
 use crate::{
     AddAircraftError, AddConfigurationError, AircraftChange, AircraftConfigurationSource,
     AircraftPolar, AircraftSpeeds, CenterOfGravityLimits, ChangeAircraftError,
-    ConfigurationNameError, Engine, Equipment, Flaps, Fuel, FuelAmount, Handicap, Named, NamedList,
-    PositiveMass, PublishedAircraft, PublishedAircraftConfiguration, PublishedAircraftProfiles,
-    PublishedEquipment, PublishedTrimBallast, RemoveAircraftError, RemoveConfigurationError,
-    SeatArms, SeatLayout, TrimBallast, UnknownAircraft, WaterTanks, WingArea,
+    ConfigurationNameError, Engine, Equipment, Flaps, Fuel, FuelAmount, Handicap, Load, LoadChange,
+    Named, NamedList, Pilot, PositiveMass, PublishedAircraft, PublishedAircraftConfiguration,
+    PublishedAircraftProfiles, PublishedEquipment, PublishedTrimBallast, RemoveAircraftError,
+    RemoveConfigurationError, SeatArms, SeatLayout, TrimBallast, UnknownAircraft, WaterTanks,
+    WingArea,
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
@@ -132,6 +133,9 @@ pub struct Aircraft {
     /// engine or the capacity.
     #[serde(default)]
     pub fuel_on_board_liters: FuelAmount,
+    /// The second person and the baggage.
+    #[serde(default)]
+    pub load: Load,
     /// The removable equipment that replaces all equipment from the preset.
     #[serde(default)]
     pub equipment: Option<NamedList<Equipment>>,
@@ -259,6 +263,7 @@ impl AircraftProfiles {
                 engine: None,
                 fuel: Fuel::default(),
                 fuel_on_board_liters: FuelAmount::default(),
+                load: Load::default(),
                 equipment: None,
                 equipment_on_board: None,
                 trim_ballast: None,
@@ -365,8 +370,7 @@ impl AircraftProfiles {
     /// Returns the seats of the active aircraft. Unknown seats count as one seat.
     pub fn active_seats(&self) -> SeatLayout {
         self.active()
-            .and_then(|(aircraft, _)| aircraft.seats())
-            .unwrap_or(SeatLayout::One)
+            .map_or(SeatLayout::One, |(aircraft, _)| aircraft.known_seats())
     }
 
     /// Returns the engine of the active aircraft, or `None` if it is not known.
@@ -381,6 +385,12 @@ impl AircraftProfiles {
     pub fn active_fuel_on_board(&self) -> FuelAmount {
         let aircraft = self.active().map(|(aircraft, _)| aircraft);
         aircraft.map(Aircraft::fuel_on_board).unwrap_or_default()
+    }
+
+    /// Returns the second person and the baggage in the active aircraft.
+    pub fn active_load(&self) -> Load {
+        let aircraft = self.active().map(|(aircraft, _)| aircraft);
+        aircraft.map(Aircraft::load).unwrap_or_default()
     }
 
     /// Returns the removable equipment of the active aircraft.
@@ -513,6 +523,27 @@ impl AircraftProfiles {
         Ok(())
     }
 
+    /// Changes the second person or the baggage in an aircraft. A new second person has the
+    /// usual mass from this pilot.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the aircraft does not exist.
+    pub fn change_load(
+        &mut self,
+        id: AircraftId,
+        change: LoadChange,
+        pilot: &Pilot,
+    ) -> Result<(), UnknownAircraft> {
+        let mut aircraft = self.aircraft.iter_mut();
+        let aircraft = aircraft
+            .find(|aircraft| aircraft.id == id)
+            .ok_or(UnknownAircraft)?;
+        let load = aircraft.load().with(change, pilot);
+        aircraft.load = load.reduced_to_fit(aircraft.known_seats());
+        Ok(())
+    }
+
     /// Changes one value of an aircraft.
     ///
     /// # Errors
@@ -547,6 +578,7 @@ impl AircraftProfiles {
             AircraftChange::Seats { seats } => {
                 let preset = aircraft.preset_seats();
                 aircraft.seats = seats.filter(|seats| Some(*seats) != preset);
+                aircraft.load = aircraft.load();
             }
             AircraftChange::SeatArm { seat, arm_meters } => {
                 let preset = aircraft.preset_seat_arms().of(seat);
@@ -921,6 +953,16 @@ impl Aircraft {
         self.fuel_on_board_liters.at_most(capacity)
     }
 
+    /// Returns the seats. Unknown seats count as one seat.
+    fn known_seats(&self) -> SeatLayout {
+        self.seats().unwrap_or(SeatLayout::One)
+    }
+
+    /// Returns the load that fits the seats.
+    fn load(&self) -> Load {
+        self.load.reduced_to_fit(self.known_seats())
+    }
+
     fn preset_fuel(&self) -> Fuel {
         let fuel = self.preset().and_then(|preset| preset.fuel);
         fuel.map(Fuel::from).unwrap_or_default()
@@ -1277,6 +1319,10 @@ mod tests {
                 "armMeters": null
               },
               "fuelOnBoardLiters": 0.0,
+              "load": {
+                "secondPerson": null,
+                "baggage": 0.0
+              },
               "equipment": null,
               "equipmentOnBoard": null,
               "trimBallast": null,

@@ -51,7 +51,7 @@ use crate::traffic::{
 };
 use crate::{AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceState};
 use crate::{GlidePerformance, MacCreadySource, Qnh, ValuesOfTheDay};
-use crate::{Load, PilotId, Pilots, Sample, TakeoffMass};
+use crate::{PilotId, Pilots, Sample, TakeoffMass};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
@@ -104,7 +104,6 @@ pub struct Core {
     /// The polar with the current mass and bugs. [`Self::apply_glide_performance()`]
     /// updates it.
     glide_polar: Option<GlidePolar>,
-    load: Load,
     /// The time up to which the running dump has reduced the water, or `None`
     /// without a dump.
     water_dumped_until: Option<Timestamp>,
@@ -173,9 +172,7 @@ impl Core {
             true => MacCreadySource::Climbs,
             false => MacCreadySource::Manual,
         };
-        let load = Load::default();
-        let takeoff_mass =
-            TakeoffMass::new(&aircraft, pilots.active(), &load, &glide_performance.water);
+        let takeoff_mass = TakeoffMass::new(&aircraft, pilots.active(), &glide_performance.water);
         let takeoff_mass = takeoff_mass.map(|mass| mass.total());
         let glide_polar = glide_performance.glide_polar(&aircraft, takeoff_mass);
         Self {
@@ -206,7 +203,6 @@ impl Core {
             mac_cready_source,
             final_glide_mac_cready: None,
             glide_polar,
-            load,
             water_dumped_until: None,
             qnh: Qnh::default(),
             persisted_values_of_the_day: None,
@@ -1060,7 +1056,6 @@ impl Core {
         let records = self.traffic.records().clone();
         let mut copy = Self::with_stored_state(settings, aircraft, pilots, records, airspace);
         copy.glide_performance = self.glide_performance.clone();
-        copy.load = self.load;
         copy.apply_glide_performance();
         copy.qnh = self.qnh;
         copy.waypoints = self.waypoints.clone();

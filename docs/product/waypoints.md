@@ -25,19 +25,19 @@ A CUPX file contains a CUP file and the images of its waypoints. The importer
 uses `seeyou-cupx` for a file name with the extension `.cupx`, in upper or lower
 case. All rules for CUP files on this page also apply to the CUP data in a CUPX
 file. `a.cup` and `a.cupx` are two different sources. Updraft stores the complete
-CUPX file, but it does not show the images. At startup and when the pilot
-enables the source, it does not read the images. A file without images gives no
-warning. If Updraft finds the image archive but cannot open it, it imports the
-waypoints and shows a warning. Damage at the end of the image archive can also
-make the complete file invalid, or give no warning.
+CUPX file, and the details show [the images](#images). At startup and when the
+pilot enables the source, it reads only the names of the images. A file without
+images gives no warning. If Updraft finds the image archive but cannot open it,
+it imports the waypoints and shows a warning. Damage at the end of the image
+archive can also make the complete file invalid, or give no warning.
 
 Storage uses atomic file replacement. If catalog publication fails after a
 disk change, the command reports an error and retains the disk change.
 Restart reloads the stored files.
 
 The importer retains the name, coordinates, CUP type, MSL elevation, runway
-direction and dimensions, frequency text, and description. It does not import
-tasks, embedded images, or navigation targets.
+direction and dimensions, frequency text, description, and the names of the
+images in a CUPX file. It does not import tasks or navigation targets.
 
 Some CUP files contain the runway direction 0 and no runway length, or a length
 of zero, when the runway is unknown. The importer ignores this direction, so the
@@ -127,6 +127,25 @@ elevation. The row and the map have no mark. When the elevation is not known, th
 dash, and the row leaves the elevation out.
 Details use the selected altitude unit for elevation. Runway dimensions remain
 in metres. Frequency and notes appear as source text.
+
+### Images
+
+The details show all images of a waypoint from a CUPX file below the notes, in the order of the file.
+Each image has the full width of the page, but it is not enlarged or cropped. It is at most as high as
+the area between the header and the buttons, so the pilot can see all of it without scrolling. There is
+no full-screen view.
+
+Updraft shows JPEG and PNG images. It detects the format from the content, because some files contain
+PNG images with the name of a JPEG image. It ignores references to images that are not in the file. A
+short message takes the place of an image that cannot be shown, and the other details stay usable.
+
+The details request each image with the longer side of the screen in pixels as the largest size. The
+shell scales a larger image down to this size, and it prepares only one image at a time. This keeps
+the memory use low on every device. The largest known image has 36 megapixels. An image that is not
+larger than the requested size keeps its original bytes. There is no limit for the size of an image in
+the file.
+
+### Waypoint IDs
 
 Waypoint IDs include the catalog generation. A source change invalidates old
 detail links. IDs do not persist across application restarts.

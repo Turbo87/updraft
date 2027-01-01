@@ -11,6 +11,7 @@ crypto-bigint.opt-level = 3
 fdeflate.opt-level = 3
 flate2.opt-level = 3
 geographiclib-rs.opt-level = 3
+image.opt-level = 3
 miniz_oxide.opt-level = 3
 p256.opt-level = 3
 p384.opt-level = 3
@@ -26,6 +27,7 @@ tiny-skia.opt-level = 3
 updraft_engine_noise.opt-level = 3
 updraft_igc_signature.opt-level = 3
 updraft_opera.opt-level = 3
+zune-jpeg.opt-level = 3
 
 [workspace.lints.rust]
 future_incompatible = "warn"

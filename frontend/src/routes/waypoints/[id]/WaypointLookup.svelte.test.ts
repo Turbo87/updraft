@@ -22,6 +22,7 @@ it('loads the full source and rejects a link from a previous generation', async 
     id: '1:0:0',
     generation: 1,
     altitudeUnit: 'm',
+    imageUrl: () => '',
     sourceStatus: 'ready',
     onBack: () => {},
   });
@@ -41,6 +42,7 @@ it('reports source failures and retries the lookup', async () => {
     id: '1:0:0',
     generation: 1,
     altitudeUnit: 'm',
+    imageUrl: () => '',
     sourceStatus: 'ready',
     onBack: () => {},
   });
@@ -56,6 +58,7 @@ it('shows a source error that occurred before the details opened', async () => {
     id: '1:0:0',
     generation: 1,
     altitudeUnit: 'm',
+    imageUrl: () => '',
     sourceStatus: 'failed',
     onBack: () => {},
   });

@@ -40,6 +40,7 @@
     id={page.params.id ?? ''}
     generation={waypoints.current.generation}
     altitudeUnit={settings.current.units.altitude}
+    imageUrl={(...image) => client.waypointImageUrl(...image)}
     onNavigate={navigate}
     {pinAction}
     onBack={goBack}

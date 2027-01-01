@@ -40,6 +40,8 @@ export type WaypointProperties = {
   runwayWidthMeters?: number;
   frequency: string;
   notes: string;
+  /** The number of images. Absent without images. */
+  imageCount?: number;
 };
 
 export type WaypointFeature = Feature<Point, WaypointProperties>;

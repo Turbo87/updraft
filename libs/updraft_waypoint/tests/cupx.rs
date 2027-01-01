@@ -1,7 +1,7 @@
-use claims::{assert_none, assert_ok, assert_some_eq};
+use claims::{assert_err, assert_none, assert_ok, assert_some_eq};
 use seeyou_cupx::{CupxWriter, cup::CupFile};
 use std::io::Cursor;
-use updraft_waypoint::{WaypointDataset, WaypointImportError};
+use updraft_waypoint::{WaypointDataset, WaypointImportError, read_cupx_image};
 
 const CUP: &str = "name,code,country,lat,lon,elev,style,rwdir,rwlen,freq,desc,userdata,pics\n\
     Field,,,5000.000N,00600.000E,100m,2,90,800m,123.500,Notes,,field.jpg\n";
@@ -35,6 +35,27 @@ fn imports_the_same_waypoints_and_warnings_as_from_a_cup_file() {
 }
 
 #[test]
+fn a_waypoint_has_only_the_images_in_the_file() {
+    let names = "b.jpg;missing.jpg;FIELD.JPG";
+    let (cup, _) = assert_ok!(CupFile::from_reader(
+        CUP.replace("field.jpg", names).as_bytes()
+    ));
+    let mut writer = CupxWriter::new(&cup);
+    writer.add_picture("field.jpg", &b"field"[..]);
+    writer.add_picture("b.jpg", &b"b"[..]);
+    writer.add_picture("unused.jpg", &b"unused"[..]);
+    let bytes = assert_ok!(writer.write_to_vec());
+
+    let dataset = assert_ok!(import(&bytes));
+    let images = &dataset.waypoints()[0].images;
+    assert_eq!(images, &["b.jpg", "FIELD.JPG"]);
+    let read = |name: &str| read_cupx_image(Cursor::new(&bytes), name);
+    assert_eq!(assert_ok!(read(&images[0])), b"b");
+    assert_eq!(assert_ok!(read(&images[1])), b"field");
+    assert_err!(read("missing.jpg"));
+}
+
+#[test]
 fn a_file_without_an_image_archive_gives_no_warning() {
     let (cup, _) = assert_ok!(CupFile::from_reader(CUP.as_bytes()));
     let bytes = assert_ok!(CupxWriter::new(&cup).write_to_vec());
@@ -53,6 +74,7 @@ fn a_damaged_image_archive_gives_a_warning() {
 
     let dataset = assert_ok!(import(&bytes));
     assert_eq!(dataset.waypoints().len(), 1);
+    assert!(dataset.waypoints()[0].images.is_empty());
     let [warning] = dataset.warnings() else {
         panic!("one warning")
     };

@@ -758,6 +758,11 @@ export class FakeClient implements UpdraftClient {
     return this.#flightRecording.filter((sample) => sample.unixMilliseconds >= since);
   }
 
+  /** Returns a path on the page's own server, which a test can intercept. */
+  waypointImageUrl(waypointId: string, index: number, size: number): string {
+    return `/waypoint-images/${waypointId}/${index}?size=${size}`;
+  }
+
   /**
    * Replaces the samples that `getTrail()` serves. The fake client does not
    * record the samples of emitted `trail` topics.

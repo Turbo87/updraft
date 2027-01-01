@@ -3,6 +3,7 @@ use crate::basemap::basemap_resource_response;
 use crate::replay::profile::replay_profile_response;
 use crate::terrain::terrain_resource_response;
 use crate::trail_resource::trail_resource_response;
+use crate::waypoints::image_resource::waypoint_image_response;
 use crate::weather::{Layer, weather_resource_response};
 use std::future::Future;
 use tauri::http::{HeaderValue, Request, Response, StatusCode, header};
@@ -51,6 +52,12 @@ fn handle_request<R: tauri::Runtime>(
             crate::waypoints::resource::waypoint_resource_response(app),
             respond,
         ),
+        path if path.starts_with("/waypoint-images/") => {
+            let path = path["/waypoint-images/".len()..].to_owned();
+            let query = request.uri().query().map(str::to_owned);
+            let response = waypoint_image_response(app, path, query);
+            spawn_response(response, respond);
+        }
         "/airspace.geojson" => spawn_response(airspace_resource_response(app), respond),
         "/trail.json" => {
             let query = request.uri().query().map(str::to_owned);

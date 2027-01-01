@@ -342,6 +342,12 @@ file in a temporary core, so the detection is the same as for the trail. Each en
 ID as in the `removedEngineRuns` topic, so the graph can leave out the removed runs. The resource has
 at most 1,201 altitudes, so the length of the flight has little effect on its size.
 
+The waypoint image resource `updraft://localhost/waypoint-images/<id>/<index>?size=<pixels>` serves
+an image from a stored CUPX file. `<id>` is the waypoint ID of the GeoJSON, and `<index>` is the
+position of the image in the waypoint, counted from 0. The shell scales an image down when its width
+or height is above `size`. Without a query, it serves the original. An ID of an earlier catalog
+generation gives the status 404.
+
 Resource projection and serialization run outside the driver thread. The
 core can own an immutable canonical dataset when domain queries need it. The
 shell owns platform storage and the frontend-specific resource representation.

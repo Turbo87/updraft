@@ -117,6 +117,14 @@
         <span>{m.about_repository_link()}</span>
         <span aria-hidden="true" class="i-mdi-open-in-new external-icon"></span>
       </ExternalLink>
+      <ExternalLink
+        class="external-link link-row"
+        href="https://github.com/Turbo87/updraft/blob/main/PRIVACY.md"
+      >
+        <span aria-hidden="true" class="i-mdi-shield-account-outline leading-icon"></span>
+        <span>{m.about_privacy_policy_link()}</span>
+        <span aria-hidden="true" class="i-mdi-open-in-new external-icon"></span>
+      </ExternalLink>
     </ResponsiveCard>
   </section>
 

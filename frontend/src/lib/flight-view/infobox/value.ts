@@ -5,7 +5,13 @@ import { convertAltitude, convertSpeed, convertVerticalSpeed } from '#lib/units.
 export type InfoboxValue =
   | { kind: 'altitude'; meters: number | null; unit: AltitudeUnit }
   | { kind: 'speed'; metersPerSecond: number | null; unit: SpeedUnit }
-  | { kind: 'vertical-speed'; metersPerSecond: number | null; unit: VerticalSpeedUnit }
+  | {
+      kind: 'vertical-speed';
+      metersPerSecond: number | null;
+      unit: VerticalSpeedUnit;
+      /** Leaves out the plus sign. */
+      unsigned?: boolean;
+    }
   | { kind: 'direction'; degrees: number | null }
   | { kind: 'relative-angle'; degrees: number | null };
 
@@ -23,7 +29,7 @@ export function formatInfoboxValue(value: InfoboxValue, locale: string): Infobox
   let text = new Intl.NumberFormat(locale, {
     maximumFractionDigits: fractionDigits,
     minimumFractionDigits: fractionDigits,
-    signDisplay: value.kind === 'vertical-speed' ? 'exceptZero' : 'auto',
+    signDisplay: value.kind === 'vertical-speed' && !value.unsigned ? 'exceptZero' : 'auto',
     useGrouping: false,
   }).format(converted);
 

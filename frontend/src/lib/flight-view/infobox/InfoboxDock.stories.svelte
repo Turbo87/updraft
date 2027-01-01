@@ -1,6 +1,7 @@
 <script module lang="ts">
   import type { ComponentProps } from 'svelte';
 
+  import { glidePerformanceFixture } from '#lib/glide-performance.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
   import { EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
   import preview from '../../../../.storybook/preview';
@@ -9,6 +10,7 @@
   import { INFOBOX_INSTRUMENTS } from './instruments.fixture';
 
   const units = metricUnits;
+  const performance = glidePerformanceFixture({ macCready: 1.5 });
   const { Story } = preview.meta({
     title: 'Flight View/InfoboxDock',
     component: InfoboxDock,
@@ -25,12 +27,12 @@
 
 <Story
   name="Current and stale"
-  args={{ infoboxes: flightInfoboxes(INFOBOX_INSTRUMENTS, units) }}
+  args={{ infoboxes: flightInfoboxes(INFOBOX_INSTRUMENTS, performance, units) }}
   {template}
 />
 <Story
   name="Unavailable"
-  args={{ infoboxes: flightInfoboxes(EMPTY_INSTRUMENTS, units) }}
+  args={{ infoboxes: flightInfoboxes(EMPTY_INSTRUMENTS, performance, units) }}
   {template}
 />
 

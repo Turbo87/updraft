@@ -2,7 +2,7 @@ use super::*;
 
 impl Track {
     /// Returns one line for each change of the launch or the release.
-    fn launches(&self) -> String {
+    pub fn launches(&self) -> String {
         self.changes_of(describe_launch)
     }
 

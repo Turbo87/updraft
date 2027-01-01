@@ -6,6 +6,7 @@ export function glidePerformanceFixture(
 ): PublishedGlidePerformance {
   return {
     macCready: 0,
+    macCreadySource: 'manual',
     bugs: 0,
     water: [
       { name: 'Wing', capacityLiters: 190, liters: 0 },

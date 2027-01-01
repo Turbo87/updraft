@@ -7,8 +7,9 @@ lands, circles, and flies a figure-eight pattern. It also detects the launch met
 engine. The `flightState` topic publishes the result. The [trail](settings.md#map-settings), the
 [contest scores](contest-scores.md#engine-runs), and the [altitude graph](replay.md#altitude-graph)
 of a replay use the engine runs. The [stored tasks](tasks.md#storage) use airborne. The
-[start of a task](tasks.md#start) uses airborne, the takeoff, and the release. No screen shows the
-other values yet.
+[start of a task](tasks.md#start) uses airborne, the takeoff, and the release. The [automatic MacCready
+mode](automatic-maccready.md) uses the circling, the launch, and the engine runs. No screen shows
+the other values yet.
 
 ## Published values
 

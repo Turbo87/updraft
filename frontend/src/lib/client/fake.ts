@@ -128,6 +128,7 @@ export type SettingsCommand = Call<
   | 'removeAircraft'
   | 'removeAircraftConfiguration'
   | 'setMacCready'
+  | 'useAutomaticMacCready'
   | 'setBugs'
   | 'setWater'
   | 'setTankWater'
@@ -892,6 +893,10 @@ export class FakeClient implements UpdraftClient {
 
   async setMacCready(macCready: number): Promise<void> {
     this.settingsCommands.push(['setMacCready', macCready]);
+  }
+
+  async useAutomaticMacCready(): Promise<void> {
+    this.settingsCommands.push(['useAutomaticMacCready']);
   }
 
   async setBugs(bugs: number): Promise<void> {

@@ -113,6 +113,11 @@ impl TurnDetection {
         self.figure_eight.since()
     }
 
+    /// Returns the confirmed value and its start.
+    pub fn confirmed(&self) -> Option<(TurnValue, UtcInstant)> {
+        self.confirmed
+    }
+
     pub fn state(&self) -> Option<Turn> {
         let confirmed = self.confirmed.map(|(value, _)| value);
         let turn = self.turn.map(|(side, turn)| (side.value(), turn.since));

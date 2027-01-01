@@ -19,6 +19,7 @@ export function defaultSettings(): Settings {
     timeReserve: 8,
     climbAverageMethod: 'smoothed20s',
     energyCompensation: true,
+    automaticMacCready: true,
     flarmPositionCorrection: true,
     hillshadeDirection: 'fixed',
     trailColorMode: 'relativeVario',

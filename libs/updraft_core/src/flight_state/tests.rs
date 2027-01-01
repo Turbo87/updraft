@@ -2,6 +2,7 @@ use super::*;
 use crate::Sample;
 use updraft_units::{Length, MslAltitude, Speed};
 
+mod climb;
 mod engine;
 mod figure_eight;
 mod launch;

@@ -2,6 +2,7 @@ mod aat_targets;
 mod aircraft;
 mod airspace;
 mod arrival_height;
+mod automatic_mac_cready;
 mod center_of_gravity;
 mod connection_status;
 mod contest;

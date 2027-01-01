@@ -137,7 +137,8 @@ settings, the installed data, and the choices of the pilot:
 - The [selections of the next task point](tasks.md#selections) and the accepted [starts](tasks.md#start) before
   the new time stay, and the later ones are deleted. The time of the start counts, so a start stays also when the
   pilot accepted it after the new time. Updraft derives the next point and the reached points again.
-- The QNH, MC, bugs, and the load keep their current values.
+- The QNH, MC, bugs, and the load keep their current values. In its [automatic mode](automatic-maccready.md), MC
+  follows the flight again.
 - The [removed engine runs](map-inspector.md#engine-run-details) stay removed.
 - A water dump that started during the replay ends. The water is the amount that the pilot last
   entered.
@@ -167,7 +168,7 @@ on the screen. Updraft never skips data of the file.
 
 | Scope | Values |
 | --- | --- |
-| Replay only, starts as a copy of normal mode | Active aircraft and configuration, MC, bugs, water, water dump, QNH, second person, baggage, task, navigation target, pinned targets, recent targets |
+| Replay only, starts as a copy of normal mode | Active aircraft and configuration, MC with its automatic mode, bugs, water, water dump, QNH, second person, baggage, task, navigation target, pinned targets, recent targets |
 | Both modes, saved | Settings, aircraft, pilots, [buddies](traffic.md#buddies), [entered values](traffic.md#entered-values) of traffic, airspace, waypoints, FlarmNet data, basemaps, terrain |
 | Locked | External devices |
 

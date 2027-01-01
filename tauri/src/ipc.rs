@@ -247,6 +247,13 @@ pub async fn set_mac_cready(
         .map_err(|_| DriverCommandError::DriverStopped)
 }
 
+/// Turns the automatic mode of the MacCready value on. [`set_mac_cready()`] turns it off.
+#[tauri::command]
+pub async fn use_automatic_mac_cready(mode: CommandMode) -> Result<(), DriverCommandError> {
+    let sent = mode.driver.send(updraft_core::UseAutomaticMacCready);
+    sent.await.map_err(|_| DriverCommandError::DriverStopped)
+}
+
 /// Sets whether the pilot removed the engine run with this start.
 #[tauri::command]
 pub async fn set_engine_run_removed(

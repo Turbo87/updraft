@@ -134,6 +134,13 @@ impl Core {
         }
     }
 
+    /// Returns the [engine runs](Self::engine_runs) that the pilot did not remove.
+    pub(super) fn counted_engine_runs(&self) -> impl Iterator<Item = crate::EngineRun> + Clone {
+        let removed = &self.removed_engine_runs;
+        let runs = self.engine_runs().iter().copied();
+        runs.filter(|run| !removed.contains(&run.start.utc))
+    }
+
     pub(super) fn trail_engine_runs(&self) -> Vec<crate::TrailEngineRun> {
         let Some(flight) = &self.flight_state else {
             return Vec::new();
@@ -264,6 +271,9 @@ impl Input for StartNewFlight {
         core.flight_boundary_question = None;
         core.recorder.start_new_flight();
         core.task.start_new_flight();
+        if let Some(flight) = &mut core.flight_state {
+            flight.forget_climbs();
+        }
         let mut effects = Vec::new();
         if core.qnh != Qnh::default() {
             core.qnh = Qnh::default();
@@ -294,8 +304,8 @@ impl Input for ContinueFlight {
 
 /// Sets whether the pilot removed an engine run, for example because the noise came from open vents.
 ///
-/// The contest scores ignore a removed engine run, and [`Topic::RemovedEngineRuns`] tells the trail to
-/// ignore it. The flight state does not change.
+/// The contest scores and the automatic MacCready mode ignore a removed engine run, and
+/// [`Topic::RemovedEngineRuns`] tells the trail to ignore it. The flight state does not change.
 ///
 /// The core accepts each start, because a core that keeps the setup of a replay has no flight data.
 #[derive(Clone, Copy, Debug)]
@@ -340,10 +350,7 @@ impl Input for GetScoredFlight {
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         let flight = core.flight_state.as_ref().map(|it| it.scored_flight());
         let mut flight = flight.unwrap_or_default();
-        let removed = &core.removed_engine_runs;
-        let runs = core.engine_runs().iter().copied();
-        let runs = runs.filter(|run| !removed.contains(&run.start.utc));
-        flight.engine_runs = runs.collect();
+        flight.engine_runs = core.counted_engine_runs().collect();
         Update::empty().with_response(flight)
     }
 }

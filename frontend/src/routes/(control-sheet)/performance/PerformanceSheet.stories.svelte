@@ -26,6 +26,7 @@
       performance: glidePerformanceFixture({ macCready: 1.5, bugs: 10, water, dump }),
       units: metricUnits,
       setMacCready: async () => {},
+      useAutomaticMacCready: async () => {},
       setBugs: async () => {},
       setWater: async () => {},
       setTankWater: async () => {},
@@ -41,6 +42,10 @@
 {/snippet}
 
 <Story name="Default" />
+<Story
+  name="Automatic MC"
+  args={{ performance: glidePerformanceFixture({ macCreadySource: 'climbs', water, dump }) }}
+/>
 <Story
   name="Dump"
   args={{
@@ -85,6 +90,7 @@
   name="Failed change"
   args={{
     setMacCready: fail,
+    useAutomaticMacCready: fail,
     setBugs: fail,
     setWater: fail,
     setTankWater: fail,

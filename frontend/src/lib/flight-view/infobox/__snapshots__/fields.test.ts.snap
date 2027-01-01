@@ -43,12 +43,14 @@ exports[`flightInfoboxes > keeps all slots when instruments are unavailable 1`] 
     },
   },
   {
-    "id": "bank",
-    "label": "Bank angle",
+    "id": "mac-cready",
+    "label": "MC manual",
     "stale": false,
     "value": {
-      "degrees": null,
-      "kind": "relative-angle",
+      "kind": "vertical-speed",
+      "metersPerSecond": 1.5,
+      "unit": "m/s",
+      "unsigned": true,
     },
   },
   {
@@ -146,12 +148,14 @@ exports[`flightInfoboxes > maps the requested quantities, freshness and units in
     },
   },
   {
-    "id": "bank",
-    "label": "Bank angle",
+    "id": "mac-cready",
+    "label": "MC manual",
     "stale": false,
     "value": {
-      "degrees": -12,
-      "kind": "relative-angle",
+      "kind": "vertical-speed",
+      "metersPerSecond": 1.5,
+      "unit": "ft/min",
+      "unsigned": true,
     },
   },
   {

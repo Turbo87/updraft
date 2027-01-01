@@ -947,11 +947,10 @@ The pilot sets this time with the [time reserve](settings.md#glide-settings).
   both routes through the later areas begin there.
 - **Too little or too much time:** the targets are on the shortest or on the longest route.
 - **Speed:** the prediction uses the MacCready theory with the polar of the active aircraft, the last known wind, and the
-  MacCready setting of the pilot. A higher setting gives a higher speed, and the targets are farther away. The pilot thus
-  adjusts the plan with this setting. The real speed of the flight has no effect.
-- **MacCready 0:** the theory has no climbs and gives no time. The targets are then on the shortest route. The setting is a
-  [value of the day](settings.md#values-of-the-day) and begins with 0, so this is also the plan until the pilot sets a
-  value. The same applies when the wind is too strong for the way.
+  MacCready setting. A higher setting gives a higher speed, and the targets are farther away. The pilot, or the
+  [automatic mode](automatic-maccready.md), thus adjusts the plan with this setting. The real speed of the flight has no effect.
+- **MacCready 0:** the theory has no climbs and gives no time. The targets are then on the shortest route. The
+  same applies when the wind is too strong for the way.
 - **Height:** the glider needs no climb for the present height above the [minimum finish height](#rules), or above the
   elevation of the finish and the [arrival reserve](settings.md). Below it, the glider must climb first. The height does
   not count on the ground or while the elevation of the finish is not known.
@@ -1052,6 +1051,8 @@ bar while the task is the primary navigation target. The target bar does not use
   tell that the glider can reach each turnpoint.
 - **Climbs:** the value assumes that the glider does not climb any more. A long way before the finish, it is thus some
   thousand meters below 0.
+- **Automatic MC:** in the final glide, the [final glide MC](automatic-maccready.md#final-glide-mc) keeps the value near 0.
+  MC then shows the spare height.
 
 The value has the color of a stale value while the position or the altitude of the glider is stale. A dash shows without a
 position, an altitude, or a polar. Without a minimum finish height, it also shows while the elevation of the finish is not

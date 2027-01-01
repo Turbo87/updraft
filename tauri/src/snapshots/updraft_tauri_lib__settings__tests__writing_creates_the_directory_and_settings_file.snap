@@ -5,6 +5,7 @@ expression: contents
 {
   "flarmPositionCorrection": false,
   "energyCompensation": false,
+  "automaticMacCready": false,
   "climbAverageMethod": "average30s",
   "hillshadeDirection": "wind",
   "trailColorMode": "netto",

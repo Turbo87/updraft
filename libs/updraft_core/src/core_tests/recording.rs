@@ -222,7 +222,7 @@ fn new_flight_resets_the_wind() {
 
 #[test]
 fn new_flight_resets_the_values_of_the_day() {
-    let mut core = Core::new(SettingsSnapshot::default());
+    let mut core = Core::new(manual_mac_cready());
     let defaults = values_of_the_day(&core);
     set_values_of_the_day(&mut core);
 

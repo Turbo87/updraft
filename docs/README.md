@@ -59,6 +59,8 @@ is delivered.
   elevation colours, and source attribution.
 - [Traffic](product/traffic.md) defines FLARM observation, identity, freshness,
   topic updates, map presentation, and details.
+- [Automatic MacCready](product/automatic-maccready.md) defines how Updraft sets MC from the
+  climbs of the flight and from the height above the glide path to the finish.
 - [Ordered tasks](product/tasks.md) defines route editing, the task panel, progression,
   restarts, and independent task guidance.
 - [Pinned targets](product/pinned-targets.md) defines independent pins, matching,

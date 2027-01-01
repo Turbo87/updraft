@@ -879,6 +879,7 @@ mod tests {
           "value": {
             "flarmPositionCorrection": true,
             "energyCompensation": true,
+            "automaticMacCready": true,
             "climbAverageMethod": "smoothed20s",
             "hillshadeDirection": "fixed",
             "trailColorMode": "relativeVario",

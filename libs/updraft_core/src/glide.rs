@@ -315,6 +315,7 @@ mod tests {
             estimated_netto: None,
             estimated_relative_vario: None,
         }));
+        snapshot.mac_cready = assert_ok!(MacCready::try_from(0.));
         snapshot
     }
 

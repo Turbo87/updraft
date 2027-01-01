@@ -1,5 +1,5 @@
 use super::super::*;
-use super::support::{at, fill};
+use super::support::{at, fill, manual_mac_cready};
 use crate::AirspaceStatus;
 use crate::connection::ConnectionSpec;
 use crate::external_device::ExternalDeviceConfig;
@@ -18,12 +18,17 @@ use updraft_units::{Mass, Pressure};
 
 #[test]
 fn glide_performance_is_published_and_is_not_a_setting() {
-    let mut core = Core::new(SettingsSnapshot::default());
+    let mut core = Core::new(manual_mac_cready());
     let aircraft = core.aircraft.clone();
     let topic = |performance: &GlidePerformance| {
         // The empty aircraft, the pilot, and the water
         let mass = Mass::from_kilograms(270. + 85. + performance.water.total());
-        Topic::GlidePerformance(performance.published(&aircraft, Some(mass), false))
+        Topic::GlidePerformance(performance.published(
+            &aircraft,
+            Some(mass),
+            false,
+            MacCreadySource::Manual,
+        ))
     };
     let initial = topic(&GlidePerformance::default());
     assert_some_eq!(core.topics().last(), &initial);
@@ -64,7 +69,7 @@ fn glide_performance_is_published_and_is_not_a_setting() {
     let effects = core.apply(change, at(2)).effects;
     let expected = Settings {
         locale: Some(Locale::De),
-        ..Settings::default()
+        ..manual_mac_cready().settings
     };
     assert_eq!(effects, settings_effects(expected));
 }

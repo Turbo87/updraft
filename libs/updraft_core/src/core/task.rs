@@ -47,6 +47,9 @@ impl Core {
     pub(super) fn route_ahead(&self) -> Option<RouteAhead> {
         self.task.route_ahead(|| {
             let mac_cready = self.glide_performance.mac_cready.meters_per_second();
+            // With the rounded value, MC and the targets of an AAT would move each other back and forth.
+            let final_glide = self.final_glide_mac_cready;
+            let mac_cready = final_glide.map_or(mac_cready, |it| it.meters_per_second);
             FlightConditions {
                 polar: self.glide_polar,
                 mac_cready: Speed::from_meters_per_second(mac_cready),
@@ -89,7 +92,8 @@ impl Core {
                     stale,
                 }
             }),
-            arrival: way.and_then(|(from, route)| self.task_arrival(from, route)),
+            arrival: way
+                .and_then(|(from, route)| self.task_arrival(&self.glide_snapshot(), from, route)),
             last_start: self.task.last_start(),
             above_maximum_start_height_meters: above_height.map(Length::as_meters),
             above_maximum_start_speed_meters_per_second: above_speed
@@ -102,13 +106,18 @@ impl Core {
     }
 
     /// Returns [`TaskValues::arrival`](crate::TaskValues::arrival) for this position of the glider and this rest of the
-    /// route.
-    fn task_arrival(&self, position: LatLon, route: &RouteAhead) -> Option<NavigationArrival> {
+    /// route. `glide` gives the altitude and the MacCready value.
+    pub(super) fn task_arrival(
+        &self,
+        glide: &crate::GlideSnapshot,
+        position: LatLon,
+        route: &RouteAhead,
+    ) -> Option<NavigationArrival> {
         let cache = &self.task_navigation_cache;
         let legs = self.task.remaining_legs(position, route, cache)?;
         let reserve = Length::from_meters(self.settings.arrival_reserve.meters());
         let arrival_altitude = self.task.arrival_altitude(reserve)?;
-        let (altitude, stale) = self.glide_snapshot().altitude_after(legs, Some(cache))?;
+        let (altitude, stale) = glide.altitude_after(legs, Some(cache))?;
         Some(NavigationArrival {
             margin_meters: (altitude - arrival_altitude).as_meters(),
             stale,
@@ -435,6 +444,7 @@ impl Input for RestoreTaskActions {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         core.task.restore_actions(self.0);
+        core.restore_final_glide_mac_cready();
         Update::empty()
     }
 }

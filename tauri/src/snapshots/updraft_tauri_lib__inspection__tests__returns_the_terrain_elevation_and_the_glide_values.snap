@@ -5,7 +5,7 @@ expression: rounded(inspect(&app))
 {
   "glide": {
     "arrival": {
-      "marginMeters": 457.332005,
+      "marginMeters": 434.644969,
       "status": "reachable"
     },
     "requiredGlideRatio": 13.037229,

@@ -491,6 +491,7 @@ pub fn run() {
             pinned_targets::pin_target,
             pinned_targets::unpin_target,
             ipc::set_mac_cready,
+            ipc::use_automatic_mac_cready,
             ipc::set_engine_run_removed,
             ipc::start_new_flight,
             ipc::continue_flight,

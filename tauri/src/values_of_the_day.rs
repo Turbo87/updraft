@@ -94,7 +94,7 @@ mod tests {
     #[traced_test]
     fn invalid_values_load_their_defaults_and_the_other_values_stay() {
         for (field, default) in [
-            ("/glidePerformance/macCready", json!(0.0)),
+            ("/glidePerformance/macCready", json!(1.0)),
             ("/glidePerformance/bugs", json!(0.0)),
             ("/qnh", json!(1013.0)),
             ("/load/baggage", json!(0.0)),

@@ -64,6 +64,10 @@ _Avoid_: thermalling, as the name of the turn value
 **Client**:
 a frontend connected to the core (local Tauri webview, browser, or secondary client on another phone/tablet). Never a connected instrument.
 
+**Climb average**:
+the average rate of the climbs in a flight, in which a later climb has more weight. In the automatic mode, it is the lowest MC.
+_Avoid_: average climb, which is the climb of a target over some seconds
+
 **Closed task**:
 a task with at least three points whose start and finish are at the same place. All other tasks are open.
 
@@ -144,6 +148,9 @@ estimated netto minus the minimum sink of the polar.
 **Figure-eight pattern**:
 at least three turns to alternating sides that stay in one place, usually in the lift of a ridge or a wave. Long beats are the same pattern. The search for a thermal is not, because the glider moves on.
 _Avoid_: reversing, S-turns
+
+**Final glide MC**:
+the MC at which the arrival height at the finish of the task is 0. It shows the spare height as a speed reserve.
 
 **FLARM**:
 collision-warning system ubiquitous in European gliding.
@@ -385,7 +392,7 @@ the covered distance divided by the time since the start. After the finish, it i
 the minimum time of an AAT minus the time since the start. After the minimum time, the task panel shows the time since its end instead, for example "Minimum time +0:12".
 
 **Time plan**:
-the prediction that gives the targets of an AAT, so that the flight ends shortly after the minimum time. It uses the MacCready setting of the pilot.
+the prediction that gives the targets of an AAT, so that the flight ends shortly after the minimum time. It uses the MacCready setting.
 
 **Time reserve**:
 the time after the minimum time at which the time plan of an AAT ends. The pilot sets it on the Glide page of the settings. In German, its name is "Zeitreserve".

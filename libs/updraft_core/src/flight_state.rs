@@ -13,15 +13,19 @@
 
 use crate::topic::{
     Airborne, FigureEight, FlightState, FlightStateStatus, LaunchInProgress, LaunchMethod, Turn,
+    TurnValue,
 };
 use crate::{EngineRun, Sample, ScoreStart, ScoredFlight, StoredSample, UtcInstant};
 use std::collections::VecDeque;
 use updraft_geo::LatLon;
 
+mod climb;
 mod engine;
 mod figure_eight;
 mod launch;
 mod turn;
+
+pub use climb::Climb;
 
 // All times are in seconds, all distances in meters, and all speeds in meters per second.
 
@@ -104,6 +108,7 @@ pub struct FlightStateDetection {
     resumed: Option<UtcInstant>,
     turn: turn::TurnDetection,
     engine: engine::EngineDetection,
+    climb: climb::ClimbDetection,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -176,6 +181,7 @@ impl FlightStateDetection {
         self.turn.observe(&fix);
         self.engine.observe(&fix);
         self.observe_launch(&fix);
+        self.observe_climb();
     }
 
     pub fn state(&self) -> FlightState {
@@ -210,6 +216,17 @@ impl FlightStateDetection {
     /// Returns all confirmed engine runs of the recording in time order.
     pub fn engine_runs(&self) -> &[EngineRun] {
         self.engine.confirmed_runs()
+    }
+
+    /// Returns the completed climbs of the latest flight in time order. Climbs of the launch are not in it, but
+    /// climbs with a running engine are.
+    pub fn climbs(&self) -> &[Climb] {
+        self.climb.climbs()
+    }
+
+    /// Forgets the climbs, for example at the start of a new flight.
+    pub fn forget_climbs(&mut self) {
+        self.climb = Default::default();
     }
 
     /// Returns the latest flight for the contest scores.
@@ -283,6 +300,27 @@ impl FlightStateDetection {
             if launch.is_self_launch_run() {
                 self.engine.mark_self_launch();
             }
+        }
+    }
+
+    /// Passes the newest fix to the climb detection, after all values that it uses.
+    fn observe_climb(&mut self) {
+        let free_flight_start = match self.free_flight_start() {
+            // A provisional release can disappear again.
+            ScoreStart::NewestFix => return self.climb.cancel_circling(),
+            ScoreStart::At(utc) => Some(utc),
+            ScoreStart::FirstFix => None,
+        };
+        let flying = self.confirmed.is_some_and(|phase| phase.airborne);
+        match self.turn.confirmed().filter(|_| flying) {
+            Some((TurnValue::CirclingLeft | TurnValue::CirclingRight, since)) => {
+                let since = free_flight_start.map_or(since, |start| start.max(since));
+                self.climb.circle(&self.fixes, since);
+            }
+            Some((TurnValue::Straight, since)) => {
+                self.climb.end_circling(&self.fixes, Some(since));
+            }
+            None => self.climb.end_circling(&self.fixes, None),
         }
     }
 
@@ -432,6 +470,7 @@ impl FlightStateDetection {
             (Some(false), true) => {
                 self.takeoff = Some(phase.since);
                 self.landing = None;
+                self.forget_climbs();
                 let moving_since = self.moving.map(|moving| moving.since.utc);
                 let is_hidden = self.resumed.is_some() && moving_since == self.resumed;
                 let launch = launch::LaunchDetection::new(phase.since.utc, is_hidden);

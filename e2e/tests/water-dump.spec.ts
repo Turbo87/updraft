@@ -114,3 +114,18 @@ test('stops audio while water and Return to position remain available', async ({
   await expect(water).toBeVisible();
   expect(await app.settingsCommands()).toEqual([]);
 });
+
+test('shows the complete dump button in the performance sheet of a small phone in landscape', async ({
+  page,
+  app,
+}) => {
+  await page.setViewportSize({ width: 780, height: 360 });
+  await app.open('/performance');
+  await page.locator('html').evaluate((root) => {
+    for (let [edge, inset] of Object.entries({ top: 24, bottom: 20, left: 32 }))
+      root.style.setProperty(`--safe-area-${edge}`, `${inset}px`);
+  });
+  await app.emit(glidePerformance({ running: true, remainingSeconds: 94 }));
+  let sheet = page.getByRole('region', { name: 'Performance' });
+  await expect(sheet.getByRole('button', { name: 'Stop' })).toBeInViewport({ ratio: 1 });
+});

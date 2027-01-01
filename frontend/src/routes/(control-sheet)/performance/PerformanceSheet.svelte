@@ -1,6 +1,6 @@
 <!--
 @component
-The sheet that changes MC, bugs, and the water. Its header shows the figures that
+The sheet that changes MC with its automatic mode, bugs, and the water. Its header shows the figures that
 follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing loading (Load).
 -->
 
@@ -29,8 +29,10 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
   type Props = {
     performance: PublishedGlidePerformance;
     units: UnitSettings;
-    /** Sets MC in m/s. Rejects if the change failed. */
+    /** Sets MC in m/s, which also turns its automatic mode off. Rejects if the change failed. */
     setMacCready: (metersPerSecond: number) => Promise<void>;
+    /** Turns the automatic mode of MC on. Rejects if the change failed. */
+    useAutomaticMacCready: () => Promise<void>;
     /** Sets the bugs in percent. Rejects if the change failed. */
     setBugs: (percent: number) => Promise<void>;
     /** Sets the water in all tanks together. See `TotalWaterBar`. */
@@ -49,6 +51,7 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
     performance,
     units,
     setMacCready,
+    useAutomaticMacCready,
     setBugs,
     setWater,
     setTankWater,
@@ -66,6 +69,9 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
     () => performance.macCready,
     (value) => setMacCready(value),
   );
+  const automatic = $derived(performance.macCreadySource !== 'manual');
+  let automaticPending = $state(false);
+  let automaticFailed = $state(false);
   const bugs = new SelectedValue(
     () => performance.bugs,
     (value) => setBugs(value),
@@ -90,6 +96,18 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
     let { factor, decimals } = macCreadyUnit;
     let value = Math.max(0, Number(formatQuantity(macCready.shown, macCreadyUnit)) + step);
     void macCready.select(Number(value.toFixed(decimals.max)) / factor);
+  }
+
+  async function toggleAutomatic() {
+    automaticPending = true;
+    automaticFailed = false;
+    try {
+      await (automatic ? setMacCready(macCready.shown) : useAutomaticMacCready());
+    } catch {
+      automaticFailed = true;
+    } finally {
+      automaticPending = false;
+    }
   }
 
   function stepBugs(step: number) {
@@ -128,14 +146,8 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
 
 {#snippet reading(name: string, value: string, unit: string)}
   <div class="reading">
-    <!-- A long unit has no space beside the value. -->
-    {#if unit === 'ft/min'}
-      <span><span class="name">{name}</span> <small>{unit}</small></span>
-      <strong aria-live="polite">{value}</strong>
-    {:else}
-      <span class="name">{name}</span>
-      <span aria-live="polite"><strong>{value}</strong> <small>{unit}</small></span>
-    {/if}
+    <span class="name">{name}</span>
+    <span aria-live="polite"><strong>{value}</strong> <small>{unit}</small></span>
   </div>
 {/snippet}
 
@@ -160,11 +172,23 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
   {/snippet}
   <div class="content">
     <div class="row">
-      {@render reading(
-        'MC',
-        formatDisplayQuantity(macCready.shown, macCreadyUnit),
-        macCreadyUnit.unit,
-      )}
+      <div class={['mac-cready', { automatic, 'long-unit': macCreadyUnit.unit === 'ft/min' }]}>
+        <!-- The switch is behind the value, so that assistive technology still reads the value. -->
+        <button
+          type="button"
+          role="switch"
+          aria-label={m.mc_automatic()}
+          aria-checked={automatic}
+          disabled={automaticPending}
+          onclick={toggleAutomatic}
+        ></button>
+        {@render reading(
+          'MC',
+          formatDisplayQuantity(macCready.shown, macCreadyUnit),
+          macCreadyUnit.unit,
+        )}
+        <span class="mode" aria-hidden="true">{automatic ? 'Auto' : m.mc_manual()}</span>
+      </div>
       <div class="steps">
         <StepButtons
           steps={macCreadySteps}
@@ -175,7 +199,9 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
         />
       </div>
     </div>
-    {#if macCready.failed}<p class="error" role="alert">{m.mc_save_failed()}</p>{/if}
+    {#if macCready.failed || automaticFailed}<p class="error" role="alert">
+        {m.mc_save_failed()}
+      </p>{/if}
     <div class="row">
       {@render reading(m.bugs_label(), bugs.shown.toFixed(0), '%')}
       <div class="steps">
@@ -316,6 +342,68 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
     flex: 1 1 9.5rem;
   }
 
+  /* The tile is as high as the step buttons. Its value is in line with the value of the bugs. */
+  .mac-cready {
+    --tile-padding: 0.375rem;
+
+    position: relative;
+    display: grid;
+    flex: 0 0 calc(6.25rem + var(--tile-padding));
+    align-content: center;
+    height: 4rem;
+    margin-inline-start: calc(-1 * var(--tile-padding));
+    padding-inline: var(--tile-padding);
+  }
+
+  .mac-cready button {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--color-control-surface-raised);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .mac-cready button:active {
+    background: var(--color-action-secondary-surface-pressed);
+  }
+
+  .mac-cready button:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .mac-cready button:disabled {
+    cursor: wait;
+  }
+
+  .automatic {
+    color: var(--color-action-primary-text);
+  }
+
+  .automatic button {
+    background: var(--color-action-primary-surface);
+  }
+
+  .automatic button:active {
+    background: light-dark(var(--color-blue-600), var(--color-blue-300));
+  }
+
+  .mac-cready .reading,
+  .mode {
+    z-index: 1;
+    grid-area: 1 / 1;
+    pointer-events: none;
+  }
+
+  /* The line is as high as the line of the name. */
+  .mode {
+    justify-self: end;
+    font: 600 0.9375rem / 1.16875rem var(--font-ui);
+  }
+
   .reading {
     display: grid;
     flex: 0 0 6.25rem;
@@ -333,6 +421,18 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
 
   .reading small {
     font-size: 1.125rem;
+  }
+
+  .mac-cready small {
+    color: inherit;
+  }
+
+  .long-unit strong {
+    font-size: 2.125rem;
+  }
+
+  .long-unit small {
+    font-size: 0.875rem;
   }
 
   /* With large text, the buttons wrap. */
@@ -420,6 +520,10 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
     .content {
       gap: var(--space-2);
       padding-bottom: var(--space-3);
+    }
+
+    .mac-cready {
+      height: 3.5rem;
     }
 
     .reading strong {

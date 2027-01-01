@@ -10,7 +10,11 @@ import type { TrailColorMode } from "./TrailColorMode";
 import type { TrailLength } from "./TrailLength";
 import type { UnitSettings } from "./UnitSettings";
 
-export type Settings = { flarmPositionCorrection: boolean, energyCompensation: boolean, climbAverageMethod: ClimbAverageMethod, hillshadeDirection: HillshadeDirection, trailColorMode: TrailColorMode, trailLength: TrailLength, trailDriftCompensation: boolean, relativeAltitudeDistance: RelativeAltitudeDistance, trafficTrailMode: TrafficTrailMode, 
+export type Settings = { flarmPositionCorrection: boolean, energyCompensation: boolean, 
+/**
+ * Whether the core sets the MacCready value from the flight.
+ */
+automaticMacCready: boolean, climbAverageMethod: ClimbAverageMethod, hillshadeDirection: HillshadeDirection, trailColorMode: TrailColorMode, trailLength: TrailLength, trailDriftCompensation: boolean, relativeAltitudeDistance: RelativeAltitudeDistance, trafficTrailMode: TrafficTrailMode, 
 /**
  * Whether the shell requests traffic from WeGlide Live and the core uses it.
  */

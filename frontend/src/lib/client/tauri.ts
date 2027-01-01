@@ -562,6 +562,10 @@ export class TauriClient implements UpdraftClient {
     return this.#invoke('set_mac_cready', { macCready });
   }
 
+  useAutomaticMacCready(): Promise<void> {
+    return this.#invoke('use_automatic_mac_cready');
+  }
+
   setBugs(bugs: number): Promise<void> {
     return this.#invoke('set_bugs', { bugs });
   }

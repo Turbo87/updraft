@@ -1,4 +1,5 @@
 mod aircraft;
+mod automatic_mac_cready;
 mod external_devices;
 mod glide_performance;
 mod igc_log;
@@ -14,6 +15,8 @@ mod traffic;
 mod traffic_records;
 
 pub use aircraft::*;
+use automatic_mac_cready::FinalGlideMacCready;
+pub use automatic_mac_cready::UseAutomaticMacCready;
 pub use external_devices::*;
 pub use glide_performance::*;
 pub use igc_log::*;
@@ -47,7 +50,7 @@ use crate::traffic::{
     TrafficChanges, TrafficRecords, TrafficState, TrafficTargetId, TrafficUpdate,
 };
 use crate::{AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceState};
-use crate::{GlidePerformance, Qnh, ValuesOfTheDay};
+use crate::{GlidePerformance, MacCreadySource, Qnh, ValuesOfTheDay};
 use crate::{Load, PilotId, Pilots, Sample, TakeoffMass};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -95,6 +98,9 @@ pub struct Core {
     aircraft: AircraftProfiles,
     pilots: Pilots,
     glide_performance: GlidePerformance,
+    mac_cready_source: MacCreadySource,
+    /// `None` in the manual mode and without a [final glide](Self::solve_final_glide).
+    final_glide_mac_cready: Option<FinalGlideMacCready>,
     /// The polar with the current mass and bugs. [`Self::apply_glide_performance()`]
     /// updates it.
     glide_polar: Option<GlidePolar>,
@@ -163,6 +169,10 @@ impl Core {
             external_devices,
         } = snapshot;
         let glide_performance = GlidePerformance::default();
+        let mac_cready_source = match settings.automatic_mac_cready {
+            true => MacCreadySource::Climbs,
+            false => MacCreadySource::Manual,
+        };
         let load = Load::default();
         let takeoff_mass =
             TakeoffMass::new(&aircraft, pilots.active(), &load, &glide_performance.water);
@@ -193,6 +203,8 @@ impl Core {
             aircraft,
             pilots,
             glide_performance,
+            mac_cready_source,
+            final_glide_mac_cready: None,
             glide_polar,
             load,
             water_dumped_until: None,
@@ -238,6 +250,9 @@ impl Core {
         let mut update = input.apply_to(self, at);
         let samples = self.take_samples(at);
         self.observe_task_samples(&samples);
+        let sample_utc = samples.last().map(|(_, sample)| sample.utc);
+        let effects = self.update_automatic_mac_cready(sample_utc);
+        update.effects.extend(effects);
         update.effects.extend(self.hide_own_traffic(at));
         self.navigation_at = self.navigation_at.max(at);
         if let Some(crate::NavigationTarget::Traffic { id }) = self.navigation_target

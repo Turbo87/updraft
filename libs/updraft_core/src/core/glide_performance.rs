@@ -6,7 +6,7 @@ use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::time::Timestamp;
 use crate::topic::Topic;
-use crate::{TakeoffMass, UtcInstant, ValuesOfTheDay};
+use crate::{MacCreadySource, TakeoffMass, UtcInstant, ValuesOfTheDay};
 
 impl Core {
     /// Runs a change of the glide performance, the load, the pilot, or the aircraft, and
@@ -97,6 +97,7 @@ impl Core {
             &self.aircraft,
             self.takeoff_mass().map(|mass| mass.total()),
             dump_running,
+            self.mac_cready_source,
         ))
     }
 
@@ -114,6 +115,7 @@ impl Core {
     }
 }
 
+/// Sets the MacCready value and turns the [automatic mode](crate::UseAutomaticMacCready) off.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SetMacCready {
     pub mac_cready: crate::MacCready,
@@ -125,9 +127,9 @@ impl Input for SetMacCready {
     type Response = ();
 
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        Update::effects(core.change_glide_performance(|core| {
-            core.glide_performance.mac_cready = self.mac_cready;
-        }))
+        let mut effects = core.set_automatic_mac_cready(false);
+        effects.extend(core.set_mac_cready(self.mac_cready, MacCreadySource::Manual));
+        Update::effects(effects)
     }
 }
 

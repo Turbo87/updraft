@@ -16,6 +16,7 @@ function props() {
     performance: glidePerformanceFixture(),
     units: metricUnits,
     setMacCready: vi.fn().mockResolvedValue(undefined),
+    useAutomaticMacCready: vi.fn().mockResolvedValue(undefined),
     setBugs: vi.fn().mockResolvedValue(undefined),
     setWater: vi.fn().mockResolvedValue(undefined),
     setTankWater: vi.fn().mockResolvedValue(undefined),
@@ -56,7 +57,7 @@ describe('PerformanceSheet.svelte', () => {
   it.each([
     ['m/s', '1.5 m/s', '0.1 m/s', 1.6, '0.5 m/s', 2.1],
     ['kt', '2.9 kt', '0.2 kt', (3.1 * 1852) / 3600, '1 kt', (4.1 * 1852) / 3600],
-    ['ft/min', 'ft/min 295', '20 ft/min', (315 * 0.3048) / 60, '100 ft/min', (415 * 0.3048) / 60],
+    ['ft/min', '295 ft/min', '20 ft/min', (315 * 0.3048) / 60, '100 ft/min', (415 * 0.3048) / 60],
   ] as const)(
     'changes MC in steps for %s',
     async (verticalSpeed, shown, small, afterSmall, large, afterLarge) => {
@@ -86,6 +87,38 @@ describe('PerformanceSheet.svelte', () => {
     expect(setMacCready).toHaveBeenLastCalledWith(0);
     await expect.element(button('Decrease MC by 0.1 m/s')).toBeDisabled();
     await expect.element(button('Decrease MC by 0.5 m/s')).toBeDisabled();
+  });
+
+  it('turns the automatic MC on and off', async () => {
+    let { setMacCready, useAutomaticMacCready, ...others } = props();
+    let performance = glidePerformanceFixture({ macCready: 1.5 });
+    let view = await render(PerformanceSheet, {
+      ...others,
+      performance,
+      setMacCready,
+      useAutomaticMacCready,
+    });
+    let automatic = page.getByRole('switch', { name: 'Automatic MC' });
+    await expect.element(automatic).not.toBeChecked();
+    await expect.element(sheet).toHaveTextContent('Manual');
+    await automatic.click();
+    expect(useAutomaticMacCready).toHaveBeenCalledOnce();
+
+    performance = glidePerformanceFixture({ macCready: 1.8, macCreadySource: 'climbs' });
+    await view.rerender({ performance });
+    await expect.element(automatic).toBeChecked();
+    await expect.element(sheet).toHaveTextContent('Auto');
+    await automatic.click();
+    expect(setMacCready).toHaveBeenCalledExactlyOnceWith(1.8);
+  });
+
+  it('shows an error after a failed change of the automatic MC', async () => {
+    let useAutomaticMacCready = vi.fn().mockRejectedValue(new Error('driver stopped'));
+    render(PerformanceSheet, { ...props(), useAutomaticMacCready });
+    let automatic = page.getByRole('switch', { name: 'Automatic MC' });
+    await automatic.click();
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Could not change MC.');
+    await expect.element(automatic).not.toBeChecked();
   });
 
   it('changes bugs in steps of 5 % from 0 % to 50 %', async () => {

@@ -12,6 +12,7 @@
   performance={glidePerformance.current}
   units={settings.current.units}
   setMacCready={(value) => client.setMacCready(value)}
+  useAutomaticMacCready={() => client.useAutomaticMacCready()}
   setBugs={(value) => client.setBugs(value)}
   setWater={(total, start) => client.setWater(total, start)}
   setTankWater={(tank, liters) => client.setTankWater(tank, liters)}

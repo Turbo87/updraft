@@ -199,8 +199,8 @@ fn restored_values_of_the_day_change_the_arrival_height() {
 
 #[test]
 fn new_flight_resets_the_arrival_height() {
-    let mut expected = core();
-    expected.apply(set_mac_cready(0.), at(0));
+    // The start value is the default
+    let expected = core();
 
     let mut core = core();
     set_values_of_the_day(&mut core);

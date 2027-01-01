@@ -18,6 +18,7 @@ import {
   zoneFixture,
 } from '../../frontend/src/lib/task/zones.fixture';
 import { pinnedTarget, test } from './app';
+import { doubleTap, LIFT, touchscreen } from './touch';
 
 const PORTRAIT = { width: 390, height: 844 };
 const LANDSCAPE = { width: 844, height: 390 };
@@ -360,38 +361,6 @@ function selectedZones(page: Page) {
     return (data as GeoJSON.FeatureCollection).features.map((zone) => zone.properties!.selected);
   });
 }
-
-/** Touches the screen with fingers at these positions. */
-async function touchscreen(page: Page) {
-  let cdp = await page.context().newCDPSession(page);
-  return (type: 'touchStart' | 'touchMove' | 'touchEnd', ...fingers: { x: number; y: number }[]) =>
-    cdp.send('Input.dispatchTouchEvent', {
-      type,
-      touchPoints: fingers.map((finger, id) => ({ ...finger, id })),
-    });
-}
-
-/**
- * Taps twice at the same place. In the events, the second tap is always 100 ms after the first one,
- * also on a slow machine. The app gets it only after `delay` milliseconds. A long delay simulates a
- * phone that is too busy to handle the tap at once.
- */
-async function doubleTap(page: Page, place: { x: number; y: number }, { delay = 100 } = {}) {
-  let cdp = await page.context().newCDPSession(page);
-  // The protocol counts the time in seconds since the Unix epoch.
-  let start = Date.now() / 1000;
-  let tap = (timestamp: number) =>
-    Promise.all([
-      cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [place], timestamp }),
-      cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp }),
-    ]);
-  await tap(start);
-  await page.waitForTimeout(delay);
-  await tap(start + 0.1);
-}
-
-/** The distance of a dragged point above the finger, in CSS pixels. */
-const LIFT = 56;
 
 /** Opens the editor with waypoints at the places of `REGIONAL_TASK` and at these other places. */
 async function openEditorForDrag(page: Page, app: TestApp, points: TaskPoint[], others = [BESIDE]) {

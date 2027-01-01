@@ -69,6 +69,16 @@ For Tauri command tests, deserialize through the same Tauri IPC path that produc
 
 Use Storybook to present isolated component states. Do not duplicate component or end-to-end behavior tests in Storybook. Add visual-regression tests only when the project adopts them.
 
+Write frontend and end-to-end tests that pass on a slow machine:
+
+- Wait for a condition, for example with `expect.poll()`. Do not wait for a fixed time, because a slow CI runner can need longer.
+- Use fake timers when a test checks timing or checks that nothing happens. In map tests, use `useFakeFrames()`.
+- Do not use the `idle` event of the map as proof that no more frames follow. The `FrameLimiter` can still hold back a repaint.
+- Set the event timestamps when a test checks the time between inputs. `doubleTap()` in `e2e/tests/touch.ts` does this.
+- Select a status message by its text, for example `getByRole('status').filter({ hasText: 'Point moved' })`. Another status message can appear at the same time.
+
+A flaky test can show a defect in the app. Find the cause before you change the test. Do not add a retry or a longer timeout to hide it.
+
 ## Validation
 
 Run the relevant checks for the changed area. Use `.github/workflows/` as the source of truth for complete validation. Report checks that you could not run.

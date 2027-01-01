@@ -41,9 +41,12 @@ it('shows build details, source links, credits, and licence information', async 
     .element(page.getByRole('link', { name: 'GitHub repository' }))
     .toHaveAttribute('href', 'https://github.com/Turbo87/updraft');
   await expect
+    .element(page.getByRole('link', { name: 'Privacy policy' }))
+    .toHaveAttribute('href', 'https://github.com/Turbo87/updraft/blob/main/PRIVACY.md');
+  await expect
     .element(page.getByRole('link', { name: 'OpenFreeMap' }))
     .toHaveAttribute('href', 'https://openfreemap.org/');
-  for (let linkName of ['a1c93f4', 'GitHub repository', 'OpenFreeMap']) {
+  for (let linkName of ['a1c93f4', 'GitHub repository', 'Privacy policy', 'OpenFreeMap']) {
     let link = page.getByRole('link', { name: linkName });
     await expect.element(link).toHaveAttribute('target', '_blank');
     await expect.element(link).toHaveAttribute('rel', 'noopener noreferrer');

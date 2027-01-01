@@ -57,6 +57,13 @@ impl Core {
         })
     }
 
+    /// Sets the terrain elevation at the target of the next area, see [`TaskTargetElevation`].
+    fn set_target_elevation(&mut self, elevation: TaskTargetElevation) {
+        if let Some(route) = self.route_ahead() {
+            self.task.set_target_elevation(elevation, &route);
+        }
+    }
+
     pub(super) fn task_values(&self) -> crate::TaskValues {
         let gps = self.gps.published();
         let position_stale = gps.map(|gps| gps.stale);
@@ -333,6 +340,63 @@ impl Input for ChangeTask {
     }
 }
 
+/// Calculates the values for the target of an AAT area at another place, such as the place below the finger of the
+/// pilot. This has no effect on the task or on the published topics.
+///
+/// The position follows the rules of [`TaskCommand::SetTarget`], and the input fails for the same reasons. It also fails
+/// when `task_id` is the ID of another task than the open one.
+#[derive(Clone, Copy, Debug)]
+pub struct PreviewTarget {
+    task_id: crate::TaskId,
+    id: u32,
+    position: crate::LatLon,
+    elevation: Option<TaskTargetElevation>,
+}
+
+impl PreviewTarget {
+    pub fn new(task_id: crate::TaskId, id: u32, position: crate::LatLon) -> Self {
+        Self {
+            task_id,
+            id,
+            position,
+            elevation: None,
+        }
+    }
+
+    /// Sets the terrain elevation for the arrival height at the target of the next area. Without it, the last elevation
+    /// counts. It has the same rules as the input [`TaskTargetElevation`].
+    pub fn with_elevation(self, elevation: TaskTargetElevation) -> Self {
+        Self {
+            elevation: Some(elevation),
+            ..self
+        }
+    }
+}
+
+impl Sealed for PreviewTarget {}
+
+impl Input for PreviewTarget {
+    type Response = Result<crate::TargetPreview, &'static str>;
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        if self.task_id != core.task.route().id {
+            return Update::empty().with_response(Err("The task is not open"));
+        }
+        let replaced = core.task.begin_target_preview(self.id, self.position);
+        let preview = replaced.map(|replaced| {
+            if let Some(elevation) = self.elevation {
+                core.set_target_elevation(elevation);
+            }
+            let preview = crate::TargetPreview {
+                task_values: core.task_values(),
+                navigation: core.navigation(),
+            };
+            core.task.end_target_preview(replaced);
+            preview
+        });
+        Update::empty().with_response(preview)
+    }
+}
+
 /// Replaces all tasks with the stored ones.
 ///
 /// Send this after [`RestoreRecording`](crate::RestoreRecording). The stored task at the takeoff stays
@@ -416,9 +480,7 @@ impl Sealed for TaskTargetElevation {}
 impl Input for TaskTargetElevation {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        if let Some(route) = core.route_ahead() {
-            core.task.set_target_elevation(self, &route);
-        }
+        core.set_target_elevation(self);
         Update::empty()
     }
 }

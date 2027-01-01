@@ -1,6 +1,6 @@
 use super::TaskTime;
 use crate::LatLon;
-use crate::navigation::NavigationArrival;
+use crate::navigation::{Navigation, NavigationArrival};
 use serde::Serialize;
 use std::time::Duration;
 use updraft_units::Length;
@@ -169,4 +169,14 @@ impl TaskTiming {
             stale,
         }
     }
+}
+
+/// The values that [`Topic::TaskValues`](crate::Topic::TaskValues) and [`Topic::Navigation`](crate::Topic::Navigation)
+/// would have with the target of an area at another place.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct TargetPreview {
+    pub task_values: TaskValues,
+    pub navigation: Option<Navigation>,
 }

@@ -24,7 +24,8 @@ export async function waitForCamera(page: Page) {
   // The sheet reports its size after the first frame, and the camera moves after that.
   await waitForFrames(page);
   await page.waitForFunction(() => {
-    let map = window.__updraftApp!.mapState.map!;
+    let map = window.__updraftApp?.mapState.map;
+    if (!map) return false;
     let { clientWidth, clientHeight } = map.getContainer();
     let canvas = map.getCanvas();
     let isResized = canvas.clientWidth === clientWidth && canvas.clientHeight === clientHeight;

@@ -16,6 +16,8 @@ import {
 } from '../../frontend/src/lib/task/task.fixture';
 import { AAT_RULES, AAT_ZONES } from '../../frontend/src/lib/task/zones.fixture';
 import { targetNavigation, test } from './app';
+import { waitForCamera, waitForFrames } from './camera';
+import { passTapLock, withPausedClock } from './clock';
 import { LIFT, touchscreen } from './touch';
 
 const CENTERS = [50.8, 51.2, 51.6, 50.8].map((latitude) => at(latitude, 6.2));
@@ -76,7 +78,7 @@ async function openFirstArea(page: Page, app: TestApp) {
   await expect(area(page, 1)).toBeVisible();
   await waitForCamera(page);
   // The buttons and the map ignore a tap directly after the details open.
-  await page.waitForTimeout(600);
+  await passTapLock(page);
 }
 
 function list(page: Page) {
@@ -85,10 +87,6 @@ function list(page: Page) {
 
 function area(page: Page, number: number) {
   return page.getByRole('region', { name: `Area ${number}`, exact: true });
-}
-
-async function waitForCamera(page: Page) {
-  await page.waitForFunction(() => window.__updraftApp?.mapState.map?.isMoving() === false);
 }
 
 async function readCamera(page: Page) {
@@ -172,7 +170,11 @@ function targetMarks(page: Page) {
   });
 }
 
-test.beforeEach(({ page }) => page.setViewportSize({ width: 390, height: 780 }));
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  // The tests end the time in which the app ignores taps with this clock.
+  await page.clock.install();
+});
 
 test('opens an area from the results, goes to the next one, and returns', async ({ page, app }) => {
   await app.open('/nearby/51.15/6.2');
@@ -191,13 +193,13 @@ test('opens an area from the results, goes to the next one, and returns', async 
   await expect.poll(() => targetMarks(page)).toEqual([[6.3, 'next', 'selected'], [6.1]]);
   await expect(area(page, 1).getByRole('button', { name: 'Previous area' })).toBeDisabled();
 
-  await page.waitForTimeout(600);
+  await passTapLock(page);
   await area(page, 1).getByRole('button', { name: 'Next area' }).click();
   await expect(area(page, 2)).toContainText('Charlie');
   await expectAreaInView(page, 2);
   await expect.poll(() => targetMarks(page)).toEqual([[6.1, 'selected']]);
   await expect(area(page, 2).getByRole('button', { name: 'Next area' })).toBeDisabled();
-  await page.waitForTimeout(600);
+  await passTapLock(page);
   await area(page, 2).getByRole('button', { name: 'Previous area' }).click();
   await expect(area(page, 1)).toBeVisible();
   // An arrow only opens other details.
@@ -222,7 +224,7 @@ test('fixes a target at its place and makes it automatic again', async ({ page, 
   await emitValues(app, { manualTargets: [1] });
   await expect(fixed).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => targetMarks(page)).toEqual([[6.3, 'next', 'manual', 'selected'], [6.1]]);
-  await page.waitForTimeout(600);
+  await passTapLock(page);
   await automatic.click();
   expect(await app.navigationCommands()).toEqual([
     ['changeTask', TASK_ID, { type: 'setTarget', id: 1, position: ROUTE[1] }],
@@ -312,13 +314,17 @@ test('ignores a tap that stops the map, and then still shows the complete area',
   await expectAreaInView(page, 1);
 
   // The same applies after the buttons accept taps again.
-  await page.waitForTimeout(600);
+  await passTapLock(page);
   await area(page, 1).getByRole('button', { name: 'Next area' }).click();
-  await page.waitForTimeout(600);
-  await page.evaluate(() => {
-    window.__updraftApp!.mapState.map!.easeTo({ zoom: 9, duration: 5_000 });
+  await expect(area(page, 2)).toBeVisible();
+  await waitForCamera(page);
+  // The map still moves at the time of the tap, because the clock stands still.
+  await withPausedClock(page, async () => {
+    await page.evaluate(() => {
+      window.__updraftApp!.mapState.map!.easeTo({ zoom: 9, duration: 5_000 });
+    });
+    await page.mouse.click(195, 300);
   });
-  await page.mouse.click(195, 300);
   await expectAreaInView(page, 2);
   expect(await app.navigationCommands()).toEqual([]);
 });
@@ -429,7 +435,8 @@ test.describe('drag of the target', () => {
     let command = { type: 'setTarget', id: 1, position };
     expect(await app.navigationCommands()).toEqual([['changeTask', TASK_ID, command]]);
     // The old place does not come back before the core publishes the new one.
-    await page.waitForTimeout(200);
+    await waitForFrames(page);
+    await page.clock.runFor(200);
     await expectTargetAt(page, PLACE);
     expect(await screenPlaces(page, CENTERS)).toEqual(before);
 
@@ -475,7 +482,8 @@ test.describe('drag of the target', () => {
     await touch('touchEnd');
     await expect.poll(async () => (await app.navigationCommands()).length).toBe(1);
     let [after] = await screenPlaces(page, CENTERS);
-    await page.waitForTimeout(500);
+    await waitForFrames(page);
+    await page.clock.runFor(500);
     expect(await screenPlaces(page, [CENTERS[0]])).toEqual([after]);
   });
 
@@ -523,8 +531,12 @@ test.describe('drag of the target', () => {
     await expectTargetAt(page, ROUTE[1]);
 
     await drag();
-    await page.setViewportSize({ width: 780, height: 390 });
-    await expectTargetAt(page, ROUTE[1]);
+    // A browser sends `resize` before the next frame. The frames of the fake clock do not wait for this event, and
+    // the drag would move the map in such a frame.
+    await withPausedClock(page, async () => {
+      await page.setViewportSize({ width: 780, height: 390 });
+      await expectTargetAt(page, ROUTE[1]);
+    });
     await touch('touchEnd');
     // The page gets the rotation later, and it would cancel the next drag.
     let rotated = page.evaluate(
@@ -599,7 +611,7 @@ async function openFromPanel(page: Page) {
   await page.getByRole('button', { name: 'Move target' }).click();
   await expect(area(page, 1)).toBeVisible();
   await waitForCamera(page);
-  await page.waitForTimeout(600);
+  await passTapLock(page);
 }
 
 test('opens the next area from the task panel, and returns to the map', async ({ page, app }) => {

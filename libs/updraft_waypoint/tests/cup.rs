@@ -1,4 +1,4 @@
-use claims::{assert_err, assert_none, assert_ok, assert_some_eq};
+use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use std::sync::Arc;
 use updraft_geo::LatLon;
 use updraft_units::{Length, MslAltitude};
@@ -46,7 +46,7 @@ fn retains_waypoints_with_invalid_optional_fields() {
 fn maps_elevation_to_mean_sea_level_meters() {
     let source = format!("{HEADER}{}", FIELD.replace("100m", "1000ft"));
     let dataset = assert_ok!(WaypointDataset::from_cup(source.as_bytes()));
-    let elevation = dataset.waypoints()[0].elevation.into_inner();
+    let elevation = assert_some!(dataset.waypoints()[0].elevation).into_inner();
     assert_eq!(elevation.as_meters(), 304.8);
 }
 
@@ -101,19 +101,22 @@ fn skips_waypoints_with_overflowing_longitude_degrees() {
 }
 
 #[test]
-fn high_terrain_replaces_only_an_elevation_of_zero() {
-    let replacement = |elevation, terrain| {
-        let elevation = MslAltitude::new(Length::from_meters(elevation));
+fn terrain_replaces_a_missing_elevation_and_zero_below_high_terrain() {
+    let replacement = |elevation: Option<f64>, terrain| {
+        let elevation = elevation.map(|it| MslAltitude::new(Length::from_meters(it)));
         let terrain = MslAltitude::new(Length::from_meters(terrain));
         let replacement = terrain_replacement(elevation, terrain);
         replacement.map(|it| it.into_inner().as_meters())
     };
-    assert_some_eq!(replacement(0., 1649.), 1649.);
-    assert_some_eq!(replacement(0., 20.1), 20.1);
-    assert_none!(replacement(0., 20.));
-    assert_none!(replacement(0., -400.));
-    assert_none!(replacement(8., 526.));
-    assert_none!(replacement(-4., 30.));
+    assert_some_eq!(replacement(Some(0.), 1649.), 1649.);
+    assert_some_eq!(replacement(Some(0.), 20.1), 20.1);
+    assert_none!(replacement(Some(0.), 20.));
+    assert_none!(replacement(Some(0.), -400.));
+    assert_none!(replacement(Some(8.), 526.));
+    assert_none!(replacement(Some(-4.), 30.));
+    assert_some_eq!(replacement(None, 1649.), 1649.);
+    assert_some_eq!(replacement(None, 5.), 5.);
+    assert_some_eq!(replacement(None, -400.), -400.);
 }
 
 #[test]
@@ -124,7 +127,11 @@ fn terrain_update_changes_only_waypoints_with_an_unknown_elevation() {
     let imported = dataset.clone();
     let meters = |dataset: &WaypointDataset| {
         let waypoints = dataset.waypoints().iter();
-        let elevations = waypoints.map(|it| it.effective_elevation().into_inner().as_meters());
+        let elevations = waypoints.map(|it| {
+            assert_some!(it.effective_elevation())
+                .into_inner()
+                .as_meters()
+        });
         elevations.collect::<Vec<_>>()
     };
     let terrain = |meters| move |_| Some(MslAltitude::new(Length::from_meters(meters)));
@@ -137,7 +144,7 @@ fn terrain_update_changes_only_waypoints_with_an_unknown_elevation() {
     assert!(dataset.update_terrain(terrain(1649.)));
     assert_eq!(meters(&dataset), [100., 1649.]);
     assert_eq!(meters(&imported), [100., 0.]);
-    assert_eq!(dataset.waypoints()[1].elevation, MslAltitude::ZERO);
+    assert_some_eq!(dataset.waypoints()[1].elevation, MslAltitude::ZERO);
     assert!(!dataset.update_terrain(terrain(1649.)));
 
     assert!(dataset.update_terrain(|_| None));

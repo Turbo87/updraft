@@ -327,7 +327,7 @@ fn waypoint(name: &str, latitude_degrees: f64) -> NavigationTarget {
         name: name.into(),
         latitude_degrees,
         longitude_degrees: 6.0,
-        elevation_meters: 0.,
+        elevation_meters: Some(0.),
     }
 }
 

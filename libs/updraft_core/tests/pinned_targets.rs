@@ -8,7 +8,7 @@ fn waypoint(name: &str, latitude_degrees: f64) -> NavigationTarget {
         name: name.to_owned(),
         latitude_degrees,
         longitude_degrees: 6.,
-        elevation_meters: 100.,
+        elevation_meters: Some(100.),
     }
 }
 
@@ -34,7 +34,7 @@ fn pins_keep_order_snapshots_and_identity_independently_of_navigation() {
         elevation_meters, ..
     } = &mut duplicate
     {
-        *elevation_meters = 200.;
+        *elevation_meters = Some(200.);
     }
     assert_eq!(
         assert_ok!(core.apply(PinTarget(duplicate.clone()), at).response),

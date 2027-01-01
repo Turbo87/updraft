@@ -45,7 +45,7 @@ fn core_on_aat(places: &[Place]) -> Core {
             name: format!("Point {id}"),
             latitude_degrees: position.latitude().as_degrees(),
             longitude_degrees: position.longitude().as_degrees(),
-            elevation_meters: 100.,
+            elevation_meters: Some(100.),
         };
         TaskPoint::new(id, target)
     });

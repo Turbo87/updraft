@@ -14,8 +14,8 @@ pub struct Waypoint {
     pub notes: String,
     pub position: LatLon,
     pub kind: WaypointKind,
-    /// The elevation from the file.
-    pub elevation: MslAltitude,
+    /// The elevation from the file, or `None` if the file has no valid elevation.
+    pub elevation: Option<MslAltitude>,
     /// The terrain elevation that [replaces](terrain_replacement) [`Self::elevation`], if any.
     pub terrain_elevation: Option<MslAltitude>,
     /// The runway direction in degrees, or `None` if it is unknown.
@@ -36,8 +36,10 @@ pub struct WaypointWarning {
 impl Waypoint {
     /// Returns the terrain elevation if it replaces the elevation from the file, else the elevation
     /// from the file.
-    pub fn effective_elevation(&self) -> MslAltitude {
-        self.terrain_elevation.unwrap_or(self.elevation)
+    ///
+    /// Returns `None` if the file has no elevation and there is no terrain data at the waypoint.
+    pub fn effective_elevation(&self) -> Option<MslAltitude> {
+        self.terrain_elevation.or(self.elevation)
     }
 }
 
@@ -135,7 +137,9 @@ impl From<seeyou_cup::Waypoint> for Waypoint {
             notes: point.description,
             position: LatLon::from_degrees(point.latitude, point.longitude),
             kind: point.style,
-            elevation: MslAltitude::new(Length::from_meters(point.elevation.to_meters())),
+            elevation: Some(MslAltitude::new(Length::from_meters(
+                point.elevation.to_meters(),
+            ))),
             terrain_elevation: None,
             runway_direction,
             runway_length,
@@ -148,18 +152,24 @@ impl From<seeyou_cup::Waypoint> for Waypoint {
 
 /// Returns whether an elevation from a waypoint file can mean that the elevation is unknown.
 ///
-/// This is an elevation of exactly 0 m. It can also be correct, for example at an airfield near the
-/// sea. Only the terrain can tell the difference, see [`terrain_replacement()`].
-pub fn may_be_unknown(elevation: MslAltitude) -> bool {
-    elevation == MslAltitude::ZERO
+/// This is a missing elevation, or an elevation of exactly 0 m. The 0 m can also be correct, for
+/// example at an airfield near the sea. Only the terrain can tell the difference, see
+/// [`terrain_replacement()`].
+pub fn may_be_unknown(elevation: Option<MslAltitude>) -> bool {
+    elevation.is_none_or(|elevation| elevation == MslAltitude::ZERO)
 }
 
 /// Returns the terrain elevation at a waypoint if it replaces the elevation from the file.
 ///
+/// The terrain always replaces a missing elevation.
+///
 /// Some files contain 0 m for an unknown elevation. The arrival height would then be too high. The
-/// terrain replaces an elevation that [may be unknown](may_be_unknown) if it is more than 20 m high.
-/// At a real airfield near the sea, the terrain data is seldom that far off.
-pub fn terrain_replacement(elevation: MslAltitude, terrain: MslAltitude) -> Option<MslAltitude> {
+/// terrain replaces 0 m if it is more than 20 m high. At a real airfield near the sea, the terrain
+/// data is seldom that far off.
+pub fn terrain_replacement(
+    elevation: Option<MslAltitude>,
+    terrain: MslAltitude,
+) -> Option<MslAltitude> {
     let is_high = terrain.into_inner() > Length::from_meters(20.);
-    (may_be_unknown(elevation) && is_high).then_some(terrain)
+    (elevation.is_none() || (may_be_unknown(elevation) && is_high)).then_some(terrain)
 }

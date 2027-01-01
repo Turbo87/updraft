@@ -50,8 +50,8 @@ pub fn waypoint_geojson(generation: u64, catalog: &WaypointCatalog) -> Value {
 /// disabled and unavailable sources. `index` is the position of the waypoint in its dataset,
 /// counted from 0.
 ///
-/// `elevationMeters` is the elevation from the file. `terrainElevationMeters` is only present when
-/// it replaces this elevation.
+/// `elevationMeters` is the elevation from the file. It is absent when the file has no valid
+/// elevation. `terrainElevationMeters` is only present when it replaces this elevation.
 pub fn waypoint_feature(
     generation: u64,
     source_index: usize,
@@ -62,9 +62,12 @@ pub fn waypoint_feature(
     let id = format!("{generation}:{source_index}:{index}");
     let mut properties = json!({
         "id": id, "sourceName": source_name, "name": point.name,
-        "kind": point.kind as u8, "elevationMeters": point.elevation.into_inner().as_meters(),
+        "kind": point.kind as u8,
         "frequency": point.frequency, "notes": point.notes,
     });
+    if let Some(elevation) = point.elevation {
+        properties["elevationMeters"] = json!(elevation.into_inner().as_meters());
+    }
     if let Some(elevation) = point.terrain_elevation {
         properties["terrainElevationMeters"] = json!(elevation.into_inner().as_meters());
     }

@@ -12,7 +12,7 @@ fn set_task(core: &mut Core) {
             name: "Point".into(),
             latitude_degrees: 0.,
             longitude_degrees,
-            elevation_meters: 0.,
+            elevation_meters: Some(0.),
         };
         TaskPoint {
             zone: Some(RuleSet::GrandPrix.zones().turnpoint),

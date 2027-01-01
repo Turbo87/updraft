@@ -1445,7 +1445,7 @@ async fn waypoint_targets_at_0_meters_use_the_terrain_while_it_is_active() {
         name: "Field".into(),
         latitude_degrees: 40.,
         longitude_degrees: 6.,
-        elevation_meters: 0.,
+        elevation_meters: Some(0.),
     };
     let free_point = NavigationTarget::MapPosition {
         latitude_degrees: 41.,
@@ -1530,7 +1530,7 @@ async fn an_opened_task_keeps_the_terrain_elevation_of_a_shared_start() {
         name: "Field".into(),
         latitude_degrees,
         longitude_degrees: 6.,
-        elevation_meters,
+        elevation_meters: Some(elevation_meters),
     };
     let start = waypoint(40., 0.);
     let task = |id, finish| Task {

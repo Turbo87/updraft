@@ -17,7 +17,7 @@ fn waypoint(name: &str) -> NavigationTarget {
         name: name.into(),
         latitude_degrees: 50.,
         longitude_degrees: 6.,
-        elevation_meters: 100.,
+        elevation_meters: Some(100.),
     }
 }
 
@@ -60,7 +60,7 @@ fn waypoint_at(latitude_degrees: f64, longitude_degrees: f64) -> NavigationTarge
         name: "Point".into(),
         latitude_degrees,
         longitude_degrees,
-        elevation_meters: 0.,
+        elevation_meters: Some(0.),
     }
 }
 
@@ -911,7 +911,7 @@ fn restoring_a_route_skips_invalid_points_and_corrects_the_next_id() {
         name: "Invalid".into(),
         latitude_degrees: 91.,
         longitude_degrees: 6.,
-        elevation_meters: 100.,
+        elevation_meters: Some(100.),
     };
     let points = vec![
         point(4, waypoint("Start")),

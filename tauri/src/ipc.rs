@@ -455,6 +455,15 @@ mod tests {
             let target = claims::assert_some!(file.load());
             std::assert_matches!(target, updraft_core::NavigationTarget::Waypoint { name: saved, .. } if saved == name);
         }
+        let without_elevation = json!({
+            "type": "waypoint", "name": "Third", "latitudeDegrees": 50., "longitudeDegrees": 6.
+        });
+        claims::assert_ok!(invoke(
+            &app,
+            "set_navigation_target",
+            json!({"target": without_elevation})
+        ));
+        assert_eq!(json!(file.load()), without_elevation);
         claims::assert_ok!(invoke(
             &app,
             "set_navigation_target",

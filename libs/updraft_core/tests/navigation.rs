@@ -23,7 +23,7 @@ fn goto_retains_target_at_arrival_and_marks_stale_ownship() {
         name: "Home".into(),
         latitude_degrees: 0.,
         longitude_degrees: 0.,
-        elevation_meters: 100.,
+        elevation_meters: Some(100.),
     };
     assert_ok!(
         core.apply(SetNavigationTarget(Some(target.clone())), at(0))
@@ -50,7 +50,7 @@ fn invalid_target_does_not_replace_navigation() {
         name: "Home".into(),
         latitude_degrees: 91.,
         longitude_degrees: 0.,
-        elevation_meters: 100.,
+        elevation_meters: Some(100.),
     };
     claims::assert_err!(
         core.apply(SetNavigationTarget(Some(target)), at(0))
@@ -71,7 +71,7 @@ fn goto_publishes_guidance_updates_and_keeps_snapshot_after_catalog_change() {
             name: "North".into(),
             latitude_degrees: 1.,
             longitude_degrees: 0.,
-            elevation_meters: 0.,
+            elevation_meters: Some(0.),
         })),
         at(0),
     );
@@ -97,7 +97,7 @@ fn waypoint_arrival_uses_fused_altitude_and_current_reserve() {
                 name: "Home".into(),
                 latitude_degrees: 0.,
                 longitude_degrees: 0.,
-                elevation_meters: 100.,
+                elevation_meters: Some(100.),
             })),
             at(0)
         )

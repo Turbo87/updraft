@@ -30,7 +30,11 @@ pub enum NavigationTarget {
         name: String,
         latitude_degrees: f64,
         longitude_degrees: f64,
-        elevation_meters: f64,
+        /// The elevation from the waypoint file in meters above MSL, or `None` if the file has no
+        /// valid elevation.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        elevation_meters: Option<f64>,
     },
 }
 
@@ -97,7 +101,7 @@ impl NavigationTarget {
             Self::MapPosition { .. } => true,
             Self::Waypoint {
                 elevation_meters, ..
-            } => updraft_waypoint::may_be_unknown(msl(elevation_meters)),
+            } => updraft_waypoint::may_be_unknown(elevation_meters.map(msl)),
             Self::Traffic { .. } | Self::Task => false,
         }
     }
@@ -111,9 +115,9 @@ impl NavigationTarget {
             Self::Waypoint {
                 elevation_meters, ..
             } => {
-                let elevation = msl(elevation_meters);
+                let elevation = elevation_meters.map(msl);
                 let replacement = terrain.and_then(|it| terrain_replacement(elevation, it));
-                Some(replacement.unwrap_or(elevation))
+                replacement.or(elevation)
             }
             Self::Traffic { .. } | Self::Task => None,
         }
@@ -135,7 +139,7 @@ impl NavigationTarget {
         let Some(position) = self.position() else {
             return Ok(());
         };
-        let invalid_elevation = matches!(self, Self::Waypoint { elevation_meters, .. } if !elevation_meters.is_finite());
+        let invalid_elevation = matches!(self, Self::Waypoint { elevation_meters: Some(meters), .. } if !meters.is_finite());
         if !(-90. ..=90.).contains(&position.latitude_degrees)
             || !(-180. ..=180.).contains(&position.longitude_degrees)
             || invalid_elevation

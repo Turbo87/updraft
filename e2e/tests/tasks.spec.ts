@@ -9,6 +9,7 @@ import { waypointTarget } from '../../frontend/src/lib/navigation-target';
 import { publishedTaskFixture, TASK_ID } from '../../frontend/src/lib/task/task.fixture';
 import { RACING_RULES } from '../../frontend/src/lib/task/zones.fixture';
 import { pinnedTarget, test } from './app';
+import { passTapLock } from './clock';
 
 const targets = waypointsFixture.features.map((feature) =>
   waypointTarget(feature as WaypointFeature),
@@ -37,6 +38,7 @@ for (let viewport of [
     app,
   }) => {
     await page.setViewportSize(viewport);
+    await page.clock.install();
     await page.addInitScript((data) => {
       window.__updraftTestWaypointData = data;
     }, waypointsFixture);
@@ -72,9 +74,11 @@ for (let viewport of [
         window.__updraftApp!.mapState.map?.getLayer('task-zone-outline'),
     );
     await rows.nth(2).getByRole('button').click();
+    let moveEarlier = page.getByRole('button', { name: 'Move earlier' });
+    await expect(moveEarlier).toBeVisible();
     // The details ignore the second tap of a double tap.
-    await page.waitForTimeout(600);
-    await page.getByRole('button', { name: 'Move earlier' }).click();
+    await passTapLock(page);
+    await moveEarlier.click();
     await app.emit({ topic: 'task', value: task([0, 2, 1]) });
     let flyHere = page.getByRole('button', { name: 'Fly here' });
     await flyHere.click();

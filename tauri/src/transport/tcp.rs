@@ -1,14 +1,35 @@
 use super::reconnect::ReconnectBackoff;
 use crate::debug_recording::RecordingSource;
 use crate::driver::{DriverHandle, StopFn};
-#[cfg(test)]
+use socket2::{SockRef, TcpKeepalive};
+use std::io;
 use std::time::Duration;
 use tokio::io::AsyncReadExt as _;
 use tokio::net::TcpStream;
 use tokio::sync::oneshot;
+use tokio::time::timeout;
 use updraft_core::{Bytes, ConnectionChanged, ConnectionState, ExternalDeviceId};
 
 const READ_BUFFER_BYTES: usize = 4_096;
+
+/// Limits an attempt to connect, so that the next attempt starts soon.
+///
+/// The operating system can take more than two minutes to report a failure
+/// when packets get lost. It also waits longer after each packet, so that it
+/// would find a device that is back again up to a minute late.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Finds a device that disappeared without closing the connection, for
+/// example after a power loss. The connection then fails after 30 seconds.
+///
+/// A device that restarted rejects the next probe, so that the connection
+/// fails earlier. The 30 seconds keep the connection during a short `WiFi`
+/// failure. Some devices accept only one client, and could reject a new
+/// connection while they still hold the old one.
+const KEEPALIVE: TcpKeepalive = TcpKeepalive::new()
+    .with_time(Duration::from_secs(5))
+    .with_interval(Duration::from_secs(5))
+    .with_retries(5);
 
 /// Maintains a TCP link until the returned stop function is invoked.
 ///
@@ -39,7 +60,7 @@ pub fn run(
             let stream = tokio::select! {
                 biased;
                 _ = &mut stop_receiver => return,
-                result = TcpStream::connect((host.as_str(), port)) => result,
+                result = connect(device_id, &host, port) => result,
             };
 
             let delivered_bytes = match stream {
@@ -84,6 +105,23 @@ pub fn run(
     Box::new(move || {
         let _ = stop_sender.send(());
     })
+}
+
+/// Opens a connection that uses [`KEEPALIVE`].
+///
+/// Without keepalive, the connection still delivers data. A failure to enable
+/// it is thus only a warning.
+///
+/// # Errors
+///
+/// Returns an error when the host name has no address, when no address accepts
+/// the connection, or when the attempt takes longer than [`CONNECT_TIMEOUT`].
+async fn connect(device_id: ExternalDeviceId, host: &str, port: u16) -> io::Result<TcpStream> {
+    let stream = timeout(CONNECT_TIMEOUT, TcpStream::connect((host, port))).await??;
+    if let Err(error) = SockRef::from(&stream).set_tcp_keepalive(&KEEPALIVE) {
+        tracing::warn!(?device_id, %host, port, %error, "TCP keepalive setup failed");
+    }
+    Ok(stream)
 }
 
 enum PumpResult {
@@ -141,12 +179,12 @@ mod tests {
     use super::*;
     use crate::debug_recording::DebugRecorder;
     use crate::test_support::spawn_driver;
-    use claims::{assert_none, assert_some};
+    use claims::{assert_none, assert_ok_eq, assert_some};
     use std::io::Read as _;
     use tokio::io::AsyncWriteExt as _;
-    use tokio::net::TcpListener;
+    use tokio::net::{TcpListener, TcpSocket};
     use tokio::sync::mpsc;
-    use tokio::time::{sleep, timeout};
+    use tokio::time::{Instant, pause, sleep};
     use tracing_test::traced_test;
     use updraft_core::{
         AirspaceState, ConnectionSpec, ExternalDeviceConfig, SettingsSnapshot, Topic,
@@ -181,6 +219,50 @@ mod tests {
         } else {
             Err(format!("warning lacks {missing:?}: {line:?}"))
         }
+    }
+
+    /// A listener with a full queue does not answer, like an address whose
+    /// packets get lost. Windows rejects the connection instead.
+    #[cfg(not(windows))]
+    #[tokio::test(start_paused = true)]
+    async fn connecting_to_a_silent_address_times_out() {
+        let socket = TcpSocket::new_v4().expect("creates a socket");
+        let address = "127.0.0.1:0".parse().expect("parses the address");
+        socket.bind(address).expect("binds");
+        let listener = socket.listen(1).expect("listens");
+        let port = listener.local_addr().expect("has an address").port();
+
+        let mut queued = Vec::new();
+        let (error, duration) = loop {
+            let started = Instant::now();
+            let attempt = connect(ExternalDeviceId(1), "127.0.0.1", port);
+            match timeout(Duration::from_secs(60), attempt).await {
+                Ok(Ok(stream)) => queued.push(stream),
+                Ok(Err(error)) => break (error, started.elapsed()),
+                Err(_) => panic!("the attempt does not end"),
+            }
+        };
+
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+        assert_eq!(duration.as_secs(), 5);
+    }
+
+    /// `socket2` cannot read the time and the interval on Windows.
+    #[cfg(not(windows))]
+    #[tokio::test]
+    async fn connections_use_keepalive() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("binds");
+        let port = listener.local_addr().expect("has an address").port();
+
+        let stream = connect(ExternalDeviceId(1), "127.0.0.1", port)
+            .await
+            .expect("connects");
+
+        let socket = SockRef::from(&stream);
+        assert!(socket.keepalive().expect("reads the option"));
+        assert_ok_eq!(socket.tcp_keepalive_time(), Duration::from_secs(5));
+        assert_ok_eq!(socket.tcp_keepalive_interval(), Duration::from_secs(5));
+        assert_ok_eq!(socket.tcp_keepalive_retries(), 5);
     }
 
     #[tokio::test]
@@ -361,7 +443,7 @@ mod tests {
         }
     }
 
-    #[tokio::test(start_paused = true)]
+    #[tokio::test]
     async fn stopping_tcp_drops_the_active_socket_and_prevents_reconnect() {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("binds");
         let port = listener.local_addr().expect("has an address").port();
@@ -376,6 +458,8 @@ mod tests {
             .await
             .expect("a connection within the timeout")
             .expect("accepts");
+        // A clock that is paused earlier can skip the connect timeout.
+        pause();
 
         stop();
 
@@ -431,7 +515,7 @@ mod tests {
         stop_second();
     }
 
-    #[tokio::test(start_paused = true)]
+    #[tokio::test]
     async fn stopping_at_the_reconnect_boundary_prevents_another_tcp_attempt() {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("binds");
         let port = listener.local_addr().expect("has an address").port();
@@ -443,6 +527,8 @@ mod tests {
             RecordingSource::detached(),
         );
         let (peer, _) = listener.accept().await.expect("accepts");
+        // A clock that is paused earlier can skip the connect timeout.
+        pause();
         drop(peer);
         tokio::task::yield_now().await;
 

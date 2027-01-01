@@ -6,6 +6,7 @@ import type { GroundMotion } from './dead-reckoning';
 import { untrack } from 'svelte';
 
 import { DEAD_RECKONING_LIMIT_SECONDS, deadReckon } from './dead-reckoning';
+import { FrameLimiter } from './frame-limiter';
 import { positionCoordinates } from './ownship';
 
 const RETURN_DURATION_MS = 300;
@@ -43,6 +44,7 @@ type Inputs = {
  * Moves the ownship symbol between received positions, and the camera in follow mode.
  *
  * Both move in the same animation frame, so that the symbol stays at the center of the map.
+ * A `FrameLimiter` limits the frame rate of both.
  *
  * Call this function while a component initializes. Its effects stop with the component.
  */
@@ -65,6 +67,12 @@ export function createOwnshipFollower(inputs: Inputs) {
   let frame: number | undefined;
   /** Whether the current camera movement is the animation of `animateTo()`. */
   let animating = false;
+  /** Limits the follower and the map together, so that both still move in the same frame. */
+  let limiter = new FrameLimiter(
+    () => returning !== null || (map !== undefined && !animating && map.isMoving()),
+  );
+
+  $effect(() => (map ? limiter.attach(map) : undefined));
 
   // Dead reckoning uses the mode clock, so the time without it does not count.
   // This runs before `receive()`, so it never moves the receive time of a newer position.
@@ -117,6 +125,7 @@ export function createOwnshipFollower(inputs: Inputs) {
   });
 
   $effect(() => () => {
+    limiter.stop();
     if (frame !== undefined) cancelAnimationFrame(frame);
   });
 
@@ -126,7 +135,7 @@ export function createOwnshipFollower(inputs: Inputs) {
    * Other changes only update a symbol that does not move, so that the
    * symbol keeps its dead-reckoned position until the next position.
    *
-   * The next animation frame moves the symbol, together with the camera.
+   * The next frame of the map moves the symbol, together with the camera.
    */
   function receive(update: Omit<ReceivedOwnship, 'receivedAt'> | null) {
     if (!update) {
@@ -144,6 +153,10 @@ export function createOwnshipFollower(inputs: Inputs) {
   }
 
   function requestFrame() {
+    limiter.schedule(requestDisplayFrame);
+  }
+
+  function requestDisplayFrame() {
     frame ??= requestAnimationFrame(renderFrame);
   }
 
@@ -269,7 +282,7 @@ export function createOwnshipFollower(inputs: Inputs) {
     get displayed() {
       return displayed;
     },
-    /** Moves the symbol and the camera in the next animation frame. Call it after a camera movement. */
+    /** Moves the symbol and the camera in the next frame of the map. Call it after a camera movement. */
     requestFrame,
   };
 }

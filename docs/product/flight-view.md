@@ -59,15 +59,15 @@ keeps the map and camera state alive. A new application session creates a new ma
 ## Ownship dead reckoning
 
 The ownship symbol moves between received GPS positions while the ownship dead
-reckoning setting is on. On each animation
-frame, the frontend advances the symbol from the latest received position along
+reckoning setting is on. On each
+[frame of the map](#frame-rate), the frontend advances the symbol from the latest received position along
 a circular arc. The arc uses the ground speed, track, and turn rate of that
 position. It limits the turn rate to 30 °/s.
 
 Dead reckoning starts when the frontend receives the position, because the
 frontend clock and the GPS clock are not synchronized. It stops 1.5 seconds
 later. The symbol then stays at its last position until the next position
-arrives. A new position replaces the symbol position on the next animation frame.
+arrives. A new position replaces the symbol position on the next frame of the map.
 
 In a [replay](replay.md), dead reckoning uses the clock of the replay, and only at 1x. During
 a pause and at a higher speed, the symbol moves only to received positions.
@@ -77,12 +77,23 @@ the GPS state is stale. Dead reckoning changes only the symbol, the distance
 circles, and the follow camera. The trail, infoboxes, navigation, and flight recording use the received
 positions.
 
+## Frame rate
+
+The map renders at most 30 frames per second while only data and the movement of the ownship change
+it. The map frames are the largest part of the battery use of the flight view. With this limit, the
+battery current of a Galaxy S23 with a 120 Hz display is about 40% lower, and the movement still
+looks smooth.
+
+The map uses the full frame rate of the display during gestures and camera animations, which
+include the return to the ownship. It also does so for one second after the last touch, mouse, or
+wheel event on the map, so that the map responds without a delay.
+
 ## Position follow mode
 
 The map starts in follow mode. It also turns on at the start and at the end of a
 [replay](replay.md). If the [map inspector](map-inspector.md#follow-mode-and-camera) is
-open at that time, follow mode turns on when it closes. On each animation frame, follow mode centers the
-map on the ownship symbol. The camera keeps the current zoom, bearing, and
+open at that time, follow mode turns on when it closes. On each [frame of the map](#frame-rate), follow
+mode centers the map on the ownship symbol. The camera keeps the current zoom, bearing, and
 pitch. Zoom, rotation, and pitch gestures do not interrupt this. While gesture
 inertia or an animation moves the map, follow mode does not change the camera.
 It centers the map again when the movement ends. Scroll zoom and touch zoom keep

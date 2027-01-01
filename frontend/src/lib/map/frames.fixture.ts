@@ -15,9 +15,11 @@ export function realDelay(milliseconds = 0): Promise<void> {
  *
  * The fake time continues after the real time and starts at an animation frame.
  *
- * Two real frames first run a frame that the map requested before.
+ * A real delay and two real frames first run a frame that the map requested before. The delay is
+ * longer than the time for which the `FrameLimiter` holds back a request.
  */
 export async function useFakeFrames() {
+  await realDelay(50);
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   let now = performance.now();
   vi.useFakeTimers({

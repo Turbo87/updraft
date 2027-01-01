@@ -13,6 +13,7 @@ import { realDelay, useFakeFrames } from './frames.fixture';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
 import { positionCoordinates } from './ownship';
+import { OwnshipLayer } from './ownship-layer';
 
 /** At zoom 14, this ownship moves about 5 pixels in each 16-millisecond frame. */
 const MOVING_GPS = {
@@ -131,8 +132,9 @@ async function renderRestingOwnship() {
 }
 
 /**
- * Moves the ownship for `frames` animation frames, and returns the distance in pixels between the
- * drawn symbol and the ownship position of the camera for each rendered frame.
+ * Moves the ownship for the time of `frames` display frames, and returns two values for each rendered
+ * frame. `distances` has the distance in pixels between the drawn symbol and the position of the
+ * ownship at its last movement. `ages` has the time since this movement in milliseconds.
  */
 async function measureDistances(
   { map, view, pixelOffset }: Awaited<ReturnType<typeof renderRestingOwnship>>,
@@ -141,48 +143,114 @@ async function measureDistances(
 ) {
   await useFakeFrames();
   let start = performance.now();
-  // Each frame renders the ownship and the camera for the time of the frame before it.
   let movedAt = start;
+  let move = OwnshipLayer.prototype.move;
+  vi.spyOn(OwnshipLayer.prototype, 'move').mockImplementation(function (
+    this: OwnshipLayer,
+    ...args
+  ) {
+    movedAt = performance.now();
+    move.apply(this, args);
+  });
   let distances: number[] = [];
+  let ages: number[] = [];
   map.on('render', () => {
     let expected = map.project(reckonedCoordinates((movedAt - start) / 1000)).add(pixelOffset);
-    movedAt = performance.now();
+    ages.push(performance.now() - movedAt);
     distances.push(ownshipPixelCenter(map)?.dist(expected) ?? Infinity);
   });
 
   await view.rerender({ instruments: instrumentsFixture({ gps: MOVING_GPS }) });
   onStart?.();
   await vi.advanceTimersByTimeAsync(frames * 16);
-  return distances;
+  return { distances, ages };
 }
 
 it('draws the ownship in the same frame as the camera while the map follows it', async () => {
   let ownship = await renderRestingOwnship();
 
-  let distances = await measureDistances(ownship, 20);
+  let { distances, ages } = await measureDistances(ownship, 40);
 
-  expect(distances).toHaveLength(20);
+  // The second frame is one display frame late, because the camera animation starts. After that, the
+  // map renders each second display frame.
+  expect(distances).toHaveLength(19);
   expect(Math.max(...distances)).toBeLessThan(0.5);
+  // A changing age would make the movement uneven.
+  expect(new Set(ages)).toEqual(new Set([0]));
 });
 
 it('draws the ownship in the same frame as the camera while the map returns to it', async () => {
   let ownship = await renderRestingOwnship();
 
-  let distances = await measureDistances(ownship, 25, () => {
+  let { distances } = await measureDistances(ownship, 25, () => {
     ownship.mapState.followMode = false;
     flushSync();
     ownship.map.panBy([60, 40], { animate: false });
     ownship.mapState.followMode = true;
   });
 
-  expect(distances).toHaveLength(25);
+  // The map renders each display frame during the ease, and each second one after it.
+  expect(distances).toHaveLength(22);
   expect(Math.max(...distances)).toBeLessThan(0.5);
 });
+
+/** Moves the ownship. The returned `countFrames()` counts the rendered frames in a time in milliseconds. */
+async function renderMovingOwnship() {
+  let { map, mapState, view } = await renderRestingOwnship();
+  await useFakeFrames();
+  let frames = 0;
+  map.on('render', () => frames++);
+  // Each call starts dead reckoning again, which stops after 1.5 seconds.
+  async function countFrames(milliseconds: number) {
+    let { position } = MOVING_GPS;
+    let latitudeDegrees = position.latitudeDegrees + performance.now() * 1e-9;
+    let gps = { ...MOVING_GPS, position: { ...position, latitudeDegrees } };
+    await view.rerender({ instruments: instrumentsFixture({ gps }) });
+    frames = 0;
+    await vi.advanceTimersByTimeAsync(milliseconds);
+    return frames;
+  }
+  await countFrames(160);
+  return { map, mapState, countFrames };
+}
+
+// The display has a fake frame every 16 milliseconds, so the limit uses each second one.
+it('renders 30 frames per second while only the ownship moves', async () => {
+  let { countFrames } = await renderMovingOwnship();
+
+  expect(await countFrames(960)).toBe(30);
+});
+
+it('renders 30 frames per second while the map does not follow the ownship', async () => {
+  let { mapState, countFrames } = await renderMovingOwnship();
+  mapState.followMode = false;
+
+  expect(await countFrames(960)).toBe(30);
+});
+
+it('renders each display frame during an animation', async () => {
+  let { map, countFrames } = await renderMovingOwnship();
+  map.zoomTo(13, { duration: 2000 });
+
+  expect(await countFrames(960)).toBe(60);
+});
+
+it.each(['pointerdown', 'pointermove', 'pointerup', 'wheel'])(
+  'renders each display frame for one second after a %s event',
+  async (type) => {
+    let { map, countFrames } = await renderMovingOwnship();
+    map.getCanvas().dispatchEvent(new Event(type, { bubbles: true }));
+
+    expect(await countFrames(960)).toBe(60);
+    await countFrames(160);
+    expect(await countFrames(960)).toBe(30);
+  },
+);
 
 it('moves raster layers smoothly while the map follows the ownship', async () => {
   let { map, view } = await renderRestingOwnship();
   await useFakeFrames();
-  // This ownship moves about 0.2 pixels in each frame.
+  // This ownship moves about 0.4 pixels in each frame of the map.
   let gps = { ...MOVING_GPS, groundSpeedMetersPerSecond: 40 };
   // `rerender()` sets the map style again, which removes layers from outside the style.
   await view.rerender({ instruments: instrumentsFixture({ gps }) });
@@ -212,7 +280,7 @@ it('moves raster layers smoothly while the map follows the ownship', async () =>
     let x = pixelCenter(map, 100)?.x ?? Infinity;
     offsets.push(x - map.project(imageCenter).x);
   });
-  await vi.advanceTimersByTimeAsync(20 * 16);
+  await vi.advanceTimersByTimeAsync(40 * 16);
 
   expect(offsets).toHaveLength(20);
   expect(Math.max(...offsets) - Math.min(...offsets)).toBeLessThan(0.1);
@@ -266,7 +334,7 @@ it('follows the ownship while a pressed mouse trembles', async () => {
   expect(Math.max(...distances.slice(1))).toBeLessThan(0.5);
 });
 
-it('keeps the ownship at the map center when each frame brings a new position', async () => {
+it('keeps the ownship at the map center when each display frame brings a new position', async () => {
   let { map, view, pixelOffset } = await renderRestingOwnship();
   await useFakeFrames();
   let distances: number[] = [];
@@ -276,7 +344,7 @@ it('keeps the ownship at the map center when each frame brings a new position', 
   });
 
   let position = { ...RESTING_GPS.position };
-  for (let step = 0; step < 10; step++) {
+  for (let step = 0; step < 20; step++) {
     position.longitudeDegrees += 0.0005;
     let gps = { ...RESTING_GPS, position: { ...position } };
     await view.rerender({ instruments: instrumentsFixture({ gps }) });

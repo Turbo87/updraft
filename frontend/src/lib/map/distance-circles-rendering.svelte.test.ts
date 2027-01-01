@@ -123,13 +123,14 @@ it('stay at the ownship while the pilot pans the map', async () => {
 
 it('let the map rest while the ownship does not move', async () => {
   let { map } = await renderCircles();
-  let idle = map.once('idle');
+  await useFakeFrames();
   map.triggerRepaint();
-  await idle;
+  // The `FrameLimiter` can hold back a request until after an `idle` event of the map.
+  await vi.advanceTimersByTimeAsync(200);
   let rendered = vi.fn();
   map.on('render', rendered);
 
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  await vi.advanceTimersByTimeAsync(1000);
 
   expect(rendered).not.toHaveBeenCalled();
 });

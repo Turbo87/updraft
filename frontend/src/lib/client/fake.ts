@@ -9,6 +9,7 @@ import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
 import type { EnteredValues } from '#lib/protocol/generated/EnteredValues.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
+import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { LoadChange } from '#lib/protocol/generated/LoadChange.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { NewAircraft } from '#lib/protocol/generated/NewAircraft.js';
@@ -17,6 +18,7 @@ import type { PilotId } from '#lib/protocol/generated/PilotId.js';
 import type { PolarPreview } from '#lib/protocol/generated/PolarPreview.js';
 import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { RadioId } from '#lib/protocol/generated/RadioId.js';
+import type { TargetPreview } from '#lib/protocol/generated/TargetPreview.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { TaskId } from '#lib/protocol/generated/TaskId.js';
 import type { TaskName } from '#lib/protocol/generated/TaskName.js';
@@ -74,6 +76,7 @@ import { previewPolarFixture } from '#lib/polar.fixture.js';
 import { replayProfileFixture } from '#lib/replay/profile.fixture.js';
 import { defaultSettings } from '#lib/settings.js';
 import { EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
+import { NavigationStore } from '#lib/stores/navigation.svelte.js';
 import { publishedTaskFixture, taskValuesFixture } from '#lib/task/task.fixture.js';
 import { calculateVneTableFixture } from '#lib/vne.fixture.js';
 
@@ -237,6 +240,20 @@ export class FakeClient implements UpdraftClient {
   }
   async changeTask(taskId: TaskId, command: TaskCommand): Promise<boolean> {
     return this.#reply(['changeTask', taskId, command]);
+  }
+  /** Puts the target at the position, also outside of the area. All other values stay as they are. */
+  async previewTarget(_: TaskId, id: number, position: LatLon): Promise<TargetPreview> {
+    let store = new NavigationStore();
+    for (let topic of this.#snapshots.values()) store.apply(topic);
+    let { points, target } = store.task;
+    let { taskValues, navigation } = store.published;
+    let index = points.findIndex((point) => point.id === id);
+    let isNext = navigation?.target.type === 'task' && target === id;
+    let manualTargets = [...new Set([...taskValues.manualTargets, id])];
+    return {
+      taskValues: { ...taskValues, route: taskValues.route.with(index, position), manualTargets },
+      navigation: isNext ? { ...navigation!, position } : navigation,
+    };
   }
   async openTask(taskId: TaskId): Promise<boolean> {
     return this.#reply(['openTask', taskId]);

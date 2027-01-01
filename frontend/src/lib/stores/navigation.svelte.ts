@@ -1,8 +1,8 @@
-import type { Navigation } from '#lib/protocol/generated/Navigation.js';
 import type { OtherTask } from '#lib/protocol/generated/OtherTask.js';
 import type { PinnedTarget } from '#lib/protocol/generated/PinnedTarget.js';
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 import type { RecentTarget } from '#lib/protocol/generated/RecentTarget.js';
+import type { TargetPreview } from '#lib/protocol/generated/TargetPreview.js';
 import type { TaskTime } from '#lib/protocol/generated/TaskTime.js';
 import type { TaskValues } from '#lib/protocol/generated/TaskValues.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
@@ -20,6 +20,20 @@ const NO_ZONE: Zone = {
   distanceToEdge: false,
 };
 
+/** The values until the first topic arrives. */
+const NO_VALUES: TaskValues = {
+  route: [],
+  manualTargets: [],
+  distanceMeters: null,
+  remainingDistance: null,
+  arrival: null,
+  lastStart: null,
+  aboveMaximumStartHeightMeters: null,
+  aboveMaximumStartSpeedMetersPerSecond: null,
+  belowMinimumFinishHeightMeters: null,
+  timing: null,
+};
+
 export class NavigationStore {
   task = $state.raw<PublishedTask>({
     id: '',
@@ -34,31 +48,28 @@ export class NavigationStore {
   /** The tasks that are not open, in any order. */
   otherTasks = $state.raw<OtherTask[]>([]);
   taskSaveFailed = $state(false);
-  taskValues = $state.raw<TaskValues>({
-    route: [],
-    manualTargets: [],
-    distanceMeters: null,
-    remainingDistance: null,
-    arrival: null,
-    lastStart: null,
-    aboveMaximumStartHeightMeters: null,
-    aboveMaximumStartSpeedMetersPerSecond: null,
-    belowMinimumFinishHeightMeters: null,
-    timing: null,
-  });
+  /** The last values of the core. */
+  published = $state.raw<TargetPreview>({ taskValues: NO_VALUES, navigation: null });
+  /** The values for a target that the pilot drags, or `null` without one. They take the place of the published values. */
+  preview = $state.raw<TargetPreview | null>(null);
+  readonly taskValues = $derived((this.preview ?? this.published).taskValues);
+  readonly current = $derived((this.preview ?? this.published).navigation);
   /** The start that the pilot can accept or ignore. */
   detectedStart = $state.raw<TaskTime | null>(null);
   recents = $state.raw<RecentTarget[]>([]);
   pins = $state.raw<PinnedTarget[]>([]);
-  current = $state.raw<Navigation | null>(null);
   apply(topic: Topic): void {
     if (topic.topic === 'taskSaveFailed') this.taskSaveFailed = topic.value;
-    if (topic.topic === 'taskValues') this.taskValues = topic.value;
+    if (topic.topic === 'taskValues') {
+      this.published = { ...this.published, taskValues: topic.value };
+    }
     if (topic.topic === 'detectedStart') this.detectedStart = topic.value;
     if (topic.topic === 'task') this.task = topic.value;
     if (topic.topic === 'otherTasks') this.otherTasks = topic.value;
     if (topic.topic === 'recentTargets') this.recents = topic.value;
     if (topic.topic === 'pinnedTargets') this.pins = topic.value;
-    if (topic.topic === 'navigation') this.current = topic.value;
+    if (topic.topic === 'navigation') {
+      this.published = { ...this.published, navigation: topic.value };
+    }
   }
 }

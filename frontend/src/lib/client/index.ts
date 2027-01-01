@@ -21,6 +21,7 @@ import type { PolarPreview } from '#lib/protocol/generated/PolarPreview.js';
 import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { PositionGlide } from '#lib/protocol/generated/PositionGlide.js';
 import type { RadioId } from '#lib/protocol/generated/RadioId.js';
+import type { TargetPreview } from '#lib/protocol/generated/TargetPreview.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { TaskId } from '#lib/protocol/generated/TaskId.js';
 import type { TaskName } from '#lib/protocol/generated/TaskName.js';
@@ -344,6 +345,12 @@ export interface UpdraftClient {
    * with this ID is not open, or when the core rejects the command.
    */
   changeTask(taskId: TaskId, command: TaskCommand): Promise<boolean>;
+  /**
+   * Returns the values for the target of an AAT area at another place. It does not change the task. A place outside of
+   * the area gives the nearest place in it. It rejects when the task with this ID is not open, and when the point
+   * is not an area.
+   */
+  previewTarget(taskId: TaskId, id: number, position: LatLon): Promise<TargetPreview>;
   /**
    * Opens another task. Returns false if the app could not save this. It rejects in a replay and
    * without a task with this ID.

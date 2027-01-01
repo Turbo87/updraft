@@ -5,6 +5,7 @@ import { expect } from '@playwright/test';
 
 import { TASK_ID, taskValuesFixture } from '../../frontend/src/lib/task/task.fixture';
 import { test } from './app';
+import { passTapLock } from './clock';
 import { box, expectApart } from './layout';
 
 const REPLAY: ReplayStatus = {
@@ -31,6 +32,7 @@ const PROBLEMS: Topic = {
 };
 
 test('accepts and ignores a start on the map', async ({ page, app }) => {
+  await page.clock.install();
   await app.open('/');
   let bar = page.getByRole('group', { name: 'Start detected' });
   await expect(bar).toBeHidden();
@@ -39,14 +41,14 @@ test('accepts and ignores a start on the map', async ({ page, app }) => {
   await app.emit(PROBLEMS);
   await expect(bar).toContainText('30 m too high · 12 km/h too fast');
   // The bar ignores a tap directly after it opens.
-  await page.waitForTimeout(600);
+  await passTapLock(page);
   await bar.getByRole('button', { name: 'Ignore' }).click();
   await app.emit({ topic: 'detectedStart', value: null });
   await expect(bar).toBeHidden();
 
   await app.emit(startAt(40));
   await expect(bar).toContainText('1:04:40 PM');
-  await page.waitForTimeout(600);
+  await passTapLock(page);
   await bar.getByRole('button', { name: 'Accept' }).click();
   expect(await app.navigationCommands()).toEqual([
     ['changeTask', TASK_ID, { type: 'ignoreStart' }],

@@ -6,7 +6,9 @@ import { expect } from '@playwright/test';
 
 import { glidePerformanceFixture } from '../../frontend/src/lib/glide-performance.fixture';
 import { test } from './app';
-import { touchscreen } from './touch';
+import { waitForCamera, waitForFrames } from './camera';
+import { passTapLock, withPausedClock } from './clock';
+import { touchscreen, waitForClicks } from './touch';
 
 const OWNSHIP: GpsInstruments = {
   position: { latitudeDegrees: 50.83, longitudeDegrees: 6.2 },
@@ -38,10 +40,6 @@ function mapCenter(page: Page) {
     let { lng, lat } = window.__updraftApp!.mapState.map!.getCenter();
     return [lng, lat];
   });
-}
-
-async function waitForCamera(page: Page) {
-  await page.waitForFunction(() => !window.__updraftApp!.mapState.map!.isMoving());
 }
 
 /** Reads the screen position of a map coordinate in CSS pixels. */
@@ -242,12 +240,20 @@ test.describe('map input', () => {
   test.use({ hasTouch: true, viewport: { width: 360, height: 780 } });
 
   test('closes on a tap on the map without an inspection', async ({ page, app }) => {
+    await page.clock.install();
     await app.open('/');
-    await openFromMenu(page);
+    await page.getByRole('link', { name: 'Main menu' }).click();
     // The second tap of a double tap does not close the sheet.
-    await page.touchscreen.tap(100, 200);
+    await withPausedClock(page, async () => {
+      await page.getByRole('link', { name: /^QNH/ }).click();
+      // SvelteKit opens the page of a link after the next frame, or after 100 ms at the latest.
+      await page.clock.runFor(100);
+      await expect(qnhSheet(page)).toBeVisible();
+      await waitForClicks(page, 1, () => page.touchscreen.tap(100, 200));
+    });
+    await waitForFrames(page);
     await expect(qnhSheet(page)).toBeVisible();
-    await page.waitForTimeout(600);
+    await passTapLock(page);
     await page.touchscreen.tap(100, 200);
     await expect(page).toHaveURL((url) => url.pathname === '/');
     await expect(qnhSheet(page)).not.toBeAttached();

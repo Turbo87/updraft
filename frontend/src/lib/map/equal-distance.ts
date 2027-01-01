@@ -56,7 +56,7 @@ export function equalDistanceLine(
     let [along, side] = [halfLength * Math.cos(angle), halfWidth * Math.sin(angle)];
     return toLeg([middle[0] + along * cos - side * sin, middle[1] + along * sin + side * cos]);
   };
-  let contains = (angle: number) => isInZone(zone, axis ?? 0, legTo(angle));
+  let contains = (angle: number) => isInZone(zone, axis, legTo(angle));
   let position = (angle: number) => {
     let { distanceMeters, bearingDegrees } = legTo(angle);
     return destination(center, distanceMeters, bearingDegrees);

@@ -3,6 +3,8 @@
   import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
+  import { publishedTaskFixture } from '#lib/task/task.fixture.js';
+  import { AAT_RULES, AAT_ZONES } from '#lib/task/zones.fixture.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
   import preview from '../../../../../../.storybook/preview';
   import InspectorResults from './InspectorResults.svelte';
@@ -21,6 +23,14 @@
       notes: '',
     },
   };
+  const task = publishedTaskFixture({
+    points: ['Aachen', 'Eupen', 'Dahlemer Binz', 'Aachen'].map((name, id) => ({
+      id,
+      target: { type: 'waypoint', name, ...position, elevationMeters: 0 },
+    })),
+    rules: AAT_RULES,
+    zones: AAT_ZONES,
+  });
   const ENGINE_START = Date.UTC(2026, 6, 4, 12, 32, 5);
   const empty = { type: 'ready' as const, items: [] };
 
@@ -31,13 +41,15 @@
       docs: {
         description: {
           component:
-            'The inspector results list the engine runs, waypoints, airspaces, and traffic at the selected position, in this order. A kind without results has no section. One loading line shows until the waypoints, the airspaces, and the traffic are ready, so that no row moves while the user taps it. When nothing is at the position, a centered placeholder shows.',
+            'The inspector results list the areas of the open task, engine runs, waypoints, airspaces, and traffic at the selected position, in this order. A kind without results has no section. One loading line shows until the waypoints, the airspaces, and the traffic are ready, so that no row moves while the user taps it. When nothing is at the position, a centered placeholder shows.',
         },
       },
     },
     args: {
       arrivals: new Map(),
       position,
+      task,
+      areas: [],
       trafficStore: new TrafficStore(),
       locale: 'en',
       ownship: null,
@@ -52,6 +64,7 @@
 <Story
   name="All kinds"
   args={{
+    areas: [1, 2],
     engineRuns: [engineRunFixture(ENGINE_START, ENGINE_START + 250_000)],
     waypoints: { type: 'ready', items: [waypoint] },
     airspaces: { type: 'ready', items: [AIRSPACE_BROWSER_FIXTURE.features[0]] },

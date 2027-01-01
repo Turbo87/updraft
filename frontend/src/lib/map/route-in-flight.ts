@@ -1,7 +1,8 @@
-import type { MultiLineString, MultiPoint, Position } from 'geojson';
+import type { FeatureCollection, MultiLineString, Point, Position } from 'geojson';
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 import type { TaskValues } from '#lib/protocol/generated/TaskValues.js';
 
+import { isArea } from '#lib/task/areas.js';
 import { zoneOf } from '#lib/task/zones.js';
 import { equalDistanceLine } from './equal-distance';
 import { placeCoordinates, routeCoordinates } from './task-route';
@@ -14,6 +15,17 @@ export type RouteInFlight = {
   places: Position[];
   /** The index of the next point, or the number of points after the finish. */
   nextIndex: number;
+  /** The IDs of the points whose place is a manual target. */
+  manualTargets: number[];
+};
+
+/** Tells how the map draws the mark of a target. */
+type TargetMark = {
+  /** Whether Updraft guides to the target. */
+  next: boolean;
+  manual: boolean;
+  /** Whether the details of its area are open. */
+  selected: boolean;
 };
 
 /**
@@ -24,7 +36,7 @@ export type RouteInFlight = {
  */
 export function routeInFlight(
   task: PublishedTask,
-  { route }: Pick<TaskValues, 'route'>,
+  { route, manualTargets }: Pick<TaskValues, 'route' | 'manualTargets'>,
 ): RouteInFlight | null {
   let { points, target } = task;
   if (route.length === 0 || route.length !== points.length) return null;
@@ -33,19 +45,31 @@ export function routeInFlight(
     task,
     places: placeCoordinates(route),
     nextIndex: next < 0 ? points.length : next,
+    manualTargets,
   };
 }
 
 /**
- * Returns the targets of the areas that get a mark, from the next area on. The next target has no mark while Updraft
- * guides to it, because the marker of the navigation target is there.
+ * Returns the targets of the areas that get a mark, from the next area on. `selectedId` is the ID of the area with the
+ * open details. An automatic target of another area has no mark while Updraft guides to it, because the marker of the
+ * navigation target is there.
  */
 export function targetMarks(
-  { places, nextIndex }: RouteInFlight,
+  { task, places, nextIndex, manualTargets }: RouteInFlight,
   guidesToTask: boolean,
-): MultiPoint {
-  let first = Math.max(1, guidesToTask ? nextIndex + 1 : nextIndex);
-  return { type: 'MultiPoint', coordinates: places.slice(first, -1) };
+  selectedId: number | null = null,
+): FeatureCollection<Point, TargetMark> {
+  let features = places.slice(0, -1).flatMap((coordinates, index) => {
+    if (index < Math.max(1, nextIndex)) return [];
+    let next = guidesToTask && index === nextIndex;
+    let { id } = task.points[index];
+    let manual = manualTargets.includes(id);
+    let selected = id === selectedId;
+    if (next && !manual && !selected) return [];
+    let geometry = { type: 'Point' as const, coordinates };
+    return [{ type: 'Feature' as const, geometry, properties: { next, manual, selected } }];
+  });
+  return { type: 'FeatureCollection', features };
 }
 
 /**
@@ -56,9 +80,8 @@ export function equalDistanceLines({ task, places, nextIndex }: RouteInFlight): 
   let { points, zones, progress } = task;
   let centers = routeCoordinates(points);
   let lines = centers.flatMap((center, index) => {
-    let isArea = index > 0 && index < points.length - 1;
     let isSkipped = index < nextIndex && !progress.reached[index];
-    if (!isArea || isSkipped) return [];
+    if (!isArea(task, index) || isSkipped) return [];
     let zone = zoneOf(points[index], index, points.length, zones);
     let [before, place, after] = places.slice(index - 1);
     return equalDistanceLine(zone, zoneAxis(points, index, zone), center, [before, place, after]);

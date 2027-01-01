@@ -32,7 +32,7 @@ These parts of the map have a fixed order, from bottom to top:
 2. Lines of the [distance circles](#distance-circles)
 3. Airspaces
 4. [Zones](tasks.md#zones) of the task, the [lines of equal distance](tasks.md#line-of-equal-distance) of an AAT, the
-   route, and the marks of the [targets](tasks.md#route-in-flight)
+   route, and the marks of the automatic [targets](tasks.md#route-in-flight)
 5. Target marker and course line
 6. Takeoff, hours, and arrows on the [route](traffic.md#route-of-the-flight) of the open traffic target
 7. Line to the [open traffic target](traffic.md#open-target-on-the-map)
@@ -40,10 +40,13 @@ These parts of the map have a fixed order, from bottom to top:
 9. Own trail
 10. Labels of the distance circles
 11. Ring of the open traffic target
-12. Waypoints and traffic
-13. Label of the open traffic target
-14. Ownship symbol
-15. [Labels of the task](tasks.md#labels-on-the-map), only while the task editor is open
+12. Waypoints and old traffic targets
+13. Marks of the [manual targets](tasks.md#manual-targets) and of the target of the
+    [open area](map-inspector.md#area-details), so that no waypoint covers them
+14. All other traffic targets
+15. Label of the open traffic target
+16. Ownship symbol
+17. [Labels of the task](tasks.md#labels-on-the-map), only while the task editor is open
 
 The order does not depend on when a part appears. The course line and the
 line to the open traffic target are below the own trail, because the colors of the trail show

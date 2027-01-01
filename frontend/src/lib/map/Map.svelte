@@ -79,6 +79,8 @@
   const NAVIGATION_ANCHOR = 'navigation-anchor';
   /** The navigation target stays below this empty layer, and the marks of a flight stay above it. */
   const FLIGHT_MARKS_ANCHOR = 'flight-marks-anchor';
+  /** The waypoints stay below this empty layer, and the large marks of the targets stay above it. */
+  const WAYPOINT_ANCHOR = 'waypoint-anchor';
   /** All other layers stay below this empty layer, and the labels of the task stay above it. */
   const TASK_LABEL_ANCHOR = 'task-label-anchor';
   type Props = {
@@ -292,7 +294,7 @@
   }
 
   function inspectMapPosition(event: MapMouseEvent) {
-    if (weatherOpen) return;
+    if (weatherOpen || mapState.tapHandler?.(event)) return;
     let { lat: latitudeDegrees, lng: longitudeDegrees } = event.lngLat;
     onInspect?.({ latitudeDegrees, longitudeDegrees }, event.target.getZoom());
   }
@@ -402,6 +404,18 @@
             beforeId="traffic-trail"
             layout={{ visibility: 'none' }}
           />
+          <Traffic
+            {traffic}
+            labelOptions={trafficLabelOptions}
+            records={trafficRecords}
+            {showHitAreas}
+            flightId={mapState.wholeFlight ? mapState.selectedTraffic?.id : undefined}
+          />
+          <BackgroundLayer
+            id={WAYPOINT_ANCHOR}
+            beforeId="traffic-fixed"
+            layout={{ visibility: 'none' }}
+          />
           <TaskRoute
             points={taskPoints}
             zones={taskZones}
@@ -415,16 +429,11 @@
             <RouteInFlight
               route={shownRouteInFlight}
               guidesToTask={navigation?.target.type === 'task'}
+              selectedId={mapState.selectedAreaId}
               beforeId={NAVIGATION_ANCHOR}
+              largeBeforeId="traffic-fixed"
             />
           {/if}
-          <Traffic
-            {traffic}
-            labelOptions={trafficLabelOptions}
-            records={trafficRecords}
-            {showHitAreas}
-            flightId={mapState.wholeFlight ? mapState.selectedTraffic?.id : undefined}
-          />
           {let { selectedTraffic } = $derived(mapState)}
           <SelectedTraffic
             target={selectedTraffic && !traffic.isFromBeforeSeek(selectedTraffic)
@@ -497,6 +506,7 @@
               {showHitAreas}
               showLandables={!arrivalsReady}
               {unlabeledPlaces}
+              beforeId={WAYPOINT_ANCHOR}
             />
             {#if client && map && mapState.zoom >= MIN_ARRIVAL_ZOOM}
               <Arrivals
@@ -505,6 +515,7 @@
                 generation={waypoints.generation}
                 altitudeUnit={units.altitude}
                 {unlabeledPlaces}
+                beforeId={WAYPOINT_ANCHOR}
                 onReady={setArrivalsReady}
               />
             {/if}

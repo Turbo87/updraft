@@ -23,6 +23,9 @@ pub struct TaskValues {
     ///
     /// After the finish, the route goes through all places that count for [`Self::distance_meters`].
     pub route: Vec<LatLon>,
+    /// The IDs of the points whose place in [`Self::route`] is a [manual target](super::Task::manual_targets). A target
+    /// outside of its area does not count, because the automatic one takes its place.
+    pub manual_targets: Vec<u32>,
     /// The task distance in meters: the sum of the legs between the centers of the points. The last leg can
     /// end at the edge of the finish, see [`Zone::distance_to_edge`](super::Zone::distance_to_edge).
     ///

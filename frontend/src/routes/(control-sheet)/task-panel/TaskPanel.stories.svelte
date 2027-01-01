@@ -57,6 +57,7 @@
       onSelect: async () => {},
       onFly: async () => true,
       onEdit: () => {},
+      onMoveTarget: () => {},
       onCoveredArea: () => {},
       onClose: () => {},
     },

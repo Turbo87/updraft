@@ -122,8 +122,8 @@ pub use pinned_targets::{PinnedTarget, SavedPinnedTarget};
 
 mod task;
 pub use task::{
-    HeightLimit, MinimumMinutes, OtherTask, PublishedTask, RemainingDistance, RuleSet,
-    RuleSetZones, SpeedLimit, Task, TaskAction, TaskCommand, TaskId, TaskName, TaskPoint,
+    HeightLimit, ManualTarget, MinimumMinutes, OtherTask, PublishedTask, RemainingDistance,
+    RuleSet, RuleSetZones, SpeedLimit, Task, TaskAction, TaskCommand, TaskId, TaskName, TaskPoint,
     TaskProgress, TaskRules, TaskSelection, TaskTime, TaskTiming, TaskValues, Tasks, Zone,
     ZoneStyle,
 };

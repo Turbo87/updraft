@@ -46,7 +46,10 @@ export function canGoBackToList(): boolean {
   return page.state.openedFromList ?? false;
 }
 
-/** Goes back from the details to the list of the map inspector. */
+/**
+ * Goes back to the entry before the open one, which must be a page of the map inspector. For the details, this is the
+ * list after `canGoBackToList()`.
+ */
 export async function goBackToList() {
   let finished = new Promise<void>((resolve) => (finishBack = resolve));
   history.back();
@@ -76,16 +79,31 @@ export async function openNearby(position: LatLon, zoom: number) {
 async function goToNearby(position: LatLon, zoom: number) {
   if (canGoBackToList()) await goBackToList();
   // Puts the map below the map inspector.
-  else if (isDetailsRoute(page.route.id)) await goto(resolve('/'), { replaceState: true });
+  else if (isDetailsRoute(page.route.id) && !page.state.openedFromMap) {
+    await goto(resolve('/'), { replaceState: true });
+  }
 
   let path = resolve(NEARBY_ROUTE, {
     latitude: position.latitudeDegrees.toFixed(6),
     longitude: position.longitudeDegrees.toFixed(6),
   });
-  let replace = page.route.id === NEARBY_ROUTE;
+  let replace = page.route.id === NEARBY_ROUTE || isDetailsRoute(page.route.id);
   // A replaced entry keeps the entry before it.
   let openedFromMap = replace ? page.state.openedFromMap : page.route.id === '/';
   await goto(path, { replace, state: { openedFromMap, tapZoom: zoom } });
+}
+
+/**
+ * Opens the details of the task area whose point has this ID, from the task panel.
+ *
+ * The details replace the panel. When the panel opened above the map inspector, they open there as after a tap on their
+ * row in the results, or they replace the open details. The history thus never has two details.
+ */
+export async function openAreaFromPanel(id: number) {
+  if (page.state.openedFromInspector) await goBackToList();
+  let fromList = page.route.id === NEARBY_ROUTE;
+  let path = resolve('/(map-inspector)/areas/[id]', { id: String(id) });
+  await goto(path, { replace: !fromList, state: fromList ? {} : page.state });
 }
 
 /**

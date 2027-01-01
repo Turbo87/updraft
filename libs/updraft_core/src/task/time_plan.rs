@@ -30,7 +30,7 @@ pub struct TimePlan {
     finish_reduction: f64,
 }
 
-/// An area, or a point that counts only with one place, such as the finish.
+/// An area, or a point that counts only with one place, such as the finish or an area with a manual target.
 #[derive(Debug)]
 struct PlanPoint {
     zone: Option<PlacedZone>,
@@ -279,12 +279,13 @@ impl<'a> Range<'a> {
 
 impl PlanPoint {
     fn new(course: &Course, index: usize) -> Option<Self> {
-        let zone = course.zones[index].as_ref();
-        let zone = zone.filter(|_| course.is_area(index)).cloned();
+        // The plan must not move a manual target, so it counts as the only place of its area.
+        let is_automatic = course.manual_target(index).is_none();
+        let zone = course.area(index).filter(|_| is_automatic).cloned();
         let edges = zone.as_ref().map(PlacedZone::edges).unwrap_or_default();
         // An area without an outer limit has no longest way, so only one place of it counts.
         let zone = zone.filter(|_| !edges.is_empty());
-        let place = course.default_target(index)?;
+        let place = course.target_without_plan(index)?;
         let edges = if zone.is_some() {
             edges
         } else {

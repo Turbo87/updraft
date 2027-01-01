@@ -11,6 +11,8 @@ import '../../../../../app.css';
 import { engineRunFixture } from '#lib/engine-run.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
+import { publishedTaskFixture } from '#lib/task/task.fixture.js';
+import { AAT_ZONES } from '#lib/task/zones.fixture.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import InspectorResults from './InspectorResults.svelte';
 
@@ -45,6 +47,8 @@ function renderResults(
     trafficStore: new TrafficStore(),
     arrivals: new Map(),
     position,
+    task: publishedTaskFixture(),
+    areas: [],
     locale: 'en',
     ownship: null,
     units: metricUnits,
@@ -114,6 +118,27 @@ describe('InspectorResults.svelte', () => {
 
     await results.rerender({ waypoints: empty });
     expect(headings()).toEqual(['Engine runs']);
+  });
+
+  it('shows the areas of the task above all other results', async () => {
+    let target = { type: 'waypoint' as const, ...position, elevationMeters: 0 };
+    let points = ['Aachen', 'Eupen', 'Aachen'].map((name, id) => ({
+      id: id + 4,
+      target: { ...target, name },
+    }));
+    await renderResults({
+      task: { points, zones: AAT_ZONES },
+      areas: [1],
+      waypoints: empty,
+      airspaces: empty,
+      traffic: empty,
+      engineRuns: [engineRunFixture(0, null)],
+    });
+
+    expect(headings()).toEqual(['Task', 'Engine runs']);
+    let row = page.getByRole('link', { name: 'Eupen' });
+    await expect.element(row).toHaveTextContent('Area 1 · Cylinder 20 km');
+    await expect.element(row).toHaveAttribute('href', '/areas/5');
   });
 
   it('shows a placeholder when nothing is at the position', async () => {

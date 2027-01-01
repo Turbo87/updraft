@@ -1,4 +1,4 @@
-import type { FeatureCollection, LineString, MultiPoint, Position } from 'geojson';
+import type { FeatureCollection, LineString, Point, Position } from 'geojson';
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import type { UpdraftClient } from '#lib/client/index.js';
 import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
@@ -28,7 +28,7 @@ import { EMPTY_DERIVED_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
 import { SettingsStore } from '#lib/stores/settings.svelte.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { TrailStore } from '#lib/stores/trail.svelte.js';
-import { publishedTaskFixture } from '#lib/task/task.fixture.js';
+import { publishedTaskFixture, taskValuesFixture } from '#lib/task/task.fixture.js';
 import { AAT_RULES, AAT_ZONES, RACING_ZONES } from '#lib/task/zones.fixture.js';
 import { trafficRecord, trafficTarget } from '#lib/traffic.fixture.js';
 import { weglideFlight, weglideTrackPoint } from '#lib/weglide.fixture.js';
@@ -2072,17 +2072,30 @@ it('keeps the order of the flight, target, task, and airspace layers that appear
   await vi.waitFor(() => expect(order()).toEqual(layers), MAP_WAIT_TIMEOUT);
 
   // The route in flight has the place of the route through the centers.
-  let { route } = aatRoute([
+  let targets: Position[] = [
     [6, 51],
     [6, 52],
-  ]);
+  ];
+  let { route } = aatRoute(targets, [2]);
   await view.rerender({ showTaskLabels: false, routeInFlight: route });
+  await view.rerender({
+    waypoints: {
+      generation: 1,
+      sources: [{ type: 'active', sourceName: 'waypoints.cup', waypointCount: 0, warnings: [] }],
+    },
+    testWaypointData: { type: 'FeatureCollection', features: [] },
+  });
   let layersInFlight = [
     'task-zone-outline',
     'equal-distance-lines',
     'route-in-flight-line',
     'task-target-marks',
     'navigation-target-marker',
+    'waypoint-labels',
+    'selected-target-ring',
+    'large-target-marks',
+    'manual-target-locks',
+    'traffic-fixed',
   ];
   let orderInFlight = () => map.getLayersOrder().filter((id) => layersInFlight.includes(id));
   await vi.waitFor(() => expect(orderInFlight()).toEqual(layersInFlight), MAP_WAIT_TIMEOUT);
@@ -2132,7 +2145,7 @@ it('marks the zone of the next point outside of the task editor', async () => {
 });
 
 /** Returns the route in flight of an AAT with two areas. The glider is on the way to the first one. */
-function aatRoute(targets: Position[]) {
+function aatRoute(targets: Position[], manualTargets: number[] = []) {
   let { target } = waypointNavigation('Aachen');
   let points = [0, 1, 2, 3].map((id) => ({
     id,
@@ -2144,7 +2157,8 @@ function aatRoute(targets: Position[]) {
     longitudeDegrees,
     latitudeDegrees,
   }));
-  return { task, places, route: routeInFlight(task, { route }) };
+  let values = taskValuesFixture({ route, manualTargets });
+  return { task, places, route: routeInFlight(task, values) };
 }
 
 it('draws the route in flight instead of the route through the centers', async () => {
@@ -2159,10 +2173,15 @@ it('draws the route in flight instead of the route through the centers', async (
   await view.rerender(props);
   let data = async (id: string) => {
     let source = await vi.waitUntil(() => map.getSource<GeoJSONSource>(id));
-    return ((await source.getData()) as LineString | MultiPoint).coordinates;
+    return ((await source.getData()) as LineString).coordinates;
+  };
+  let marks = async () => {
+    let source = await vi.waitUntil(() => map.getSource<GeoJSONSource>('task-targets'));
+    let { features } = (await source.getData()) as FeatureCollection<Point>;
+    return features.map(({ geometry }) => geometry.coordinates);
   };
   expect(await data('route-in-flight')).toEqual(places);
-  expect(await data('task-targets')).toEqual([first[1]]);
+  expect(await marks()).toEqual([first[1]]);
   expect(map.getSource('task-route')).toBeUndefined();
 
   let moved = aatRoute([first[0], [6.3, 52]]);
@@ -2171,9 +2190,7 @@ it('draws the route in flight instead of the route through the centers', async (
 
   // The next target gets a mark while another target has the marker.
   await view.rerender({ navigation: waypointNavigation('Aachen') });
-  await vi.waitFor(async () =>
-    expect(await data('task-targets')).toEqual(moved.places.slice(1, 3)),
-  );
+  await vi.waitFor(async () => expect(await marks()).toEqual(moved.places.slice(1, 3)));
 
   await view.rerender({ showTaskLabels: true });
   await vi.waitFor(() => expect(map.getSource('route-in-flight')).toBeUndefined());

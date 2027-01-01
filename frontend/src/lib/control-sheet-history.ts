@@ -31,7 +31,7 @@ export async function recordMapOrigin({ from, type }: AfterNavigate) {
   if (type === 'enter' || type === 'popstate') return;
   let route = from?.route.id;
   if (route !== '/' && !route?.startsWith('/(map-inspector)/')) return;
-  let state = { openedFromMap: true };
+  let state = { openedFromMap: true, openedFromInspector: route !== '/' };
   // eslint-disable-next-line svelte/no-navigation-without-resolve -- The URL does not change.
   await goto(page.url.href, { shallow: true, replace: true, state });
 }
@@ -45,9 +45,10 @@ export async function recordMapOrigin({ from, type }: AfterNavigate) {
  * the Main Menu and is the entry below the sheet.
  */
 export async function openControlSheet(route: ControlSheetRoute) {
-  let { openedFromMap = false } = page.state;
+  let { openedFromMap = false, openedFromInspector } = page.state;
   if (!openedFromMap) await goto(resolve('/'), { replace: true });
-  await goto(resolve(route), { replace: openedFromMap, state: { openedFromMap: true } });
+  let state = { openedFromMap: true, openedFromInspector };
+  await goto(resolve(route), { replace: openedFromMap, state });
 }
 
 /** Opens the performance sheet from the Flight View. One Back returns to the Flight View. */

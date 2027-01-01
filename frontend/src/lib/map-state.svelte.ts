@@ -1,4 +1,4 @@
-import type { Map } from 'maplibre-gl';
+import type { Map, MapMouseEvent } from 'maplibre-gl';
 import type { AirspaceFeature } from '#lib/airspace.js';
 import type { WeatherImage, WeatherLayer, WeglideFlight } from '#lib/client/index.js';
 import type { FlightTrack } from '#lib/map/flight-track.svelte.js';
@@ -26,6 +26,13 @@ export class MapState {
    * selected traffic target and the ownship. It is only set while there is a flight track.
    */
   wholeFlight = $state(false);
+  /**
+   * Gets each tap on the map before the map inspector. It returns `true` when the tap must not select a
+   * position. `null` without such a function.
+   */
+  tapHandler: ((event: MapMouseEvent) => boolean) | null = null;
+  /** The ID of the AAT area whose details are open, or `null` without such an area. Its target has a ring. */
+  selectedAreaId = $state<number | null>(null);
   /** Whether the map shows a dot in the middle of each leg of the task. A drag of it inserts a point. */
   showLegDots = $state(false);
   /** The ID of the task point whose details are open, or `null` without such a point. */

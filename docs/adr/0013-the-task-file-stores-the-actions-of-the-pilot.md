@@ -46,3 +46,8 @@ still have the actions of an earlier flight.
 - An ignored start is not in the file, because it does not change the progress. After a restart, Updraft can thus
   ask about it again.
 - Later actions of the pilot in a task can use the same list.
+- The [targets that the pilot moved](../product/tasks.md#manual-targets) are in a list of their own beside the points,
+  with the ID of the point. They are no actions, because the pilot can set them before the flight, they stay for later
+  flights, and they never change the progress. They are not in the points either: the undo of an edit replaces all
+  points, so it would bring old targets back. A target of a removed point stays in the list, so an undo brings it back
+  with its point.

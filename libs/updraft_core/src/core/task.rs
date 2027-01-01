@@ -60,13 +60,7 @@ impl Core {
     pub(super) fn task_values(&self) -> crate::TaskValues {
         let gps = self.gps.published();
         let position_stale = gps.map(|gps| gps.stale);
-        let position = gps.map(|gps| {
-            let crate::LatLon {
-                latitude_degrees,
-                longitude_degrees,
-            } = gps.position;
-            LatLon::from_degrees(latitude_degrees, longitude_degrees)
-        });
+        let position = gps.map(|gps| LatLon::from(gps.position));
         let cache = &self.task_navigation_cache;
         let route = self.route_ahead();
         let route = route.as_ref();
@@ -78,12 +72,9 @@ impl Core {
         let above_speed = self.task.above_maximum_start_speed();
         let below_minimum = self.task.below_minimum_finish_height();
         let places = self.task.route_in_flight(route).into_iter();
-        let places = places.map(|place| crate::LatLon {
-            latitude_degrees: place.latitude().as_degrees(),
-            longitude_degrees: place.longitude().as_degrees(),
-        });
         crate::TaskValues {
-            route: places.collect(),
+            route: places.map(Into::into).collect(),
+            manual_targets: self.task.manual_targets_ahead(),
             distance_meters: self.task.distance(route).map(Length::as_meters),
             remaining_distance: remaining_distance.map(|(distance, stale)| {
                 crate::RemainingDistance {

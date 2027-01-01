@@ -211,6 +211,9 @@ the UI opened by tapping the map to inspect a selected position and any nearby o
 **Main Menu**:
 the full-screen root for screens outside the Flight View, opened by the Flight View's Menu control.
 
+**Manual target**:
+the target of an area that the pilot moved or fixed. It stays at its place until the pilot moves it again or makes it automatic. It is stored with the task.
+
 **Maximum start height**:
 the highest altitude above MSL that a contest permits at the start. A higher start still counts, but Updraft shows a warning.
 
@@ -340,7 +343,7 @@ the mass of the active aircraft with everything on board. It includes the curren
 _Avoid_: total mass, gross mass
 
 **Target of an area**:
-the place in an area of an AAT where the pilot plans to turn. The guidance, the remaining distance, the required speed, and the arrival height go through it. The time plan gives this place. When the glider flies deeper into the next area, the target moves with it and stays at the best place. In German, its name is "Zielpunkt".
+the place in an area of an AAT where the pilot plans to turn. The guidance, the remaining distance, the required speed, and the arrival height go through it. The time plan gives the place of an automatic target. When the glider flies deeper into the next area, the automatic target moves with it and stays at the best place. In German, its name is "Zielpunkt".
 
 **Task**:
 an ordered list of task points with its rules. Updraft stores several tasks, and one of them is the active task.

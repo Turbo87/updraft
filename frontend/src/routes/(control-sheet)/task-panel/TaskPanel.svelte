@@ -19,6 +19,7 @@ point.
   import type { TaskTime } from '#lib/protocol/generated/TaskTime.js';
   import type { TaskValues } from '#lib/protocol/generated/TaskValues.js';
   import type { Quantity } from '#lib/quantity.js';
+  import type { NamedValue, ValueLine } from '#lib/task/named-values.js';
 
   import Button from '#lib/Button.svelte';
   import MapSheet from '#lib/MapSheet.svelte';
@@ -27,10 +28,13 @@ point.
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { TapLock } from '#lib/tap-lock.js';
   import { distanceRange } from '#lib/task/distance-range.js';
-  import { formatMinimumTime, timeLeftText } from '#lib/task/minimum-time.js';
+  import { timeLeftText } from '#lib/task/minimum-time.js';
+  import { distanceValue, planValues, remainingValue } from '#lib/task/named-values.js';
+  import NamedValues from '#lib/task/NamedValues.svelte';
   import { pointRole, pointSymbol } from '#lib/task/points.js';
   import {
     elapsedTimeText,
+    hasResult,
     requiredSpeedText,
     skippedPoints,
     startProblemTexts,
@@ -58,6 +62,8 @@ point.
     /** Makes the task the primary navigation target. Gives `false` or rejects if this failed. */
     onFly: () => Promise<boolean>;
     onEdit: () => void;
+    /** Opens the details of the area with this point ID, where the pilot can move its target. */
+    onMoveTarget: (id: number) => void;
     /** Receives the screen area that the sheet covers. See `MapSheet`. */
     onCoveredArea: ComponentProps<typeof MapSheet>['onCoveredArea'];
     onClose: () => void;
@@ -76,21 +82,10 @@ point.
     onSelect,
     onFly,
     onEdit,
+    onMoveTarget,
     onCoveredArea,
     onClose,
   }: Props = $props();
-
-  /** A line below a value. */
-  type Line = { text: string; caution: boolean };
-
-  /** A value with its name. Without a unit, the text is a dash, a time, a duration, or a word. */
-  type NamedValue = {
-    name: string;
-    text: string;
-    unit?: string;
-    stale?: boolean;
-    lines?: Line[];
-  };
 
   const tapLock = new TapLock();
   let error = $state<string | null>(null);
@@ -105,9 +100,14 @@ point.
   const finish = $derived(task.progress.reached.at(-1) ?? null);
   const previousPoint = $derived(finished ? points.at(-1) : points[next - 1]);
   const nextPoint = $derived(next < 0 ? undefined : points[next + 1]);
-  // A finish that the pilot selects stays the next point when it counts at once.
-  const isReachedFinish = $derived(next === points.length - 1 && finish !== null);
-  const showsResult = $derived(finished || isReachedFinish);
+  /**
+   * The area whose target the pilot probably wants to move: the next one, or the first one before the start.
+   * `undefined` in a racing task and without an area ahead. During a goto, the pilot first returns to the task.
+   */
+  const targetArea = $derived(
+    isAat && guiding && next >= 0 ? points.slice(1, -1)[Math.max(next - 1, 0)] : undefined,
+  );
+  const showsResult = $derived(hasResult(task));
   const shownValues = $derived(flyable ? phaseValues() : []);
   /** The skipped points in the result. The value of the start tells when the start is one of them. */
   const notReached = $derived(
@@ -120,14 +120,13 @@ point.
 
   /** Returns the values of the present phase: before the start, on the task, or after the finish. */
   function phaseValues(): NamedValue[] {
-    let { distanceMeters, remainingDistance, lastStart, timing } = values;
-    let { minimumMinutes } = task.rules;
-    let total = distanceValue(m.task_distance(), distanceMeters);
+    let { distanceMeters, lastStart, timing } = values;
+    let total = distanceValue(m.task_distance(), distanceMeters, distanceUnit);
     let startProblems = startProblemTexts(values, altitudeUnit, speedUnit).map(warning);
     if (next === 0) {
       let start = { ...timeValue(m.task_last_start(), lastStart), lines: startProblems };
       let startValues = [start, ...limitedValues()];
-      return isAat ? [...planValues(), ...startValues] : [...startValues, total];
+      return isAat ? [...valuesWithRange(), ...startValues] : [...startValues, total];
     }
 
     let speed = speedValue(m.task_speed(), timing?.speedMetersPerSecond ?? null);
@@ -145,16 +144,15 @@ point.
 
     let lastHour = speedValue(m.task_last_hour(), timing?.lastHourSpeedMetersPerSecond ?? null);
     if (isAat) {
-      let secondsLeft = timing ? minimumMinutes * 60 - timing.elapsedSeconds : 0;
-      let required = requiredValue(remainingDistance?.meters ?? null, secondsLeft);
-      let timeLeft = { ...timeLeftValue(), lines: startProblems };
-      return [timeLeft, remainingValue(), required, speed, lastHour, arrivalValue()];
+      let [timeLeft, remaining, required] = planValues(task, values, distanceUnit, speedUnit);
+      let left = { ...timeLeft, lines: startProblems };
+      return [left, remaining, required, speed, lastHour, arrivalValue()];
     }
     let stale = timing?.stale;
     let missing = lastStart ? '–' : m.task_no_start();
     let sinceStart = timing ? elapsedTimeText(timing.elapsedSeconds, 'short') : missing;
     return [
-      remainingValue(),
+      remainingValue(values, distanceUnit),
       arrivalValue(),
       speed,
       lastHour,
@@ -163,35 +161,23 @@ point.
   }
 
   /** Returns the plan of an AAT for its minimum time, with the distance range below its values. */
-  function planValues(): NamedValue[] {
-    let { minimumMinutes } = task.rules;
-    let seconds = minimumMinutes * 60;
+  function valuesWithRange(): NamedValue[] {
+    let [minimumTime, total, required] = planValues(task, values, distanceUnit, speedUnit);
+    let seconds = task.rules.minimumMinutes * 60;
     let ends = [range.shortestMeters, range.longestMeters];
     let distances = ends.map((meters) => formatDistance(meters, distanceUnit));
     let speeds = ends.map((meters) => requiredSpeedText(meters, seconds, speedUnit));
-    let total = distanceValue(m.task_distance(), values.distanceMeters);
     return [
-      { name: m.task_minimum_time(), text: formatMinimumTime(minimumMinutes) },
+      minimumTime,
       { ...total, lines: rangeLines(distances) },
-      { ...requiredValue(values.distanceMeters, seconds), lines: rangeLines(speeds) },
+      { ...required, lines: rangeLines(speeds) },
     ];
   }
 
   /** Returns the line with both ends of a range, or none when they have the same text or an end has no text. */
-  function rangeLines([shortest, longest]: (string | null)[]): Line[] {
+  function rangeLines([shortest, longest]: (string | null)[]): ValueLine[] {
     if (shortest === null || longest === null || shortest === longest) return [];
     return [{ text: `${shortest}–${longest}`, caution: false }];
-  }
-
-  /** Returns the time left of an AAT, or by how much the minimum time is over, such as `Minimum time +0:12`. */
-  function timeLeftValue(): NamedValue {
-    let { lastStart, timing } = values;
-    if (!timing) return { name: m.task_time_left(), text: lastStart ? '–' : m.task_no_start() };
-    let { elapsedSeconds, stale } = timing;
-    let { minimumMinutes } = task.rules;
-    let isOver = elapsedSeconds >= minimumMinutes * 60;
-    let name = isOver ? m.task_minimum_time() : m.task_time_left();
-    return { name, text: timeLeftText(minimumMinutes, elapsedSeconds), stale };
   }
 
   /** Returns the duration of the task, with a warning when it is shorter than the minimum time of an AAT. */
@@ -200,7 +186,7 @@ point.
     if (!values.timing) return { name, text: '–' };
     let { elapsedSeconds } = values.timing;
     let { minimumMinutes } = task.rules;
-    let lines: Line[] = [];
+    let lines: ValueLine[] = [];
     if (isAat && elapsedSeconds < minimumMinutes * 60) {
       let time = timeLeftText(minimumMinutes, elapsedSeconds);
       lines.push(warning(m.task_too_early({ time })));
@@ -233,29 +219,19 @@ point.
   }
 
   /** Returns the line with a limit. It has the caution color while the value is above the limit. */
-  function limitLine(value: number | null, maximum: number, quantity: Quantity): Line {
+  function limitLine(value: number | null, maximum: number, quantity: Quantity): ValueLine {
     let { unit } = quantity;
     let text = m.task_maximum({ value: formatDisplayQuantity(maximum, quantity), unit });
     return { text, caution: value !== null && value > maximum };
   }
 
-  function warning(text: string): Line {
+  function warning(text: string): ValueLine {
     return { text, caution: true };
-  }
-
-  function distanceValue(name: string, meters: number | null): NamedValue {
-    if (meters === null) return { name, text: '–' };
-    return { name, text: formatDistance(meters, distanceUnit), unit: distanceUnit };
   }
 
   function altitudeValue(name: string, meters: number | null): NamedValue {
     if (meters === null) return { name, text: '–' };
     return { name, text: formatAltitude(meters, altitudeUnit), unit: altitudeUnit };
-  }
-
-  function remainingValue(): NamedValue {
-    let { meters = null, stale } = values.remainingDistance ?? {};
-    return { ...distanceValue(m.task_remaining(), meters), stale };
   }
 
   function arrivalValue(): NamedValue {
@@ -274,13 +250,6 @@ point.
     let stale = values.timing?.stale;
     if (metersPerSecond === null) return { name, text: '–', stale };
     return { name, text: taskSpeedText(metersPerSecond, speedUnit), unit: speedUnit, stale };
-  }
-
-  function requiredValue(meters: number | null, secondsLeft: number): NamedValue {
-    let name = m.task_required_speed();
-    let stale = values.timing?.stale;
-    let text = meters === null ? null : requiredSpeedText(meters, secondsLeft, speedUnit);
-    return text === null ? { name, text: '–', stale } : { name, text, unit: speedUnit, stale };
   }
 
   /** Shows `AM` and `PM` as a unit, so that a time needs less space. */
@@ -350,24 +319,16 @@ point.
       <p class="not-reached">{m.task_points_not_reached({ points: notReached.join(', ') })}</p>
     {/if}
     {#if shownValues.length > 0}
-      <dl>
-        {#each shownValues as { name, text, unit, stale, lines = [] } (name)}
-          <div>
-            <dt>{name}</dt>
-            <dd class={{ stale }}>
-              {text}
-              {#if unit}<small>{unit}</small>{/if}
-            </dd>
-            {#each lines as { text, caution } (text)}
-              <dd class={['line', { caution }]}>{text}</dd>
-            {/each}
-          </div>
-        {/each}
-      </dl>
+      <NamedValues values={shownValues} />
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div class="actions">
       <Button size="large" variant="secondary" onclick={onEdit}>{m.task_edit()}</Button>
+      {#if targetArea}
+        <Button size="large" variant="secondary" onclick={() => onMoveTarget(targetArea.id)}>
+          {m.task_move_target()}
+        </Button>
+      {/if}
       {#if !guiding && next >= 0}<Button size="large" onclick={fly}>{m.task_fly()}</Button>{/if}
     </div>
   </div>
@@ -464,63 +425,10 @@ point.
     padding: var(--space-2) var(--space-4) var(--space-4);
   }
 
-  /*
-   * Three columns. They are smaller than a third, so that two times and a distance fit in a row of the side
-   * panel on a small phone. A value that does not fit, for example with large text, starts a new row.
-   */
-  dl {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3) var(--space-2);
-    margin: 0;
-  }
-
-  dl > div {
-    flex: 0 0 28%;
-    min-width: max-content;
-  }
-
-  dt {
-    color: var(--color-text-muted);
-    font: 600 0.9375rem / 1.2 var(--font-ui);
-  }
-
-  dd {
-    margin: 0;
-  }
-
-  dt + dd {
-    font: 700 1.625rem / 1.15 var(--font-numeric);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  small {
-    color: var(--color-text-muted);
-    font: 600 0.9375rem / 1 var(--font-numeric);
-  }
-
-  .stale,
-  .stale small {
-    color: var(--color-value-stale);
-  }
-
-  .not-reached,
-  .line {
-    font: 600 1.0625rem / 1.3 var(--font-ui);
-  }
-
-  .line {
-    color: var(--color-text-muted);
-  }
-
-  .not-reached,
-  .caution {
-    color: var(--color-caution-text);
-  }
-
   .not-reached {
     margin: 0;
+    color: var(--color-caution-text);
+    font: 600 1.0625rem / 1.3 var(--font-ui);
     overflow-wrap: anywhere;
   }
 

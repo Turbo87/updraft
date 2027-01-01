@@ -6,12 +6,13 @@
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
+  import { areasAt } from '#lib/task/areas.js';
   import { getMapInspector } from '../../../map-inspector';
   import TargetActions from '../../../TargetActions.svelte';
   import InspectorHeader from './InspectorHeader.svelte';
   import InspectorResults from './InspectorResults.svelte';
 
-  const { instruments, settings, traffic, trafficRecords, trail } = getAppContext();
+  const { instruments, navigation, settings, traffic, trafficRecords, trail } = getAppContext();
   const inspector = getMapInspector();
 
   const locale = $derived(settings.current.locale ?? getLocale());
@@ -46,6 +47,8 @@
   {#if inspector.position}
     <InspectorResults
       position={inspector.position}
+      task={navigation.task}
+      areas={areasAt(navigation.task, inspector.position)}
       engineRuns={inspector.inspection.engineRuns}
       now={trail.newest?.unixMilliseconds ?? 0}
       waypoints={inspector.inspection.waypoints}

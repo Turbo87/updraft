@@ -4,6 +4,7 @@
   import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
+  import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
   import type { TrafficRecords } from '#lib/protocol/generated/TrafficRecords.js';
   import type { TrailEngineRun } from '#lib/protocol/generated/TrailEngineRun.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
@@ -17,6 +18,7 @@
 
   import { m } from '#lib/paraglide/messages.js';
   import AirspaceRow from './AirspaceRow.svelte';
+  import AreaRow from './AreaRow.svelte';
   import EngineRunRow from './EngineRunRow.svelte';
   import TrafficRow from './TrafficRow.svelte';
   import WaypointRow from './WaypointRow.svelte';
@@ -24,6 +26,9 @@
   type Props = {
     /** The selected position. */
     position: LatLon;
+    task: Pick<PublishedTask, 'points' | 'zones'>;
+    /** The indexes of the areas of the task at the position. */
+    areas: number[];
     engineRuns: TrailEngineRun[];
     /** The UTC of the newest sample of the flight recording in Unix milliseconds. */
     now: number;
@@ -44,6 +49,8 @@
 
   let {
     position,
+    task,
+    areas,
     engineRuns,
     now,
     waypoints,
@@ -73,13 +80,23 @@
 
 {#if loading}
   <p class="status">{m.inspector_loading()}</p>
-{:else if engineRuns.length === 0 && !showWaypoints && !showAirspaces && !showTraffic}
+{:else if areas.length === 0 && engineRuns.length === 0 && !showWaypoints && !showAirspaces && !showTraffic}
   <div class="empty">
     <span aria-hidden="true" class="i-mdi-map-marker-off-outline empty-icon"></span>
     <p class="empty-title">{m.inspector_empty_title()}</p>
     <p class="status">{m.inspector_empty_detail()}</p>
   </div>
 {:else}
+  {#if areas.length > 0}
+    <section aria-labelledby={`${sectionId}-task`}>
+      <h2 id={`${sectionId}-task`}>{m.task_heading()}</h2>
+      <ul>
+        {#each areas as index (index)}
+          <li><AreaRow {task} {index} /></li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
   {#if engineRuns.length > 0}
     <section aria-labelledby={`${sectionId}-engine-runs`}>
       <h2 id={`${sectionId}-engine-runs`}>{m.engine_runs_heading()}</h2>

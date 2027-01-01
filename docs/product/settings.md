@@ -289,8 +289,8 @@ Aircraft and arrival reserve changes request new waypoint arrival calculations.
 
 The time reserve is the time after the minimum time at which the [time plan](tasks.md#time-plan) of an AAT ends. It
 defaults to 8 minutes and accepts 0 to 30 whole minutes. It is saved across restarts, and a settings file without this
-field uses the default. A change moves the targets of the areas at once, also in flight. With a
-MacCready value of 0, the time reserve has no effect.
+field uses the default. A change moves the automatic [targets](tasks.md#targets) of the areas at once, also in
+flight. With a MacCready value of 0, the time reserve has no effect.
 
 ## Climb averaging
 

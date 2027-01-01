@@ -27,6 +27,7 @@ export function publishedTaskFixture(values: Partial<PublishedTask> = {}): Publi
 export function taskValuesFixture(values: Partial<TaskValues> = {}): TaskValues {
   return {
     route: [],
+    manualTargets: [],
     distanceMeters: null,
     remainingDistance: null,
     arrival: null,

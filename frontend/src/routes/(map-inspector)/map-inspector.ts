@@ -36,8 +36,20 @@ export type MapInspector = {
    * flight recording has no such run any more, for example after a seek of the replay.
    */
   readonly engineRun: TrailEngineRun | undefined;
+  /** The index in the task of the area whose details are open. `null` when the open task has no such area. */
+  readonly areaIndex: number | null;
   /** Sets the screen area that the sheet covers, in CSS pixels from the bottom and the left edge. */
   readonly setInset: (inset: { bottom: number; left: number }) => void;
+  /**
+   * Stops the fit of the camera to the open details until the next ones open. The map then stays in place when the
+   * height of the sheet changes.
+   */
+  readonly keepCamera: () => void;
+  /**
+   * Fits the camera to the open details again after a touch that stopped this movement. It has no effect after
+   * `keepCamera()`, and after the user moved the map.
+   */
+  readonly continueFit: () => void;
 };
 
 export const [getMapInspector, setMapInspector] = createContext<MapInspector>();

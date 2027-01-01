@@ -751,6 +751,37 @@ mod tests {
         assert_eq!(json!(file.load().open.actions), expected);
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_command_saves_and_resets_the_target_of_an_area() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let driver = spawn_driver(
+            Default::default(),
+            updraft_core::AirspaceState::none_at_startup(),
+        );
+        let file = TaskFile::new(directory.path().to_owned());
+        let point = |id| json!({"id":id,"target":{"type":"mapPosition","latitudeDegrees":50. + f64::from(id),"longitudeDegrees":6.}});
+        let points = [point(0), point(1), point(2)];
+        let stored =
+            json!({"open":{"id":TaskId::default(),"points":points,"rules":{"ruleSet":"aat"}}});
+        assert_ok!(std::fs::write(&file.path, stored.to_string()));
+        assert_ok!(driver.send(RestoreTasks(file.load())).await);
+        let app = task_app(directory.path(), &driver);
+        let set_target = |id, position| {
+            let command = json!({"type":"setTarget","id":id,"position":position});
+            let change = json!({"taskId":TaskId::default(),"command":command});
+            invoke(&app, "change_task", change)
+        };
+
+        let position = json!({"latitudeDegrees":51.0625,"longitudeDegrees":6.125});
+        assert_ok_eq!(set_target(1, position.clone()), json!(true));
+        let saved = json!([{"id":1,"position":position}]);
+        assert_eq!(json!(file.load().open.manual_targets), saved);
+        claims::assert_err!(set_target(2, position));
+        assert_eq!(json!(file.load().open.manual_targets), saved);
+        assert_ok_eq!(set_target(1, json!(null)), json!(true));
+        assert_eq!(file.load().open.manual_targets, []);
+    }
+
     #[test]
     #[tracing_test::traced_test]
     fn an_invalid_action_is_left_out_and_the_others_stay() {

@@ -71,13 +71,20 @@ export function finishReduction(points: TaskPoint[], zones: RuleSetZones): numbe
 
 /**
  * Tells whether a zone that is not a line contains the place at the end of a leg from the task point. `axis` is the
- * direction in which the zone opens, see `zoneAxis()`.
+ * direction in which the zone opens, see `zoneAxis()`. Without a direction, only the full circles of the zone count, as
+ * on the map.
  */
 export function isInZone(
   { r1Meters, a1Degrees, r2Meters, a2Degrees }: Zone,
-  axis: number,
+  axis: number | null,
   { distanceMeters, bearingDegrees }: Leg,
 ): boolean {
+  if (axis === null) {
+    if (a1Degrees < 180) return a2Degrees === 180 && distanceMeters <= r2Meters;
+    // The inner sector alone has no direction. The map then shows no hole around it.
+    if (a2Degrees > 0) return distanceMeters <= (r1Meters ?? Infinity);
+    axis = 0;
+  }
   let angle = Math.abs(((bearingDegrees - axis + 900) % 360) - 180);
   // With an angle of 0°, no place inside of R2 belongs to the zone, not even its center.
   let hasInnerSector = a2Degrees > 0;

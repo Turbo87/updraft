@@ -249,11 +249,7 @@ impl GlideSnapshot {
     fn ownship(&self) -> Option<(LatLon, DerivedAltitudeInstruments)> {
         let gps = self.instruments.gps?;
         let altitude = self.instruments.derived.as_ref()?.altitude?;
-        let position = LatLon::from_degrees(
-            gps.position.latitude_degrees,
-            gps.position.longitude_degrees,
-        );
-        Some((position, altitude))
+        Some((gps.position.into(), altitude))
     }
 }
 

@@ -24,6 +24,7 @@
     arrivalUnit?: AltitudeUnit;
     /** The places, as longitude and latitude, whose waypoints have no label. */
     unlabeledPlaces?: Position[];
+    beforeId: string;
   };
 
   let {
@@ -32,6 +33,7 @@
     showLandables = true,
     arrivalUnit,
     unlabeledPlaces = [],
+    beforeId,
   }: Props = $props();
 
   const LABEL_SIZE = 12;
@@ -134,14 +136,14 @@
 <SymbolLayer
   id={`${id}-symbols`}
   filter={selected}
-  beforeId="traffic-fixed"
+  {beforeId}
   minzoom={MIN_WAYPOINT_ZOOM}
   {layout}
   {paint}
 />
 <SymbolLayer
   id={`${id}-runways`}
-  beforeId="traffic-fixed"
+  {beforeId}
   filter={[
     'all',
     selected,
@@ -166,7 +168,7 @@
 <SymbolLayer
   id={`${id}-labels`}
   filter={labeled}
-  beforeId="traffic-fixed"
+  {beforeId}
   minzoom={8}
   layout={{
     'text-field': label,

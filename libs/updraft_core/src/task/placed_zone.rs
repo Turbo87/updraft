@@ -230,9 +230,7 @@ impl PlacedZone {
 
 /// Returns the center of the zone of a point.
 pub fn position(point: &TaskPoint) -> Option<LatLon> {
-    let position = point.target.position()?;
-    let (latitude, longitude) = (position.latitude_degrees, position.longitude_degrees);
-    Some(LatLon::from_degrees(latitude, longitude))
+    point.target.position().map(Into::into)
 }
 
 /// The true directions from a task point to the nearest points of the route at another place.

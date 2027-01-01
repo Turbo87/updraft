@@ -6,7 +6,6 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use updraft_flarmnet::FlarmnetDatabase;
-use updraft_geo::LatLon as Position;
 use updraft_units::{Length, MslAltitude};
 use updraft_waypoint::terrain_replacement;
 
@@ -33,6 +32,15 @@ pub enum NavigationTarget {
         longitude_degrees: f64,
         elevation_meters: f64,
     },
+}
+
+impl From<LatLon> for NavigationTarget {
+    fn from(position: LatLon) -> Self {
+        Self::MapPosition {
+            latitude_degrees: position.latitude_degrees,
+            longitude_degrees: position.longitude_degrees,
+        }
+    }
 }
 
 impl NavigationTarget {
@@ -247,13 +255,7 @@ impl Navigation {
             .position()
             .or_else(|| report.map(|(report, _)| report.position));
         let course = glide.instruments.gps.zip(position).map(|(gps, position)| {
-            let ownship = Position::from_degrees(
-                gps.position.latitude_degrees,
-                gps.position.longitude_degrees,
-            );
-            let destination =
-                Position::from_degrees(position.latitude_degrees, position.longitude_degrees);
-            let (distance, bearing) = cache.distance_bearing(ownship, destination);
+            let (distance, bearing) = cache.distance_bearing(gps.position.into(), position.into());
             (gps, distance, bearing)
         });
         let guidance = course.map(|(gps, distance, bearing)| {

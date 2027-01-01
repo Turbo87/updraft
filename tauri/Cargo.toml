@@ -69,6 +69,7 @@ ctor = { version = "=1.0.15", default-features = false }
 image-webp = "=0.2.5"
 insta = { version = "=1.49.0", features = ["json"] }
 pcap-file = "=3.0.0"
+seeyou-cupx = "=0.2.0"
 tauri = { version = "=2.13.1", features = ["test"] }
 tokio = { version = "=1.55.1", features = ["test-util"] }
 tracing-test = "=0.2.6"

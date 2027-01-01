@@ -837,7 +837,7 @@
   "data_replace": "Replace this file?",
   "data_replace_description": "Replace “{name}” with the selected file? The replacement will be enabled, even if it cannot be parsed.",
   "data_import_failed": "Could not import the file. Select it again to retry.",
-  "data_select_failed": "Could not select the file. Choose an OpenAir (.txt) or CUP (.cup) file.",
+  "data_select_failed": "Could not select the file. Choose an OpenAir (.txt), CUP (.cup), or CUPX (.cupx) file.",
   "data_replace_confirm": "Replace file",
   "data_cancel_failed": "Could not cancel the selection. Select a file again.",
   "data_basemap": "Basemap",

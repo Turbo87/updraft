@@ -837,7 +837,7 @@
   "data_replace": "Diese Datei ersetzen?",
   "data_replace_description": "„{name}“ durch die ausgewählte Datei ersetzen? Die neue Datei wird aktiviert, auch wenn sie nicht verarbeitet werden kann.",
   "data_import_failed": "Die Datei konnte nicht importiert werden. Wähle sie erneut aus.",
-  "data_select_failed": "Die Datei konnte nicht ausgewählt werden. Wähle eine OpenAir-Datei (.txt) oder CUP-Datei (.cup).",
+  "data_select_failed": "Die Datei konnte nicht ausgewählt werden. Wähle eine OpenAir-Datei (.txt), CUP-Datei (.cup) oder CUPX-Datei (.cupx).",
   "data_replace_confirm": "Datei ersetzen",
   "data_cancel_failed": "Die Auswahl konnte nicht abgebrochen werden. Wähle erneut eine Datei aus.",
   "data_basemap": "Basiskarte",

@@ -6243,6 +6243,7 @@ dependencies = [
  "rustix",
  "rustls",
  "same-file",
+ "seeyou-cupx",
  "serde",
  "serde_json",
  "serde_path_to_error",

@@ -51,7 +51,7 @@ is delivered.
   resources, and current map presentation.
 - [Weather](product/weather.md) defines the weather view, the satellite images, the rain, and their
   requests.
-- [Waypoints](product/waypoints.md) defines CUP import, independent sources,
+- [Waypoints](product/waypoints.md) defines CUP and CUPX import, independent sources,
   map symbols, arrival margins, and waypoint details.
 - [Basemap](product/basemap.md) defines offline Enroute files, the bundled world
   map, tile lookup, zoom limits, and attribution.

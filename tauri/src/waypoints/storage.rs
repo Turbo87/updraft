@@ -1,9 +1,17 @@
 use crate::source_files::SourceFiles;
-use std::{io, path::PathBuf, sync::Arc};
+use std::{
+    fs::File,
+    io::{self, Cursor},
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 use updraft_core::{WaypointCatalog, WaypointLoadError, WaypointSource};
-use updraft_waypoint::WaypointDataset;
+use updraft_waypoint::{WaypointDataset, WaypointImportError};
 
-/// Original CUP bytes are stored separately under encoded source names.
+/// Original CUP and CUPX bytes are stored separately under encoded source names.
+///
+/// The source name has the extension of the imported file, which selects the parser. The stored
+/// files of both formats have the extension `cup`.
 #[derive(Clone, Debug)]
 pub struct WaypointStorage {
     files: SourceFiles,
@@ -22,7 +30,7 @@ impl WaypointStorage {
             let source = if self.files.is_disabled(&name)? {
                 WaypointSource::Disabled
             } else {
-                load_waypoints(&path)
+                load_waypoints(&name, &path)
             };
             catalog.sources.insert(name, source);
         }
@@ -37,7 +45,11 @@ impl WaypointStorage {
     ) -> io::Result<Result<Arc<WaypointDataset>, WaypointLoadError>> {
         self.files.replace(name, bytes)?;
         self.files.persist_enabled(name, true)?;
-        Ok(parse_waypoints(bytes))
+        Ok(dataset_or_log(if is_cupx(name) {
+            WaypointDataset::from_cupx(Cursor::new(bytes))
+        } else {
+            WaypointDataset::from_cup(bytes)
+        }))
     }
 
     pub fn remove(&self, name: &str) -> io::Result<()> {
@@ -48,16 +60,27 @@ impl WaypointStorage {
     pub fn set_enabled(&self, name: &str, enabled: bool) -> io::Result<WaypointSource> {
         self.files.persist_enabled(name, enabled)?;
         Ok(if enabled {
-            load_waypoints(&self.files.path(name))
+            load_waypoints(name, &self.files.path(name))
         } else {
             WaypointSource::Disabled
         })
     }
 }
 
-fn load_waypoints(path: &std::path::Path) -> WaypointSource {
-    match std::fs::read(path) {
-        Ok(bytes) => parse_waypoints(&bytes).into(),
+fn is_cupx(name: &str) -> bool {
+    let extension = Path::new(name).extension();
+    extension.is_some_and(|extension| extension.eq_ignore_ascii_case("cupx"))
+}
+
+fn load_waypoints(name: &str, path: &Path) -> WaypointSource {
+    let dataset = if is_cupx(name) {
+        // The images can have many megabytes, so this does not read the complete file.
+        File::open(path).map(WaypointDataset::from_cupx)
+    } else {
+        std::fs::read(path).map(|bytes| WaypointDataset::from_cup(&bytes))
+    };
+    match dataset {
+        Ok(dataset) => dataset_or_log(dataset).into(),
         Err(error) => {
             tracing::warn!(%error, "Could not read stored waypoint source");
             WaypointSource::Unavailable(WaypointLoadError::ReadFailed)
@@ -65,19 +88,20 @@ fn load_waypoints(path: &std::path::Path) -> WaypointSource {
     }
 }
 
-fn parse_waypoints(bytes: &[u8]) -> Result<Arc<WaypointDataset>, WaypointLoadError> {
-    WaypointDataset::from_cup(bytes)
-        .map(Arc::new)
-        .map_err(|error| {
-            tracing::warn!(%error, "Could not parse stored waypoint source");
-            WaypointLoadError::ParseFailed
-        })
+fn dataset_or_log(
+    dataset: Result<WaypointDataset, WaypointImportError>,
+) -> Result<Arc<WaypointDataset>, WaypointLoadError> {
+    dataset.map(Arc::new).map_err(|error| {
+        tracing::warn!(%error, "Could not parse stored waypoint source");
+        WaypointLoadError::ParseFailed
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use claims::{assert_err, assert_ok};
+    use seeyou_cupx::{CupxWriter, cup::CupFile};
 
     const CUP: &[u8] =
         b"name,code,country,lat,lon,elev,style\nField,,,5000.000N,00600.000E,100m,2\n";
@@ -87,6 +111,40 @@ mod tests {
             panic!("an active source")
         };
         &dataset.waypoints()[0].name
+    }
+
+    /// Returns a CUPX file with the waypoints of [`CUP`].
+    fn cupx() -> Vec<u8> {
+        let (cup, _) = assert_ok!(CupFile::from_reader(CUP));
+        assert_ok!(CupxWriter::new(&cup).write_to_vec())
+    }
+
+    #[test]
+    fn cupx_sources_load_again_and_stay_distinct_from_cup_sources() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let storage = WaypointStorage::new(directory.path().to_owned());
+        let replacement = String::from_utf8_lossy(CUP).replace("Field", "CUP field");
+        assert_ok!(assert_ok!(storage.import("a.cup", replacement.as_bytes())));
+        for name in ["a.cupx", "B.CUPX"] {
+            let imported = assert_ok!(assert_ok!(storage.import(name, &cupx())));
+            let catalog = assert_ok!(storage.load());
+            assert_eq!(first_waypoint_name(&catalog, name), "Field");
+            assert_eq!(first_waypoint_name(&catalog, "a.cup"), "CUP field");
+            assert_eq!(
+                assert_ok!(storage.set_enabled(name, false)),
+                WaypointSource::Disabled
+            );
+            assert_eq!(
+                assert_ok!(storage.set_enabled(name, true)),
+                WaypointSource::Active(imported)
+            );
+        }
+        assert_ok!(storage.remove("a.cupx"));
+        let catalog = assert_ok!(storage.load());
+        assert_eq!(
+            catalog.sources.keys().collect::<Vec<_>>(),
+            ["B.CUPX", "a.cup"]
+        );
     }
 
     #[cfg(unix)]

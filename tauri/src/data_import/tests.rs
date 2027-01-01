@@ -107,6 +107,14 @@ async fn selection_waits_for_import_and_discard_releases_it() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn cupx_files_are_waypoints() {
+    let dir = assert_ok!(tempfile::tempdir());
+    let app = app(dir.path(), "local.CupX", driver());
+    let selected = assert_ok!(invoke(&app, "select_data_file", json!({})));
+    assert_eq!(selected["dataType"], "waypoints");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn stale_requests_cannot_import_or_discard_a_new_selection() {
     let dir = assert_ok!(tempfile::tempdir());
     let app = app(dir.path(), "old.cup", driver());

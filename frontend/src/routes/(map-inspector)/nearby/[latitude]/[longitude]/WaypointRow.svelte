@@ -26,7 +26,8 @@
   const elevationMeters = $derived(properties.terrainElevationMeters ?? properties.elevationMeters);
   const detail = $derived(
     [
-      `${convertAltitude(elevationMeters, units.altitude).toFixed(0)} ${units.altitude}`,
+      elevationMeters !== undefined &&
+        `${convertAltitude(elevationMeters, units.altitude).toFixed(0)} ${units.altitude}`,
       properties.frequency && `${properties.frequency} MHz`,
       properties.notes || m.waypoint_type_value({ kind: properties.kind }),
     ]

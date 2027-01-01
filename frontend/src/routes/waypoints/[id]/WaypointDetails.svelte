@@ -20,6 +20,7 @@
 
   let { waypoint, altitudeUnit, onBack, onNavigate, pinAction, error = false }: Props = $props();
   const properties = $derived(waypoint.properties);
+  const elevationMeters = $derived(properties.terrainElevationMeters ?? properties.elevationMeters);
 
   function elevationText(meters: number): string {
     return convertAltitude(meters, altitudeUnit).toFixed(0);
@@ -44,14 +45,21 @@
         <div>
           <dt>{m.terrain_elevation_label()}</dt>
           <dd>
-            {elevationText(properties.terrainElevationMeters ?? properties.elevationMeters)}
-            <span>{altitudeUnit} MSL</span>
+            {#if elevationMeters === undefined}
+              –
+            {:else}
+              {elevationText(elevationMeters)} <span>{altitudeUnit} MSL</span>
+            {/if}
           </dd>
           {#if properties.terrainElevationMeters !== undefined}
             <dd class="elevation-source">
-              {m.waypoint_elevation_from_terrain({
-                elevation: `${elevationText(properties.elevationMeters)} ${altitudeUnit}`,
-              })}
+              {#if properties.elevationMeters === undefined}
+                {m.waypoint_missing_elevation_from_terrain()}
+              {:else}
+                {m.waypoint_elevation_from_terrain({
+                  elevation: `${elevationText(properties.elevationMeters)} ${altitudeUnit}`,
+                })}
+              {/if}
             </dd>
           {/if}
         </div>

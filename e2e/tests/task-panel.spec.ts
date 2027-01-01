@@ -15,6 +15,7 @@ import {
 } from '../../frontend/src/lib/task/task.fixture';
 import { AAT_RULES, AAT_ZONES } from '../../frontend/src/lib/task/zones.fixture';
 import { pinnedTarget, test } from './app';
+import { passTapLock } from './clock';
 
 function waypoint(name: string, latitudeDegrees: number): NavigationTarget {
   return { type: 'waypoint', name, latitudeDegrees, longitudeDegrees: 6.2, elevationMeters: 190 };
@@ -132,11 +133,12 @@ test('returns from the editor to the map with one Back', async ({ page, app }) =
 });
 
 test('keeps a goto after an arrow until the pilot returns to the task', async ({ page, app }) => {
+  await page.clock.install();
   await openTask(app, waypoint('Elsewhere', 51));
   await openFromMenu(page);
   await expect(panel(page)).toBeVisible();
   // The arrows ignore a tap directly after the panel opens.
-  await page.waitForTimeout(600);
+  await passTapLock(page);
   await panel(page).getByRole('button', { name: 'Next point' }).click();
   await app.emit({ topic: 'task', value: taskTo(2) });
   await expect(panel(page)).toContainText('Next: Finish');

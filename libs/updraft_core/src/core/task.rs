@@ -96,6 +96,11 @@ impl Core {
             }),
             arrival: way
                 .and_then(|(from, route)| self.task_arrival(&self.glide_snapshot(), from, route)),
+            predicted_finish: route.and_then(|route| {
+                let conditions = self.flight_conditions();
+                self.task
+                    .predicted_finish(position_stale, route, &conditions)
+            }),
             last_start: self.task.last_start(),
             above_maximum_start_height_meters: above_height.map(Length::as_meters),
             above_maximum_start_speed_meters_per_second: above_speed

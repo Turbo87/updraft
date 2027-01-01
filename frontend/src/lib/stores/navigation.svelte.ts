@@ -27,6 +27,7 @@ const NO_VALUES: TaskValues = {
   distanceMeters: null,
   remainingDistance: null,
   arrival: null,
+  predictedFinish: null,
   lastStart: null,
   aboveMaximumStartHeightMeters: null,
   aboveMaximumStartSpeedMetersPerSecond: null,

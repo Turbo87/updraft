@@ -150,10 +150,10 @@ or ignore. The core decides when the app asks, because this depends on the fligh
 target. The `taskValues` topic publishes the places of the
 [route in flight](product/tasks.md#route-in-flight) of an AAT for the map, and which of them are
 [manual targets](product/tasks.md#manual-targets). The task also has the stored targets, but one outside of its area has
-no effect. It also publishes the distances, the arrival height at the finish, the last start, how much the
+no effect. It also publishes the distances, the arrival height at the finish, the predicted finish, the last start, how much the
 glider was above the limits of the start and below the minimum finish height, the speeds, and the time since the start
 for the [task panel](product/tasks.md#task-panel). It is separate from the `task` topic, because each change of that topic saves files, and the remaining distance changes with each position. The frontend
-calculates the time left and the required speed of an AAT from these values and from the minimum time in the `task`
+calculates the time left, the required speed, and the difference of the predicted finish from the minimum time of an AAT from these values and from the rules in the `task`
 topic. The same formula also gives the speeds for the distance range, which only the frontend calculates. The frontend
 also decides when it shows a message for a [reached point](product/flight-view.md#reached-point).
 It compares each `task` topic with the one before it, except after a seek and a change of the mode, which send all

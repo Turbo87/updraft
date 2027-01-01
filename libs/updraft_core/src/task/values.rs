@@ -49,6 +49,13 @@ pub struct TaskValues {
     /// `None` without a remaining distance, without the altitude or the polar, and when the wind prevents the
     /// glide on a leg. Without a minimum finish height, it is also `None` without the elevation of the finish.
     pub arrival: Option<NavigationArrival>,
+    /// `None` without a position or an altitude, without a polar, with a MacCready setting of 0, and while the
+    /// elevation of the finish is not known and the task has no
+    /// [minimum finish height](super::TaskRules::minimum_finish_height_meters). It is also `None` when the wind is too
+    /// strong for a leg, and when the finish is 24 hours or more away.
+    ///
+    /// On the ground, it is `None` unless the start is the next point. After the finish, it is always `None`.
+    pub predicted_finish: Option<PredictedFinish>,
     /// The time of the last start, or `None` without one.
     ///
     /// While the start is the next point, the pilot did not accept this start yet, unless it is from an
@@ -96,6 +103,25 @@ pub struct TaskValues {
 pub struct RemainingDistance {
     pub meters: f64,
     /// Whether the position of the glider is stale.
+    pub stale: bool,
+}
+
+/// The time at which the glider probably finishes the task.
+///
+/// The prediction is the one of the time plan of an AAT: the MacCready theory with the polar, the last known wind, and the
+/// present height above the height that [`TaskValues::arrival`] counts from. The way is that of
+/// [`TaskValues::remaining_distance`].
+///
+/// While the start is the next point, the prediction is for a start now. The way is then that of
+/// [`TaskValues::distance_meters`], and the height counts only in flight.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PredictedFinish {
+    pub time: TaskTime,
+    /// The time from the start to the predicted finish, rounded to full seconds. `None` on the task without a start.
+    pub duration_seconds: Option<u32>,
+    /// Whether the position of the glider is stale. The prediction then stays as it was at the last fix.
     pub stale: bool,
 }
 

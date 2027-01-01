@@ -374,3 +374,15 @@ fn targets_of_an_aat_do_not_move_the_value_back_and_forth() {
     assert_eq!(mac_cready(&flight.core).1, MacCreadySource::FinalGlide);
     assert!(flight.mac_cready.is_sorted(), "{:?}", flight.mac_cready);
 }
+
+#[test]
+fn predicted_finish_uses_mac_cready_before_its_rounding() {
+    let mut flight = flight_to_the_finish(3000.);
+    flight.fly(60, 0., -1.);
+    let mut finish_with = |meters_per_second| {
+        let final_glide = assert_some!(flight.core.final_glide_mac_cready.as_mut());
+        final_glide.meters_per_second = meters_per_second;
+        assert_some!(flight.core.task_values().predicted_finish).time
+    };
+    assert_gt!(finish_with(1.46), finish_with(1.54));
+}

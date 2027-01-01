@@ -30,7 +30,7 @@ use std::time::Duration;
 use time_plan::{PlanInputs, PlanMoment, Prediction, TimePlan};
 use updraft_polar::GlidePolar;
 use updraft_units::{Angle, Length, MslAltitude, Speed};
-pub use values::{RemainingDistance, TargetPreview, TaskTiming, TaskValues};
+pub use values::{PredictedFinish, RemainingDistance, TargetPreview, TaskTiming, TaskValues};
 pub use zone::{RuleSetZones, Zone, ZoneStyle};
 
 /// The time after the start in which a speed above V<sub>NE</sub> is not shown.
@@ -38,6 +38,9 @@ pub use zone::{RuleSetZones, Zone, ZoneStyle};
 /// Later, such a speed can be real, for example in high wave with a tailwind, because V<sub>NE</sub> is an
 /// indicated speed.
 const SPEED_LIMIT_SECONDS: u32 = 5 * 60;
+
+/// A predicted finish that is this far away is not shown, because its time of day would hide the day.
+const LONGEST_PREDICTION: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// The period of [`TaskTiming::last_hour_speed_meters_per_second`].
 const HOUR: Duration = Duration::from_secs(60 * 60);
@@ -734,6 +737,61 @@ impl TaskState {
             height,
             wind,
         )
+    }
+
+    /// Returns [`TaskValues::predicted_finish`].
+    ///
+    /// `position_stale` tells whether the position of the glider is stale. It is `None` without a position. `route` is the
+    /// [route ahead](Self::route_ahead()).
+    pub fn predicted_finish(
+        &self,
+        position_stale: Option<bool>,
+        route: &RouteAhead,
+        conditions: &FlightConditions,
+    ) -> Option<PredictedFinish> {
+        let stale = position_stale?;
+        let next = self.progress.next().filter(|_| self.finish().is_none())?;
+        let is_before_start = next == 0;
+        if !is_before_start && !conditions.is_in_flight {
+            return None;
+        }
+        // While a possible position jump holds back the last fixes, the time of an earlier fix belongs to its place.
+        let last = self.fixes.last()?.fix;
+        let utc = Some(last.utc);
+        // The time plan goes on without these altitudes, but the pilot could not see that the height is missing.
+        self.altitude_and_wind(utc).0?;
+        let arrival_altitude = self.arrival_altitude(conditions.arrival_reserve)?;
+        let arrival_altitude = conditions.is_in_flight.then_some(arrival_altitude);
+        let polar = conditions.polar.as_ref()?;
+        let prediction = self.prediction(polar, conditions.mac_cready, arrival_altitude, utc);
+
+        let to_next = (!is_before_start).then(|| last.position.distance_bearing(route.target));
+        let legs = to_next.into_iter().chain(route.later_legs.iter().copied());
+        let legs = (next.max(1)..)
+            .zip(legs)
+            .map(|(index, (distance, bearing))| {
+                let meters = self.course.shorten_way_to(index, distance).as_meters();
+                let (east, north) = bearing.sin_cos();
+                [meters * east, meters * north]
+            });
+        // The time is infinite without a prediction.
+        let rest = Duration::try_from_secs_f64(prediction.time(legs)).ok();
+        let time = (last.utc).saturating_add(rest.filter(|rest| *rest < LONGEST_PREDICTION)?);
+        let start = if is_before_start {
+            Some(last.utc)
+        } else {
+            self.progress.reached()[0].map(TaskTime::utc)
+        };
+        // The time plan of an AAT ends some milliseconds before the available time. Without the rounding, the difference
+        // from the minimum time would thus be a full minute too short.
+        let duration = start.map(|start| time.saturating_since(start).as_secs_f64().round());
+        Some(PredictedFinish {
+            time: TaskTime {
+                unix_milliseconds: time.unix_milliseconds(),
+            },
+            duration_seconds: duration.map(|seconds| seconds as u32),
+            stale,
+        })
     }
 
     /// Returns the altitude above MSL and the wind of the last fix until this time.

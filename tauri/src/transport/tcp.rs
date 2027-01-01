@@ -1,7 +1,8 @@
 use super::reconnect::ReconnectBackoff;
 use crate::debug_recording::RecordingSource;
 use crate::driver::{DriverHandle, StopFn};
-#[cfg(test)]
+use socket2::{SockRef, TcpKeepalive};
+use std::io;
 use std::time::Duration;
 use tokio::io::AsyncReadExt as _;
 use tokio::net::TcpStream;
@@ -9,6 +10,18 @@ use tokio::sync::oneshot;
 use updraft_core::{Bytes, ConnectionChanged, ConnectionState, ExternalDeviceId};
 
 const READ_BUFFER_BYTES: usize = 4_096;
+
+/// Finds a device that disappeared without closing the connection, for
+/// example after a power loss. The connection then fails after 30 seconds.
+///
+/// A device that restarted rejects the next probe, so that the connection
+/// fails earlier. The 30 seconds keep the connection during a short `WiFi`
+/// failure. Some devices accept only one client, and could reject a new
+/// connection while they still hold the old one.
+const KEEPALIVE: TcpKeepalive = TcpKeepalive::new()
+    .with_time(Duration::from_secs(5))
+    .with_interval(Duration::from_secs(5))
+    .with_retries(5);
 
 /// Maintains a TCP link until the returned stop function is invoked.
 ///
@@ -39,7 +52,7 @@ pub fn run(
             let stream = tokio::select! {
                 biased;
                 _ = &mut stop_receiver => return,
-                result = TcpStream::connect((host.as_str(), port)) => result,
+                result = connect(device_id, &host, port) => result,
             };
 
             let delivered_bytes = match stream {
@@ -84,6 +97,23 @@ pub fn run(
     Box::new(move || {
         let _ = stop_sender.send(());
     })
+}
+
+/// Opens a connection that uses [`KEEPALIVE`].
+///
+/// Without keepalive, the connection still delivers data. A failure to enable
+/// it is thus only a warning.
+///
+/// # Errors
+///
+/// Returns an error when the host name has no address, or when no address
+/// accepts the connection.
+async fn connect(device_id: ExternalDeviceId, host: &str, port: u16) -> io::Result<TcpStream> {
+    let stream = TcpStream::connect((host, port)).await?;
+    if let Err(error) = SockRef::from(&stream).set_tcp_keepalive(&KEEPALIVE) {
+        tracing::warn!(?device_id, %host, port, %error, "TCP keepalive setup failed");
+    }
+    Ok(stream)
 }
 
 enum PumpResult {
@@ -141,7 +171,7 @@ mod tests {
     use super::*;
     use crate::debug_recording::DebugRecorder;
     use crate::test_support::spawn_driver;
-    use claims::{assert_none, assert_some};
+    use claims::{assert_none, assert_ok_eq, assert_some};
     use std::io::Read as _;
     use tokio::io::AsyncWriteExt as _;
     use tokio::net::TcpListener;
@@ -181,6 +211,24 @@ mod tests {
         } else {
             Err(format!("warning lacks {missing:?}: {line:?}"))
         }
+    }
+
+    /// `socket2` cannot read the time and the interval on Windows.
+    #[cfg(not(windows))]
+    #[tokio::test]
+    async fn connections_use_keepalive() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("binds");
+        let port = listener.local_addr().expect("has an address").port();
+
+        let stream = connect(ExternalDeviceId(1), "127.0.0.1", port)
+            .await
+            .expect("connects");
+
+        let socket = SockRef::from(&stream);
+        assert!(socket.keepalive().expect("reads the option"));
+        assert_ok_eq!(socket.tcp_keepalive_time(), Duration::from_secs(5));
+        assert_ok_eq!(socket.tcp_keepalive_interval(), Duration::from_secs(5));
+        assert_ok_eq!(socket.tcp_keepalive_retries(), 5);
     }
 
     #[tokio::test]

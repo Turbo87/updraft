@@ -52,6 +52,9 @@ pub fn waypoint_geojson(generation: u64, catalog: &WaypointCatalog) -> Value {
 ///
 /// `elevationMeters` is the elevation from the file. It is absent when the file has no valid
 /// elevation. `terrainElevationMeters` is only present when it replaces this elevation.
+///
+/// `imageCount` is the number of images, and is absent without images. The
+/// [image resource](super::image_resource) serves them.
 pub fn waypoint_feature(
     generation: u64,
     source_index: usize,
@@ -79,6 +82,9 @@ pub fn waypoint_feature(
     }
     if let Some(width) = point.runway_width {
         properties["runwayWidthMeters"] = json!(width.as_meters());
+    }
+    if !point.images.is_empty() {
+        properties["imageCount"] = json!(point.images.len());
     }
     json!({"type":"Feature", "id":id, "properties":properties,
         "geometry":{"type":"Point", "coordinates":point.position.to_geojson_coordinate()}})
@@ -134,6 +140,18 @@ mod tests {
         let dataset = assert_ok!(WaypointDataset::from_cup(bytes));
         let feature = waypoint_feature(1, 0, "a.cup", 0, &dataset.waypoints()[0]);
         assert_eq!(feature["properties"].get("elevationMeters"), None);
+    }
+
+    #[test]
+    fn feature_has_the_number_of_images_only_with_images() {
+        let bytes = b"name,code,country,lat,lon,elev,style\nField,,,5000.000N,00600.000E,100m,2\n";
+        let dataset = assert_ok!(WaypointDataset::from_cup(bytes));
+        let mut point = dataset.waypoints()[0].clone();
+        let properties =
+            |point: &Waypoint| waypoint_feature(1, 0, "a.cupx", 0, point)["properties"].clone();
+        assert_eq!(properties(&point).get("imageCount"), None);
+        point.images = vec!["a.jpg".into(), "b.jpg".into()];
+        assert_eq!(properties(&point)["imageCount"], 2);
     }
 
     #[tokio::test(flavor = "multi_thread")]

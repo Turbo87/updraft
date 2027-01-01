@@ -6,7 +6,7 @@ use std::{
     sync::Arc,
 };
 use updraft_core::{WaypointCatalog, WaypointLoadError, WaypointSource};
-use updraft_waypoint::{WaypointDataset, WaypointImportError};
+use updraft_waypoint::{WaypointDataset, WaypointImportError, read_cupx_image};
 
 /// Original CUP and CUPX bytes are stored separately under encoded source names.
 ///
@@ -50,6 +50,19 @@ impl WaypointStorage {
         } else {
             WaypointDataset::from_cup(bytes)
         }))
+    }
+
+    /// Reads the original bytes of an image from a stored CUPX file.
+    ///
+    /// `image_name` is a name from [`Waypoint::images`](updraft_waypoint::Waypoint::images).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file cannot be read or is not a valid CUPX file, or if it does not
+    /// contain the image.
+    pub fn read_image(&self, name: &str, image_name: &str) -> anyhow::Result<Vec<u8>> {
+        let file = File::open(self.files.path(name))?;
+        Ok(read_cupx_image(file, image_name)?)
     }
 
     pub fn remove(&self, name: &str) -> io::Result<()> {

@@ -94,6 +94,8 @@ pub struct WaypointCommandState {
     storage: WaypointStorage,
     elevations: WaypointElevations,
     mutation: Mutex<()>,
+    /// Permits only one image at a time, because a large one needs more than 100 MB of memory.
+    image_access: Mutex<()>,
 }
 
 impl WaypointCommandState {
@@ -102,7 +104,28 @@ impl WaypointCommandState {
             storage,
             elevations,
             mutation: Mutex::new(()),
+            image_access: Mutex::new(()),
         }
+    }
+
+    /// Reads an image of a CUPX source and passes its original bytes to `process`.
+    ///
+    /// This waits until the previous image is complete.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the stored file or the image cannot be read, or if `process` fails or
+    /// panics.
+    pub(super) async fn process_image<T: Send + 'static>(
+        &self,
+        source_name: String,
+        image_name: String,
+        process: impl FnOnce(Vec<u8>) -> anyhow::Result<T> + Send + 'static,
+    ) -> anyhow::Result<T> {
+        let _guard = self.image_access.lock().await;
+        let storage = self.storage.clone();
+        tokio::task::spawn_blocking(move || process(storage.read_image(&source_name, &image_name)?))
+            .await?
     }
 
     /// Sends a changed catalog with its terrain elevations to all modes.

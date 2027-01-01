@@ -51,6 +51,21 @@ fn maps_elevation_to_mean_sea_level_meters() {
 }
 
 #[test]
+fn retains_waypoints_without_a_valid_elevation() {
+    for (elevation, warnings) in [("", 0), ("invalid", 1)] {
+        let source = format!("{HEADER}{}", FIELD.replace("100m", elevation));
+        let mut dataset = Arc::new(assert_ok!(WaypointDataset::from_cup(source.as_bytes())));
+        assert_eq!(dataset.warnings().len(), warnings);
+        assert_none!(dataset.waypoints()[0].elevation);
+        assert_none!(dataset.waypoints()[0].effective_elevation());
+
+        let terrain = MslAltitude::new(Length::from_meters(5.));
+        assert!(dataset.update_terrain(|_| Some(terrain)));
+        assert_some_eq!(dataset.waypoints()[0].effective_elevation(), terrain);
+    }
+}
+
+#[test]
 fn maps_runway_dimensions_and_direction() {
     let source = format!("{HEADER}{FIELD}");
     let dataset = assert_ok!(WaypointDataset::from_cup(source.as_bytes()));

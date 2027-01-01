@@ -39,17 +39,23 @@ sources remain usable.
 
 ## Unknown elevations
 
+Some waypoints in CUP files have no elevation, or one that is not valid. Updraft then uses the
+[offline terrain](terrain.md) elevation at this position, at any height. Without terrain data, the
+elevation stays unknown. The waypoint then has no arrival height, and its symbol is violet if it is
+landable.
+
 Some CUP files contain an elevation of 0 m when the elevation is not known. The arrival height
 would then be too high, and an unreachable airfield could be green. Updraft uses the terrain
-elevation when the file contains exactly 0 m and the [offline terrain](terrain.md) is more than
-20 m high at this position. This applies to all waypoint types, and to all places that show or use
-the elevation.
+elevation when the file contains exactly 0 m and the offline terrain is more than 20 m high at this
+position.
+
+Both rules apply to all waypoint types, and to all places that show or use the elevation.
 
 Real airfields near the sea also have an elevation of 0 m. The terrain data there is seldom more
 than 20 m too high. When it is, the arrival height is too low, which is the safe direction. If the
 terrain is at most 20 m high, the 0 m stays, and the arrival height is at most about 20 m too high.
 
-Without terrain data at the position, the elevation stays 0 m, because Updraft cannot check it. The
+Without terrain data at the position, an elevation of 0 m stays, because Updraft cannot check it. The
 arrival height can then be too high by the full elevation of the airfield. The same applies after a
 terrain read failure.
 
@@ -57,7 +63,7 @@ The elevations follow each change of the terrain files, also in a [replay](repla
 that affects a waypoint advances the catalog generation, as an activation change does. An open
 details page then shows that the waypoint is no longer available, and the pilot must open it again.
 The
-navigation target, pinned targets, and task points store the elevation from the file, and their
+navigation target, pinned targets, and task points store the elevation from the file, if it has one, and their
 arrival heights use the current terrain.
 
 ## Source activation
@@ -106,7 +112,9 @@ its arrival status. A stale value is grey. The symbol of the landable has the
 same color, and it is violet without an arrival.
 Details omit runway length and width when they are absent or zero.
 When the terrain [replaces an unknown elevation](#unknown-elevations), the details show the
-terrain elevation and a note with the 0 m from the file. The row and the map have no mark.
+terrain elevation and a note. The note gives the 0 m from the file, or says that the file has no
+elevation. The row and the map have no mark. When the elevation is not known, the details show a
+dash, and the row leaves the elevation out.
 Details use the selected altitude unit for elevation. Runway dimensions remain
 in metres. Frequency and notes appear as source text.
 
@@ -143,7 +151,7 @@ separate MC-0 or safety-MC result.
 
 Stale position or altitude retains the last input and encloses the margin in
 parentheses, such as `(+250m)`. Symbol colours remain active. Stale wind alone
-does not add parentheses. Missing position, altitude, or polar, or wind that
+does not add parentheses. Missing position, altitude, polar, or field elevation, or wind that
 prevents forward progress at any allowed speed, gives a violet symbol and a
 name-only label. Negative margins remain valid results.
 

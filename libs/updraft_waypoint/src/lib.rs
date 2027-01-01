@@ -137,9 +137,9 @@ impl From<seeyou_cup::Waypoint> for Waypoint {
             notes: point.description,
             position: LatLon::from_degrees(point.latitude, point.longitude),
             kind: point.style,
-            elevation: Some(MslAltitude::new(Length::from_meters(
-                point.elevation.to_meters(),
-            ))),
+            elevation: point
+                .elevation
+                .map(|value| MslAltitude::new(Length::from_meters(value.to_meters()))),
             terrain_elevation: None,
             runway_direction,
             runway_length,

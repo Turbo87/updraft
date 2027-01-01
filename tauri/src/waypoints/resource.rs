@@ -128,6 +128,14 @@ mod tests {
         assert_eq!(properties(&dataset)["terrainElevationMeters"], 1649.);
     }
 
+    #[test]
+    fn feature_has_no_elevation_when_the_file_has_none() {
+        let bytes = b"name,code,country,lat,lon,elev,style\nField,,,5000.000N,00600.000E,,2\n";
+        let dataset = assert_ok!(WaypointDataset::from_cup(bytes));
+        let feature = waypoint_feature(1, 0, "a.cup", 0, &dataset.waypoints()[0]);
+        assert_eq!(feature["properties"].get("elevationMeters"), None);
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn resource_uses_current_core_generation_and_disables_caching() {
         use crate::test_support::spawn_driver;

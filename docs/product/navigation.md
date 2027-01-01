@@ -49,8 +49,10 @@ the route or landing suitability.
 
 A waypoint target retains its selected name, coordinates, and elevation.
 Source replacement, removal, or deactivation does not change this snapshot.
-An elevation of 0 m can be [unknown](waypoints.md#unknown-elevations). The arrival margin
-then uses the current terrain elevation when it is clearly higher.
+When the waypoint has [no elevation](waypoints.md#unknown-elevations), the arrival margin uses the
+current terrain elevation. Without terrain data, the arrival margin is unavailable. An elevation of
+0 m can also be unknown. The arrival margin then uses the current terrain elevation when it is
+clearly higher.
 Selecting the waypoint again uses its current data.
 
 A map target retains coordinates. The shell samples offline terrain for its

@@ -1056,7 +1056,8 @@ bar while the task is the primary navigation target. The target bar does not use
 
 The value has the color of a stale value while the position or the altitude of the glider is stale. A dash shows without a
 position, an altitude, or a polar. Without a minimum finish height, it also shows while the elevation of the finish is not
-known. A [free point](#storage) without terrain data has no elevation. A dash also shows when the wind prevents the glide on a leg,
+known. A [free point](#storage) without terrain data has no elevation. The same applies to a waypoint when
+[its file has no elevation](waypoints.md#unknown-elevations). A dash also shows when the wind prevents the glide on a leg,
 but this needs a wind of about 400 km/h.
 
 ### Limits of the start

@@ -15,7 +15,8 @@ mod traffic;
 mod traffic_records;
 
 pub use aircraft::*;
-pub use automatic_mac_cready::*;
+use automatic_mac_cready::FinalGlideMacCready;
+pub use automatic_mac_cready::UseAutomaticMacCready;
 pub use external_devices::*;
 pub use glide_performance::*;
 pub use igc_log::*;
@@ -98,6 +99,8 @@ pub struct Core {
     pilots: Pilots,
     glide_performance: GlidePerformance,
     mac_cready_source: MacCreadySource,
+    /// `None` in the manual mode and without a [final glide](Self::solve_final_glide).
+    final_glide_mac_cready: Option<FinalGlideMacCready>,
     /// The polar with the current mass and bugs. [`Self::apply_glide_performance()`]
     /// updates it.
     glide_polar: Option<GlidePolar>,
@@ -201,6 +204,7 @@ impl Core {
             pilots,
             glide_performance,
             mac_cready_source,
+            final_glide_mac_cready: None,
             glide_polar,
             load,
             water_dumped_until: None,
@@ -246,7 +250,9 @@ impl Core {
         let mut update = input.apply_to(self, at);
         let samples = self.take_samples(at);
         self.observe_task_samples(&samples);
-        update.effects.extend(self.update_automatic_mac_cready());
+        let sample_utc = samples.last().map(|(_, sample)| sample.utc);
+        let effects = self.update_automatic_mac_cready(sample_utc);
+        update.effects.extend(effects);
         update.effects.extend(self.hide_own_traffic(at));
         self.navigation_at = self.navigation_at.max(at);
         if let Some(crate::NavigationTarget::Traffic { id }) = self.navigation_target

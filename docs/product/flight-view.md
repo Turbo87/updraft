@@ -156,7 +156,8 @@ Altitude and speed values use whole numbers in the selected units. Vario and
 Netto show one decimal, or whole numbers for ft/min, with a plus sign for
 positive values. Wind direction uses whole degrees from 0 through 359. Average
 vario uses the vario format. MC has the same number of decimals, but no plus sign.
-Its label shows what sets it: "MC manual" or "MC climbs". See [Automatic
+Its label shows what sets it: "MC manual", "MC climbs", or "MC glide" for the
+final glide. See [Automatic
 MacCready](automatic-maccready.md).
 Formatting follows the selected locale.
 

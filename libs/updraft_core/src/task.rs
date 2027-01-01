@@ -456,6 +456,11 @@ impl TaskState {
         self.route.points.get(self.progress.next()?)
     }
 
+    /// Returns whether the next point comes after the start and the task has no finish yet.
+    pub fn is_between_start_and_finish(&self) -> bool {
+        self.progress.next().is_some_and(|next| next > 0) && self.finish().is_none()
+    }
+
     /// Returns the time of the start that the pilot can accept.
     ///
     /// `None` when the pilot ignored this start, and when the glider can start again because it is back in

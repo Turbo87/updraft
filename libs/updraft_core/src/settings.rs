@@ -176,7 +176,7 @@ pub enum TrafficTrailMode {
 pub struct Settings {
     pub flarm_position_correction: bool,
     pub energy_compensation: bool,
-    /// Whether the core sets the MacCready value from the climbs of the flight.
+    /// Whether the core sets the MacCready value from the flight.
     pub automatic_mac_cready: bool,
     pub climb_average_method: ClimbAverageMethod,
     pub hillshade_direction: HillshadeDirection,

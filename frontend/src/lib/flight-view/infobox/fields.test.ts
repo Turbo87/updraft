@@ -102,6 +102,7 @@ describe('flightInfoboxes', () => {
   it.each([
     ['manual', 'MC manual'],
     ['climbs', 'MC climbs'],
+    ['finalGlide', 'MC glide'],
   ] as const)('shows the source %s of MC as %s', (macCreadySource, label) => {
     let fields = flightInfoboxes(
       EMPTY_INSTRUMENTS,

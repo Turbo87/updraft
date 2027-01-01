@@ -3,4 +3,4 @@
 /**
  * What sets the MacCready value.
  */
-export type MacCreadySource = "manual" | "climbs";
+export type MacCreadySource = "manual" | "climbs" | "finalGlide";

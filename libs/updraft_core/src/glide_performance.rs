@@ -6,7 +6,7 @@ use updraft_units::{Mass, Speed};
 /// A finite, nonnegative MacCready value in metres per second.
 ///
 /// The default is 1.0 m/s, because 0 gives the most optimistic arrival heights.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MacCready(f64);
 
@@ -17,10 +17,15 @@ impl Default for MacCready {
 }
 
 impl MacCready {
-    /// Returns the value with one decimal, and 0 for a negative one. More decimals of a calculated value would only
-    /// cause more changes of all arrival heights.
-    pub(crate) fn rounded(meters_per_second: f64) -> Self {
-        Self((meters_per_second.max(0.) * 10.).round() / 10.)
+    /// Creates a calculated value. It must be finite and nonnegative.
+    pub(crate) fn calculated(meters_per_second: f64) -> Self {
+        Self(meters_per_second)
+    }
+
+    /// Returns the value with one decimal. More decimals of a calculated value would only cause more changes of all
+    /// arrival heights.
+    pub(crate) fn rounded(self) -> Self {
+        Self((self.0 * 10.).round() / 10.)
     }
 
     pub fn meters_per_second(self) -> f64 {
@@ -57,6 +62,8 @@ pub enum MacCreadySource {
     Manual,
     /// The climb average of the flight.
     Climbs,
+    /// The height above the glide path to the finish of the task.
+    FinalGlide,
 }
 
 #[derive(Debug, thiserror::Error)]

@@ -12,7 +12,7 @@ import type { UnitSettings } from "./UnitSettings";
 
 export type Settings = { flarmPositionCorrection: boolean, energyCompensation: boolean, 
 /**
- * Whether the core sets the MacCready value from the climbs of the flight.
+ * Whether the core sets the MacCready value from the flight.
  */
 automaticMacCready: boolean, climbAverageMethod: ClimbAverageMethod, hillshadeDirection: HillshadeDirection, trailColorMode: TrailColorMode, trailLength: TrailLength, trailDriftCompensation: boolean, relativeAltitudeDistance: RelativeAltitudeDistance, trafficTrailMode: TrafficTrailMode, 
 /**

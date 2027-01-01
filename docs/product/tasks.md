@@ -1050,6 +1050,8 @@ bar while the task is the primary navigation target. The target bar does not use
   tell that the glider can reach each turnpoint.
 - **Climbs:** the value assumes that the glider does not climb any more. A long way before the finish, it is thus some
   thousand meters below 0.
+- **Automatic MC:** in the final glide, the [final glide MC](automatic-maccready.md#final-glide-mc) keeps the value near 0.
+  MC then shows the spare height.
 
 The value has the color of a stale value while the position or the altitude of the glider is stale. A dash shows without a
 position, an altitude, or a polar. Without a minimum finish height, it also shows while the elevation of the finish is not

@@ -101,10 +101,10 @@ Two events reset them to their defaults:
 - Updraft starts 3 or more hours after it last ran.
 - The pilot starts a [new flight](flight-recording.md#recording).
 
-Nothing else resets them. MC in its [automatic mode](automatic-maccready.md) is an exception, because it
-follows the climbs of the flight. They stay when a new recording starts automatically.
+Nothing else resets them. They stay when a new recording starts automatically.
 They also stay when the operating system suspends Updraft and resumes it later
-without a restart.
+without a restart. MC in its [automatic mode](automatic-maccready.md) is an exception, because it follows
+the climbs of the flight.
 
 The Tauri shell stores the values and the time when Updraft last ran in
 `values-of-the-day.json`, beside `settings.json`. It uses the same atomic

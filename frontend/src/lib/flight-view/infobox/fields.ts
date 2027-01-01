@@ -16,6 +16,7 @@ export type InfoboxField = {
 const MAC_CREADY_LABELS = {
   manual: m.infobox_mc_manual,
   climbs: m.infobox_mc_climbs,
+  finalGlide: m.infobox_mc_final_glide,
 };
 
 export function flightInfoboxes(

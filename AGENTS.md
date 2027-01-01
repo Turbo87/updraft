@@ -23,6 +23,8 @@ Git history contains earlier designs and dated implementation specifications.
 Do not recover them as current requirements. Report a missing or unclear
 current requirement instead of combining historical designs.
 
+`PRIVACY.md` tells pilots which services Updraft contacts, and which data it uses. Update it in each change that makes it false or incomplete, such as a new service, permission, or kind of stored or shared data.
+
 Product documents define current behavior. Open issues with the label `ready-for-agent` define accepted planned behavior. Other open issues are backlog. They are not accepted designs or delivery commitments. Code and tests define implemented behavior. Treat prototypes and simulators as evidence, not as architecture or hardware-compatibility guarantees.
 
 ## Scope and design

@@ -112,6 +112,27 @@ function screenPlaces(page: Page, positions: LatLon[]) {
   }, positions);
 }
 
+/**
+ * Taps the map when its next movement starts.
+ *
+ * The page sends the events itself. A tap from Playwright can arrive after the end of the movement.
+ */
+function tapWhenMapMoves(page: Page, { x, y }: { x: number; y: number }) {
+  return page.evaluate(
+    async ([x, y]) => {
+      let map = window.__updraftApp!.mapState.map!;
+      await map.once('movestart');
+      let init = { clientX: x, clientY: y, bubbles: true, cancelable: true };
+      let canvas = map.getCanvas();
+      canvas.dispatchEvent(new PointerEvent('pointerdown', init));
+      for (let type of ['mousedown', 'mouseup', 'click']) {
+        canvas.dispatchEvent(new MouseEvent(type, init));
+      }
+    },
+    [x, y],
+  );
+}
+
 function positionAt(page: Page, { x, y }: { x: number; y: number }): Promise<LatLon> {
   return page.evaluate(
     ([x, y]) => {
@@ -284,11 +305,10 @@ test('ignores a tap that stops the map, and then still shows the complete area',
   await app.open('/nearby/51.15/6.2');
   await emitTask(app);
   await waitForCamera(page);
-  let row = list(page).getByRole('link', { name: 'Bravo' });
-  await row.click();
-  await page.waitForFunction(() => window.__updraftApp!.mapState.map!.isMoving());
   // The buttons and the map also ignore taps directly after the details open.
-  await page.mouse.click(195, 200);
+  let tapped = tapWhenMapMoves(page, { x: 195, y: 200 });
+  await list(page).getByRole('link', { name: 'Bravo' }).click();
+  await tapped;
   await expectAreaInView(page, 1);
 
   // The same applies after the buttons accept taps again.

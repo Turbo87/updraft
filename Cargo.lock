@@ -5326,7 +5326,7 @@ version = "0.0.0"
 dependencies = [
  "claims",
  "insta",
- "jni 0.21.1",
+ "jni 0.22.5",
  "serde",
  "tauri",
  "tauri-plugin",
